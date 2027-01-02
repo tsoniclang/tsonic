@@ -2,7 +2,7 @@ import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import type { TemplateTypes } from "../../../core/bodies/body.js";
 import { Call, TypeTest } from "../../../core/bodies/expressions.js";
-import { ExpressionRef, Point, type Occurrence, samePoint } from "../../../core/bodies/structure.js";
+import { ExpressionRef, Point, StatementRef, type Occurrence } from "../../../core/bodies/structure.js";
 import {
     type BodyId,
     type ExternalId,
@@ -26,6 +26,20 @@ function events(body: SelectedBody, point: Occurrence): borrow<List<Event>, body
         return body.expression(point).events;
     }
     return body.statement(point).events;
+}
+
+// The caller establishes the declaration and path. Specializing an application
+// can rebuild its template, with a different body stamp at the same path.
+function corresponds(left: Point, right: Point): boolean {
+    const a = left.node;
+    const b = right.node;
+    if (left.phase !== right.phase) {
+        return false;
+    }
+    if (is<ExpressionRef>(a)) {
+        return is<ExpressionRef>(b) && a.position === b.position;
+    }
+    return is<StatementRef>(b) && a.position === b.position;
 }
 
 export class Uses {
@@ -110,7 +124,7 @@ export class Uses {
         const member = this.member(application, site);
         for (let i: uint32 = 0; i < rowCount(member.choices); i += 1) {
             const branch = rowAt(member.choices, i);
-            if (branch.subject !== null && samePoint(source, branch.point)) {
+            if (branch.subject !== null && corresponds(source, branch.point)) {
                 return branch.yes;
             }
         }
@@ -155,7 +169,7 @@ export class Uses {
         return null;
     }
 
-    check(application: BodyId, site: Site): SiteCheck | null {
+    event(application: BodyId, site: Site): Point | null {
         const point = site.at;
         if (!is<Point>(point)) {
             throw new Error("No check at a non-operation site");
@@ -171,11 +185,32 @@ export class Uses {
         const steps = events(member, local);
         for (let i: uint32 = 0; i < rowCount(steps); i += 1) {
             const step = rowAt(steps, i);
-            const original = code.sourcePhase(step.point);
-            if (!original.conversion && samePoint(original.point, source)) {
-                return step.reachable ? SiteCheck.fromEvent(step) : null;
+            const node = step.point.node;
+            const owner = code.structure().owner;
+            const at: Occurrence = is<ExpressionRef>(node)
+                ? new ExpressionRef(owner, node.position)
+                : new StatementRef(owner, node.position);
+            const original = code.sourcePhase(new Point(at, step.point.phase));
+            if (!original.conversion && corresponds(original.point, source)) {
+                return step.point;
             }
         }
         throw new Error("Retained occurrence has no matching phase");
+    }
+
+    check(application: BodyId, site: Site): SiteCheck | null {
+        const at = this.event(application, site);
+        if (at === null) {
+            return null;
+        }
+        const body = this.selected.body(this.number(application), new Host());
+        const steps = events(body, at.node);
+        for (let i: uint32 = 0; i < rowCount(steps); i += 1) {
+            const step = rowAt(steps, i);
+            if (step.point.phase === at.phase) {
+                return step.reachable ? SiteCheck.fromEvent(step) : null;
+            }
+        }
+        throw new Error("Missing mapped event");
     }
 }

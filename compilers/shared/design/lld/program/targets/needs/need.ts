@@ -195,15 +195,23 @@ export type Subject = TypeId | Id<Remapped>;
 /** [lld]
  * What the head of a definition has to have. `place` is the definition itself or its class.
  * `need` is the need that began it, in this definition or in one that it calls.
- * Two requirements of a definition are one if their fact, place and subject are the same.
+ * Two requirements of a definition are one if their fact, place, subject and substituted bound are the same. Keep the stronger answer.
  */
 export class Requirement {
     readonly own: DeclarationId;
     readonly place: DeclarationId;
     readonly need: NeedId;
     readonly subject: Subject;
+    readonly contract: Subject | null;
     readonly answer: Answer;
-    constructor(own: DeclarationId, place: DeclarationId, need: NeedId, subject: Subject, answer: Answer) {
+    constructor(
+        own: DeclarationId,
+        place: DeclarationId,
+        need: NeedId,
+        subject: Subject,
+        contract: Subject | null,
+        answer: Answer,
+    ) {
         design();
     }
 }

@@ -1,11 +1,11 @@
 import { Id } from "../../../base/identity/id.js";
 import { BodyList } from "../../rows/body-list.js";
-import { uncovered } from "./coverage.js";
+import { uncovered, endBinding } from "./coverage.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { IdList } from "../../../base/identity/list.js";
 import { BindingRef } from "../../../core/bodies/structure.js";
 import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import { EndValue, EndRange, EndOffer, type End } from "../control/cleanup.js";
+import { EndValue, EndRange } from "../control/cleanup.js";
 import { Host } from "../control/bodies.js";
 import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../../../core/storage/key.js";
 import {
@@ -19,11 +19,11 @@ import {
     type uint32,
 } from "../../../platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../platform/list.js";
-import type { TypeId } from "../../../types/rows/type-rows.js";
+import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import { Result, type SelectedBody, type Storage } from "../control/bodies.js";
 import type { SiteCheck } from "../control/events.js";
-import type { Selection } from "../publication/select.js";
+import type { Selection, UnionSupply } from "../publication/select.js";
 import type { Requirements, Supplier } from "./carry.js";
 import { Parameter, type NeedId, type Requirement, type RequirementId, type Site } from "./need.js";
 
@@ -56,19 +56,72 @@ export class EndEffects implements ImplicitlyCopyable {
 export class WrittenDefinition {
     readonly body: borrow<SelectedBody, body>;
     readonly requirements: IdList<Requirement>;
-    private readonly loans: borrow<PairIndex, loans>;
+    private readonly selected: borrow<Selection, selected>;
+    private readonly table: borrow<Requirements, table>;
     private readonly ends: Uint32Vector;
 
     constructor(
         body: SelectedBody,
         requirements: owned<IdList<Requirement>>,
-        loans: PairIndex,
+        selected: Selection,
+        table: Requirements,
         ends: owned<Uint32Vector>,
     ) {
         this.body = body;
         this.requirements = move(requirements);
-        this.loans = loans;
+        this.selected = selected;
+        this.table = table;
         this.ends = move(ends);
+    }
+
+    private originsOf(binding: BindingRef | null): UnionSupply | null {
+        const list = this.selected.facts.bodies;
+        const members = this.table.groups().members(this.body.id);
+        let answer: UnionSupply | null = null;
+        for (let i: uint32 = 0; i < rowCount(members); i += 1) {
+            const id = rowAt(members, i);
+            const number = is<Id<InstanceKey>>(id) ? list.instance(id) : list.closure(id);
+            const local = binding === null ? null : this.table.declared().written.binding(id, binding);
+            if (binding !== null && local === null) {
+                continue;
+            }
+            const supply =
+                local === null
+                    ? this.selected.unions.result(number)
+                    : this.selected.unions.binding(number, local.position);
+            if (supply !== null) {
+                answer = answer === null ? supply : answer.join(supply);
+            }
+        }
+        return answer;
+    }
+
+    union(binding: BindingRef): UnionSupply | null {
+        this.body.binding(binding);
+        return this.originsOf(binding);
+    }
+
+    resultUnion(): UnionSupply | null {
+        return this.originsOf(null);
+    }
+
+    narrowerSources(position: uint32): IdList<TypeRow> {
+        let result = new IdList<TypeRow>();
+        let seen = new PairIndex();
+        const list = this.selected.facts.bodies;
+        const members = this.table.groups().members(this.body.id);
+        for (let i: uint32 = 0; i < rowCount(members); i += 1) {
+            const id = rowAt(members, i);
+            const number = is<Id<InstanceKey>>(id) ? list.instance(id) : list.closure(id);
+            const sources = this.selected.unions.narrowerSources(number, position);
+            for (let j: uint32 = 0; j < sources.count(); j += 1) {
+                const type = sources.at(j);
+                if (seen.insert(type.position, 0, 0) === null) {
+                    result.append(type);
+                }
+            }
+        }
+        return move(result);
     }
 
     end(binding: BindingRef): EndEffects {
@@ -95,7 +148,7 @@ export class WrittenDefinition {
     }
 
     private additional(node: uint32 | null, bit: uint32): boolean {
-        return node !== null && this.loans.lookup(node, bit) !== null;
+        return node !== null && this.table.loans().lookup(node, bit) !== null;
     }
 
     storedLoan(place: Storage | Result): boolean {
@@ -111,17 +164,6 @@ export class WrittenDefinition {
         }
         return place.interfaceLoan || this.additional(place.loanNode, 1);
     }
-}
-
-function endBinding(work: End): BindingRef | null {
-    if (is<EndValue>(work)) {
-        const root = work.value.root;
-        return is<BindingRef>(root) ? root : null;
-    }
-    if (is<EndRange>(work)) {
-        return work.source;
-    }
-    return is<EndOffer>(work) ? work.value : work.binding;
 }
 
 function endings(selected: Selection, requirements: Requirements, body: SelectedBody): Uint32Vector {
@@ -203,7 +245,8 @@ export class WrittenDefinitions {
                     new WrittenDefinition(
                         body,
                         move(head),
-                        requirements.loans(),
+                        selected,
+                        requirements,
                         endings(selected, requirements, body),
                     ),
                 );

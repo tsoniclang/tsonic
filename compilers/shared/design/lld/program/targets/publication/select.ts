@@ -68,6 +68,10 @@ export class UnionSupply implements ImplicitlyCopyable {
     constructor(classes: uint32, escapes: boolean) {
         design();
     }
+    /** [lld] Union of source classes and escape obligations from two uses of the same place. */
+    join(other: UnionSupply): UnionSupply {
+        design();
+    }
 }
 
 /** [lld] Index the same solved set by each public identity. Loan graph identities remain private. */

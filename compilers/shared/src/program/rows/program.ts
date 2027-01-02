@@ -73,6 +73,30 @@ import { Comments, type CommentGroup } from "./comments.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
+export class DeclaredField {
+    readonly declaration: DeclarationId;
+    readonly name: string;
+    readonly type: TypeId;
+    readonly content: PassingMode;
+    readonly frozen: boolean;
+    readonly restricted: boolean;
+    constructor(
+        declaration: DeclarationId,
+        name: owned<string>,
+        type: TypeId,
+        content: PassingMode,
+        frozen: boolean,
+        restricted: boolean,
+    ) {
+        this.declaration = declaration;
+        this.name = move(name);
+        this.type = type;
+        this.content = content;
+        this.frozen = frozen;
+        this.restricted = restricted;
+    }
+}
+
 export class MemberProof implements ImplicitlyCopyable {
     readonly method: DeclarationId;
     readonly waits: boolean;
@@ -164,6 +188,9 @@ export class ProgramRows {
     implementations: List<Implementation>;
     hooks: PairIndex;
     enclosing: PairIndex;
+    receiverAliases: PairIndex;
+    fieldOwners: PairIndex;
+    fieldDeclarations: List<List<DeclaredField>>;
     private declaredFailures: PairIndex;
     proofOf: PairIndex;
     omissions: PairIndex;
@@ -225,6 +252,9 @@ export class ProgramRows {
         this.implementations = createList<Implementation>();
         this.hooks = new PairIndex();
         this.enclosing = new PairIndex();
+        this.receiverAliases = new PairIndex();
+        this.fieldOwners = new PairIndex();
+        this.fieldDeclarations = createList<List<DeclaredField>>();
         this.declaredFailures = new PairIndex();
         this.proofOf = new PairIndex();
         this.omissions = new PairIndex();
@@ -294,6 +324,11 @@ export class ProgramRows {
             ) &&
             indexedRows(this.cleanupOf, cleanups.count(), i => cleanups.at(new Id<Cleanup>(i)).type.position)
         );
+    }
+
+    receiverParameter(method: DeclarationId, parameter: TypeId): TypeId | null {
+        const at = this.receiverAliases.lookup(method.position, parameter.position);
+        return at === null ? null : new Id<TypeRow>(at);
     }
 
     classDeclaration(owner: DeclarationId): ClassForm | null {

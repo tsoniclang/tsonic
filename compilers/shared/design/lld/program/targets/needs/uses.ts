@@ -10,6 +10,7 @@ import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.j
 import type { TypeRow } from "../../../types/rows/type-rows.js";
 import type { uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
+import type { Point } from "../../../core/bodies/structure.js";
 import type { SiteCheck } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
 import type { Site } from "./need.js";
@@ -30,6 +31,12 @@ export class Uses {
         design();
     }
     target(application: BodyId, site: Site): InstanceId | ExternalId | null {
+        design();
+    }
+    /** [lld] Return the point in the published application corresponding to this written event.
+     * Validate both owners and translate the publication stamp before consulting the proof.
+     * Compare source positions within the same path, including when a template was rebuilt. */
+    event(application: BodyId, site: Site): Point | null {
         design();
     }
     check(application: BodyId, site: Site): SiteCheck | null {

@@ -32,6 +32,7 @@ import {
     AliasHeader,
     CallableHeader,
     ClassHeader,
+    FieldHeader,
     InspectedHeaders,
     InterfaceHeader,
 } from "../../signatures/types/publication.js";
@@ -45,6 +46,8 @@ import { QuotedArguments } from "../../types/formation/quotations.js";
 import { declaredField } from "../../types/domains/steps.js";
 import {
     ClassType,
+    PassingMode,
+    Variable,
     ConstructorType,
     InterfaceType,
     Refinement,
@@ -78,6 +81,7 @@ import {
     StaticContract,
     StaticMember,
     Implementation,
+    DeclaredField,
     MemberProof,
 } from "../rows/program.js";
 import { publishClassForms } from "../types/declarations.js";
@@ -373,6 +377,67 @@ function publishContract(
     rows.addContract(id, move(contract));
 }
 
+function nameReceiver(
+    headers: Headers,
+    rows: mut<ProgramRows>,
+    parent: DeclarationId,
+    method: DeclarationId,
+    signature: TypeId,
+): void {
+    const types = headers.types();
+    const receiver = types.parameterType(signature, 0);
+    const shape = types.at(receiver).shape;
+    if (!is<ClassType>(shape) || !shape.declaration.same(parent)) {
+        return;
+    }
+    for (let i: uint32 = 0; i < shape.actuals.count; i += 1) {
+        const item = types.argument(shape.actuals, i);
+        const variable = types.at(item).shape;
+        if (!is<Variable>(variable) || !variable.declaration.same(method) || variable.asked) {
+            continue;
+        }
+        const formal = types.parameterAt(parent, i);
+        if (formal === null) {
+            continue;
+        }
+        let repeated = false;
+        for (let j: uint32 = 0; j < shape.actuals.count; j += 1) {
+            if (i !== j && types.argument(shape.actuals, j).same(item)) {
+                repeated = true;
+                break;
+            }
+        }
+        if (!repeated) {
+            rows.receiverAliases.insert(method.position, item.position, formal.position);
+        }
+    }
+}
+
+function declareFields(bindings: Bindings, headers: Headers, rows: mut<ProgramRows>, parent: DeclarationId): void {
+    let fields = createList<DeclaredField>();
+    for (let i: uint32 = 0; i < bindings.fieldCount(parent); i += 1) {
+        const id = bindings.fieldAt(parent, i);
+        const field = headers.at(id);
+        if (!is<FieldHeader>(field)) {
+            throw new Error("Missing field header at its declaration");
+        }
+        const name = spelling(bindings.syntax(), bindings.nameNode(id));
+        appendRow(
+            fields,
+            new DeclaredField(
+                id,
+                move(name),
+                field.type,
+                new PassingMode(field.access),
+                field.frozen,
+                field.restricted,
+            ),
+        );
+    }
+    rows.fieldOwners.insert(parent.position, 0, rowCount(rows.fieldDeclarations));
+    appendRow(rows.fieldDeclarations, move(fields));
+}
+
 function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<ProgramRows>): void {
     // An alias can supply a spelling even when it is not an export.
     // Publishing it must not make its layout reachable.
@@ -390,12 +455,16 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
             const parent = bindings.parent(id);
             if (parent !== null && is<ClassHeader>(headers.at(parent))) {
                 rows.enclosing.insert(id.position, 0, parent.position);
+                if (header.receiver !== null) {
+                    nameReceiver(headers, rows, parent, id, header.signature);
+                }
             }
             if (header.external !== null) {
                 rows.recordFailure(id, headers.rules(header.external).effects.mayFail);
             }
         }
         if (is<ClassHeader>(header)) {
+            declareFields(bindings, headers, rows, id);
             const hook = headers.dropHook(id);
             if (hook !== null) {
                 rows.hooks.insert(id.position, 0, hook.position);

@@ -207,12 +207,21 @@ export class Requirement {
     readonly place: DeclarationId;
     readonly need: NeedId;
     readonly subject: Subject;
+    readonly contract: Subject | null;
     readonly answer: Answer;
-    constructor(own: DeclarationId, place: DeclarationId, need: NeedId, subject: Subject, answer: Answer) {
+    constructor(
+        own: DeclarationId,
+        place: DeclarationId,
+        need: NeedId,
+        subject: Subject,
+        contract: Subject | null,
+        answer: Answer,
+    ) {
         this.own = own;
         this.place = place;
         this.need = need;
         this.subject = subject;
+        this.contract = contract;
         this.answer = answer;
     }
 }

@@ -11,11 +11,11 @@ import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
 import type { ImplicitlyCopyable, borrow, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { TypeId } from "../../../types/rows/type-rows.js";
+import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Result, SelectedBody, Storage } from "../control/bodies.js";
 import type { SiteCheck } from "../control/events.js";
-import type { Selection } from "../publication/select.js";
+import type { Selection, UnionSupply } from "../publication/select.js";
 import type { Requirements, Supplier } from "./carry.js";
 import type { NeedId, Requirement, RequirementId, Site } from "./need.js";
 
@@ -53,12 +53,28 @@ export class WrittenDefinition {
     constructor(
         body: SelectedBody,
         requirements: owned<IdList<Requirement>>,
-        loans: PairIndex,
+        selected: Selection,
+        table: Requirements,
         ends: owned<Uint32Vector>,
     ) {
         design();
     }
-    /** [lld] How this need is written at this site. A site can have several needs, each with its own form. */
+    /** [lld] Join all sources at the mapped binding. A pruned binding contributes nothing. */
+    union(binding: BindingRef): UnionSupply | null {
+        design();
+    }
+
+    /** [lld] Join all result sources of the written body. */
+    resultUnion(): UnionSupply | null {
+        design();
+    }
+
+    /** [lld] Distinct narrower sources of an input in member order, receiver first when present. */
+    narrowerSources(position: uint32): IdList<TypeRow> {
+        design();
+    }
+
+    /** [lld] Work at this binding, including every member that can end it. */
     end(binding: BindingRef): EndEffects {
         design();
     }

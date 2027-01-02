@@ -16,7 +16,7 @@ import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
 import type { InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
 import type { borrow, origins, ImplicitlyCopyable } from "../../platform/core.js";
-import type { Program, StaticContract } from "../rows/program.js";
+import type { DeclaredField, Program, StaticContract } from "../rows/program.js";
 import type { Selection } from "./publication/select.js";
 
 import type { SharedShape } from "./families.js";
@@ -72,6 +72,16 @@ export class Definitions {
      * type, an interface self or an open member identifies its own owner. Never
      * conflate class, method and interface parameters with equal spellings.
      */
+    /** [lld] Read the open fields in source order. Reject a non-class declaration. */
+    fields(declaration: DeclarationId): borrow<List<DeclaredField>, this> {
+        design();
+    }
+
+    /** [lld] The class formal named by this method parameter, if any. */
+    receiverParameter(method: DeclarationId, parameter: TypeId): TypeId | null {
+        design();
+    }
+
     formals(subject: InstanceId | TypeId | DeclarationId): List<Formal> {
         design();
     }

@@ -9,9 +9,17 @@
  * An end without work is supplied by an operation that does nothing.
  * `not reached` is allowed only if the closed body of the application has no such site. The reason is the
  * number or the choice that dropped it. Everywhere else a missing entry is a gap.
- * Compare in the order of the source, and give the first uncovered property with its site.
+ * Keep the table as views on the sealed rows. A point maps by its original phase. A binding maps
+ * by its declared position. Cleanup work maps by its source place and its order in the region.
+ * No copy of the facts of a closed body is needed. Check the signature, declared places, operations
+ * and endings in that order. Property numbers are 1 for correspondence, 2 for a mode, 3 for loans,
+ * 4 for a target, 5 for failure and continuation, 6 for suspension, 7 for executor, 8 for domain,
+ * 9 for a run-time check, 10 for a supplier and 11 for work or ordering of ends.
+ * Return the first uncovered property with its site.
  */
 import { design } from "../../../design.js";
+import type { BindingRef } from "../../../core/bodies/structure.js";
+import type { End } from "../control/cleanup.js";
 import type { BodyId } from "../../../core/storage/key.js";
 import type { ImplicitlyCopyable, uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
@@ -20,6 +28,11 @@ import type { Selection } from "../publication/select.js";
 import type { Requirements } from "./carry.js";
 import type { Site } from "./need.js";
 import type { Needs } from "./sites.js";
+
+/** [lld] The source binding whose value, range, offer or storage ends. */
+export function endBinding(work: End): BindingRef | null {
+    design();
+}
 
 export class Gap implements ImplicitlyCopyable {
     readonly application: BodyId;

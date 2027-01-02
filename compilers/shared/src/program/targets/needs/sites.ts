@@ -18,7 +18,6 @@ import {
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import {
     children,
-    ClassType,
     singleChild,
     type TypeId,
     type TypeRow,
@@ -235,17 +234,11 @@ class Collect {
         }
     }
 
-    fields(this: mut<Collect>, type: TypeId): void {
-        const layout = this.program.classLayout(type);
-        if (layout === null) {
-            throw new Error("Missing class of a declared field");
-        }
-        for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
-            const field = this.program.field(this.program.at(layout.fields, i));
-            const declared = field.declared;
-            if (declared === null) {
-                continue;
-            }
+    fields(this: mut<Collect>, index: uint32): void {
+        const fields = rowAt(this.program.rows.fieldDeclarations, index);
+        for (let i: uint32 = 0; i < rowCount(fields); i += 1) {
+            const field = rowAt(fields, i);
+            const declared = field.type;
             const site = new Site(0, new FieldSite(i));
             this.shape(declared, site);
             if (!field.content.owned()) {
@@ -468,18 +461,13 @@ export class Needs {
     constructor(program: Program, selected: Selection) {
         const written = new Written(program, selected);
         const bodies = selected.facts.bodies;
-        let layouts = new PairIndex();
+        const layouts = program.rows.fieldOwners;
         let sources = new PairIndex();
         let owners = new Uint32Vector(0xffff_ffff);
-        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-            const id = new Id<TypeRow>(i);
-            const shape = program.types.at(id).shape;
-            if (is<ClassType>(shape) && shape.actuals.count !== 0 && program.classLayout(id) !== null) {
-                const owner = shape.declaration.position;
-                layouts.insert(owner, 0, i);
-                if (owner >= owners.count()) {
-                    owners.extend(owner + 1);
-                }
+        for (let i: uint32 = 0; i < layouts.count(); i += 1) {
+            const owner = layouts.leftAt(i);
+            if (owner >= owners.count()) {
+                owners.extend(owner + 1);
             }
         }
         for (let i: uint32 = 0; i < bodies.count; i += 1) {
@@ -508,7 +496,7 @@ export class Needs {
             }
             found.begin(new Id<Declaration>(i));
             if (layout !== null) {
-                found.fields(new Id<TypeRow>(layout));
+                found.fields(layout);
             }
             for (let j: uint32 = 0; j < owners.at(i); j += 1) {
                 const number = sources.lookup(i, j);

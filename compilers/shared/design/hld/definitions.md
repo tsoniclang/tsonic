@@ -133,6 +133,10 @@ If writing `Box<T>` requires an operation on `T`, the input of `show` needs that
 
 **Writing a shape.** A type use has suppliers just as a call does. For a parameterized shape begin with the term at the definition, even when it is nested. A part that names the entire term is a direct requirement. Descend into a part that names an argument. For `T[][]` one target can require only the storage policy of `T`. A native shape still carries the requirements of its named declaration.
 
+**Equal requirements.** An equal subject, bound and operation occupy one place in the head. If either use requires an explicit parameter, keep the parameter and its justification. Revisit every reader of a strengthened head. Preserve distinct positions at a call even when they name the same argument.
+
+**Reading substitutions.** Intern the parts of each published remapping before the writer reads it. A nested type and its enclosing declaration identify its suppliers just as for a direct term. Reading the substituted parts never extends the table.
+
 **Repeated parameters.** Requirements belong to subjects and supplies belong to individual uses. If `outer<A, B>` calls `inner<A>(a)` and `inner<B>(b)`, the one requirement of `inner` gives `outer` two. If both calls pass `A`, `outer` has one requirement and both calls name it as their supplier. Each call keeps its own record of suppliers in the order of the source.
 
 **No growing types.** Carrying forms no new type. The subject in the caller is a term that the caller writes itself, or a remapped term: the term of the called definition and, for each parameter in it, what stands there in the caller. Two remapped terms are the same if the term and the arguments are the same. A function `swap<N, M>` that needs `N / 2` and calls `swap<M, N>` has two requirements, for `N / 2` and for `M / 2`. The next call leads back to the first, so the work ends.
@@ -148,6 +152,12 @@ First replace the terms and bring equal ones together. Only then a subject can g
 
 **A call that one application does not reach.** With `N = 0` the call above never runs, and the program has no application of `f` for the number below zero. Carrying follows only calls that an application reaches. The written call still has all its suppliers, formed from the terms of the caller alone, because its text is the same for every application and an ordinary `if` of the target checks both sides. That holds also for a call that no application reaches. If the target cannot form a supplier there, it has to answer that need in another way. It never prints an argument of another call or a made-up one. Some languages expand each call that they see and would never come to an end here. The range says so (`expands`), and the target answers for it like for any other need.
 
+**Carried contracts.** When a requirement names a member of a bound, carry its contract together with its subject. Apply the same simultaneous substitution to both. The pair and the member identify the obligation. For example, substituting `S, V` for `R, K` in `R extends Rule<K>` carries `S` with `Rule<V>`. A contract may itself need a remapping. Neither the closed receiver nor the member name identifies that contract.
+
+**Receiver names.** An own parameter occurring directly as a single argument of the enclosing class in the method receiver renames the corresponding class parameter. Use that identity in the body, contract and head. A repeated parameter constrains two arguments and a compound argument constrains the shape. Neither is a simple renaming. Place a requirement on the class only if the entire subject and contract fit there.
+
+**Declared fields.** A checked class supplies field declarations in source order independently of closed layouts. A side retained only by the written proof can require such a class. Use the open types, access and names of those fields. Structural records supply their own names, types and access. Reading a declaration never requests an application.
+
 **Place.** Each requirement has its own place, the definition or its class. What the fields, the native end and the written type of a class need belongs to the class. What one method uses belongs to the method where the language allows it. The place follows from the declaration, never from the number of uses.
 
 **New parts.** A target can name the copy or the end of an argument when explaining its implementation of a composed operation. If this introduces a new fact, assign its identity after the declared needs. Preserve the source site that asked for it. Each such fact has a declared range and a language answer like any other. A writer reads the fact by its id in the completed requirements.
@@ -160,7 +170,7 @@ One group contains every application of a definition. Its first member names the
 
 A `Choice` is one question on the observed value. Equal predicates or equal lists of nominal alternatives on the same subject share a question. Keep every site. Evaluate the operand once. The answer for a particular application may be a constant or a tag test with the exact alternatives selected by verification. Only the tested place gains the right, on its true edge, until invalidated. A second value of the same type gains no right. The two sides keep their own loans, moves and ends.
 
-A supplier may be `Unreachable` only where the application's checked path excludes the site. Identify that site. Absence of a supplier or failure to find a correspondence proves nothing.
+A supplier may be `Unreachable` only where the application's checked path excludes the site. Identify that site and keep the substituted subject and bound in the caller’s terms. A closed supplier can rely on exclusion only if every use of that same term, need and contract is excluded. Absence of a supplier or failure to find a correspondence proves nothing.
 
 All else must agree without a division. At each site compare the target, its suppliers, its modes, its waiting, its domain and the order of the ends. A site with a need may differ in what the need carries: the implementation, the value, the type, whether the end has work or can fail. A difference in another property of the same site is not covered. A witness for a member does not explain a different order of ends.
 
@@ -203,6 +213,8 @@ The body with these marks is then verified as a whole by the ordinary checker, a
 
 If the closed body of one application has every site, and its checks, effects and mapping agree with the joined ones, it is the proof and nothing is verified twice. That holds for most functions without a number and without an end.
 
+**Borrowed unions.** The written union keeps its open alternatives. For a binding or result combine the possible origins of its tag and the escape obligation across the applications that reach it. A missing source cannot establish that a whole union was supplied. Keep distinct narrower source types as evidence for storage bounds only. They do not replace an open alternative.
+
 **One body for the writer.** A writer reads this body for a function and for each of its arrows. It cannot reach the closed body of one application through the definition. A caller outside the group keeps the effects of the application that it calls: a call that cannot fail stays one that cannot fail, also if the shared body has a handler for another application.
 
 For one need at one site the writer can ask for the bound policy, the selected fault and whether a failure is possible. Shared reads this from the coverage table. A site dropped by this application has no answer. A present site with no check has an answer. A missing row, an application outside the group or a need absent at this site is an internal error.
@@ -211,7 +223,7 @@ The application is the enclosing function instance, even for an arrow. Without a
 
 ## What a writer reads
 
-Read the same declared range that supplied the answer. Shared also lists each distinct pair of outer term and supplied need, in order of first use, with its construction form if any. For a need excluded at every use retain the checked exclusion. A reached use takes precedence. A supplied member names its selected written method or external link. No call identity is manufactured for a site that no application reaches. A writer can name a complete supplier before the first use of its type without rescanning bodies.
+Read the same declared range that supplied the answer. Shared also lists each distinct combination of outer term, supplied need and substituted contract, in order of first use, with its construction form if any. For a need excluded at every use retain the checked exclusion. A reached use takes precedence. A supplied member names its selected written method or external link. No call identity is manufactured for a site that no application reaches. A writer can name a complete supplier before the first use of its type without rescanning bodies.
 
 | Read                          | Content                                                                                                                                    |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |

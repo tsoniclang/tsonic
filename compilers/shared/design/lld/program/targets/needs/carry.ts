@@ -20,6 +20,7 @@
  * on anything else is a fault of the target.
  * Requirements only increase, groups only divide, and both are finite, so this ends.
  */
+import type { Uses } from "./uses.js";
 import type { Arguments } from "./substitution.js";
 import { design } from "../../../design.js";
 import type { PairIndex } from "../../../base/identity/pair-index.js";
@@ -99,6 +100,18 @@ export class Terms {
     substitute(this: mut<Terms>, program: Program, subject: Subject, bindings: Arguments): Subject {
         design();
     }
+    /** [lld] Seal every published term under taking its nested parts. */
+    prepare(this: mut<Terms>, program: Program): void {
+        design();
+    }
+    /** [lld] Substitute a written part in the sealed table. A missing composition is an error. */
+    find(program: Program, term: TypeId, map: Id<Remapped>): Subject {
+        design();
+    }
+    /** [lld] The simultaneous substitution carried by a subject. */
+    mapping(program: Program, subject: Subject): Arguments {
+        design();
+    }
     term(subject: Subject): TypeId {
         design();
     }
@@ -118,21 +131,25 @@ export class FromCaller implements ImplicitlyCopyable {
     }
 }
 export class FromTerm implements ImplicitlyCopyable {
+    readonly contract: Subject | null;
     readonly term: TypeId;
-    constructor(term: TypeId) {
+    constructor(term: TypeId, contract: Subject | null) {
         design();
     }
 }
 export class Built {
+    readonly contract: Subject | null;
     readonly subject: Subject;
     readonly form: uint32;
     readonly parts: List<Supplier>;
-    constructor(subject: Subject, form: uint32, parts: owned<List<Supplier>>) {
+    constructor(subject: Subject, contract: Subject | null, form: uint32, parts: owned<List<Supplier>>) {
         design();
     }
 }
 /** [lld] What the written call passes. It is the same for every application of the body, so it always exists, also where some application does not reach the call. */
+/** [lld] A concrete answer is keyed by term, need and substituted contract. */
 export class Supplied implements ImplicitlyCopyable {
+    readonly contract: Subject | null;
     readonly term: TypeId;
     readonly need: NeedId;
     readonly form: uint32 | null;
@@ -141,6 +158,7 @@ export class Supplied implements ImplicitlyCopyable {
     constructor(
         term: TypeId,
         need: NeedId,
+        contract: Subject | null,
         form: uint32 | null,
         excluded: Site | null,
         answer: InstanceId | ExternalId | null,
@@ -150,8 +168,11 @@ export class Supplied implements ImplicitlyCopyable {
 }
 
 export class Unreachable implements ImplicitlyCopyable {
+    readonly need: NeedId;
     readonly site: Site;
-    constructor(site: Site) {
+    readonly subject: Subject;
+    readonly contract: Subject | null;
+    constructor(need: NeedId, site: Site, subject: Subject, contract: Subject | null) {
         design();
     }
 }
@@ -213,6 +234,10 @@ export class Requirements {
     direct(need: NeedId): RequirementId | null {
         design();
     }
+    /** [lld] Validate the excluded source site against its concrete subject and substituted contract. */
+    exclusion(supplier: Unreachable): boolean {
+        design();
+    }
     supplied(): borrow<List<Supplied>, this> {
         design();
     }
@@ -233,7 +258,7 @@ export class Requirements {
     /** [lld] The suppliers written between the type arguments, in declaration
      * order. A closed type has no enclosing binder. Reuse the same row at every
      * occurrence of the term with the same enclosing binders. */
-    type(own: DeclarationId | null, term: TypeId): borrow<List<Supplier>, this> {
+    type(own: DeclarationId | null, term: Subject): borrow<List<Supplier>, this> {
         design();
     }
     supply(written: BodyId, need: NeedId, site: Site): borrow<List<Supplier>, this> {
@@ -244,6 +269,10 @@ export class Requirements {
      * domain, even without a caller. Null as output requires a recorded omission by a number
      * or choice of this application. Reject a foreign member, absent need or missing coverage.
      */
+    /** [lld] Selected operations read through their declaration and original phase. */
+    events(): borrow<Uses, this> {
+        design();
+    }
     check(written: BodyId, need: NeedId, site: Site, application: InstanceId | null): SiteCheck | null {
         design();
     }

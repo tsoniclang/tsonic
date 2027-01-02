@@ -155,7 +155,9 @@ export class UnionSupply implements ImplicitlyCopyable {
     readonly unknown: boolean;
     readonly escapes: boolean;
 
+    private readonly classes: uint32;
     constructor(classes: uint32, escapes: boolean) {
+        this.classes = classes;
         this.whole = (classes & stored) !== 0;
         this.moved = (classes & taken) !== 0;
         this.copied = (classes & plain) !== 0;
@@ -163,6 +165,9 @@ export class UnionSupply implements ImplicitlyCopyable {
         this.narrower = (classes & smaller) !== 0;
         this.unknown = (classes & unresolved) !== 0;
         this.escapes = escapes;
+    }
+    join(other: UnionSupply): UnionSupply {
+        return new UnionSupply(this.classes | other.classes, this.escapes || other.escapes);
     }
 }
 

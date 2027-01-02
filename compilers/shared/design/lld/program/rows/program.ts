@@ -74,6 +74,26 @@ import { type Entry, type ExportedAlias, type External, type Module, type Module
  * member order of the static contract. A missing answer cannot prove uniformity.
  * Keep the declaration of the method, never a request index from verification.
  * Null evidence for an effect requires the target to cover both possibilities. */
+/** [lld] A field as checked at its declaration, with no application or layout id. */
+export class DeclaredField {
+    readonly declaration: DeclarationId;
+    readonly name: string;
+    readonly type: TypeId;
+    readonly content: PassingMode;
+    readonly frozen: boolean;
+    readonly restricted: boolean;
+    constructor(
+        declaration: DeclarationId,
+        name: owned<string>,
+        type: TypeId,
+        content: PassingMode,
+        frozen: boolean,
+        restricted: boolean,
+    ) {
+        design();
+    }
+}
+
 export class MemberProof implements ImplicitlyCopyable {
     readonly method: DeclarationId;
     readonly waits: boolean;
@@ -161,6 +181,9 @@ export class ProgramRows {
     implementations: List<Implementation>;
     hooks: PairIndex;
     enclosing: PairIndex;
+    receiverAliases: PairIndex;
+    fieldOwners: PairIndex;
+    fieldDeclarations: List<List<DeclaredField>>;
     proofOf: PairIndex;
     /** [lld] One entry per published application missing direct template correspondence.
      * Key by instance and zero. Count distinct entries and count each reason bit separately. */
@@ -199,6 +222,11 @@ export class ProgramRows {
     }
 
     indexed(): boolean {
+        design();
+    }
+
+    /** [lld] Only an exact renaming at the given method. */
+    receiverParameter(method: DeclarationId, parameter: TypeId): TypeId | null {
         design();
     }
 
