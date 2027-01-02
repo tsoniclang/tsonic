@@ -23,7 +23,7 @@ import { design } from "../../../design.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
-import type { ImplicitlyCopyable, borrow, owned, uint32 } from "../../../platform/core.js";
+import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { BodyId } from "../../../core/storage/key.js";
@@ -78,6 +78,13 @@ export interface Language {
 /** [lld] The remapped terms that exist. */
 export class Terms {
     constructor() {
+        design();
+    }
+    /** [lld] Intern a normalized term that does not occur directly in the caller. Only the solver owns the
+     * mutable table. Preserve argument order, repetitions and the distinction between a source id and a
+     * previously remapped term at the same position. Targets receive only the immutable view.
+     */
+    intern(this: mut<Terms>, term: TypeId, arguments_: owned<List<Subject>>): Id<Remapped> {
         design();
     }
     at(id: Id<Remapped>): borrow<Remapped, this> {

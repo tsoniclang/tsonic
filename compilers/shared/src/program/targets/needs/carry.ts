@@ -1,0 +1,119 @@
+import { Arena } from "../../../base/identity/arena.js";
+import { Id } from "../../../base/identity/id.js";
+import { PairIndex } from "../../../base/identity/pair-index.js";
+import {
+    type ImplicitlyCopyable,
+    type borrow,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
+import { type List, rowAt, rowCount } from "../../../platform/list.js";
+import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import {
+    type Answer,
+    type Copy,
+    type End,
+    type Need,
+    type NeedId,
+    Remapped,
+    type RequirementId,
+    type Rules,
+    type Separate,
+    type Subject,
+} from "./need.js";
+import type { Range } from "./range.js";
+
+export class Part implements ImplicitlyCopyable {
+    readonly fact: NeedId | End | Copy;
+    readonly subject: Subject;
+    readonly onClass: boolean;
+    constructor(fact: NeedId | End | Copy, subject: Subject, onClass: boolean) {
+        this.fact = fact;
+        this.subject = subject;
+        this.onClass = onClass;
+    }
+}
+
+export class Supply {
+    readonly form: uint32;
+    readonly parts: List<Part>;
+    constructor(form: uint32, parts: owned<List<Part>>) {
+        this.form = form;
+        this.parts = move(parts);
+    }
+}
+
+export interface Language {
+    rules(): borrow<Rules, this>;
+    answer(need: Need, range: Range): Answer;
+    supply(need: Need, subject: Subject, terms: Terms, grows: boolean): Supply | Separate;
+    form(need: Need, actual: TypeId): uint32;
+}
+
+// Each edge records an argument in order. Distinguish the two id spaces
+// before indexing a position. A prefix may itself be a complete substitution.
+export class Terms {
+    private rows: Arena<Remapped>;
+    private paths: PairIndex;
+    private ends: PairIndex;
+
+    constructor() {
+        this.rows = new Arena<Remapped>();
+        this.paths = new PairIndex();
+        this.ends = new PairIndex();
+    }
+
+    private step(this: mut<Terms>, path: uint32, value: uint32): uint32 {
+        const next = this.paths.count() + 1;
+        return this.paths.insert(path, value, next) ?? next;
+    }
+
+    intern(this: mut<Terms>, term: TypeId, arguments_: owned<List<Subject>>): Id<Remapped> {
+        let path: uint32 = 0;
+        for (let i: uint32 = 0; i < rowCount(arguments_); i += 1) {
+            const argument = rowAt(arguments_, i);
+            if (is<Id<TypeRow>>(argument)) {
+                path = this.step(path, 0);
+                path = this.step(path, argument.position);
+            } else {
+                this.rows.at(argument);
+                path = this.step(path, 1);
+                path = this.step(path, argument.position);
+            }
+        }
+        const prior = this.ends.insert(term.position, path, this.rows.count());
+        if (prior !== null) {
+            return new Id<Remapped>(prior);
+        }
+        return this.rows.add(new Remapped(term, move(arguments_)));
+    }
+
+    at(id: Id<Remapped>): borrow<Remapped, this> {
+        return this.rows.at(id);
+    }
+}
+
+export class FromCaller implements ImplicitlyCopyable {
+    readonly requirement: RequirementId;
+    constructor(requirement: RequirementId) {
+        this.requirement = requirement;
+    }
+}
+export class FromTerm implements ImplicitlyCopyable {
+    readonly term: TypeId;
+    constructor(term: TypeId) {
+        this.term = term;
+    }
+}
+export class Built {
+    readonly form: uint32;
+    readonly parts: List<Supplier>;
+    constructor(form: uint32, parts: owned<List<Supplier>>) {
+        this.form = form;
+        this.parts = move(parts);
+    }
+}
+export type Supplier = FromCaller | FromTerm | Built;

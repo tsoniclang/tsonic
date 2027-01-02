@@ -1,0 +1,185 @@
+import { Id } from "../../src/base/identity/id.js";
+import { IdList } from "../../src/base/identity/list.js";
+import type { BodyId, ExternalId, InstanceKey } from "../../src/core/storage/key.js";
+import type { Declaration } from "../../src/names/declarations/declaration.js";
+import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";
+import { type List, appendRow, createList, rowAt, rowCount } from "../../src/platform/list.js";
+import { DispatchSlot, Result, type Target } from "../../src/program/targets/control/bodies.js";
+import {
+    Built,
+    FromCaller,
+    FromTerm,
+    Part,
+    Supply,
+    type Supplier,
+    Terms,
+} from "../../src/program/targets/needs/carry.js";
+import {
+    Call,
+    End,
+    ExitSite,
+    type Fact,
+    Need,
+    Parameter,
+    Remapped,
+    Requirement,
+    Rules,
+    Separate,
+    Site,
+    type Subject,
+} from "../../src/program/targets/needs/need.js";
+import {
+    CallRange,
+    Contract,
+    Loans,
+    MemberEffects,
+    Range,
+    effectAlways,
+    effectDiffers,
+    effectNever,
+} from "../../src/program/targets/needs/range.js";
+import { ByParameter, Select } from "../../src/program/targets/needs/supply.js";
+import type { ResultBinding } from "../../src/types/rows/origins.js";
+import {
+    type PassingMode,
+    TypeRow,
+    mutablePassing,
+    ownedPassing,
+    readPassing,
+} from "../../src/types/rows/type-rows.js";
+
+function pair(a: Subject, b: Subject): List<Subject> {
+    let parts = createList<Subject>();
+    appendRow(parts, a);
+    appendRow(parts, b);
+    return move(parts);
+}
+
+export function substitutions(): List<uint32> {
+    let terms = new Terms();
+    const a = new Id<TypeRow>(0);
+    const b = new Id<TypeRow>(1);
+    const term = new Id<TypeRow>(2);
+    const ab = terms.intern(term, pair(a, b));
+    const ba = terms.intern(term, pair(b, a));
+    const aa = terms.intern(term, pair(a, a));
+    const nested = terms.intern(term, pair(ab, b));
+    const other = terms.intern(b, pair(a, b));
+    let prefix = createList<Subject>();
+    appendRow<Subject>(prefix, a);
+    const shorter = terms.intern(term, move(prefix));
+    let result = createList<uint32>();
+    appendRow(result, ab.position);
+    appendRow(result, ba.position);
+    appendRow(result, aa.position);
+    appendRow(result, nested.position);
+    appendRow(result, other.position);
+    appendRow(result, shorter.position);
+    appendRow(result, terms.intern(term, pair(a, b)).position);
+    appendRow(result, terms.intern(term, pair(ab, b)).position);
+    const inside = rowAt(terms.at(nested).arguments, 0);
+    if (is<Id<Remapped>>(inside)) {
+        const original = terms.at(inside);
+        appendRow(result, original.term.position);
+        const second = rowAt(original.arguments, 1);
+        if (is<Id<TypeRow>>(second)) {
+            appendRow(result, second.position);
+        }
+    }
+    return move(result);
+}
+
+export function dispatch(): boolean {
+    let suppliers = createList<BodyId | ExternalId>();
+    appendRow<BodyId | ExternalId>(suppliers, new Id<InstanceKey>(13));
+    const type = new Id<TypeRow>(2);
+    const output = new Result(type, readPassing, new Id<ResultBinding>(0), null);
+    const slot = new DispatchSlot(3, move(suppliers), output);
+    let sites = createList<Site>();
+    appendRow(sites, new Site(1, new ExitSite(4, 0)));
+    appendRow(sites, new Site(2, new ExitSite(4, 0)));
+    const need = new Need(new Id<Declaration>(1), new Call(move(slot), null), type, move(sites));
+    const fact: borrow<Fact> = need.fact;
+    if (!is<Call>(fact)) {
+        return false;
+    }
+    const target: borrow<Target> = fact.target;
+    if (!is<DispatchSlot>(target)) {
+        return false;
+    }
+    const supplier = rowAt(target.suppliers, 0);
+    return (
+        is<Id<InstanceKey>>(supplier) &&
+        supplier.position === 13 &&
+        target.position === 3 &&
+        rowCount(need.sites) === 2 &&
+        rowAt(need.sites, 0).path === 1 &&
+        rowAt(need.sites, 1).path === 2
+    );
+}
+
+export function declaredContract(): boolean {
+    let modes = createList<PassingMode>();
+    appendRow(modes, ownedPassing);
+    appendRow(modes, readPassing);
+    const effects = new MemberEffects(effectDiffers, effectNever, effectAlways);
+    const contract = new Contract(mutablePassing, move(modes), new Loans(true, false), effects);
+    let types = new IdList<TypeRow>();
+    types.append(new Id<TypeRow>(8));
+    const range = new Range(new IdList<TypeRow>(), move(types), false, move(contract), new CallRange(2, true));
+    const view: borrow<Contract | null> = range.contract;
+    if (view === null) {
+        return false;
+    }
+    const receiver = view.receiver;
+    return (
+        receiver !== null &&
+        receiver.mutable() &&
+        rowAt(view.inputs, 0).owned() &&
+        rowAt(view.inputs, 1).read() &&
+        view.lendsReceiver &&
+        !view.keepsReceiver &&
+        view.fails === effectDiffers &&
+        view.waits === effectNever &&
+        view.executor === effectAlways &&
+        range.bodies === 2 &&
+        range.expands &&
+        !range.every &&
+        range.types.at(0).position === 8
+    );
+}
+
+export function ruleNames(next: string): boolean {
+    let rules = new Rules();
+    const first = rules.add("Bound");
+    const second = rules.add(next);
+    const division = new Separate(first, second);
+    const parameter = new Parameter(first);
+    return (
+        rules.at(division.first).heading === "Bound" &&
+        rules.at(division.second).heading === next &&
+        parameter.rule.same(first)
+    );
+}
+
+export function composedSupply(): boolean {
+    const id = new Id<Requirement>(1);
+    const type = new Id<TypeRow>(7);
+    let needs = createList<Part>();
+    appendRow(needs, new Part(new End(), type, false));
+    const supply = new Supply(5, move(needs));
+    let parts = createList<Supplier>();
+    appendRow<Supplier>(parts, new FromCaller(new ByParameter(id).requirement));
+    appendRow<Supplier>(parts, new FromTerm(type));
+    const built = new Built(supply.form, move(parts));
+    const first = rowAt(built.parts, 0);
+    const second = rowAt(built.parts, 1);
+    return (
+        built.form === 5 &&
+        is<FromCaller>(first) &&
+        first.requirement.same(new Select(id).requirement) &&
+        is<FromTerm>(second) &&
+        second.term.same(type) &&
+        is<End>(rowAt(supply.parts, 0).fact)
+    );
+}
