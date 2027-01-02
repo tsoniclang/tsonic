@@ -1,13 +1,13 @@
+import type { PublishedExpression } from "./control/bodies.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { TemplateTypes } from "../../core/bodies/body.js";
-import { Literal, type ExpressionKind } from "../../core/bodies/expressions.js";
+import { Literal } from "../../core/bodies/expressions.js";
 import { ScalarConstant } from "../../core/storage/constant.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import type { Program } from "../rows/program.js";
-import type { Use, Suspension } from "./control/events.js";
-import type { SelectedBody, Invocation } from "./control/bodies.js";
+import type { SelectedBody } from "./control/bodies.js";
 
 // Only constant identity decisions cross an otherwise forwardable call.
 // Full representative numbers would also propagate unrelated writer limits.
@@ -64,7 +64,7 @@ export class TypeKeys {
             if (!row.reachable) {
                 continue;
             }
-            const literal: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+            const literal: borrow<PublishedExpression> = row.kind;
             if (!is<Literal>(literal)) {
                 throw new Error("Missing selected type identity");
             }

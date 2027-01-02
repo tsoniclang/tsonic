@@ -194,6 +194,10 @@ Check the whole open definition under the evidence of each feasible edge. Retain
 
 [The language](../../../../docs/language/GENERICS.md) checks both sides of `if (N > 4)` for every `N`, so both can stand in the joined body. A side excluded by a choice stays excluded in that application. The closed body of `side<8>` keeps one side as before. It remains the evidence for what this application calls, how it can fail and what the program has to contain. A call in the side that `side<8>` does not reach requests no application.
 
+**Application indices.** Index selected bodies once by the identity of the common proof. The same index supplies the body membership, the joined demands and the application evidence. The first member names a group. It supplies no default facts at positions removed from its body. Join the executor and failure demand over the members. Carry the exact callback obligations of all reached applications at their original call.
+
+**Source operations.** A written calculation retains its own operator, ordered operands and computation point. Its numeric domain belongs to the supplied operation. A call through a bound or a declaration without a selected callee keeps its checked declaration key and signature. A symbolic id is local to its proof. It cannot index the application's routines, slots, operations or constants. Match every application through the same path and original occurrence before reading its effects. A side with no selected occurrence uses the declaration proof.
+
 **What is joined.** For each property take what the most demanding member needs:
 
 | Property                   | States, the last one demands most           |

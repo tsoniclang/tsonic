@@ -130,7 +130,7 @@ export function writtenDefinitions(api) {
     `;
     const assembly = checked(api, { library: true, source });
     const selected = api.textSelection(assembly, "run");
-    const base = api.writtenDefinitions(assembly, selected, null, null);
+    const base = api.writtenDefinitions(assembly, selected);
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));
@@ -171,29 +171,28 @@ export function writtenDefinitions(api) {
         assert.equal(comparisons, 1);
         assert.equal(calls, 0);
     }
-    const split = api.writtenDefinitions(assembly, selected, null, leaves[1]);
     for (const [a, b] of [leaves, callers, outer]) {
         assert.equal(base[a + 1], base[b + 1]);
-        assert.equal(split[a + 1] === split[b + 1], a !== leaves[0]);
+        assert.ok([a, b].includes(base[a + 1]));
     }
     for (const id of callers) {
-        assert.deepEqual(api.directChoices(assembly, selected, id, leaves[1], null), leaves);
-        assert.deepEqual(api.directChoices(assembly, selected, id, unrelated[0], null), []);
-        assert.throws(() => api.directChoices(assembly, selected, id, leaves[1], outer[0]), /written body/);
+        assert.deepEqual(api.directApplications(assembly, selected, id, null), leaves);
+        assert.throws(() => api.directApplications(assembly, selected, id, outer[0]), /outside this selected body/);
     }
-    assert.deepEqual(api.directChoices(assembly, selected, outer[0], leaves[1], null), []);
+    for (const id of outer) {
+        assert.deepEqual(api.directApplications(assembly, selected, id, null), callers);
+    }
     // An identical body from a different declaration can never join this group.
     assert.notEqual(base[leaves[0] + 1], base[unrelated[0] + 1]);
-    assert.equal(split[unrelated[0] + 1], split[unrelated[1] + 1]);
+    assert.equal(base[unrelated[0] + 1], base[unrelated[1] + 1]);
     // The branch compares fixed operands and has identical exits.
     assert.equal(base[branches[0] + 1], base[branches[1] + 1]);
-    assert.equal(split[branches[0] + 1], split[branches[1] + 1]);
     const [a, b] = owners.map(t => base[0] + 1 + t);
     assert.equal(base[a], base[b]);
-    assert.throws(() => api.writtenDefinitions(assembly, selected, owners[0], null), /Only records and unions/);
+    assert.ok(owners.includes(base[a]));
     const [left, right] = constructors.map(i => i + 1);
     assert.equal(base[left], base[right]);
-    assert.deepEqual(base, api.writtenDefinitions(assembly, selected, null, null));
+    assert.deepEqual(base, api.writtenDefinitions(assembly, selected));
 }
 
 // An arrow in which nothing names the parameter is one function for all applications of the body around it.
@@ -215,7 +214,7 @@ export function arrowDefinitions(api) {
     `;
     const assembly = checked(api, { library: true, source });
     const selected = api.textSelection(assembly, "run");
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));
@@ -248,7 +247,7 @@ export function arrowIdentities(api) {
     `;
     const assembly = checked(api, { library: true, source });
     const selected = api.textSelection(assembly, "run");
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));

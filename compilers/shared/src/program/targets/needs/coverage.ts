@@ -7,7 +7,15 @@ import { MachineTarget } from "../../../core/operations/machine.js";
 import { is, Error, type ImplicitlyCopyable, type uint32, type borrow } from "../../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
-import { Callable, DispatchSlot, Host, type Invocation, type SelectedBody, type Target } from "../control/bodies.js";
+import {
+    Callable,
+    Declared,
+    DispatchSlot,
+    Host,
+    type Invocation,
+    type SelectedBody,
+    type Target,
+} from "../control/bodies.js";
 import {
     Action,
     EndOffer,
@@ -134,6 +142,9 @@ function sameTarget(requirements: Requirements, left: Target, right: Target): bo
     }
     if (is<Callable>(left)) {
         return is<Callable>(right) && left.exclusive === right.exclusive;
+    }
+    if (is<Declared>(left)) {
+        return is<Declared>(right);
     }
     return is<MachineTarget>(right) && left.type.same(right.type);
 }

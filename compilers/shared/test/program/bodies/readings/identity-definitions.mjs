@@ -23,7 +23,7 @@ export function identityDefinitions(api) {
     `;
     const assembly = checked(api, { library: true, source });
     const selected = api.textSelection(assembly, "run");
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));

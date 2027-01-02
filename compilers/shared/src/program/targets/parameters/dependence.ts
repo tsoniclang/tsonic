@@ -1,14 +1,15 @@
+import type { PublishedExpression } from "../control/bodies.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
-import { Call, type ExpressionKind } from "../../../core/bodies/expressions.js";
+import { Call } from "../../../core/bodies/expressions.js";
 import type { InstanceId, InstanceKey } from "../../../core/storage/key.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
 import { kindStaticValue } from "../../../types/domains/domains.js";
 import type { Program } from "../../rows/program.js";
 import { Host, type Invocation, type Target } from "../control/bodies.js";
-import type { Suspension, Use } from "../control/events.js";
+import type { Use } from "../control/events.js";
 import type { Definitions } from "../definitions.js";
 import type { Selection } from "../publication/select.js";
 import { routineSubject, type Subject } from "./subject.js";
@@ -207,7 +208,7 @@ function separable(program: Program, selected: Selection, source: Definitions, i
 }
 
 // The application that a call names directly.
-export function instanceTarget(kind: ExpressionKind<Use, Invocation, Suspension>): InstanceId | null {
+export function instanceTarget(kind: PublishedExpression): InstanceId | null {
     if (!is<Call<Use, Invocation>>(kind)) {
         return null;
     }

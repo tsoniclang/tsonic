@@ -36,6 +36,7 @@ import {
     Result,
     type Target,
 } from "../control/bodies.js";
+import { Members } from "./members.js";
 import type { Observations } from "./observations.js";
 
 function input(
@@ -207,6 +208,29 @@ export function invocation(
         throw new Error("Wrong call input correspondence");
     }
 
+    const stamp = view.stamp;
+    if (is<Members>(stamp)) {
+        const joined = stamp.call(expression.position, id, count, proof.origin.role.same(roleAcknowledged));
+        if (joined !== null) {
+            return move(joined);
+        }
+        const target = op.target;
+        if (is<MachineTarget>(target)) {
+            let sets = createList<List<CallbackSupplier> | null>();
+            for (let i: uint32 = 0; i < count; i += 1) {
+                appendRow<List<CallbackSupplier> | null>(sets, null);
+            }
+            const effects = new CallEffects(
+                stamp.operationFails(id),
+                false,
+                proof.origin.role.same(roleAcknowledged),
+                false,
+                move(sets),
+            );
+            return new Invocation(move(effects), target, view.domain, target.type, null);
+        }
+        return null;
+    }
     const call = view.selected.index.call(view.number, id, op);
     const to = call.target;
     const host = !is<Device>(view.domain);

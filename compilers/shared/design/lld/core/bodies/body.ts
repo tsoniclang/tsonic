@@ -162,6 +162,10 @@ export class TemplateTypes {
      * exact match in the retained prefix. A position in a gap or beyond that prefix is absent.
      * The caller validates the stamp, path and extent of the source before doing the lookup.
      */
+    localSlot(source: uint32): uint32 | null {
+        design();
+    }
+
     localExpression(source: uint32): uint32 | null {
         design();
     }

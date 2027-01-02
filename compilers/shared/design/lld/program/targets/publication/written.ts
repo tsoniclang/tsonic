@@ -6,7 +6,7 @@
  * and of an application that has every site and mark. Preserve every closed selection.
  * Each application maps its expressions and bindings to those of the form by source place and step.
  * Validate even an empty answer against the stamp and range of the form.
- * Which applications share a form in the output is decided in needs/groups.ts.
+ * One membership chain per written proof also supplies needs/groups.ts.
  */
 import { design } from "../../../design.js";
 import type { borrow, uint32 } from "../../../platform/core.js";
@@ -25,6 +25,11 @@ export class Written {
     }
 
     /** [lld] The number of the form that holds this application. Equal for all with the same declaration and choices. */
+    /** [lld] Next selected application plus one, or zero at the end of this form. */
+    after(number: uint32): uint32 {
+        design();
+    }
+
     form(id: BodyId): uint32 {
         design();
     }

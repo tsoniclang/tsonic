@@ -20,9 +20,11 @@ test("the bootstrap includes every shared source that a target may import", () =
     assert.deepEqual(missing, []);
 });
 
-test("writers can split a definition family without reading its proof rows", () => {
+test("writers read a checked definition family without its proof rows", () => {
     check(`
-        import { Definitions, type Representatives } from "@program/targets/definitions";
+        import { Definitions } from "@program/targets/definitions";
+        import type { Requirements } from "@program/targets/needs/carry";
+        import { WrittenDefinitions } from "@program/targets/needs/supply";
         import type { Program } from "@program/rows/program";
         import type { Selection } from "@program/targets/publication/select";
         import { Variable } from "@types/rows/type-rows";
@@ -40,16 +42,26 @@ test("writers can split a definition family without reading its proof rows", () 
             const shape = program.types.at(type).shape;
             return is<Variable>(shape) && !shape.asked ? [shape.declaration.position, shape.position] : null;
         }
-        function group(program: Program, selected: Selection, layouts, routines, id, closed, member) {
-            const definitions = new Definitions(program, selected, null);
-            const split: Representatives = definitions.refine(layouts, routines);
+        function group(program: Program, selected: Selection, requirements: Requirements, id, closed, member) {
+            const definitions = new Definitions(program, selected);
+            const groups = requirements.groups();
+            const written = new WrittenDefinitions(program, selected, requirements);
             const sites = definitions.operations(id);
             const open = definitions.union(closed);
             const arm = open === null ? null : definitions.arm(open, member);
-            return [definitions.groups.routine(id), split.routine(id), arm, split.layout(closed),
+            return [groups.body(id), written.at(id).body, arm, groups.type(closed),
                     sites.ends, sites.copies, sites.comparisons, sites.calls];
         }
     `);
+    const needs = 'import type { Needs } from "@program/targets/needs/sites"; declare const needs: Needs;';
+    check(needs + "needs.count();");
+    assert.throws(() => check(needs + "needs.written;"), /unlisted member/);
+    const requirements =
+        'import type { Requirements } from "@program/targets/needs/carry"; declare const table: Requirements;';
+    for (const expr of ["table.events()", "table.loans()", "table.terms().prepare(program)", "table.groups().list"]) {
+        assert.throws(() => check(requirements + expr + ";"), /unlisted member/);
+    }
+    assert.throws(() => check('import { Representatives } from "@program/targets/definitions";'));
     assert.throws(() => check('import { OperationSites } from "@program/targets/definitions";'));
     assert.throws(() => check('import { Comparison } from "@program/targets/comparison";'));
     const arm = 'import type { ArmPath } from "@program/targets/control/events"; declare const a: ArmPath;';

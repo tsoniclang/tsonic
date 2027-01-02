@@ -249,7 +249,7 @@ function cleanupDefinitions(api) {
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const copies = name => rows.filter(b => b.definition.name === name).map(b => groups[b.number + 1]);
     const paired = copies("check");
     const finished = copies("finish");
@@ -294,16 +294,13 @@ function branchEnds(api) {
         "finish",
     );
     assert.equal(rows.length, 4);
-    for (const last of [false, true]) {
-        const values = rows.map(row => api.branchEnds(assembly, selected, row.number, last));
-        assert.equal(new Set(values.map(v => v[0])).size, 2);
-        assert.equal(values.filter(v => v.length === 3).length, 2);
-        for (const [i, value] of values.entries()) {
-            const key = rows[i].definition.actuals[2].position;
-            const group = rows.filter(row => row.definition.actuals[2].position === key);
-            assert.equal(value[0], group[last ? 1 : 0].number);
-            assert.equal(value[1], 2);
-        }
+    // Different type tests and opposing cleanup duties still share the full branch.
+    const values = rows.map(row => api.branchEnds(assembly, selected, row.number));
+    assert.equal(new Set(rows.map(row => row.definition.actuals[2].position)).size, 2);
+    assert.equal(new Set(values.map(v => v[0])).size, 1);
+    for (const [owner, ends] of values) {
+        assert.equal(owner, rows[0].number);
+        assert.equal(ends, 2);
     }
 }
 
@@ -320,7 +317,7 @@ function loanLayout(api) {
     `,
         "constructor",
     );
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const boxes = rows.filter(
         row =>
             row.definition.owner !== null &&
@@ -435,11 +432,10 @@ function boundDefinitions(api) {
     assert.notEqual(result, signature);
     assert.ok(Number.isInteger(member));
     assert.equal(argumentsCount, 0);
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     assert.notEqual(groups[methods[0] + 1], groups[methods[1] + 1]);
     assert.equal(groups[callers[0] + 1], groups[callers[1] + 1]);
-    const separate = api.writtenDefinitions(assembly, selected, null, callers[0]);
-    assert.notEqual(separate[callers[0] + 1], separate[callers[1] + 1]);
+    assert.ok(callers.includes(groups[callers[0] + 1]));
 }
 
 // Neither sorting by the substituted id nor guessing the first matching
@@ -460,7 +456,7 @@ function ambiguousArms(api) {
     `;
     const assembly = checked(api, { library: true, source });
     const selected = api.textSelection(assembly, "run");
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device))
@@ -513,7 +509,7 @@ function frameDefinitions(api) {
     `;
     const assembly = checked(api, { library: true, source });
     const selected = api.textSelection(assembly, "run");
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));
@@ -559,7 +555,7 @@ function unionDefinitions(api) {
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const offset = groups[0] + 1;
     const owners = rows.filter(b => b.definition.name === "constructor").map(b => b.definition.owner.position);
     const stacks = rows.filter(b => b.definition.name === "count");
@@ -568,21 +564,16 @@ function unionDefinitions(api) {
     assert.equal(new Set(owners.map(i => groups[offset + i])).size, 3);
     const [a, b] = stacks.map(row => offset + row.definition.owner.position);
     assert.equal(groups[a], groups[b]);
-    const separated = api.writtenDefinitions(assembly, selected, null, stacks[1].number);
-    assert.equal(separated[a], separated[b]);
     const [first, second] = stacks.map(row => api.originalTypes(assembly, selected, row.number));
     for (const i of [1, 4]) {
         assert.ok(Number.isInteger(first[i + 1]));
         assert.equal(first[i + 1], second[i + 1]);
         assert.notEqual(first[i], second[i]);
         assert.equal(groups[offset + first[i]], groups[offset + second[i]]);
-        const refined = api.writtenDefinitions(assembly, selected, first[i], null);
-        assert.notEqual(refined[offset + first[i]], refined[offset + second[i]]);
-        assert.equal(refined[a], refined[b]);
+        assert.ok([first[i], second[i]].includes(groups[offset + first[i]]));
     }
-    // A structural refinement leaves all enclosing nominal declarations intact.
     for (const type of owners) {
-        assert.throws(() => api.writtenDefinitions(assembly, selected, type, null), /Only records and unions/);
+        assert.ok(owners.includes(groups[offset + type]));
     }
 }
 
@@ -621,7 +612,7 @@ function optionalArms(api) {
         .map(({ number, device }) => api.readingBody(selected, number, device))
         .filter(row => row.definition.name === "empty");
     assert.equal(rows.length, 2);
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const offset = groups[0] + 1;
     const [first, second] = rows.map(row => api.originalTypes(assembly, selected, row.number));
     sameFields(groups, first, second, 3);
@@ -660,7 +651,7 @@ function callableFields(api) {
         .map(({ number, device }) => api.readingBody(selected, number, device))
         .filter(row => row.definition.name === "empty");
     assert.equal(rows.length, 2);
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const offset = groups[0] + 1;
     const [first, second] = rows.map(row => api.originalTypes(assembly, selected, row.number));
     sameFields(groups, first, second, 5);
@@ -692,15 +683,12 @@ function listDefinitions(api) {
     const constructors = members("constructor");
     const makers = members("make");
     const counters = members("count");
-    const owner = rows.find(b => b.number === constructors[0]).definition.owner.position;
-    const base = api.writtenDefinitions(assembly, selected, null, null);
-    const split = api.writtenDefinitions(assembly, selected, null, constructors[0]);
-    assert.throws(() => api.writtenDefinitions(assembly, selected, owner, null), /Only records and unions/);
+    const base = api.writtenDefinitions(assembly, selected);
     for (const group of [constructors, makers, counters]) {
         assert.equal(group.length, 2);
         const [a, b] = group.map(i => i + 1);
         assert.equal(base[a], base[b], "equivalent " + rows.find(row => row.number === a - 1).definition.name);
-        assert.equal(split[a] === split[b], group !== constructors);
+        assert.ok(group.includes(base[a]));
     }
 }
 
@@ -725,7 +713,7 @@ function literalDefinitions(api) {
     `;
     const assembly = checked(api, { library: true, source });
     const selected = api.textSelection(assembly, "run");
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));
@@ -783,7 +771,7 @@ function checkedOperations(api) {
     `;
     const assembly = checked(api, { library: true, source });
     const selected = api.textSelection(assembly, "run");
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));
@@ -792,12 +780,7 @@ function checkedOperations(api) {
         assert.equal(pair.length, 2, name);
         const [a, b] = pair.map(row => row.number);
         assert.equal(groups[a + 1], groups[b + 1], name);
-        const split = api.writtenDefinitions(assembly, selected, null, b);
-        assert.notEqual(split[a + 1], split[b + 1], name);
-        // A higher rank leaves the other member as the representative.
-        const ranked = api.rankedDefinitions(assembly, selected, groups[a + 1]);
-        assert.equal(ranked[a + 1], ranked[b + 1], name);
-        assert.notEqual(ranked[a + 1], groups[a + 1], name);
+        assert.ok([a, b].includes(groups[a + 1]), name);
     }
 }
 
@@ -869,7 +852,7 @@ function requirementEffects(api) {
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));
     assert.equal(api.textBody(selected, "closed", null).signature.fails, false);
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     for (const name of ["ask", "handle", "askEcho"]) {
         const pair = rows.filter(row => row.definition.name === name);
         assert.equal(pair.length, 2, name);
@@ -877,14 +860,14 @@ function requirementEffects(api) {
             assert.equal(item.signature.fails, name !== "handle", name);
             return api.requirementEffects(assembly, selected, item.number);
         });
-        // Read the member and then its invocation, before and after
-        // refining down to one witness. A local catch keeps its own path.
+        // Compare the declared range, the joined invocation and the individual application.
+        // A handler changes the caller's outward failure, never the member at this site.
         const member = name !== "askEcho";
         assert.deepEqual(
             observed.sort(),
             [
-                [member, member, member, false],
-                [member, member, member, member],
+                [member, member, false],
+                [member, member, member],
             ],
             name,
         );
@@ -903,7 +886,7 @@ function forwardedRule(api) {
     `;
     const assembly = checked(api, { library: true, source });
     const selected = api.textSelection(assembly, "run");
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));
@@ -962,7 +945,7 @@ function retainedInputs(api) {
     `;
     const assembly = checked(api, { library: true, source });
     const selected = api.textSelection(assembly, "run");
-    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const groups = api.writtenDefinitions(assembly, selected);
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));

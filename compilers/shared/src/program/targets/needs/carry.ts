@@ -1526,7 +1526,7 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
 export class Requirements {
     private readonly program: borrow<Program, program>;
     private readonly solved: origins<Solver, program | needs>;
-    private readonly representatives: Groups;
+    private readonly representatives: origins<Groups, needs>;
     private readonly raised: PairIndex;
     private readonly uses: origins<Uses, program | selected | needs>;
 

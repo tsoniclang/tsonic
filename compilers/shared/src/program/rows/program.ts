@@ -189,6 +189,7 @@ export class ProgramRows {
     hooks: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;
+    declaredSignatures: PairIndex;
     fieldOwners: PairIndex;
     fieldDeclarations: List<List<DeclaredField>>;
     private declaredFailures: PairIndex;
@@ -253,6 +254,7 @@ export class ProgramRows {
         this.hooks = new PairIndex();
         this.enclosing = new PairIndex();
         this.receiverAliases = new PairIndex();
+        this.declaredSignatures = new PairIndex();
         this.fieldOwners = new PairIndex();
         this.fieldDeclarations = createList<List<DeclaredField>>();
         this.declaredFailures = new PairIndex();

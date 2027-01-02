@@ -101,7 +101,9 @@ export class StorageNeeds implements ImplicitlyCopyable {
 
     readonly readInput: boolean;
 
+    private readonly bits: uint32;
     constructor(group: uint32, bits: uint32, readInput: boolean) {
+        this.bits = bits;
         this.group = group;
         this.readInput = readInput;
         this.lengthChange = (bits & lengthChange) !== 0;
@@ -109,6 +111,9 @@ export class StorageNeeds implements ImplicitlyCopyable {
         this.removal = (bits & removal) !== 0;
         this.readProjection = (bits & readProjection) !== 0;
         this.changeProjection = (bits & changeProjection) !== 0;
+    }
+    join(other: StorageNeeds): StorageNeeds {
+        return new StorageNeeds(this.group, this.bits | other.bits, this.readInput || other.readInput);
     }
 }
 
@@ -124,10 +129,15 @@ export class LoanNeeds implements ImplicitlyCopyable {
     readonly interfaceLoan: boolean;
 
     readonly node: uint32;
+    private readonly bits: uint32;
     constructor(bits: uint32, node: uint32) {
+        this.bits = bits;
         this.node = node;
         this.stored = (bits & storesLoan) !== 0;
         this.interfaceLoan = (bits & lendsToInterface) !== 0;
+    }
+    join(other: LoanNeeds): LoanNeeds {
+        return new LoanNeeds(this.bits | other.bits, this.node);
     }
 }
 

@@ -30,7 +30,6 @@ import {
     Remapped,
     Requirement,
     Rules,
-    Separate,
     Site,
     type Subject,
 } from "../../src/program/targets/needs/need.js";
@@ -44,7 +43,7 @@ import {
     effectDiffers,
     effectNever,
 } from "../../src/program/targets/needs/range.js";
-import { ByParameter, Select } from "../../src/program/targets/needs/supply.js";
+import { ByParameter } from "../../src/program/targets/needs/supply.js";
 import {
     NumericOperator,
     opAdd,
@@ -150,7 +149,7 @@ export function declaredContract(uniform: boolean): boolean {
     types.append(new Id<TypeRow>(8));
     let bounds = new IdList<TypeRow>();
     bounds.append(new Id<TypeRow>(7));
-    const range = new Range(move(bounds), move(types), false, uniform, move(contract), new CallRange(2, true));
+    const range = new Range(move(bounds), move(types), false, uniform, move(contract), new CallRange(true));
     const view: borrow<Contract | null> = range.contract;
     if (view === null) {
         return false;
@@ -166,7 +165,6 @@ export function declaredContract(uniform: boolean): boolean {
         view.fails === effectDiffers &&
         view.waits === effectNever &&
         view.executor === effectAlways &&
-        range.bodies === 2 &&
         range.expands &&
         !range.every &&
         range.uniform === uniform &&
@@ -179,33 +177,33 @@ export function ruleNames(next: string): boolean {
     let rules = new Rules();
     const first = rules.add("Bound");
     const second = rules.add(next);
-    const division = new Separate(first, second);
     const parameter = new Parameter(first);
-    return (
-        rules.at(division.first).heading === "Bound" &&
-        rules.at(division.second).heading === next &&
-        parameter.rule.same(first)
-    );
+    return rules.at(first).heading === "Bound" && rules.at(second).heading === next && parameter.rule.same(first);
 }
 
 export function composedSupply(): boolean {
     const id = new Id<Requirement>(1);
     const type = new Id<TypeRow>(7);
     let needs = createList<Part>();
-    appendRow(needs, new Part(new End(), type, false));
+    appendRow(needs, new Part(new End(), 0, false));
     const supply = new Supply(5, move(needs));
     let parts = createList<Supplier>();
     appendRow<Supplier>(parts, new FromCaller(new ByParameter(id).requirement));
-    appendRow<Supplier>(parts, new FromTerm(type));
-    const built = new Built(supply.form, move(parts));
+    appendRow<Supplier>(parts, new FromTerm(type, null));
+    const built = new Built(type, null, supply.form, move(parts));
     const first = rowAt(built.parts, 0);
     const second = rowAt(built.parts, 1);
     return (
+        is<Id<TypeRow>>(built.subject) &&
+        built.subject.same(type) &&
+        built.contract === null &&
         built.form === 5 &&
         is<FromCaller>(first) &&
-        first.requirement.same(new Select(id).requirement) &&
+        first.requirement.same(id) &&
         is<FromTerm>(second) &&
         second.term.same(type) &&
+        second.contract === null &&
+        rowAt(supply.parts, 0).at === 0 &&
         is<End>(rowAt(supply.parts, 0).fact)
     );
 }

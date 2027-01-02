@@ -1,8 +1,8 @@
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
-import type { BodyId, ExternalId, ExternalKey, InstanceKey } from "../../../core/storage/key.js";
-import { is, move, type owned, type uint32 } from "../../../platform/core.js";
+import type { BodyId, ExternalId, ExternalKey } from "../../../core/storage/key.js";
+import { is, move, type borrow, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { ClassType, type TypeId, type TypeRow } from "../../../types/rows/type-rows.js";
 import { BodyList } from "../../rows/body-list.js";
@@ -44,8 +44,7 @@ function layouts(program: Program, selected: Selection, sources: Uint32Vector): 
 
 export class Groups {
     private readonly list: BodyList;
-    private readonly heads: Uint32Vector;
-    private readonly next: Uint32Vector;
+    private readonly needs: borrow<Needs, needs>;
     private readonly sources: Uint32Vector;
     private readonly layouts: Uint32Vector;
     private readonly links: PairIndex;
@@ -53,41 +52,23 @@ export class Groups {
 
     constructor(program: Program, selected: Selection, needs: Needs, links: owned<ExternalForms | null>) {
         const list = new BodyList(program);
-        let heads = zeros(list.count);
-        let tails = zeros(list.count);
-        let next = zeros(list.count);
         let count: uint32 = 0;
         for (let i: uint32 = 0; i < list.count; i += 1) {
-            heads.replace(i, i);
-            if (!selected.facts.index.body(i)) {
-                continue;
-            }
-            const first = needs.written.form(list.identity(i));
-            if (first === i) {
+            if (selected.facts.index.body(i) && needs.written.form(list.identity(i)) === i) {
                 count += 1;
-            } else {
-                heads.replace(i, first);
-                next.replace(tails.at(first), i + 1);
             }
-            tails.replace(first, i);
         }
         const sources = families(program, selected);
         this.layouts = layouts(program, selected, sources);
         this.sources = move(sources);
         this.list = move(list);
-        this.heads = move(heads);
-        this.next = move(next);
+        this.needs = needs;
         this.links = selectedLinks(program, selected, links);
         this.total = count;
     }
 
-    private first(id: BodyId): uint32 {
-        const index = is<Id<InstanceKey>>(id) ? this.list.instance(id) : this.list.closure(id);
-        return this.heads.at(index);
-    }
-
     body(id: BodyId): BodyId {
-        return this.list.identity(this.first(id));
+        return this.list.identity(this.needs.written.form(id));
     }
 
     source(type: TypeId): TypeId | null {
@@ -106,10 +87,10 @@ export class Groups {
 
     members(id: BodyId): List<BodyId> {
         let result = createList<BodyId>();
-        let member = this.first(id) + 1;
+        let member = this.needs.written.form(id) + 1;
         while (member !== 0) {
             appendRow<BodyId>(result, this.list.identity(member - 1));
-            member = this.next.at(member - 1);
+            member = this.needs.written.after(member - 1);
         }
         return move(result);
     }

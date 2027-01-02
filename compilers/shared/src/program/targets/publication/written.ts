@@ -12,7 +12,8 @@ import { SelectionIssue } from "../selection/facts.js";
 import { ReadyTasks } from "../selection/ready.js";
 import { Suppliers } from "../selection/suppliers.js";
 import { TaskFields } from "../selection/task-fields.js";
-import { Observations, WrittenStamp } from "./observations.js";
+import { Members } from "./members.js";
+import { Observations } from "./observations.js";
 import { publishBody } from "./publish.js";
 import type { Selection } from "./select.js";
 
@@ -21,6 +22,7 @@ import type { Selection } from "./select.js";
 export class Written {
     private readonly program: borrow<Program, program>;
     private readonly selected: borrow<Selection, selected>;
+    private readonly next: Uint32Vector;
     private readonly forms: Uint32Vector;
     private readonly positions: PairIndex;
     private readonly rows: List<SelectedBody>;
@@ -28,7 +30,8 @@ export class Written {
     constructor(program: Program, selected: Selection) {
         const bodies = selected.facts.bodies;
         let forms = zeros(bodies.count);
-        let failures = zeros(bodies.count);
+        let next = zeros(bodies.count);
+        let tails = zeros(bodies.count);
         let owners = new PairIndex();
         let shared = new Uint32Vector(bodies.count);
         for (let i: uint32 = 0; i < bodies.count; i += 1) {
@@ -39,9 +42,10 @@ export class Written {
             const prior = owners.insert(proof.rows.owner.serial, 0, i);
             const form = prior ?? i;
             forms.replace(i, form + 1);
-            if (selected.facts.failures.body(i)) {
-                failures.replace(form, 1);
+            if (prior !== null) {
+                next.replace(tails.at(form), i + 1);
             }
+            tails.replace(form, i);
             if (prior === null && proof.rows.template !== null) {
                 shared.append(i);
             }
@@ -54,14 +58,8 @@ export class Written {
             const fields = new TaskFields(program, selected.facts);
             for (let i: uint32 = 0; i < shared.count(); i += 1) {
                 const number = shared.at(i);
-                const proof = bodies.written(program, number).body;
-                const view = new Observations(
-                    program,
-                    selected.facts,
-                    number,
-                    new Host(),
-                    new WrittenStamp(proof.rows.owner, true, failures.at(number) !== 0),
-                );
+                const members = new Members(program, selected, number, next);
+                const view = new Observations(program, selected.facts, number, new Host(), members);
                 const body = publishBody(view, ready, suppliers, fields, selected.facts.storage);
                 if (is<SelectionIssue>(body)) {
                     throw new Error(body.reason);
@@ -72,6 +70,7 @@ export class Written {
         }
         this.program = program;
         this.selected = selected;
+        this.next = move(next);
         this.forms = move(forms);
         this.positions = move(positions);
         this.rows = move(rows);
@@ -80,6 +79,10 @@ export class Written {
     private number(id: BodyId): uint32 {
         const list = this.selected.facts.bodies;
         return is<Id<InstanceKey>>(id) ? list.instance(id) : list.closure(id);
+    }
+
+    after(number: uint32): uint32 {
+        return this.next.at(number);
     }
 
     form(id: BodyId): uint32 {

@@ -1,3 +1,4 @@
+import type { PublishedExpression } from "../control/bodies.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import {
     AppendRange,
@@ -9,7 +10,6 @@ import {
     Construct,
     type ConstructionPart,
     Element,
-    type ExpressionKind,
     FunctionValue,
     Initializer,
     Interpolate,
@@ -224,12 +224,7 @@ function inspect(body: SelectedBody, uses: mut<ValueUses>, input: Use | null, re
     operands(body, uses, row.kind, returned);
 }
 
-function operands(
-    body: SelectedBody,
-    uses: mut<ValueUses>,
-    node: ExpressionKind<Use, Invocation, Suspension>,
-    returned: boolean,
-): void {
+function operands(body: SelectedBody, uses: mut<ValueUses>, node: PublishedExpression, returned: boolean): void {
     if (is<Projection<Use>>(node)) {
         value(body, uses, node.base);
         if (is<Element<Use>>(node.part)) {

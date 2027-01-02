@@ -182,6 +182,7 @@ export class ProgramRows {
     hooks: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;
+    declaredSignatures: PairIndex;
     fieldOwners: PairIndex;
     fieldDeclarations: List<List<DeclaredField>>;
     proofOf: PairIndex;

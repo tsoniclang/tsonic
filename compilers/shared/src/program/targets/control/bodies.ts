@@ -9,7 +9,7 @@ import type { DeviceSupplier } from "../selection/demand.js";
 import type { LoanNeeds, StorageNeeds } from "../selection/storage.js";
 import { Error, is, move } from "../../../platform/core.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
-import { createList, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { PassingMode, TypeId } from "../../../types/rows/type-rows.js";
 import type { ResultBindingId } from "../../../types/rows/origins.js";
 import {
@@ -25,7 +25,8 @@ import {
 import type { ExpressionKind } from "../../../core/bodies/expressions.js";
 import { Choose, type StatementKind } from "../../../core/bodies/statements.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
-import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
+import type { OpenOperation } from "../../../types/builtins/open-numbers.js";
+import type { BodyId, ExternalId, InstanceId, InstanceKey, RequirementKey } from "../../../core/storage/key.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
@@ -200,7 +201,25 @@ export class Callable implements ImplicitlyCopyable {
     }
 }
 
-export type Target = BodyId | ExternalId | MachineTarget | DispatchSlot | Callable;
+export class Declared implements ImplicitlyCopyable {
+    readonly key: InstanceKey | RequirementKey;
+    constructor(key: InstanceKey | RequirementKey) {
+        this.key = key;
+    }
+}
+
+export type Target = BodyId | ExternalId | MachineTarget | DispatchSlot | Callable | Declared;
+
+export function copyTarget(target: Target): Target {
+    if (is<DispatchSlot>(target)) {
+        let suppliers = createList<BodyId | ExternalId>();
+        for (let i: uint32 = 0; i < rowCount(target.suppliers); i += 1) {
+            appendRow(suppliers, rowAt(target.suppliers, i));
+        }
+        return new DispatchSlot(target.position, move(suppliers), target.result);
+    }
+    return target;
+}
 
 export class CallbackSupplier implements ImplicitlyCopyable {
     readonly invocation: uint32;
@@ -332,6 +351,21 @@ export class Narrowing implements ImplicitlyCopyable {
     }
 }
 
+export class Calculation {
+    readonly left: Use;
+    readonly operation: OpenOperation;
+    readonly right: Use | null;
+    readonly compute: Point;
+    constructor(left: owned<Use>, operation: OpenOperation, right: owned<Use | null>, compute: Point) {
+        this.left = move(left);
+        this.operation = operation;
+        this.right = move(right);
+        this.compute = compute;
+    }
+}
+
+export type PublishedExpression = ExpressionKind<Use, Invocation, Suspension> | Calculation;
+
 export class ExpressionSite {
     narrowing: Narrowing | null;
     copied: boolean;
@@ -365,7 +399,7 @@ export class Expression {
     readonly site: SourceSite;
     readonly type: TypeId;
     readonly place: Location | null;
-    readonly kind: ExpressionKind<Use, Invocation, Suspension>;
+    readonly kind: PublishedExpression;
     readonly events: List<Event>;
     readonly reachable: boolean;
     readonly kernel: Forward | Submissions | null;
@@ -375,7 +409,7 @@ export class Expression {
         source: owned<ExpressionSite>,
         kernel: owned<Forward | Submissions | null>,
         deviceLayout: uint32 | null,
-        kind: owned<ExpressionKind<Use, Invocation, Suspension>>,
+        kind: owned<PublishedExpression>,
         events: owned<List<Event>>,
     ) {
         this.site = source.site;

@@ -1,3 +1,4 @@
+import { Members } from "./members.js";
 import { Actions, ActionScope, type Retained } from "../control/exits.js";
 import { CopiedIndex, heldReads, keepsIndex } from "./held.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
@@ -52,16 +53,7 @@ import {
     isLocal,
     isTemporary,
 } from "../../../core/storage/slot.js";
-import {
-    type borrow,
-    type ImplicitlyCopyable,
-    Error,
-    is,
-    move,
-    type mut,
-    type origins,
-    type uint32,
-} from "../../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { DeclarationSite, Homes, PublishedProof } from "../control/homes.js";
 import { readPassing, type TypeId } from "../../../types/rows/type-rows.js";
@@ -139,26 +131,21 @@ function addLive(rows: mut<List<BindingRef>>, marks: mut<Uint32Vector>, id: Bind
     }
 }
 
-export class WrittenStamp implements ImplicitlyCopyable {
-    readonly owner: BodyStamp;
-    readonly open: boolean;
-    readonly fails: boolean;
-    constructor(owner: BodyStamp, open: boolean, fails: boolean) {
-        this.open = open;
-        this.fails = fails;
-        this.owner = owner;
-    }
-}
-
 export class Observations {
     readonly readSaves: Uint32Vector;
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Facts, selected>;
+    readonly stamp: borrow<BodyStamp | Members, stamp>;
+    readonly executor: boolean;
     readonly writing: boolean;
     readonly fails: boolean;
 
     operationFails(id: OperationId): boolean {
-        return this.code.body.rows.joinedCall(id) || this.selected.failures.operation(this.program, this.number, id);
+        const stamp = this.stamp;
+        if (is<Members>(stamp)) {
+            return this.code.body.rows.joinedCall(id) || stamp.operationFails(id);
+        }
+        return this.selected.failures.operation(this.program, this.number, id);
     }
 
     declaredSlot(slot: SlotId): TypeId {
@@ -207,30 +194,26 @@ export class Observations {
     readonly subjects: Uint32Vector;
     private readonly modes: List<Access>;
     readonly makers: origins<Fillers, program>;
-    constructor(
-        program: Program,
-        selected: Facts,
-        selectedNumber: uint32,
-        domain: Domain,
-        stamp: BodyStamp | WrittenStamp,
-    ) {
+    constructor(program: Program, selected: Facts, selectedNumber: uint32, domain: Domain, stamp: BodyStamp | Members) {
         const host = selected.kernels.hostInstance(selectedNumber);
         const number = is<Device>(domain)
             ? rowAt(program.kernels.devices, selected.kernels.devices.at(selectedNumber).position).body
             : host === null
               ? selectedNumber
               : rowAt(program.kernels.hosts, host).body;
-        const code: borrow<Verified> = is<WrittenStamp>(stamp)
+        const code: borrow<Verified> = is<Members>(stamp)
             ? selected.bodies.written(program, number)
             : selected.bodies.code(program, number);
         this.program = program;
         this.selected = selected;
         this.number = number;
-        this.writing = is<WrittenStamp>(stamp) && stamp.open;
-        this.fails = is<WrittenStamp>(stamp) ? stamp.fails : selected.failures.body(number);
+        this.stamp = stamp;
+        this.writing = is<Members>(stamp);
+        this.executor = is<Members>(stamp) ? stamp.executor : selected.needsExecutor(number);
+        this.fails = is<Members>(stamp) ? stamp.fails : selected.failures.body(number);
         this.selectedNumber = selectedNumber;
         this.domain = domain;
-        this.owner = is<WrittenStamp>(stamp) ? stamp.owner : stamp;
+        this.owner = is<Members>(stamp) ? stamp.owner : stamp;
         this.code = code;
         let names = new BodyNames(program, selected.names, code);
         const makers = new Fillers(code.body);
@@ -495,36 +478,39 @@ export class Observations {
             const slot = new Id<Slot>(this.homes.slots.at(i));
             const row = this.code.body.slot(slot);
             const state = this.homes.state(slot);
-            const node = this.selected.loans.nodes.slot(this.number, slot);
-            const replaces = is<InputSlot>(row.role) && row.content.mutable() && storage.replaces(node);
+            const stamp = this.stamp;
+            const needs = is<Members>(stamp) ? stamp.place(slot) : null;
+            const node = needs === null ? this.selected.loans.nodes.slot(this.number, slot) : null;
+            const changed = needs === null ? node !== null && storage.replaces(node) : needs.replaces;
+            const replaces = is<InputSlot>(row.role) && row.content.mutable() && changed;
             const sharing = new Sharing(
-                storage.requiresAddress(node),
+                needs === null ? node !== null && storage.requiresAddress(node) : needs.address,
                 state.captured,
                 state.changed,
                 replaces,
-                row.content.owned() ? null : storage.loans(node),
+                row.content.owned() ? null : needs !== null ? needs.loans : node === null ? null : storage.loans(node),
             );
             const lifetime = new Lifetime(
                 new Occupancy(state.conditional, state.partial, reusable && state.takesWholeCapture),
                 state.suspended,
-                state.escapes,
-                this.selected.dispatch.directCallOnly(this.number, slot),
-                state.readOnlyInput,
+                state.escapes || (needs !== null && needs.escapes),
+                needs === null ? this.selected.dispatch.directCallOnly(this.number, slot) : needs.direct,
+                state.readOnlyInput && (needs === null || needs.readOnly),
             );
             const required = new Storage(
                 sharing,
                 lifetime,
                 this.supports(slot, false),
-                storage.needs(this.number, node),
-                storage.requiresBacking(node),
+                needs !== null ? needs.list : node === null ? null : storage.needs(this.number, node),
+                needs !== null ? needs.backing : node !== null && storage.requiresBacking(node),
             );
             const role = row.role;
-            const written = state.written || (row.content.owned() && storage.replaces(node));
+            const written = state.written || (row.content.owned() && changed);
             const mutable = row.content.mutable() || (written && (!is<SlotUse>(role) || !role.same(constantSlot)));
             const site = this.declaration(slot, i, kernels);
             appendRow(result, new Binding(site, this.declaredSlot(slot), row.content, mutable, move(required)));
         }
-        if (this.selected.needsExecutor(this.number) && !is<Device>(this.domain)) {
+        if (this.executor && !is<Device>(this.domain)) {
             const executor = this.selected.driver.executor;
             if (executor === null) {
                 throw new Error("Missing executor for selected demand");

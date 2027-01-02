@@ -25,21 +25,21 @@ import {
     Variable,
 } from "../../../types/rows/type-rows.js";
 import type { TemplateTypes } from "../../../core/bodies/body.js";
-import { Call as Invoke, FunctionValue } from "../../../core/bodies/expressions.js";
+import { Call as Invoke, FunctionValue, Scalar } from "../../../core/bodies/expressions.js";
 import { BindingRef, Point, samePoint } from "../../../core/bodies/structure.js";
-import {
-    type BodyId,
-    type ExternalId,
-    ExternalKey,
-    ClosureKey,
-    InstanceKey,
-    RequirementKey,
-} from "../../../core/storage/key.js";
+import { ExternalKey, ClosureKey, InstanceKey, RequirementKey } from "../../../core/storage/key.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
 import type { Program } from "../../rows/program.js";
 import type { Selection } from "../publication/select.js";
 import { Written } from "../publication/written.js";
-import { Callable, DispatchSlot, type Invocation, type SelectedBody, type Target } from "../control/bodies.js";
+import {
+    Calculation,
+    Callable,
+    DispatchSlot,
+    copyTarget,
+    type Invocation,
+    type SelectedBody,
+} from "../control/bodies.js";
 import { Action, EndOffer, EndRange, EndValue, Install } from "../control/cleanup.js";
 import type { Use } from "../control/events.js";
 import {
@@ -59,17 +59,6 @@ import {
     Shape,
     Site,
 } from "./need.js";
-
-function copyTarget(target: Target): Target {
-    if (is<DispatchSlot>(target)) {
-        let suppliers = createList<BodyId | ExternalId>();
-        for (let i: uint32 = 0; i < rowCount(target.suppliers); i += 1) {
-            appendRow(suppliers, rowAt(target.suppliers, i));
-        }
-        return new DispatchSlot(target.position, move(suppliers), target.result);
-    }
-    return target;
-}
 
 function sameArguments(program: Program, left: TypeRange, right: TypeRange): boolean {
     if (left.count !== right.count) {
@@ -398,7 +387,8 @@ class Collect {
                 if (operation === null) {
                     this.add(item.subject, new Constant(false), site);
                 } else {
-                    this.add(item.subject, new Operate(operation.form, item.right), site);
+                    const compute = is<Calculation>(kind) || is<Scalar<Use>>(kind) ? kind.compute : point;
+                    this.add(item.subject, new Operate(operation.form, item.right), new Site(path, compute));
                 }
                 calculation += 1;
             }

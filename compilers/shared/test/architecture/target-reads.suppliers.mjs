@@ -70,13 +70,13 @@ export function supplierReads(check) {
         );
     });
 
-    test("writers can split a definition without using a private loan bit", () => {
+    test("writers read the whole definition without using a private loan bit", () => {
         const main = `
-            import type { Representatives } from "@program/targets/definitions";
+            import type { WrittenDefinition } from "@program/targets/needs/supply";
             import type { Storage, Result } from "@program/targets/control/bodies";
             import type { Storage as MachineStorage } from "@core/operations/machine";
             declare const operation: MachineStorage;
-            declare const groups: Representatives;
+            declare const groups: WrittenDefinition;
             declare const s: Storage;
             declare const r: Result;
         `;

@@ -1,8 +1,9 @@
+import type { PublishedExpression } from "../control/bodies.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
-import { FunctionValue, Call, Cast, type ExpressionKind } from "../../../core/bodies/expressions.js";
+import { FunctionValue, Call, Cast } from "../../../core/bodies/expressions.js";
 import type { Child } from "../../../core/bodies/links.js";
 import { type BodyStamps, ExpressionRef, type Point, StatementRef } from "../../../core/bodies/structure.js";
 import type { ClosureId, ClosureKey, InstanceKey, ModuleConstantId } from "../../../core/storage/key.js";
@@ -209,7 +210,7 @@ function convertedAt(program: Program, body: SelectedBody, point: Point, sources
         return unresolved;
     }
     const row = body.expression(new ExpressionRef(body.owner, ref.position));
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    const kind: borrow<PublishedExpression> = row.kind;
     if (is<Cast<Use>>(kind)) {
         return payload(program, body, kind.value, sources, at);
     }
@@ -405,7 +406,7 @@ class Origins {
             this.add(at, bits);
             return;
         }
-        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = value.kind;
+        const kind: borrow<PublishedExpression> = value.kind;
         if (is<Cast<Use>>(kind) && body.expression(kind.value.expression).type.position !== expected) {
             const bits = payload(program, body, kind.value, this.sources, at);
             this.add(at, bits);
@@ -449,7 +450,7 @@ class Origins {
     private returned(this: mut<Origins>, program: Program, facts: Facts, body: SelectedBody, use: Use): void {
         const at = this.positions.at(facts.loans.nodes.slots.result(program, facts.bodies, body.number)) - 1;
         const value = body.expression(use.expression);
-        const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = value.kind;
+        const call: borrow<PublishedExpression> = value.kind;
         if (use.mode.owned() && value.type.position === this.types.at(at) && is<Call<Use, Invocation>>(call)) {
             const target = direct(facts, call.target);
             if (target !== null) {
@@ -989,7 +990,8 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
             if (pass === 0 && i < facts.bodies.count && !facts.index.body(i)) {
                 continue;
             }
-            const view = new Observations(program, facts, i, domain, stamps.next());
+            const stamp = stamps.next();
+            const view = new Observations(program, facts, i, domain, stamp);
             observeStorage(view, taken, ended, placeFields, placeArms);
             if (pass === 0 && i < facts.bodies.count) {
                 unionBindings(view, bindings);

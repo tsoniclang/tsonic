@@ -322,6 +322,10 @@ export class TemplateTypes {
         return original(position, this.bindingCount, this.positions.bindings);
     }
 
+    localSlot(source: uint32): uint32 | null {
+        return retainedPosition(source, this.slots.count(), this.positions.slots);
+    }
+
     localExpression(source: uint32): uint32 | null {
         return retainedPosition(source, this.expressions.count(), this.positions.expressions);
     }

@@ -23,7 +23,8 @@ import type {
 } from "../../../core/bodies/structure.js";
 import type { ExpressionKind } from "../../../core/bodies/expressions.js";
 import type { StatementKind } from "../../../core/bodies/statements.js";
-import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
+import type { OpenOperation } from "../../../types/builtins/open-numbers.js";
+import type { BodyId, ExternalId, InstanceId, InstanceKey, RequirementKey } from "../../../core/storage/key.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
@@ -253,7 +254,20 @@ export class Callable implements ImplicitlyCopyable {
 }
 
 /** [lld] A selected machine instruction, direct function, dispatch or callable value. */
-export type Target = BodyId | ExternalId | MachineTarget | DispatchSlot | Callable;
+/** [lld] The checked key of a written call with no single executable callee. */
+export class Declared implements ImplicitlyCopyable {
+    readonly key: InstanceKey | RequirementKey;
+    constructor(key: InstanceKey | RequirementKey) {
+        design();
+    }
+}
+
+export type Target = BodyId | ExternalId | MachineTarget | DispatchSlot | Callable | Declared;
+
+/** [lld] Preserve the complete invocation target and every dispatch supplier. */
+export function copyTarget(target: Target): Target {
+    design();
+}
 
 /** [lld] A selected callback and the separate effects of invoking it and ending its environment. */
 export class CallbackSupplier implements ImplicitlyCopyable {
@@ -426,6 +440,19 @@ export class Narrowing implements ImplicitlyCopyable {
 }
 
 /** [lld] The source and selected result before attaching executable children. */
+/** [lld] A written operation before the operand domain is supplied. Take both operands once in source order. */
+export class Calculation {
+    readonly left: Use;
+    readonly operation: OpenOperation;
+    readonly right: Use | null;
+    readonly compute: Point;
+    constructor(left: owned<Use>, operation: OpenOperation, right: owned<Use | null>, compute: Point) {
+        design();
+    }
+}
+
+export type PublishedExpression = ExpressionKind<Use, Invocation, Suspension> | Calculation;
+
 export class ExpressionSite {
     /** [lld] Filled before sealing a reachable arm projection. */
     narrowing: Narrowing | null;
@@ -468,7 +495,7 @@ export class Expression {
     /** [lld] Selected place when this expression identifies storage. */
     readonly place: Location | null;
     /** [lld] Expression children and selected call or suspension facts. */
-    readonly kind: ExpressionKind<Use, Invocation, Suspension>;
+    readonly kind: PublishedExpression;
     /** [lld] Phases belonging directly to this occurrence. */
     readonly events: List<Event>;
     /** [lld] True exactly when some selected context can enter this evaluation, even if no value ever returns. */
@@ -488,7 +515,7 @@ export class Expression {
         source: owned<ExpressionSite>,
         kernel: owned<Forward | Submissions | null>,
         deviceLayout: uint32 | null,
-        kind: owned<ExpressionKind<Use, Invocation, Suspension>>,
+        kind: owned<PublishedExpression>,
         events: owned<List<Event>>,
     ) {
         design();

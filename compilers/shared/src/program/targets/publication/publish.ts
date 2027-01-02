@@ -123,6 +123,8 @@ import {
     Executor,
     Expression,
     ExpressionSite,
+    Calculation,
+    type PublishedExpression,
     Forward,
     Submissions,
     type Form,
@@ -157,7 +159,7 @@ import {
 } from "./operands.js";
 
 type SourceExpression = ExpressionKind<Child, ProofTarget, Pause> | OpenScalar | OpenQuotation;
-type ClosedExpression = ExpressionKind<Use, Invocation, Suspension>;
+type ClosedExpression = PublishedExpression;
 type SourceStatement = StatementKind<Child, Pause, Point>;
 type ClosedStatement = StatementKind<Use, Suspension, ItemDelivery>;
 
@@ -663,8 +665,21 @@ function expression(
 ): ClosedExpression | SelectionIssue | null {
     const view: borrow<Observations> = exits.view;
     const op: borrow<SourceExpression> = rowAt(view.code.body.structure().expressions, id.position).kind;
-    if (is<OpenQuotation | OpenScalar>(op)) {
+    if (is<OpenQuotation>(op)) {
+        // A quotation is an input of compile-time evaluation only.
         return null;
+    }
+    if (is<OpenScalar>(op)) {
+        if (!view.writing) {
+            throw new Error("An executable body contains an unresolved calculation");
+        }
+        const right = optional(view, op.right);
+        const left = orderedUse(view, op.left, right !== null && savesWithin(view, known, right), null);
+        if (left === null) {
+            return missingObservation(view, id);
+        }
+        const compute = op.right === null ? op.left.take : op.right.take;
+        return new Calculation(move(left), op.operation, move(right), view.point(compute));
     }
     const text = deviceText(view, id);
     if (text !== null) {
@@ -853,7 +868,7 @@ function signature(view: Observations, id: BodyId, homes: owned<List<InputHome>>
     for (let i: uint32 = 0; i < body.captures.count; i += 1) {
         appendRow(captures, view.binding(body.at(body.captures, i)));
     }
-    if (!is<Device>(view.domain) && view.selected.needsExecutor(view.number)) {
+    if (!is<Device>(view.domain) && view.executor) {
         appendRow(implicit, new Implicit(new Executor(), new BindingRef(view.owner, body.slotCount())));
     }
     const inputs = new EntryInputs(receiver, move(parameters), move(homes));

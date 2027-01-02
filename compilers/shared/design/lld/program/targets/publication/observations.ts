@@ -1,3 +1,4 @@
+import { Members } from "./members.js";
 /** [lld]
  * When translating a payload path for a place or support, record the same
  * step in the retained template prefix. A later step has no such identity.
@@ -29,7 +30,7 @@ import type { Verified } from "../../../core/bodies/verified.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { PlaceId } from "../../../core/storage/place.js";
 import type { SlotId } from "../../../core/storage/slot.js";
-import type { borrow, origins, uint32, ImplicitlyCopyable } from "../../../platform/core.js";
+import type { borrow, origins, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
@@ -45,15 +46,6 @@ import type { Access, Location, MeasuredLength, Resumption, Support } from "../c
  * preserve all required owners. A back edge enters with the next iteration's
  * bindings. Never retain an observation from a previous activation.
  */
-/** [lld] Select the proof for group emission, preserving the representative's occurrence identities. */
-export class WrittenStamp implements ImplicitlyCopyable {
-    readonly owner: BodyStamp;
-    readonly open: boolean;
-    readonly fails: boolean;
-    constructor(owner: BodyStamp, open: boolean, fails: boolean) {
-        design();
-    }
-}
 
 /** [lld] Recognize the selected list insertion operation. */
 export function insertion(target: Target): boolean {
@@ -92,6 +84,8 @@ export class Observations {
     /** [lld] BodyList number shared by the host and device selections. */
     /** [lld] For publication of a written group use the declared type at the original site.
      * The selected application and generated sites retain their verified types. */
+    readonly stamp: borrow<BodyStamp | Members, stamp>;
+    readonly executor: boolean;
     readonly writing: boolean;
     readonly fails: boolean;
 
@@ -138,13 +132,7 @@ export class Observations {
     readonly unresolved: ExpressionRef | null;
 
     /** [lld] Resolve the selected number to the proof body. Index scopes, slots and last support before lending any answer. */
-    constructor(
-        program: Program,
-        selected: Facts,
-        selectedNumber: uint32,
-        domain: Domain,
-        stamp: BodyStamp | WrittenStamp,
-    ) {
+    constructor(program: Program, selected: Facts, selectedNumber: uint32, domain: Domain, stamp: BodyStamp | Members) {
         design();
     }
 

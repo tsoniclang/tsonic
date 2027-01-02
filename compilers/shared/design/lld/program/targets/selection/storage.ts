@@ -59,6 +59,10 @@ export class StorageNeeds implements ImplicitlyCopyable {
     constructor(group: uint32, bits: uint32, readInput: boolean) {
         design();
     }
+    /** [lld] Join the obligations at one source place, keeping the common representative node. */
+    join(other: StorageNeeds): StorageNeeds {
+        design();
+    }
 }
 
 /** [lld]
@@ -73,6 +77,10 @@ export class LoanNeeds implements ImplicitlyCopyable {
     /** [lld] Identity in the selected loan graph, only for joining written families. */
     readonly node: uint32;
     constructor(bits: uint32, node: uint32) {
+        design();
+    }
+    /** [lld] Join the obligations at one source place, keeping the common representative node. */
+    join(other: LoanNeeds): LoanNeeds {
         design();
     }
 }

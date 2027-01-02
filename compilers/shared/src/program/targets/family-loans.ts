@@ -1,16 +1,17 @@
+import type { PublishedExpression } from "./control/bodies.js";
 import type { TemplateTypes } from "../../core/bodies/body.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Written } from "./publication/written.js";
 import { BindingRef } from "../../core/bodies/structure.js";
 import { LoanPeers } from "./selection/storage.js";
-import { Call, type ExpressionKind } from "../../core/bodies/expressions.js";
+import { Call } from "../../core/bodies/expressions.js";
 import { type InstanceKey, RequirementKey } from "../../core/storage/key.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import type { Program } from "../rows/program.js";
 import { Host, type Invocation, Result, type SelectedBody, type Storage, type Target } from "./control/bodies.js";
-import type { Use, Suspension } from "./control/events.js";
+import type { Use } from "./control/events.js";
 import type { Selection } from "./publication/select.js";
 
 function family(peers: mut<LoanPeers>, a: SelectedBody, b: SelectedBody, written: Written): void {
@@ -62,7 +63,7 @@ export function familyLoans(program: Program, selected: Selection, written: Writ
                 continue;
             }
             const expression = body.expression(body.expressionRef(j));
-            const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+            const call: borrow<PublishedExpression> = expression.kind;
             if (!expression.reachable || !is<Call<Use, Invocation>>(call) || !is<Host>(call.target.domain)) {
                 continue;
             }

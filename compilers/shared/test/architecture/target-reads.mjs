@@ -156,7 +156,7 @@ allow(
     "types/rows/type-rows",
     "Application ConstructorType Type TypeId TypeRow TypeRange Variable Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue PassingMode readPassing mutablePassing ownedPassing sameTypeId",
 );
-allow("types/builtins/open-numbers", "OpenNumber");
+allow("types/builtins/open-numbers", "OpenNumber OpenForm OpenOperation");
 allow("names/declarations/core", "CoreMarker");
 allow(
     "types/rows/origins",
@@ -230,13 +230,13 @@ allow(
     Access ItemDelivery Immediate Deferred Simultaneous Activation Use Normal ReturnResult Raise BreakTo
     ContinueAt Closing Reason Pending CatchAt FinalizeAt Finish Arrival Waiting Context Guard Change FrameVacant FrameOccupied FrameOccupancy
     EntryKey Departure Impossible Path ContinueHere Outcome Outcomes Proven AlwaysCheck TestOnly
-    BoundPolicy BoundCheck MeasuredLength Event ValueDelivery ErrorDelivery RequestDelivery ExhaustedDelivery Delivery
+    BoundPolicy BoundCheck SiteCheck MeasuredLength Event ValueDelivery ErrorDelivery RequestDelivery ExhaustedDelivery Delivery
     Resumption ImmediateProducer Suspension`,
 );
 allow(
     "program/targets/control/bodies",
     `Host Device Domain Ordinary Task SequenceBody AsyncSequence ConstructorBody Form Definition Result
-    Executor Environment Implicit ReturnConvention Signature DispatchSlot Callable Target
+    Executor Environment Implicit ReturnConvention Signature DispatchSlot Callable Declared Calculation PublishedExpression Target
     CallbackSupplier Invocation Statement Forward Submissions Expression Storage Binding TaskLoss
     SelectedBody Emission Signal Disposition signalCompleted signalFailed signalLeft signalYes signalNo
     signalExhausted signalClosed signalReplacement writtenSignal nativeSignal impossibleSignal`,
@@ -249,7 +249,7 @@ allow(
 );
 
 allow("program/rows/comments", "SourceComment CommentGroup");
-allow("program/rows/program", "Assembly Program SourceSite StaticContract StaticMember");
+allow("program/rows/program", "Assembly Program SourceSite StaticContract StaticMember DeclaredField");
 allow("program/rows/body-list", "BodyList");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
 allow(
@@ -284,7 +284,23 @@ allow("program/types/public-names", "TypeNames");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/releasing", "Releasing");
 allow("program/targets/arrows", "independent");
-allow("program/targets/definitions", "Definitions Representatives Formal");
+allow("program/targets/definitions", "Definitions Formal");
+allow(
+    "program/targets/needs/need",
+    `NeedId RequirementId FieldSite HeadSite ExitSite Site
+    Call Operate Copy End Lend Constant Shape Choice Fact Need Rule Rules Native Parameter Answer Remapped Subject Requirement`,
+);
+allow("program/targets/needs/sites", "Question Needs");
+allow("program/targets/needs/range", "effectNever effectAlways effectDiffers Contract CallRange Range");
+allow(
+    "program/targets/needs/carry",
+    "Part Supply Language Terms FromCaller FromTerm Built Supplied Unreachable TestAnswer Supplier Requirements",
+);
+allow("program/targets/needs/groups", "Groups");
+allow(
+    "program/targets/needs/supply",
+    "AsWritten ByParameter Fixed Form EndEffects WrittenDefinition WrittenDefinitions",
+);
 allow("program/targets/external-forms", "ExternalForms");
 allow("program/targets/family-loans", "applicationLoan");
 allow("program/targets/families", "SharedShape ShapeParameter");
@@ -297,6 +313,10 @@ export function targetSources() {
     return [...modules.keys()].map(path => path + ".ts").filter(path => existsSync(resolve(shared, path)));
 }
 
+const policyConstructors =
+    words(`program/targets/needs/need.Rules program/targets/needs/need.Native program/targets/needs/need.Parameter
+    program/targets/needs/carry.Part program/targets/needs/carry.Language program/targets/needs/carry.Requirements
+    program/targets/needs/supply.WrittenDefinitions`);
 const constructible = words(
     "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply Definitions ExternalForms Dependence Needs ValueUses",
 );
@@ -352,7 +372,15 @@ const fields = new Map([
     ["ShapeParameter", words("type name")],
     ["Subject", words("routine owner offset count actual position alias plain names mark")],
     ["Dependence", words("first at refused none chosen asked")],
-    ["Needs", words("mark close hide marked refuses hides")],
+    ["program/targets/parameters/dependence.Needs", words("mark close hide marked refuses hides")],
+    ["program/targets/needs/sites.Needs", words("at of here count test")],
+    [
+        "program/targets/needs/carry.Requirements",
+        words("declared need at groups terms test direct supplied range answer of type supply check"),
+    ],
+    ["program/targets/needs/carry.Terms", words("term find at")],
+    ["program/targets/needs/carry.Supply", words("form parts")],
+    ["program/targets/needs/groups.Groups", words("body source type external members count")],
     ["ValueUses", words("given formed returned collect")],
     ["FieldExtraction", words("taken ended unknown")],
     ["UnionSuppliers", words("input result binding capture field narrowerSources")],
@@ -682,8 +710,8 @@ function assignment(node) {
 
 // A constructed output belongs to the target. A binding that can be
 // redirected to an input cannot be used as evidence of fresh storage.
-function freshLocal(checker, expr, name) {
-    if (!constructible.has(name) || !ts.isIdentifier(expr)) {
+function freshLocal(checker, expr, name, registering = false) {
+    if ((!registering && !constructible.has(name)) || !ts.isIdentifier(expr)) {
         return false;
     }
     const symbol = checker.getSymbolAtLocation(expr);
@@ -718,7 +746,8 @@ function localBuilder(checker, expr, path, name, key) {
         path === "program/targets/parameters/dependence" &&
         name === "Needs" &&
         (key === "mark" || key === "close" || key === "hide");
-    return (collect || needs) && freshLocal(checker, expr, name);
+    const registering = path === "program/targets/needs/need" && name === "Rules" && key === "add";
+    return (collect || needs || registering) && freshLocal(checker, expr, name, registering);
 }
 
 function checkMember(checker, node, expr, key, fail) {
@@ -793,7 +822,12 @@ function use(checker, node, fail, file, root) {
     checkImport(node, checker, fail, file, root);
     if (ts.isNewExpression(node) || ts.isExpressionWithTypeArguments(node)) {
         for (const { path, name } of owners(checker, node.expression)) {
-            if (!path.startsWith("base/") && !path.startsWith("platform/") && !constructible.has(name)) {
+            if (
+                !path.startsWith("base/") &&
+                !path.startsWith("platform/") &&
+                !constructible.has(name) &&
+                !policyConstructors.has(path + "." + name)
+            ) {
                 fail(node, "cannot construct " + name);
             }
         }

@@ -25,7 +25,7 @@ test("a member keeps the same effects, modes and loans for uniform and condition
     assert.equal(api.declaredContract(false), true);
 });
 
-test("each rule has one heading and each transition refers to its own rule", () => {
+test("each rule has one heading and a parameter names its justification", () => {
     assert.equal(api.ruleNames("Supply"), true);
     assert.throws(() => api.ruleNames("Bound"), /Duplicate generic rule/);
     assert.throws(() => api.ruleNames(""), /design heading/);

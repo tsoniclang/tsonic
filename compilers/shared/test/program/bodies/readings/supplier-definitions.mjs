@@ -5,7 +5,7 @@ export function supplierDefinitions(api) {
     function applications(source, name) {
         const assembly = checked(api, { library: true, source });
         const selected = api.textSelection(assembly, "run");
-        const groups = api.writtenDefinitions(assembly, selected, null, null);
+        const groups = api.writtenDefinitions(assembly, selected);
         const bodies = api
             .readings(assembly, selected)
             .map(({ number, device }) => api.readingBody(selected, number, device))

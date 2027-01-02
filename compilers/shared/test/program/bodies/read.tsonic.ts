@@ -1,10 +1,20 @@
 import { ValueUses } from "../../../src/program/targets/parameters/uses.js";
+import { Definitions } from "../../../src/program/targets/definitions.js";
+import { Groups } from "../../../src/program/targets/needs/groups.js";
+import { Needs } from "../../../src/program/targets/needs/sites.js";
+import { type Language, type Part, Requirements, Supply } from "../../../src/program/targets/needs/carry.js";
 import {
-    BranchChoice,
-    Definitions,
-    type Representatives,
-    TargetLimit,
-} from "../../../src/program/targets/definitions.js";
+    type Answer,
+    Call as CallNeed,
+    Native,
+    type Need,
+    type NeedId,
+    Rules,
+} from "../../../src/program/targets/needs/need.js";
+import { effectNever, type Range } from "../../../src/program/targets/needs/range.js";
+import { WrittenDefinitions } from "../../../src/program/targets/needs/supply.js";
+import { Call } from "../../../src/core/bodies/expressions.js";
+import { RequirementKey } from "../../../src/core/storage/key.js";
 import { ExternalForms } from "../../../src/program/targets/external-forms.js";
 import { PairIndex } from "../../../src/base/identity/pair-index.js";
 import { mutablePassing, type PassingMode } from "../../../src/types/rows/type-rows.js";
@@ -25,7 +35,7 @@ import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/
 import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
 import { kindList, kindUnion } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
-import type { TypeRow } from "../../../src/types/rows/type-rows.js";
+import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 import type { Assembly, Program, StaticContract } from "../../../src/program/rows/program.js";
 import {
     type Binding,
@@ -45,10 +55,12 @@ import {
     impossibleSignal,
     type Expression,
     Host,
+    type Invocation,
     type SelectedBody,
     type Statement,
 } from "../../../src/program/targets/control/bodies.js";
 import {
+    type Use,
     type Context,
     type Event,
     type Outcome,
@@ -71,7 +83,7 @@ import {
 import { allBindings } from "./projection.tsonic.js";
 
 export function operationCounts(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
-    const definitions = new Definitions(assembly.program, selected, null);
+    const definitions = new Definitions(assembly.program, selected);
     const sites = definitions.operations(new Id<InstanceKey>(number));
     let result = createList<uint32>();
     appendRow(result, rowCount(sites.ends));
@@ -84,7 +96,7 @@ export function operationCounts(assembly: Assembly, selected: Selection, number:
 // Compare binder identity, including equal actuals supplied at distinct positions.
 export function originalTypes(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected, null);
+    const definitions = new Definitions(program, selected);
     const id = new Id<InstanceKey>(number);
     const body = selected.body(number, new Host());
     let result = createList<uint32>();
@@ -173,14 +185,22 @@ export function originalTypes(assembly: Assembly, selected: Selection, number: u
     return move(result);
 }
 
-function representatives(program: Program, groups: Representatives): List<uint32> {
+function representatives(program: Program, selected: Selection, groups: Groups): List<uint32> {
     let result = createList<uint32>();
     appendRow(result, program.instances());
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
-        appendRow(result, groups.routine(new Id<InstanceKey>(i)).position);
+        if (!selected.facts.index.body(i)) {
+            appendRow(result, i);
+            continue;
+        }
+        const form = groups.body(new Id<InstanceKey>(i));
+        if (!is<Id<InstanceKey>>(form)) {
+            throw new Error("Routine grouped with an arrow");
+        }
+        appendRow(result, form.position);
     }
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        appendRow(result, groups.layout(new Id<TypeRow>(i)).position);
+        appendRow(result, groups.type(new Id<TypeRow>(i)).position);
     }
     return move(result);
 }
@@ -190,7 +210,7 @@ function namedParameter(actual: string | null, expected: string): boolean {
 }
 
 export function ruleDeclaration(assembly: Assembly, selected: Selection, number: uint32): boolean {
-    const definitions = new Definitions(assembly.program, selected, null);
+    const definitions = new Definitions(assembly.program, selected);
     const formals = definitions.formals(new Id<InstanceKey>(number));
     if (rowCount(formals) === 0) {
         return false;
@@ -239,7 +259,7 @@ export function ruleDeclaration(assembly: Assembly, selected: Selection, number:
 }
 
 export function inputNames(assembly: Assembly, selected: Selection, body: SelectedBody): List<string> {
-    const definitions = new Definitions(assembly.program, selected, null);
+    const definitions = new Definitions(assembly.program, selected);
     let result = createList<string>();
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const input = body.binding(rowAt(body.signature.parameters, i));
@@ -249,7 +269,7 @@ export function inputNames(assembly: Assembly, selected: Selection, body: Select
 }
 
 export function frameArguments(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
-    const definitions = new Definitions(assembly.program, selected, null);
+    const definitions = new Definitions(assembly.program, selected);
     const body = selected.body(number, new Host());
     const ref = rowAt(body.signature.parameters, 0);
     const closed = body.binding(ref).type;
@@ -280,75 +300,85 @@ export function frameArguments(assembly: Assembly, selected: Selection, number: 
     return move(result);
 }
 
-export function directChoices(
+class TestLanguage implements Language {
+    private readonly names: Rules;
+    constructor() {
+        this.names = new Rules();
+    }
+    rules(): borrow<Rules, this> {
+        return this.names;
+    }
+    answer(_need: Need, _range: Range): Answer {
+        return new Native();
+    }
+    onClass(_need: Need): boolean {
+        return false;
+    }
+    supply(_id: NeedId, _need: Need, _subject: TypeId, _grows: boolean): Supply {
+        return new Supply(0, createList<Part>());
+    }
+}
+
+export function directApplications(
     assembly: Assembly,
     selected: Selection,
     number: uint32,
-    split: uint32,
     other: uint32 | null,
 ): List<uint32> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected, null);
+    const needs = new Needs(program, selected);
+    const groups = new Groups(program, selected, needs, null);
     const id = new Id<InstanceKey>(number);
-    let keys = zeros(program.instances());
-    keys.replace(split, 7);
-    const types = zeros(program.types.count());
-    const groups = definitions.refine(types, keys, types, zeros(program.instances()));
-    const written = groups.written(selected, id);
-    const calls = definitions.operations(groups.routine(id));
+    const members = groups.members(id);
+    const written = needs.written.body(selected, needs.written.form(id));
     let result = createList<uint32>();
-    for (let i: uint32 = 0; i < rowCount(calls.calls); i += 1) {
-        const ref = rowAt(calls.calls, i);
-        const choices = groups.choices(
-            id,
-            other === null ? ref : new ExpressionRef(selected.body(other, new Host()).owner, ref.position),
-        );
-        written.expression(ref);
-        for (let j: uint32 = 0; j < rowCount(choices); j += 1) {
-            const choice = rowAt(choices, j);
-            const why = groups.reason(choice);
-            if (why !== null && (!is<TargetLimit>(why) || why.key !== 7)) {
-                throw new Error("Expected the callee's native limit");
+    for (let i: uint32 = 0; i < written.expressionCount(); i += 1) {
+        const ref = written.expressionRef(i);
+        if (!is<Call<Use, Invocation>>(written.expression(ref).kind)) {
+            continue;
+        }
+        const input = other === null ? ref : new ExpressionRef(selected.body(other, new Host()).owner, i);
+        for (let j: uint32 = 0; j < rowCount(members); j += 1) {
+            const member = rowAt(members, j);
+            if (!is<Id<InstanceKey>>(member)) {
+                throw new Error("Unexpected arrow in a routine group");
             }
-            appendRow(result, choice.position);
+            const local = needs.written.here(member, input);
+            if (!is<ExpressionRef>(local)) {
+                continue;
+            }
+            const kind = selected.body(member.position, new Host()).expression(local).kind;
+            if (is<Call<Use, Invocation>>(kind)) {
+                const target = kind.target.target;
+                if (is<Id<InstanceKey>>(target)) {
+                    appendRow(result, target.position);
+                }
+            }
         }
     }
     return move(result);
 }
 
-export function branchEnds(assembly: Assembly, selected: Selection, number: uint32, last: boolean): List<uint32> {
-    const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected, null);
+export function branchEnds(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const needs = new Needs(assembly.program, selected);
     const id = new Id<InstanceKey>(number);
-    let ranks = zeros(program.instances());
-    if (last) {
-        ranks.replace(definitions.groups.routine(id).position, 1);
-    }
-    const types = zeros(program.types.count());
-    const groups = definitions.refine(types, zeros(program.instances()), types, ranks);
-    const written = groups.written(selected, id);
-    const reason = groups.reason(id);
+    const written = needs.written.body(selected, needs.written.form(id));
     let result = createList<uint32>();
     appendRow(result, written.number);
     appendRow(result, rowCount(written.endingUses()));
-    if (reason !== null) {
-        if (!is<BranchChoice>(reason)) {
-            throw new Error("Expected a branch choice");
-        }
-        const node = reason.point.node;
-        const owner = is<StatementRef>(node) ? node.owner : node.owner;
-        if (owner.serial !== written.owner.serial) {
-            throw new Error("Branch choice belongs to another application");
-        }
-        appendRow(result, is<StatementRef>(node) ? node.position : node.position);
-    }
     return move(result);
 }
 
 export function writtenRequirements(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
-    const definitions = new Definitions(assembly.program, selected, null);
+    const definitions = new Definitions(assembly.program, selected);
     const id = new Id<InstanceKey>(number);
-    const written = definitions.groups.written(selected, id);
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const forms = new WrittenDefinitions(program, selected, requirements);
+    const definition = forms.at(id);
+    const written = definition.body;
     const formals = definitions.formals(id);
     let result = createList<uint32>();
     appendRow(result, written.number);
@@ -360,7 +390,7 @@ export function writtenRequirements(assembly: Assembly, selected: Selection, num
             throw new Error("Missing argument");
         }
         const closed = definitions.end(id, parameter);
-        const joined = definitions.groups.end(id, parameter);
+        const joined = definition.end(rowAt(written.signature.parameters, i));
         appendRow(result, parameter.position);
         appendRow(result, actual.position);
         const closedDuty: uint32 = closed.needed ? 1 : 0;
@@ -376,38 +406,69 @@ export function writtenRequirements(assembly: Assembly, selected: Selection, num
 
 export function requirementEffects(assembly: Assembly, selected: Selection, number: uint32): List<boolean> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected, null);
-    let keys = zeros(program.instances());
-    keys.replace(number, 1);
-    const types = zeros(program.types.count());
-    const refined = definitions.refine(types, keys, types, zeros(program.instances()));
-    const body = selected.body(number, new Host());
+    const definitions = new Definitions(program, selected);
     const id = new Id<InstanceKey>(number);
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const forms = new WrittenDefinitions(program, selected, requirements);
+    const definition = forms.at(id);
+    const own = program.rows.sourceOwner(id);
+    if (own === null) {
+        throw new Error("Missing source owner");
+    }
     let result = createList<boolean>();
-    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
-        const key = definitions.requirement(id, body.expressionRef(i));
-        if (key !== null) {
-            appendRow<boolean>(result, definitions.groups.requirementFails(key));
-            appendRow<boolean>(result, refined.requirementFails(key));
-            appendRow<boolean>(result, definitions.groups.requirementCallFails(body, body.expressionRef(i)));
-            appendRow<boolean>(result, refined.requirementCallFails(body, body.expressionRef(i)));
+    const declared = needs.of(own);
+    for (let i: uint32 = 0; i < declared.count(); i += 1) {
+        const key = declared.at(i);
+        const fact = needs.at(key).fact;
+        if (!is<CallNeed>(fact) || !is<RequirementKey>(fact.open)) {
+            continue;
         }
+        const contract = requirements.range(key).contract;
+        if (contract === null) {
+            throw new Error("Missing declared contract");
+        }
+        appendRow<boolean>(result, contract.fails !== effectNever);
+    }
+    const written = definition.body;
+    for (let i: uint32 = 0; i < written.expressionCount(); i += 1) {
+        const ref = written.expressionRef(i);
+        const kind = written.expression(ref).kind;
+        if (!is<Call<Use, Invocation>>(kind)) {
+            continue;
+        }
+        const local = needs.written.here(id, ref);
+        if (!is<ExpressionRef>(local) || definitions.requirement(id, local) === null) {
+            continue;
+        }
+        const closed = selected.body(number, new Host()).expression(local).kind;
+        if (!is<Call<Use, Invocation>>(closed)) {
+            throw new Error("Lost closed requirement invocation");
+        }
+        appendRow<boolean>(result, kind.target.fails);
+        appendRow<boolean>(result, closed.target.fails);
     }
     return move(result);
 }
 
 export function familyRequirements(assembly: Assembly, selected: Selection, number: uint32): List<boolean> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected, null);
+    const id = new Id<InstanceKey>(number);
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const forms = new WrittenDefinitions(program, selected, requirements);
+    const definition = forms.at(id);
     const body = selected.body(number, new Host());
     let result = createList<boolean>();
     const returned = body.signature.result;
-    appendRow<boolean>(result, definitions.groups.storedLoan(returned));
-    appendRow<boolean>(result, definitions.groups.interfaceLoan(returned));
+    appendRow<boolean>(result, definition.storedLoan(returned));
+    appendRow<boolean>(result, definition.interfaceLoan(returned));
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const slot = body.binding(rowAt(body.signature.parameters, i));
-        appendRow<boolean>(result, definitions.groups.storedLoan(slot.storage));
-        appendRow<boolean>(result, definitions.groups.interfaceLoan(slot.storage));
+        appendRow<boolean>(result, definition.storedLoan(slot.storage));
+        appendRow<boolean>(result, definition.interfaceLoan(slot.storage));
     }
     return move(result);
 }
@@ -425,10 +486,11 @@ export function externalHeads(assembly: Assembly, selected: Selection): List<uin
     for (let i: uint32 = 0; i < assembly.program.externals(); i += 1) {
         pairs.insert(i, 0, 0);
     }
-    const definitions = new Definitions(assembly.program, selected, new ExternalForms(assembly.program, pairs));
+    const needs = new Needs(assembly.program, selected);
+    const groups = new Groups(assembly.program, selected, needs, new ExternalForms(assembly.program, pairs));
     let heads = createList<uint32>();
     for (let i: uint32 = 0; i < assembly.program.externals(); i += 1) {
-        const head = definitions.external(new Id<ExternalKey>(i));
+        const head = groups.external(new Id<ExternalKey>(i));
         if (head !== null) {
             appendRow(heads, head.position);
         }
@@ -449,51 +511,23 @@ export function sharedExternal(assembly: Assembly): boolean {
     return first !== null && first.position === 0;
 }
 
-export function writtenDefinitions(
-    assembly: Assembly,
-    selected: Selection,
-    layout: uint32 | null,
-    routine: uint32 | null,
-): List<uint32> {
+export function writtenDefinitions(assembly: Assembly, selected: Selection): List<uint32> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected, null);
-    if (layout === null && routine === null) {
-        return representatives(program, definitions.groups);
-    }
-    let fields = zeros(program.types.count());
-    let calls = zeros(program.instances());
-    if (layout !== null) {
-        fields.replace(layout, 1);
-    }
-    if (routine !== null) {
-        calls.replace(routine, 1);
-    }
-    const refined = definitions.refine(fields, calls, zeros(fields.count()), zeros(calls.count()));
-    return representatives(program, refined);
+    const needs = new Needs(program, selected);
+    const groups = new Groups(program, selected, needs, null);
+    return representatives(program, selected, groups);
 }
 
 // Zero without an open result, 1 if it has the form of the closed result, 2 if the two differ.
 export function writtenResult(assembly: Assembly, selected: Selection, number: uint32): uint32 {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected, null);
+    const definitions = new Definitions(program, selected);
     const open = definitions.result(new Id<InstanceKey>(number));
     if (open === null) {
         return 0;
     }
     const closed = selected.body(number, new Host()).signature.result.type;
     return program.types.kind(open).same(program.types.kind(closed)) ? 1 : 2;
-}
-
-// The same definitions when one routine must not represent its group.
-export function rankedDefinitions(assembly: Assembly, selected: Selection, routine: uint32): List<uint32> {
-    const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected, null);
-    const fields = zeros(program.types.count());
-    const calls = zeros(program.instances());
-    let ranks = zeros(program.instances());
-    ranks.replace(routine, 1);
-    const refined = definitions.refine(fields, calls, zeros(fields.count()), ranks);
-    return representatives(program, refined);
 }
 
 // Choose the actual library root, which can differ from the function under test.
