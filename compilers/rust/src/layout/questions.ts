@@ -3,8 +3,7 @@ import { is, type borrow, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Choice, type Fact, type Need } from "@program/targets/needs/need";
 import type { Needs } from "@program/targets/needs/sites";
-import { kindRecord } from "@types/domains/domains";
-import { Variable, type TypeId } from "@types/rows/type-rows";
+import { Fields, Variable, type TypeId } from "@types/rows/type-rows";
 
 export function question(program: Program, declared: Needs, index: uint32): TypeId | null {
     const need = declared.at(new Id<Need>(index));
@@ -13,8 +12,9 @@ export function question(program: Program, declared: Needs, index: uint32): Type
         return null;
     }
     const predicate = declared.test(fact.test).predicate;
-    if (predicate === null || program.types.open(predicate) || !program.types.kind(predicate).same(kindRecord)) {
+    if (predicate === null || program.types.open(predicate)) {
         return null;
     }
-    return predicate;
+    const condition = program.types.at(predicate).shape;
+    return is<Fields>(condition) ? condition.record : null;
 }

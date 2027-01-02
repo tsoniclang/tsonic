@@ -156,6 +156,15 @@ function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, spelling: Type):
             continue;
         }
         const stored = forms.layout.families.storageArgument(forms.program, id, i);
+        if (forms.layout.pointerView(id, i)) {
+            const loan = contentType(tree, forms, stored, readPassing, false);
+            const referent = loan === null ? null : loan.inner;
+            if (referent === null) {
+                return null;
+            }
+            args.append(referent);
+            continue;
+        }
         if (forms.program.types.kind(stored).same(kindStaticValue)) {
             const constant = nativeArgument(tree, forms, stored);
             if (constant === null) {

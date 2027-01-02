@@ -86,7 +86,7 @@ test("a generic conversion can leave a bare payload or a tagged union", async ()
     const text = project.files.map(file => file.text).join("\n");
     assert.equal(text.match(/\bfn f</g)?.length, 1);
     assert.match(text, /type Payload = K;/);
-    assert.match(text, /type Payload = (?:KOrT2|T2OrK);/);
+    assert.match(text, /type Payload = (?:KOrT2|T2OrK)<T2>;/);
     assert.match(text, /is_none\(\)/);
     checkClient(project, "assert_eq!(library::run(), 47);");
 });
@@ -115,7 +115,7 @@ export function run(): boolean {
     const text = project.files.map(file => file.text).join("\n");
     assert.equal(text.match(/\bfn which</g)?.length, 1);
     assert.match(text, /type Payload = First;/);
-    assert.match(text, /type Payload = (?:FirstOrSecond|SecondOrFirst);/);
+    assert.match(text, /type Payload = (?:FirstOrSecond|SecondOrFirst)<Second>;/);
     checkClient(project, "assert!(library::run());");
 });
 
@@ -402,8 +402,9 @@ test("a shape check on a closed scalar and a nullable record uses the selected a
     const { project, diagnostic } = emit(`
 type Score = { score: int32 };
 function points<T>(x: T): int32 { if (has<Score>(x)) return x.score; return 0; }
+function forwarded<U>(x: U): int32 { return points<U>(x); }
 export function empty(n: int32): int32 { return points<int32>(n); }
-export function read(x: Score | null): int32 { return points<Score | null>(x); }
+export function read(x: Score | null): int32 { return forwarded<Score | null>(x); }
 export function sample(): int32 { const v: Score = { score: 42 }; return read(v); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
@@ -897,7 +898,7 @@ export function correct(): boolean {
     assert.equal(text.match(/\bfn via(?:_\d+)?</g)?.length, 1, text);
     assert.equal(text.match(/\bfn quotient(?:_\d+)?</g)?.length, 1, text);
     assert.match(text, /Quotient::divide\(/);
-    assert.match(text, /Literal>::literal\(10u128,/);
+    assert.match(text, /Literal>::literal\(\s*u128::from_be_bytes\(\[(?:0, ){15}10\]\),/);
     const finish = /fn correct\(\) -> Result</.test(text) ? ".unwrap()" : "";
     runClient(project, `fn main(){assert!(library::correct()${finish});}`);
 });

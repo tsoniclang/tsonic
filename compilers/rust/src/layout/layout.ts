@@ -1,3 +1,4 @@
+import type { Types } from "@types/formation/formation";
 import { OverloadKey } from "@core/storage/key";
 import type { Witness } from "./bounds.js";
 import type { Families } from "./definitions.js";
@@ -20,7 +21,7 @@ import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, t
 import { sendable, shareable } from "@names/declarations/standard";
 import { Environments, functionStorage } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
-import { kindCallable, kindSlice, kindUnion } from "@types/domains/domains";
+import { kindCallable, kindRecord, kindSlice, kindUnion } from "@types/domains/domains";
 import {
     type PassingMode,
     type TypeId,
@@ -34,7 +35,7 @@ import type { Program } from "@program/rows/program";
 import type { Releasing } from "@program/targets/releasing";
 import { Rows } from "../tree/rows.js";
 import { intoMethod, tryIntoMethod, releaseMethod, type RoutineName } from "../tree/routine.js";
-import { absence } from "./union.js";
+import { absence, includesSlot } from "./union.js";
 
 export class RoutineNames {
     private positions: Uint32Vector;
@@ -674,6 +675,45 @@ export class Layout {
 
     // The rules of the plain types, for a loan as this program represents it. A slice needs no address of
     // its own, and a callable value without an environment is a function pointer.
+    pointerView(type: TypeId, index: uint32): boolean {
+        const types: borrow<Types> = this.program.types;
+        if (!types.kind(type).same(kindRecord)) {
+            return false;
+        }
+        const family = this.families.source.record(type);
+        if (family === null || index >= rowCount(family.parameters)) {
+            return false;
+        }
+        const slot = rowAt(family.parameters, index).type;
+        let found = false;
+        for (let i: uint32 = 0; i < types.argumentCount(family.pattern); i += 1) {
+            const open = types.argument(family.pattern, i);
+            if (!includesSlot(this.program, open, slot)) {
+                continue;
+            }
+            const closed = types.argument(type, i);
+            if (
+                !types.kind(open).same(kindCallable) ||
+                !this.arrow(this.program, closed).pointer ||
+                includesSlot(this.program, types.resultType(open), slot)
+            ) {
+                return false;
+            }
+            for (let j: uint32 = 0; j < types.parameterCount(open); j += 1) {
+                const input = types.parameterType(open, j);
+                if (!includesSlot(this.program, input, slot)) {
+                    continue;
+                }
+                const mode = types.parameterAccess(open, j);
+                if (!slot.same(input) || !mode.read() || !this.pointer(types.parameterType(closed, j), mode)) {
+                    return false;
+                }
+                found = true;
+            }
+        }
+        return found;
+    }
+
     pointer(type: TypeId, mode: PassingMode): boolean {
         if (mode.read()) {
             if (this.sliced(type)) {

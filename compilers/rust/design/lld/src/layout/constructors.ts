@@ -1,4 +1,5 @@
 /** [lld] Index the selected local class declarations by their nominal identity.
+ * Marker holes belong to the immediate binder. A reference to an enclosing constructor is not a hole of this one.
  * Resolve storage projections by the declared class binder. The same variable as a method parameter or a stored field has a single family domain.
  * At selected type and routine arguments retain the nominal constructor template
  * and the ordered positions of its bound entries. Put captured arguments on the

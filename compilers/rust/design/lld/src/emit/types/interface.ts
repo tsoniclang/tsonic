@@ -1,5 +1,6 @@
 import type { OutputModules } from "../../selection/modules.js";
 /** [lld]
+ * Use the implementation equivalence from layout for both collecting methods and emitting one impl. Bind the class slots only on an open receiver.
  * Refer to the conditional field capability of the selected structural question. Both tests and reads use its checked positive arms.
  * Emit the type and operations of each native union projection together.
  * Declare the family traits with the other native associated items.

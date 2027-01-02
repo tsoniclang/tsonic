@@ -1,4 +1,5 @@
 /** [lld]
+ * A closed argument serving only as a function pointer referent uses the referent of the checked read representation, including str for text.
  * Use the native constructor witness with its captures as the argument of a closed application.
  * A read of an open scalar field in an all-read pattern carries the same address as the open declaration. Keep the original loan on the field.
  * Keep the original signed integer, character or truth value for a native

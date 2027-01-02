@@ -1,4 +1,5 @@
 /** [lld] A projected union uses a trait over all its non-absent arms in
+ * Read each closed union from the selected result or its mapped binding. Do not reconstruct a union from its source arms. A removed binding contributes no application.
  * declaration order. Generate one implementation per complete tuple in the
  * shared group. The closed layout determines the payload and every injection
  * and test. Repeated arms have the same tag. A singleton stores its sole arm.

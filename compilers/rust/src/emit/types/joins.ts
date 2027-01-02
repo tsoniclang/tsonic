@@ -1,6 +1,9 @@
+import type { Selection } from "@program/targets/publication/select";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
+import { BindingRef } from "@core/bodies/structure";
+import { Host } from "@program/targets/control/bodies";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { Error, is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -91,6 +94,24 @@ export function joinBounds(tree: mut<Tree>, forms: Forms, id: InstanceId, rows: 
     }
 }
 
+function selectedUnion(forms: Forms, id: InstanceId, pattern: TypeId): TypeId | null {
+    const written = forms.layout.families.written.body(id);
+    const selection: borrow<Selection> = forms.layout.selection;
+    const closed = selection.body(selection.facts.bodies.instance(id), new Host());
+    if (written.signature.result.type.same(pattern)) {
+        return closed.signature.result.type;
+    }
+    for (let i: uint32 = 0; i < rowCount(written.bindings); i += 1) {
+        if (rowAt(written.bindings, i).type.same(pattern)) {
+            const local = forms.layout.families.written.binding(id, new BindingRef(written.owner, i));
+            if (local !== null) {
+                return closed.binding(local).type;
+            }
+        }
+    }
+    return null;
+}
+
 function declare(tree: mut<Tree>, forms: Forms, row: uint32): void {
     const name = rowAt(forms.layout.structs.joins, row);
     const pattern = forms.layout.families.joins.patterns.at(row);
@@ -128,22 +149,9 @@ function declare(tree: mut<Tree>, forms: Forms, row: uint32): void {
             const fresh = prefixes.count() + 1;
             tuple = prefixes.insert(tuple, type.position, fresh) ?? fresh;
         }
-        if (seen.insert(tuple, 0, 1) !== null) {
+        const type = selectedUnion(forms, id, pattern);
+        if (type === null || seen.insert(tuple, 0, 1) !== null) {
             continue;
-        }
-        let full = new IdList<TypeRow>();
-        for (let j: uint32 = 0; j < actuals.count(); j += 1) {
-            full.append(actuals.at(j));
-        }
-        for (let j: uint32 = 0; j < forms.program.types.memberCount(pattern); j += 1) {
-            const arm = forms.program.types.member(pattern, j);
-            if (absence(forms.program, arm)) {
-                full.append(arm);
-            }
-        }
-        const type = forms.program.types.knownUnion(full);
-        if (type === null) {
-            throw new Error("Unlinked application of a joined union");
         }
         const enumeration = tagged(forms.program, type);
         const output = enumeration ? choiceType(tree, forms, type, false) : valueType(tree, forms, actuals.at(0));

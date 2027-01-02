@@ -72,6 +72,28 @@ export class Witness implements ImplicitlyCopyable {
         this.first = first;
     }
 
+    receiverClass(program: Program): uint32 | null {
+        const application = program.instance(this.target).application;
+        const owner = application.owner;
+        if (
+            !is<RequirementKey>(this.requirement) ||
+            this.parameters(program) !== 0 ||
+            owner === null ||
+            application.actuals.count !== 0
+        ) {
+            return null;
+        }
+        const head = program.types.at(this.receiver).shape;
+        const selected = program.types.at(owner).shape;
+        return is<ClassType>(head) &&
+            head.actuals.count !== 0 &&
+            is<ClassType>(selected) &&
+            head.declaration.same(selected.declaration) &&
+            program.classLayout(this.receiver) !== null
+            ? head.declaration.position
+            : null;
+    }
+
     parameters(program: Program): uint32 {
         const key = this.requirement;
         return is<OverloadKey>(key) ? key.actuals.count - 1 : contract(program, key).actuals.count;
@@ -421,10 +443,16 @@ function applications(program: Program, witnesses: List<Witness>, terms: List<Te
     for (let i: uint32 = 0; i < rowCount(witnesses); i += 1) {
         const left = rowAt(witnesses, i);
         const key = left.requirement;
+        const receiver = left.receiverClass(program);
         let first = i;
         for (let j: uint32 = 0; j < i; j += 1) {
             const right = rowAt(witnesses, j);
-            if (!left.receiver.same(right.receiver)) {
+            const candidate = right.receiverClass(program);
+            if (
+                receiver === null
+                    ? candidate !== null || !left.receiver.same(right.receiver)
+                    : candidate === null || candidate !== receiver
+            ) {
                 continue;
             }
             const other = right.requirement;

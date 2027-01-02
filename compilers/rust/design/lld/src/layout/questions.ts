@@ -1,4 +1,5 @@
 /** [lld] Only a structural question over a parameter needs a conditional
+ * A Fields condition carries the record that describes the projection. It is the condition, not its record, that identifies a test.
  * record view. Use the question declared by shared, without testing the
  * supplied types for structural conformance again.
  */

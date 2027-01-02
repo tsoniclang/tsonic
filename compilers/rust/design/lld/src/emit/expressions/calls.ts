@@ -1,4 +1,5 @@
 /** [lld]
+ * Select the indirect call ABI from the stored callee image. When the written signature lends a parameter with an independent read view, borrow that view after evaluating the operand once.
  * A free operation uses its qualified trait path. All inputs retain their original order. Receiver syntax is reserved for receiver calls.
  * A declared copy is an explicit Copy, without a Call requirement. For a known class read cloneMethod from the published declaration and select its written body, including a total operator. Use this same group when preparing inputs and invoking the method. A bare parameter never names a class method. Only a structural copy can use native copy or clone directly.
  * Dispatch a lexical operation using the same name and input modes as the checked trait. A lexical selection does not imply an implicit receiver in the source signature.

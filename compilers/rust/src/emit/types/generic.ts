@@ -460,7 +460,9 @@ export function structParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, c
             : forms.layout.families.storageArgument(forms.program, owner, i);
         let slot = parameter(i);
         slot.constDomain = constDomain(forms.program, actual);
-        slot.requirement = forms.layout.families.bounds.cellBound(forms.layout.families.groups().type(owner), i);
+        slot.requirement = forms.layout.pointerView(owner, i)
+            ? "?Sized"
+            : forms.layout.families.bounds.cellBound(forms.layout.families.groups().type(owner), i);
         if (forms.layout.families.projects(owner, i)) {
             slot.requirement = familyBound(forms, actual, slot.requirement);
         }
@@ -747,13 +749,16 @@ function typeArguments(
         }
         const origin =
             open === null || i >= declared ? null : forms.layout.families.argument(forms.program, id, open, i);
-        const actual = argument(
-            tree,
-            forms,
-            scope,
-            origin,
-            forms.layout.families.storageArgument(forms.program, id, i),
-        );
+        const stored = forms.layout.families.storageArgument(forms.program, id, i);
+        const slot =
+            origin !== null && is<Id<InstanceKey>>(scope) && forms.layout.pointerView(id, i)
+                ? forms.layout.families.binder(forms.program, scope, origin)
+                : null;
+        const read =
+            slot !== null && is<Id<InstanceKey>>(scope)
+                ? readType(forms.layout.families.bounds, forms.layout.families.groups().instance(scope), slot)
+                : null;
+        const actual = read ?? argument(tree, forms, scope, origin, stored);
         args.append(tree.types.add(actual));
     }
     return tree.types.run(args);

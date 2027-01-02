@@ -319,43 +319,16 @@ function inherited(forms: Forms, source: TypeId, slot: uint32, method: TraitMeth
     return forwarded;
 }
 
-// A method supplied by the receiver declaration implements the contract
-// for the same open receiver. Unrelated overloads have their own selectors.
-function receiverWidth(forms: Forms, index: uint32): uint32 {
-    const row = rowAt(forms.layout.families.bounds.witnesses, index);
-    const application = forms.program.instance(row.target).application;
-    const owner = application.owner;
-    if (
-        !is<RequirementKey>(row.requirement) ||
-        row.parameters(forms.program) !== 0 ||
-        owner === null ||
-        !owner.same(row.receiver) ||
-        application.actuals.count !== 0 ||
-        forms.program.classLayout(owner) === null
-    ) {
-        return 0;
-    }
-    return forms.layout.families.width(forms.program, owner);
-}
-
-function sameImplementation(forms: Forms, left: uint32, right: uint32): boolean {
-    if (forms.layout.families.bounds.same(left, right)) {
-        return true;
-    }
-    if (receiverWidth(forms, left) === 0 || receiverWidth(forms, right) === 0) {
-        return false;
-    }
-    const a = rowAt(forms.layout.families.bounds.witnesses, left);
-    const b = rowAt(forms.layout.families.bounds.witnesses, right);
-    return forms.layout.families.groups().type(a.receiver).same(forms.layout.families.groups().type(b.receiver));
-}
-
 function staticTrait(tree: mut<Tree>, forms: Forms, first: uint32, instance: uint32 | null): boolean {
     const row = rowAt(forms.layout.families.bounds.witnesses, first);
     const head = row.requirement;
     const count = row.parameters(forms.program);
     const name = rowAt(forms.layout.structs.contracts, first);
-    const width: uint32 = instance === null ? 0 : receiverWidth(forms, instance);
+    const concrete = instance === null ? null : rowAt(forms.layout.families.bounds.witnesses, instance);
+    const width: uint32 =
+        concrete === null || concrete.receiverClass(forms.program) === null
+            ? 0
+            : forms.layout.families.width(forms.program, concrete.receiver);
     let bounds = new IdList<Type>();
     let methods = new IdList<TraitMethod>();
     let seen = new PairIndex();
@@ -487,7 +460,7 @@ export function staticTraits(tree: mut<Tree>, forms: Forms): boolean {
         }
         let emitted = false;
         for (let j: uint32 = first; j < i; j += 1) {
-            if (forms.layout.families.bounds.group(j) === first && sameImplementation(forms, j, i)) {
+            if (forms.layout.families.bounds.group(j) === first && forms.layout.families.bounds.same(j, i)) {
                 emitted = true;
                 break;
             }

@@ -123,8 +123,9 @@ test("an indirect call saves a copy of a loaned argument without moving the refe
     `);
     assert.match(
         project.files.map(file => file.text).join("\n"),
-        /struct Listener<T>\s*\{[^}]*handler: fn\(T\) -> bool/,
+        /struct Listener<T: \?Sized>\s*\{[^}]*handler: fn\(&T\) -> bool/,
     );
+    assert.match(body, /listener: &Listener<ReadT>/);
     assert.doesNotMatch(body, /let \w+ = \*item;/);
     checkClient(project, "assert!(library::run());");
 });

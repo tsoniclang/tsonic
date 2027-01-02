@@ -30,6 +30,7 @@ import { proceed } from "../cleanup/entries.js";
 import { directBase, jointGrant } from "./adjacent.js";
 import { borrowPlace, literalRead, readsUnion } from "./places.js";
 import { separate } from "./separate.js";
+import { readOperand } from "./results.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { type Source, sourceSignature } from "../frame/source.js";
@@ -359,7 +360,18 @@ export function handoff(
                 i - offset < page.program.types.parameterCount(signature)
             ) {
                 wanted = page.program.types.parameterType(signature, i - offset);
-                address = page.layout.pointer(wanted, page.program.types.parameterAccess(signature, i - offset));
+                const callee: borrow<Use | null> = call.callee;
+                const actual = callee === null ? signature : page.expressionStorage(callee.expression);
+                const mode = page.program.types.parameterAccess(actual, i - offset);
+                address = page.layout.pointer(page.program.types.parameterType(actual, i - offset), mode);
+                changing = mode.mutable();
+                if (mode.read() && address && page.program.types.open(wanted)) {
+                    const original = values.at(i);
+                    const view = readOperand(frame, page, use, original);
+                    if (!view.same(original)) {
+                        values.replace(i, frame.expression(new Address(view, false, true)));
+                    }
+                }
             } else if (is<Declared>(destination)) {
                 const type = page.body.expression(use.expression).type;
                 wanted = type;
@@ -748,7 +760,7 @@ function application(
         if (callee === null) {
             throw new Error("Missing Rust callable value");
         }
-        const type = page.body.expression(callee.expression).type;
+        const type = page.expressionStorage(callee.expression);
         const form = page.layout.arrow(page.program, type);
         const action = new CallForm(form, form.plain ? null : fails);
         result = form.readMethod(destination.exclusive)

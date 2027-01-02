@@ -311,24 +311,17 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
         return;
     }
     const inputs = type.actuals;
-    if (type.name === "tuple" && inputs !== null) {
-        out.text("(");
+    const tuple = type.name === "tuple";
+    if (inputs !== null && (tuple || ((type.name === "fn" || type.name === "try-fn") && inner !== null))) {
+        out.text(tuple ? "(" : "fn(");
         for (let i: uint32 = 0; i < inputs.count; i += 1) {
             if (i !== 0) {
                 out.text(", ");
             }
             printType(out, tree, tree.types.at(tree.types.item(inputs, i)));
         }
-        out.text(")");
-        return;
-    }
-    if ((type.name === "fn" || type.name === "try-fn") && inner !== null && inputs !== null) {
-        out.text("fn(");
-        for (let i: uint32 = 0; i < inputs.count; i += 1) {
-            if (i !== 0) {
-                out.text(", ");
-            }
-            printType(out, tree, tree.types.at(tree.types.item(inputs, i)));
+        if (tuple || inner === null) {
+            return out.text(")");
         }
         out.text(type.name === "fn" ? ") -> " : ") -> Result<");
         printType(out, tree, tree.types.at(inner));

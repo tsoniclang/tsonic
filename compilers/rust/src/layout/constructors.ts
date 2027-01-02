@@ -95,6 +95,9 @@ export class Constructors {
         for (let i: uint32 = 0; i < output.actuals.count; i += 1) {
             const actual = program.types.argument(output.actuals, i);
             const shape = program.types.at(actual).shape;
+            if (is<BoundEntry>(shape) && shape.depth !== 0) {
+                return;
+            }
             const entry: uint32 = is<BoundEntry>(shape) ? shape.position + 1 : 0;
             const next = paths.count() + 1;
             key = paths.insert(key, entry, next) ?? next;

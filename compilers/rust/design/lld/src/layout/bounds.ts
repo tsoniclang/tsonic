@@ -76,6 +76,16 @@ export class Witness implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] A non-generic requirement answered by an inherent method of the
+     * generic receiver has one implementation for its class declaration.
+     * Match the class of the selected owner even if it is the representative
+     * of a different application. Keep overloads and independently bound
+     * trait or method arguments separate.
+     */
+    receiverClass(program: Program): uint32 | null {
+        design();
+    }
+
     /** [lld] Count trait arguments other than Self. */
     parameters(program: Program): uint32 {
         design();

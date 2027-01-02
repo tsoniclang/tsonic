@@ -1,3 +1,4 @@
+import type { Requirements } from "@program/targets/needs/carry";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
@@ -89,7 +90,9 @@ function declare(tree: mut<Tree>, forms: Forms, name: string, record: TypeId): R
     }
     const run = tree.types.run(fields);
     let parameters = new IdList<Type>();
-    parameters.append(tree.types.add(parameter(0)));
+    let input = parameter(0);
+    input.requirement = "?Sized";
+    parameters.append(tree.types.add(input));
     let methods = new IdList<TraitMethod>();
     let declaration = new Trait(name, null, tree.methods.run(methods), null);
     declaration.parameters = tree.types.run(parameters);
@@ -109,9 +112,12 @@ export function questionTraits(tree: mut<Tree>, forms: Forms): void {
     for (let i: uint32 = 0; i < rowCount(supplies); i += 1) {
         const supplied = rowAt(supplies, i);
         const answer: borrow<TestAnswer | null> = supplied.test;
+        if (answer === null) {
+            continue;
+        }
         const index = supplied.need.position;
         const name = rowAt(forms.layout.structs.questions, index);
-        if (answer === null || name === "" || seen.insert(index, supplied.term.position, 1) !== null) {
+        if (name === "" || seen.insert(index, supplied.term.position, 1) !== null) {
             continue;
         }
         const record = question(forms.program, declared, index);
@@ -135,8 +141,7 @@ export function questionTraits(tree: mut<Tree>, forms: Forms): void {
     }
 }
 
-function capability(tree: mut<Tree>, forms: Forms, id: InstanceId, need: NeedId): Type {
-    const subject = forms.layout.families.requirements.need(need).subject;
+function capability(tree: mut<Tree>, forms: Forms, id: InstanceId, need: NeedId, subject: TypeId): Type {
     const slot = forms.layout.families.binder(forms.program, id, subject);
     if (slot === null) {
         throw new Error("Unbound subject of a structural question");
@@ -151,19 +156,21 @@ function capability(tree: mut<Tree>, forms: Forms, id: InstanceId, need: NeedId)
 }
 
 export function questionBounds(tree: mut<Tree>, forms: Forms, id: InstanceId, rows: mut<IdList<Type>>): void {
-    const own = forms.layout.families.written.at(id).own;
-    if (own === null) {
-        return;
-    }
-    const needs = forms.layout.families.requirements.declared().of(own);
-    for (let i: uint32 = 0; i < needs.count(); i += 1) {
-        const need = needs.at(i);
-        if (rowAt(forms.layout.structs.questions, need.position) === "") {
+    const definition = forms.layout.families.written.at(id);
+    const table: borrow<Requirements> = forms.layout.families.requirements;
+    for (let i: uint32 = 0; i < definition.requirements.count(); i += 1) {
+        const entry = table.at(definition.requirements.at(i));
+        const need = entry.need;
+        if (need.position >= table.declared().count() || rowAt(forms.layout.structs.questions, need.position) === "") {
+            continue;
+        }
+        const term = table.terms().term(entry.subject);
+        if (forms.layout.families.binder(forms.program, id, term) === null) {
             continue;
         }
         let subject = unit();
         let bounds = new IdList<Type>();
-        const item = capability(tree, forms, id, need);
+        const item = capability(tree, forms, id, need, term);
         bounds.append(tree.types.add(item));
         subject.bounds = tree.types.run(bounds);
         rows.append(tree.types.add(subject));
@@ -178,7 +185,13 @@ function call(
     name: string,
     value: ExpressionId,
 ): ExpressionId {
-    const contract = capability(frame.tree, new Forms(page.program, page.layout), id, need);
+    const contract = capability(
+        frame.tree,
+        new Forms(page.program, page.layout),
+        id,
+        need,
+        page.layout.families.requirements.need(need).subject,
+    );
     frame.tree.usage.name(concat(contract.name, concat("::", name)));
     let inputs = new IdList<Expression>();
     inputs.append(frame.expression(new Address(value, false, true)));

@@ -279,6 +279,15 @@ export class Layout {
         design();
     }
 
+    /** [lld] A structural parameter occurring only as the referent of
+     * shared inputs to plain function pointers stands for their native
+     * read view. A returned, stored or independently owned value uses
+     * the owner type. Only the view can admit an unsized referent.
+     */
+    pointerView(type: TypeId, index: uint32): boolean {
+        design();
+    }
+
     /** [lld] Apply the rule of the plain types to a loan as this program represents it. A slice needs no address of its own, and a callable value without an environment is a function pointer. */
     pointer(type: TypeId, mode: PassingMode): boolean {
         design();
