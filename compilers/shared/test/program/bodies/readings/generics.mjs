@@ -156,6 +156,7 @@ export function genericCases() {
         phantomApplication,
         nestedApplication,
         independentFields,
+        overlappingRecords,
         contractShapes,
     ];
 }
@@ -604,6 +605,95 @@ function independentFields(api) {
         }
         assert.equal(patterns.size, 1);
     }
+}
+
+function overlappingRecords(api) {
+    function check(parts, inputs, actions, expected, options = {}) {
+        for (const reverse of [false, true]) {
+            const declarations = reverse ? [...parts].reverse() : parts;
+            const source = `
+                ${declarations.join("\n")}
+                export function run(${inputs}):void { ${actions} }
+            `;
+            const assembly = checked(api, { library: true, source });
+            const selected = api.textSelection(assembly, "run");
+            const patterns = new Set();
+            let count = 0;
+            for (const { number, device } of api.readings(assembly, selected)) {
+                const body = api.readingBody(selected, number, device);
+                if (!["first", "second", "third"].includes(body.definition.name)) {
+                    continue;
+                }
+                const [pattern, ...columns] = api.recordColumns(assembly, selected, number, !!options.nested);
+                assert.deepEqual(columns, expected, source);
+                patterns.add(pattern);
+                count += 1;
+            }
+            assert.equal(count, options.count ?? parts.length, source);
+            assert.equal(patterns.size, options.distinct ?? 1, source);
+        }
+    }
+
+    // Only second can meet both other sources. No single image joins all three.
+    check(
+        [
+            "function first<X>(v:{a:X,b:int32,c:string}):void {}",
+            "function second<Y>(v:{a:string,b:Y,c:string}):void {}",
+            "function third<Z>(v:{a:string,b:boolean,c:Z}):void {}",
+        ],
+        "a:{a:string,b:int32,c:string}, b:{a:string,b:boolean,c:string}",
+        "first<string>(a); second<int32>(a); second<boolean>(b); third<string>(b);",
+        [3, 1, 2, 3],
+        { count: 4 },
+    );
+
+    const diagonal = "function first<X>(v:{a:X,b:X}):void {}";
+    check([diagonal], "a:{a:string,b:string}", "first<string>(a);", [1, 1, 1]);
+    check(
+        [diagonal, "function second<Y>(v:{a:string,b:Y}):void {}"],
+        "a:{a:string,b:string}, b:{a:string,b:int32}",
+        "first<string>(a); second<string>(a); second<int32>(b);",
+        [2, 1, 2],
+        { count: 3 },
+    );
+
+    check(
+        ["function first<X>(v:{a:X[],b:int32}):void {}", "function second<Y>(v:{a:Y,b:int32}):void {}"],
+        "a:{a:string[],b:int32}",
+        "first<string>(a); second<string[]>(a);",
+        [1, 1, 0],
+    );
+
+    check(
+        [
+            "function first<X>(v:{p:{a:X,b:int32}|null}):void {}",
+            "function second<Y>(v:{p:{a:string,b:Y}|null}):void {}",
+        ],
+        "a:{p:{a:string,b:int32}|null}",
+        "first<string>(a); second<int32>(a);",
+        [2, 1, 2],
+        { nested: true },
+    );
+
+    check(
+        ["function first<X>(v:{a:borrow<X>}):void {}", "function second<Y>(v:{a:Y}):void {}"],
+        "a:{a:borrow<string>}, b:{a:string}",
+        "first<string>(a); second<string>(b);",
+        [1, 1],
+        { distinct: 2 },
+    );
+
+    // Repeated columns stay linked through the fallback. The last field
+    // is constant even though the first three fields need two positions.
+    check(
+        [
+            "function first<X>(v:{a:X,b:X,c:int32,d:boolean}):void {}",
+            "function second<Y>(v:{a:string,b:string,c:Y,d:boolean}):void {}",
+        ],
+        "a:{a:string,b:string,c:int32,d:boolean}",
+        "first<string>(a); second<int32>(a);",
+        [2, 1, 1, 2, 0],
+    );
 }
 
 function phantomApplication(api) {

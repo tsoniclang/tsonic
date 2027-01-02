@@ -229,6 +229,13 @@ export class Types {
         design();
     }
 
+    /** [lld] Look up an existing application of the same constructor with
+     * these substituted children. For an abstract application substitute
+     * the head as well. Use normal union order. Never add a type or evaluate
+     * a function when the matching type is absent. */
+    existing(type: TypeId, head: TypeId | null, items: TypeList): TypeId | null {
+        design();
+    }
     applicationHead(type: TypeId): TypeId {
         design();
     }

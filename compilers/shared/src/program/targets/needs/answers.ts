@@ -17,7 +17,19 @@ import {
     type uint32,
 } from "../../../platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../platform/list.js";
-import { type TypeId, type TypeRow, children, singleChild, Variable } from "../../../types/rows/type-rows.js";
+import {
+    type TypeId,
+    type TypeRow,
+    children,
+    singleChild,
+    Variable,
+    ClassType,
+    InterfaceType,
+    RecordType,
+    UnionType,
+    LibraryType,
+    Application,
+} from "../../../types/rows/type-rows.js";
 import {
     type Answer,
     type Site,
@@ -221,7 +233,47 @@ export class Terms {
             return type;
         }
         const mapped = this.intern(type, move(values));
-        return this.resolved(mapped);
+        const prior = this.resolved(mapped);
+        if (is<Id<TypeRow>>(prior)) {
+            return prior;
+        }
+        const actual = this.existing(program, type, mapped);
+        if (actual === null) {
+            return mapped;
+        }
+        this.witness(mapped, actual);
+        return actual;
+    }
+
+    // A second spelling of an existing application must not create a second
+    // requirement. Use the type table's own keys, never equality of samples.
+    private existing(this: mut<Terms>, program: Program, type: TypeId, mapped: Id<Remapped>): TypeId | null {
+        const shape = program.types.at(type).shape;
+        if (!is<Application | ClassType | InterfaceType | LibraryType | RecordType | UnionType>(shape)) {
+            return null;
+        }
+        const inputs = children(shape);
+        if (inputs === null) {
+            return null;
+        }
+        const map = this.mapping(program, mapped);
+        let head: TypeId | null = null;
+        if (is<Application>(shape)) {
+            const result = this.substitute(program, shape.head, map);
+            if (!is<Id<TypeRow>>(result)) {
+                return null;
+            }
+            head = result;
+        }
+        let items = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < inputs.count; i += 1) {
+            const item = this.substitute(program, program.types.argument(inputs, i), map);
+            if (!is<Id<TypeRow>>(item)) {
+                return null;
+            }
+            items.append(item);
+        }
+        return program.types.existing(type, head, items);
     }
 
     at(id: Id<Remapped>): borrow<Remapped, this> {

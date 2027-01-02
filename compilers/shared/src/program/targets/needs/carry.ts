@@ -9,7 +9,6 @@ import type { BodyList } from "../../rows/body-list.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { familyLoans } from "../family-loans.js";
 import { Point } from "../../../core/bodies/structure.js";
-import { declared } from "../families.js";
 import { Uses } from "./uses.js";
 import { Arguments, argument, sameSubject, owner } from "./substitution.js";
 import { IdList } from "../../../base/identity/list.js";
@@ -208,7 +207,7 @@ class Solver {
             const layout = program.classLayout(type);
             if (layout !== null) {
                 let map = new Arguments();
-                application(program, type, map);
+                application(program, this.needs, type, map);
                 for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
                     const field = program.field(program.at(layout.fields, j));
                     this.image(wanted, map, field.declared, field.type);
@@ -231,7 +230,7 @@ class Solver {
             if (declaration === null) {
                 continue;
             }
-            const map = applicationArguments(program, root, declaration);
+            const map = applicationArguments(program, this.needs, root, declaration);
             const output = body.result;
             if (output !== null) {
                 this.image(wanted, map, open.result, output.type);
@@ -390,7 +389,7 @@ class Solver {
     private inputs(this: mut<Solver>, language: Language, use: NeedId, destination: mut<List<Request>>): void {
         const current = this.needs.at(use);
         const fact: borrow<Fact> = current.fact;
-        const to = callee(this.program, current);
+        const to = callee(this.program, this.needs, current);
         if (to === null) {
             return;
         }
@@ -402,18 +401,18 @@ class Solver {
             }
             const receiver: TypeId | null = is<RequirementKey>(key) ? key.owner : key.owner;
             if (receiver !== null) {
-                const base = application(this.program, receiver, map);
+                const base = application(this.program, this.needs, receiver, map);
                 if (base !== null && !base.same(to)) {
                     this.read(language, use, base, map, destination, false);
                 }
             }
             if (is<RequirementKey>(key)) {
-                application(this.program, key.contract, map);
+                application(this.program, this.needs, key.contract, map);
             }
             const actuals = is<RequirementKey>(key) ? key.actuals : key.actuals;
             map.apply(this.program, to, actuals);
         } else {
-            application(this.program, current.subject, map);
+            application(this.program, this.needs, current.subject, map);
         }
         this.read(language, use, to, map, destination, false);
     }
@@ -453,7 +452,7 @@ class Solver {
         let parts = createList<Request>();
         const receiver = owner(this.program, term);
         if (receiver !== null) {
-            const map = mapped(this.program, this.terms, subject, receiver);
+            const map = mapped(this.program, this.needs, this.terms, subject, receiver);
             this.read(language, use, receiver, map, parts, true);
             if (method !== null) {
                 this.read(language, use, method, map, parts, true);
@@ -521,12 +520,12 @@ class Solver {
             }
         }
         const name = owner(this.program, term);
-        const alias = name === null ? declared(this.program.types, term) : null;
+        const alias = name === null ? this.needs.alias(this.program, term) : null;
         const declaration = name ?? (alias === null ? null : alias.declaration);
         if (declaration === null) {
             return;
         }
-        const map = mapped(this.program, this.terms, subject, declaration);
+        const map = mapped(this.program, this.needs, this.terms, subject, declaration);
         let requests = createList<Request>();
         this.read(language, use, declaration, map, requests, false);
         let values = createList<Supplier>();
@@ -716,7 +715,7 @@ class Solver {
             return;
         }
         let map = new Arguments();
-        const declaration = application(this.program, subject, map);
+        const declaration = application(this.program, this.needs, subject, map);
         if (declaration !== null) {
             const index = this.closeHead(declaration, map, language);
             this.closed.insert(subject.position, 0, index);
@@ -733,10 +732,7 @@ class Solver {
         }
         for (let i: uint32 = 0; i < this.program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            if (
-                is<InterfaceType>(this.program.types.at(type).shape) ||
-                this.program.types.aliasUses.application(type) !== null
-            ) {
+            if (is<InterfaceType>(this.program.types.at(type).shape) || this.needs.sources.at(i) !== 0) {
                 this.closeType(type, language);
             }
         }
@@ -748,7 +744,7 @@ class Solver {
             const declaration = this.program.rows.sourceOwner(root);
             let index: uint32 = 0;
             if (declaration !== null && this.heads.of(declaration).count() !== 0) {
-                const map = applicationArguments(this.program, root, declaration);
+                const map = applicationArguments(this.program, this.needs, root, declaration);
                 index = this.closeHead(declaration, map, language);
             }
             this.instances.insert(i, 0, index);
@@ -833,11 +829,11 @@ function selectedTarget(groups: Groups, target: InstanceId | ExternalId | null):
     return groups.instance(target);
 }
 
-function applicationArguments(program: Program, root: InstanceId, declaration: DeclarationId): Arguments {
+function applicationArguments(program: Program, needs: Needs, root: InstanceId, declaration: DeclarationId): Arguments {
     let bindings = new Arguments();
     const call = program.instance(root).application;
     if (call.owner !== null) {
-        application(program, call.owner, bindings);
+        application(program, needs, call.owner, bindings);
     }
     for (let j: uint32 = 0; j < call.actuals.count; j += 1) {
         const parameter = program.types.parameterAt(declaration, j);
@@ -879,7 +875,7 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
         if (declaration === null) {
             continue;
         }
-        const bindings = applicationArguments(program, root, declaration);
+        const bindings = applicationArguments(program, solver.needs, root, declaration);
         const rows = solver.needs.of(declaration);
         for (let j: uint32 = 0; j < rows.count(); j += 1) {
             const id = rows.at(j);

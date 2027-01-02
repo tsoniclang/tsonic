@@ -87,7 +87,7 @@ import {
     type TypeList,
     type TypeRange,
 } from "../rows/type-rows.js";
-import { admitOrdering, normalized } from "../rows/unions.js";
+import { admitOrdering, normalized, distinctArms } from "../rows/unions.js";
 import { Scalar } from "../domains/value.js";
 import { QuotedArguments } from "./quotations.js";
 
@@ -555,6 +555,64 @@ export class Types {
         }
         const range = this.sequences.retain(this.rows, domain, argumentsList);
         return this.rows.add(new TypeRow(new Application(head, range), true, range.patterned, null));
+    }
+
+    private knownSequence(items: TypeList): uint32 | null {
+        let path: uint32 = 0;
+        for (let i: uint32 = 0; i < items.count(); i += 1) {
+            const next = this.sequences.known(path, items.at(i));
+            if (next === null) {
+                return null;
+            }
+            path = next;
+        }
+        return path;
+    }
+
+    private knownUnion(items: TypeList): TypeId | null {
+        let flat = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < items.count(); i += 1) {
+            const type = items.at(i);
+            if (!this.kind(type).same(kindNever)) {
+                for (let j: uint32 = 0; j < this.memberCount(type); j += 1) {
+                    flat.append(this.member(type, j));
+                }
+            }
+        }
+        if (flat.count() === 0) {
+            return this.knownPrimitive(kindNever);
+        }
+        const members = distinctArms(flat);
+        if (members.count() === 1) {
+            return members.at(0);
+        }
+        const domain = this.knownSequence(members);
+        const known = domain === null ? null : this.unions.lookup(domain, members.count());
+        return known === null ? null : new Id<TypeRow>(known);
+    }
+
+    existing(type: TypeId, head: TypeId | null, items: TypeList): TypeId | null {
+        const shape = this.at(type).shape;
+        if (is<UnionType>(shape)) {
+            return this.knownUnion(items);
+        }
+        const domain = this.knownSequence(items);
+        if (domain === null) {
+            return null;
+        }
+        let known: uint32 | null = null;
+        if (is<Application>(shape) && head !== null) {
+            known = this.applications.lookup(head.position, domain);
+        } else if (is<ClassType>(shape)) {
+            known = this.classes.lookup(shape.declaration.position, domain);
+        } else if (is<InterfaceType>(shape)) {
+            known = this.interfaces.lookup(shape.declaration.position, domain);
+        } else if (is<LibraryType>(shape)) {
+            known = this.libraries.lookup(shape.family.position, domain);
+        } else if (is<RecordType>(shape)) {
+            known = this.recordTypes.lookup(shape.names.set, domain);
+        }
+        return known === null ? null : new Id<TypeRow>(known);
     }
 
     applicationHead(type: TypeId): TypeId {

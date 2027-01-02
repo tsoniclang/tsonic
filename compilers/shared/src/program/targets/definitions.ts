@@ -31,7 +31,8 @@ import type { End } from "./control/cleanup.js";
 import type { Use } from "./control/events.js";
 import { Host, type Invocation, type SelectedBody } from "./control/bodies.js";
 import type { Selection } from "./publication/select.js";
-import { arm, families, SharedShape } from "./families.js";
+import { arm } from "../rows/patterns.js";
+import { families, SharedShape } from "./families.js";
 import { UnionNames } from "./unions.js";
 
 export type Subject = InstanceId | TypeId;

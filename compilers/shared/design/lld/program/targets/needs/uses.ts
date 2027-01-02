@@ -1,4 +1,6 @@
 /** [lld] Read a selected application through the path and occurrence of the written proof.
+ * A nonunion match gives the single matched type, including absence.
+ * A union match gives its members. A known false result needs no member.
  * Keep the answers of type tests independent of whether the test still has an expression.
  * Only a checked removal in the original extent can make a use unreachable. A missing
  * correspondence, a generated tail or the wrong path is an internal error.

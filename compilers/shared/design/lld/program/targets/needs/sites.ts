@@ -25,7 +25,8 @@
 import { design } from "../../../design.js";
 import type { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
-import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import type { AliasUse, TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { borrow, origins, owned, uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
 import type { SymbolicLiteral } from "../control/events.js";
@@ -49,6 +50,14 @@ export class Question {
 }
 
 export class Needs {
+    /** [lld] One selected structural family table for requirements and grouping. */
+    readonly sources: Uint32Vector;
+    /** [lld] Recover the named template from the definition pattern, even
+     * when no alias application was written at this occurrence. The
+     * arguments of that template must be projected from the occurrence. */
+    alias(program: Program, type: TypeId): AliasUse | null {
+        design();
+    }
     readonly written: origins<Written, program | selected>;
 
     /** [lld] Need ids are contiguous in declaration order. */

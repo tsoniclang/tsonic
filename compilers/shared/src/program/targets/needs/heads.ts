@@ -1,5 +1,5 @@
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
-import { declared } from "../families.js";
+import { argumentsOf } from "../../rows/patterns.js";
 import { Arguments, variables, argument, sameSubject, owner } from "./substitution.js";
 import { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
@@ -190,7 +190,7 @@ export class Heads {
     }
 }
 
-export function callee(program: Program, need: Need): DeclarationId | null {
+export function callee(program: Program, needs: Needs, need: Need): DeclarationId | null {
     const fact: borrow<Fact> = need.fact;
     if (is<Call>(fact)) {
         const open = fact.open;
@@ -205,7 +205,7 @@ export function callee(program: Program, need: Need): DeclarationId | null {
         if (key !== null) {
             return key;
         }
-        const alias = declared(program.types, need.subject);
+        const alias = needs.alias(program, need.subject);
         return alias === null ? null : alias.declaration;
     }
     return null;
@@ -378,7 +378,30 @@ export function fits(program: Program, terms: Terms, subject: Subject, place: De
     return true;
 }
 
-export function application(program: Program, type: TypeId, values: mut<Arguments>): DeclarationId | null {
+// The witness names the template. Only its projection into this
+// occurrence supplies arguments, including occurrences from substitution.
+function projected(program: Program, template: TypeId, type: TypeId): PairIndex {
+    let matching = new PairIndex();
+    if (!argumentsOf(program.types, template, type, matching)) {
+        throw new Error("A family member does not project to its declaration");
+    }
+    return move(matching);
+}
+
+function projectedArgument(matching: PairIndex, variable: TypeId): TypeId {
+    const term = matching.lookup(variable.position, 0);
+    if (term === null) {
+        throw new Error("The family projection lost a declared variable");
+    }
+    return new Id<TypeRow>(term);
+}
+
+export function application(
+    program: Program,
+    needs: Needs,
+    type: TypeId,
+    values: mut<Arguments>,
+): DeclarationId | null {
     const shape = program.types.at(type).shape;
     if (is<ClassType>(shape)) {
         values.apply(program, shape.declaration, shape.actuals);
@@ -388,19 +411,32 @@ export function application(program: Program, type: TypeId, values: mut<Argument
         values.apply(program, shape.declaration, shape.actuals);
         return shape.declaration;
     }
-    const alias = declared(program.types, type);
+    const alias = needs.alias(program, type);
     if (alias === null) {
         return null;
     }
-    values.apply(program, alias.declaration, alias.actuals);
+    const matching = projected(program, alias.template, type);
+    for (let i: uint32 = 0; i < alias.actuals.count; i += 1) {
+        const variable = program.types.parameterAt(alias.declaration, i);
+        if (variable !== null) {
+            values.bind(variable, projectedArgument(matching, variable));
+        }
+    }
     return alias.declaration;
 }
 
-export function mapped(program: Program, terms: mut<Terms>, subject: Subject, declaration: DeclarationId): Arguments {
+export function mapped(
+    program: Program,
+    needs: Needs,
+    terms: mut<Terms>,
+    subject: Subject,
+    declaration: DeclarationId,
+): Arguments {
     let map = new Arguments();
     const outer = terms.term(subject);
     const shape = program.types.at(outer).shape;
-    const use = is<ClassType | InterfaceType>(shape) ? null : declared(program.types, outer);
+    const use = is<ClassType | InterfaceType>(shape) ? null : needs.alias(program, outer);
+    const matching = use === null ? null : projected(program, use.template, outer);
     const count: uint32 = is<ClassType>(shape)
         ? shape.actuals.count
         : is<InterfaceType>(shape)
@@ -411,12 +447,12 @@ export function mapped(program: Program, terms: mut<Terms>, subject: Subject, de
     for (let i: uint32 = 0; i < count; i += 1) {
         const variable = program.types.parameterAt(declaration, i);
         if (variable !== null) {
-            if (use === null) {
+            if (matching === null) {
                 const value = terms.part(program, subject, i);
                 map.bind(variable, value);
             } else {
                 const bindings = terms.mapping(program, subject);
-                const actual = program.types.argument(use.actuals, i);
+                const actual = projectedArgument(matching, variable);
                 const value = terms.substitute(program, actual, bindings);
                 map.bind(variable, value);
             }

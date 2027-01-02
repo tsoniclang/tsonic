@@ -1,4 +1,4 @@
-import { declared } from "./families.js";
+import { declared } from "../rows/patterns.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";

@@ -1,5 +1,6 @@
 import { variables } from "./substitution.js";
-import { declared } from "../families.js";
+import { families } from "../families.js";
+import { declared } from "../../rows/patterns.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { OperationRow } from "../../../core/operations/operation.js";
 import { kindAbsence } from "../../../types/domains/domains.js";
@@ -25,6 +26,7 @@ import {
     children,
     singleChild,
     type TypeId,
+    type AliasUse,
     type TypeRow,
     type TypeRange,
     InterfaceType,
@@ -613,6 +615,13 @@ export class Question {
 }
 
 export class Needs {
+    readonly sources: Uint32Vector;
+
+    alias(program: Program, type: TypeId): AliasUse | null {
+        const source = this.sources.at(type.position);
+        return declared(program.types, source === 0 ? type : new Id<TypeRow>(source - 1));
+    }
+
     readonly written: origins<Written, program | selected>;
     private readonly tests: List<Question>;
     private readonly rows: List<Need>;
@@ -749,6 +758,7 @@ export class Needs {
         this.values = move(values);
         this.identities = move(identities);
         this.written = move(written);
+        this.sources = families(program, selected);
     }
 
     count(): uint32 {

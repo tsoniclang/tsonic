@@ -59,7 +59,7 @@ import { BindingRef, ExpressionRef, StatementRef, Point, samePoint } from "../..
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
-import { kindList, kindUnion, kindUInt32, kindInt32 } from "../../../src/types/domains/domains.js";
+import { kindList, kindUnion, kindUInt32, kindInt32, kindRecord } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import { ClassType, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import type { Assembly, Program, StaticContract } from "../../../src/program/rows/program.js";
@@ -412,6 +412,68 @@ class ShapeLanguage implements Language {
         appendRow(parts, new Part(id, null, false));
         return new Supply(19, move(parts));
     }
+}
+
+function payload(program: Program, type: TypeId): TypeId {
+    if (program.types.kind(type).same(kindUnion)) {
+        for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+            const item = program.types.member(type, i);
+            if (program.types.kind(item).same(kindRecord)) {
+                return item;
+            }
+        }
+        throw new Error("Expected an optional record");
+    }
+    return type;
+}
+
+// The first two entries identify the layout and its arity. The rest
+// describe each field by its one-based binder, or zero when fixed.
+export function recordColumns(assembly: Assembly, selected: Selection, number: uint32, nested: boolean): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const definitions = new Definitions(program, selected);
+    const body = selected.body(number, new Host());
+    const ref = rowAt(body.signature.parameters, 0);
+    const declared = definitions.binding(new Id<InstanceKey>(number), ref);
+    if (declared === null) {
+        throw new Error("Expected the declared input");
+    }
+    let closed = body.binding(ref).type;
+    let source: TypeId = declared;
+    if (nested) {
+        closed = payload(program, program.types.argument(closed, 0));
+        source = payload(program, program.types.argument(source, 0));
+    }
+    const family = definitions.record(closed);
+    const written = definitions.record(source);
+    if (family === null || written === null || !written.pattern.same(family.pattern)) {
+        throw new Error("No common layout for the source and application");
+    }
+    let result = createList<uint32>();
+    appendRow(result, family.pattern.position);
+    const count = rowCount(family.parameters);
+    appendRow(result, count);
+    for (let i: uint32 = 0; i < program.types.argumentCount(source); i += 1) {
+        const field = program.types.argument(family.pattern, i);
+        const term = program.types.argument(source, i);
+        const value = program.types.argument(closed, i);
+        let slot: uint32 = 0;
+        for (let j: uint32 = 0; j < count; j += 1) {
+            if (rowAt(family.parameters, j).type.same(field)) {
+                const projected = written.argument(source, j);
+                const actual = family.argument(closed, j);
+                if (projected === null || actual === null || !projected.same(term) || !actual.same(value)) {
+                    throw new Error("The binder lost its written or closed field term");
+                }
+                slot = j + 1;
+            }
+        }
+        if (slot === 0 && (!term.same(field) || !value.same(field))) {
+            throw new Error("A fixed field must be the same everywhere");
+        }
+        appendRow(result, slot);
+    }
+    return move(result);
 }
 
 export function familyProjection(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {

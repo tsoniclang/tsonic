@@ -9,7 +9,6 @@ import { ClassType, type TypeId, type TypeRow } from "../../../types/rows/type-r
 import { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
 import { type ExternalForms, selectedLinks } from "../external-forms.js";
-import { families } from "../families.js";
 import type { Selection } from "../publication/select.js";
 import type { Needs } from "./sites.js";
 
@@ -54,7 +53,6 @@ function layouts(program: Program, selected: Selection, sources: Uint32Vector): 
 export class Groups {
     private readonly list: BodyList;
     private readonly needs: borrow<Needs, needs>;
-    private readonly sources: Uint32Vector;
     private readonly layouts: Uint32Vector;
     private readonly links: PairIndex;
     private readonly total: uint32;
@@ -67,9 +65,7 @@ export class Groups {
                 count += 1;
             }
         }
-        const sources = families(program, selected);
-        this.layouts = layouts(program, selected, sources);
-        this.sources = move(sources);
+        this.layouts = layouts(program, selected, needs.sources);
         this.list = move(list);
         this.needs = needs;
         this.links = selectedLinks(program, selected, links);
@@ -89,7 +85,7 @@ export class Groups {
     }
 
     source(type: TypeId): TypeId | null {
-        const source = this.sources.at(type.position);
+        const source = this.needs.sources.at(type.position);
         return source === 0 ? null : new Id<TypeRow>(source - 1);
     }
 

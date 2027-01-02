@@ -4,6 +4,7 @@ import type { EntryPoints } from "../rows/driver.js";
 import { bindProviders } from "../../signatures/relations/providers.js";
 import { admitNative, checkSupplies } from "./native.js";
 import { bindRequests, requestsOf } from "./requests.js";
+import { recordPatterns } from "../types/patterns.js";
 import { validateProgram } from "./validation.js";
 import { packedStorage } from "./packed-addresses.js";
 import { checkPacking } from "./packed-layouts.js";
@@ -716,6 +717,8 @@ export function compile(
     const calculations = move(types.calculations);
     types.calculations = move(published);
     move(calculations).publish(types.calculations);
+    const patterns = recordPatterns(types, rows);
+    rows.recordPatterns = move(patterns);
     rows.closeThreadBounds(types);
     names(bindings, types, rows);
     let program = new Program(

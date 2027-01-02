@@ -29,6 +29,9 @@ export class DelayedReads {
 }
 
 /** [lld]
+ * Never decide a transfer from a single closed layout for an open
+ * composition. Retain the checked copy unless both the permission and
+ * the independence of the path are available for its whole range.
  * Keep the original acquisition point. For an implicit copy of a non-scalar
  * determine whether a subsequent demand for the old occupant is reachable.
  * Restrict transfers to independent owned roots, their fixed fields and

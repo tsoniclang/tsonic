@@ -36,7 +36,7 @@ import { Choose, Loop, Protect, Scope } from "../../../core/operations/control.j
 import { type OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Write } from "../../../core/operations/transfer.js";
 import type { Block } from "../../../core/storage/block.js";
-import { Cleanup } from "../../../core/storage/layout.js";
+import { Cleanup, laidOut } from "../../../core/storage/layout.js";
 import { roleImplicitCopy } from "../../../core/storage/origin.js";
 import {
     ArmStep,
@@ -531,7 +531,15 @@ function implicit(program: Program, code: Verified, id: OperationId, op: Copy): 
     }
     const type = code.body.place(op.place).type;
     const kind = program.types.kind(type);
-    return !kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindChar) && program.implicit(type);
+    // A composed open value has no closed layout. Its verified copy
+    // remains valid even when there is no proof that it can be elided.
+    return (
+        !kind.numeric() &&
+        !kind.same(kindBoolean) &&
+        !kind.same(kindChar) &&
+        (!program.types.open(type) || !laidOut(kind)) &&
+        program.implicit(type)
+    );
 }
 
 function independent(program: Program, code: Verified, place: Place): boolean {
@@ -540,12 +548,17 @@ function independent(program: Program, code: Verified, place: Place): boolean {
         return false;
     }
     const slot = code.body.slot(root);
-    if (!slot.content.owned() || is<CaptureSlot>(slot.role) || is<Cleanup>(program.cleanup(slot.type))) {
+    if (
+        !slot.content.owned() ||
+        is<CaptureSlot>(slot.role) ||
+        (program.types.open(slot.type) && laidOut(program.types.kind(slot.type))) ||
+        is<Cleanup>(program.cleanup(slot.type))
+    ) {
         return false;
     }
     let owner = slot.type;
     for (let i: uint32 = 0; i < place.steps.count; i += 1) {
-        if (program.rows.shared(owner)) {
+        if (program.types.open(owner) || program.rows.shared(owner)) {
             return false;
         }
         const step = code.body.step(code.body.at(place.steps, i));

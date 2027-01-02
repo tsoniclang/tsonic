@@ -53,6 +53,9 @@ export class Evidence {
 /** [lld]
  * Allocate one BodyStamps before building any body. Lend it to Bodies for
  * all compilation rounds, generated bodies, proofs and nested evaluations.
+ * After checking, prepare the anonymous layouts for overlapping structural
+ * records while new type rows may still be interned. A layout never changes
+ * a checked source type or a verified substitution.
  * After validation move the advanced counter beside the immutable Program
  * into Assembly. Inspection sources keep no reference to the counter.
  */

@@ -1,6 +1,6 @@
 /** [lld] One output body per source definition and enclosing arrow path.
  * The earliest member names the group. All members keep their own evidence.
- * A structural family has one open pattern. Its storage representative
+ * Use the same family table as Needs. A structural family has one open pattern. Its storage representative
  * is a closed image, preferring a demanded layout. An open type is never
  * a substitute for a closed storage layout.
  * Native links follow the target declaration and executor equivalence.

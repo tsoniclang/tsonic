@@ -15,6 +15,11 @@ export function admitOrdering(count: uint32, reports: mut<Reports>, span: Span):
     design();
 }
 
+/** [lld] Sort already flattened members by type number and keep one copy of each. */
+export function distinctArms(flat: TypeList): TypeList {
+    design();
+}
+
 export function normalized(
     rows: Arena<TypeRow>,
     sequences: Sequences,

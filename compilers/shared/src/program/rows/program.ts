@@ -228,6 +228,7 @@ export class ProgramRows {
     fieldOwners: PairIndex;
     // The class owns the copy even if the request originated in a closed body.
     fieldCopies: PairIndex;
+    recordPatterns: PairIndex;
     fieldDeclarations: List<List<DeclaredField>>;
     private declaredFailures: PairIndex;
     proofOf: PairIndex;
@@ -300,6 +301,7 @@ export class ProgramRows {
         this.signatures = createList<DeclaredSignature>();
         this.fieldOwners = new PairIndex();
         this.fieldCopies = new PairIndex();
+        this.recordPatterns = new PairIndex();
         this.fieldDeclarations = createList<List<DeclaredField>>();
         this.declaredFailures = new PairIndex();
         this.proofOf = new PairIndex();

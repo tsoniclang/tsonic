@@ -60,7 +60,7 @@ export class Heads {
 }
 
 /** [lld] Direct uses and nominal type formation have declaration owners. */
-export function callee(program: Program, need: Need): DeclarationId | null {
+export function callee(program: Program, needs: Needs, need: Need): DeclarationId | null {
     design();
 }
 
@@ -94,10 +94,21 @@ export class Questions {
 export function fits(program: Program, terms: Terms, subject: Subject, place: DeclarationId): boolean {
     design();
 }
-export function application(program: Program, type: TypeId, values: mut<Arguments>): DeclarationId | null {
+export function application(
+    program: Program,
+    needs: Needs,
+    type: TypeId,
+    values: mut<Arguments>,
+): DeclarationId | null {
     design();
 }
-export function mapped(program: Program, terms: mut<Terms>, subject: Subject, declaration: DeclarationId): Arguments {
+export function mapped(
+    program: Program,
+    needs: Needs,
+    terms: mut<Terms>,
+    subject: Subject,
+    declaration: DeclarationId,
+): Arguments {
     design();
 }
 export function implementation(program: Program, term: TypeId, need: Need): DeclarationId | null {

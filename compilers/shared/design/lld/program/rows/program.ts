@@ -237,6 +237,8 @@ export class ProgramRows {
     fieldOwners: PairIndex;
     /** [lld] Declaring classes whose generated copy reads their owned fields. */
     fieldCopies: PairIndex;
+    /** [lld] Checked open record sources and their anonymous covering layouts, used only for representation. */
+    recordPatterns: PairIndex;
     fieldDeclarations: List<List<DeclaredField>>;
     proofOf: PairIndex;
     /** [lld] One entry per published application missing direct template correspondence.

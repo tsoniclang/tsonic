@@ -65,7 +65,11 @@ export function normalized(
     if (!admitOrdering(count, reports, span)) {
         return null;
     }
-    const order = new OrderedPositions(count, (left, right) => {
+    return distinctArms(flat);
+}
+
+export function distinctArms(flat: TypeList): TypeList {
+    const order = new OrderedPositions(flat.count(), (left, right) => {
         const first = flat.at(left).position;
         const second = flat.at(right).position;
         return first === second ? 0 : first < second ? -1 : 1;
