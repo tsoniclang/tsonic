@@ -104,9 +104,12 @@ export class NativeForms implements Language {
             if (element) {
                 appendRow(parts, new Part(id, 0, false));
             } else if (kind.same(kindRecord) && is<EndNeed>(fact)) {
+                if (!grows) {
+                    appendRow(parts, new Part(id, null, false));
+                }
                 for (let i: uint32 = 0; i < program.types.argumentCount(subject); i += 1) {
                     if (program.types.fieldAccess(subject, i).owned()) {
-                        appendRow(parts, new Part(new EndNeed(), i, false));
+                        appendRow(parts, new Part(fact, i, false));
                     }
                 }
             } else if (!grows && !kind.same(kindNominal)) {

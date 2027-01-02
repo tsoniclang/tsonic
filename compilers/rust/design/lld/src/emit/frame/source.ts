@@ -1,6 +1,8 @@
 import type { TypeId } from "@types/rows/type-rows";
 import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
 /** [lld]
+ * A projected end on an open type must use the same operation as the written
+ * storage element. Decide whether an exchange is needed before either successor runs.
  * Borrow the body directly from WrittenDefinitions. A short-lived view of a
  * requirement head cannot supply the lifetime of a whole visitor.
  * Owns one immutable definition body and its projected cleanup. Use the same stamp for the entire visit.
@@ -68,6 +70,11 @@ export class Source {
      * application. Closed types use their own storage. A proof-only slot
      * has no closed counterpart and keeps its written type. */
     bindingStorage(id: BindingRef): TypeId {
+        design();
+    }
+    /** [lld] Use the selected storage of an open result consistently for the rendered type
+     * and its internal lifetimes. Strip the task shell in a task body. */
+    resultStorage(type: TypeId): TypeId {
         design();
     }
     /** [lld] Consult the selected result for a borrowing routine. */

@@ -11,7 +11,7 @@ import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import type { Cleanup, EndValue } from "@program/targets/control/cleanup";
 import { Error, type borrow, is, move, type owned, type uint32 } from "@platform/core";
-import { Host, type Domain, type SelectedBody, type Signature } from "@program/targets/control/bodies";
+import { Host, Task, type Domain, type SelectedBody, type Signature } from "@program/targets/control/bodies";
 
 export function sourceSignature(target: Target): boolean {
     if (is<Declared>(target)) {
@@ -86,11 +86,22 @@ export class Source {
             const action = this.layout.families.bindingEnd(this.body, root);
             return action.needed || action.fails;
         }
+        if (this.program.types.open(end.type)) {
+            return this.layout.families.elementOperation(this.body, end.type) !== 0;
+        }
         return this.layout.ends(end.type) || this.layout.releasing.throws(end.type);
     }
 
     bindingStorage(id: BindingRef): TypeId {
         return this.layout.families.bindingStorage(this.body, id);
+    }
+
+    resultStorage(type: TypeId): TypeId {
+        if (!this.program.types.open(type)) {
+            return type;
+        }
+        const output = this.layout.selection.body(this.body.number, this.body.domain).signature.result.type;
+        return is<Task>(this.body.form) ? this.program.types.argument(output, 0) : output;
     }
 
     wholeResult(): boolean {

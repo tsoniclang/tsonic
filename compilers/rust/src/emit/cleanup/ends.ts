@@ -77,6 +77,13 @@ function endStatement(
     native: boolean,
     failed: EndFailure,
 ): Destroy | EndCall {
+    if (page.program.types.open(type)) {
+        const operation = page.layout.families.elementOperation(page.body, type);
+        const executor = operation > 2;
+        return failed !== null || operation === 2 || operation === 4
+            ? new EndCall(value, failed, executor)
+            : new Destroy(value, operation === 0, executor);
+    }
     const executor = page.layout.releaseExecutor(type) !== null;
     return failed !== null || page.layout.releasing.throws(type)
         ? new EndCall(value, failed, executor)

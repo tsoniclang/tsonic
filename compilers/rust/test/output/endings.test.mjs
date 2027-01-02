@@ -594,8 +594,12 @@ export function run(task: owned<Task<int32>>): int32 {
     const collections = project.files.find(file => file.path.endsWith("common/collections.rs")).text;
     assert.equal(collections.match(/\bfn set(?:_\d+)?\b/g)?.length, 1);
     assert.match(rows, /struct Row<T, U>/);
-    assert.match(rows, /impl<U: tsonic_runtime::TryRelease> TryRelease for Row<i32, U>/);
-    assert.match(rows, /impl<U: tsonic_runtime::TryRelease> Release for Rows<i32, U>/);
+    assert.match(rows, /impl<T, U: tsonic_runtime::TryRelease> TryRelease for Row<T, U>/);
+    assert.match(rows, /impl<T, U: tsonic_runtime::TryRelease> Release for Rows<T, U>/);
+    const buckets = project.files.find(file => file.path.endsWith("/collections/buckets.rs")).text;
+    assert.match(buckets, /\bfn reserve<U>\([^)]*rows: &mut Rows<T, U>/);
+    assert.match(rows, /TryRelease::try_release\(\{\s*let \w+ = \(&mut self\.data,[^}]*\btake\(/);
+    assert.match(rows, /TryRelease::try_release\((?:std::mem::)?replace\(&mut \w+\.value,/);
     runMapEnd(project, "assert_eq!(library::run(pending(&ends, 1, false))?, 42);");
 });
 
@@ -896,10 +900,10 @@ export function run(): uint32 {
 }`);
         assert.equal(diagnostic, null, JSON.stringify(diagnostic));
         const rows = project.files.find(file => file.path.endsWith("collections/rows.rs")).text;
-        assert.match(rows, /impl<U: (?:tsonic_runtime::)?Release> Release for Rows\w*<String, U>/);
+        assert.match(rows, /impl<T, U: (?:tsonic_runtime::)?Release> Release for Rows\w*<T, U>/);
         assert.match(
             rows,
-            /impl<U: (?:tsonic_runtime::)?Release> Release for Row(?:_\d+)?<String, U>[^]*?Release::release\(self\.value\)/,
+            /impl<T, U: (?:tsonic_runtime::)?Release> Release for Row(?:_\d+)?<T, U>[^]*?Release::release\(self\.value\)/,
         );
         runClient(project, "fn main() { assert_eq!(library::run().unwrap(), 2); }");
     });

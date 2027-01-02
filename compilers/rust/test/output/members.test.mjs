@@ -292,6 +292,7 @@ test("typed indices in optional fields and lists retain their domains alongside 
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /struct History<'a, T>/);
+    assert.match(code, /fn new<'a>\(s: &'a str, k: &Key<T>\) -> History<'a, T>/);
     assert.match(code, /before: Option<Key<T>>/);
     assert.match(code, /log: Vec<Option<Key<T>>>/);
     assert.doesNotMatch(code, /History<'a><T>/);
@@ -1040,5 +1041,6 @@ test("a caller retains the type selecting its method's callback", () => {
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const text = project.files.map(file => file.text).join("\n");
     assert.equal(text.match(/struct Source(?:_\d+)?</g)?.length, 1);
+    assert.equal(text.match(/\bstruct Captures\d+\b/g)?.length, 1);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });

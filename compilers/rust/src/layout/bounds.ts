@@ -670,7 +670,7 @@ function releaseDemand(view: Choices, ends: EndPlan): PairIndex {
         const definition = view.rules.written.at(id);
         for (let j: uint32 = 0; j < definition.requirements.count(); j += 1) {
             const row = view.requirements.at(definition.requirements.at(j));
-            if (is<End>(view.requirements.need(row.need).fact)) {
+            if (!row.fieldOnly && is<End>(view.requirements.need(row.need).fact)) {
                 demand(view, required, id, row.subject);
             }
         }

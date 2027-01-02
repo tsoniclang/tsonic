@@ -1,6 +1,9 @@
 import type { Run } from "../tree/run.js";
 import type { SourceSite } from "@program/targets/refusal";
 /** [lld]
+ * Derive the address and the origin links from the written signature. Use the same aggregate
+ * storage as its rendered type to enumerate internal lifetimes of the inputs and result.
+ * A bare binder, including an optional binder, has no separate lifetime slots in the signature.
  * Name the result in the same binder scope as inputs after peeling the task.
  * Give the origin of a whole reference its lifetime even when the selected element would pass by value in a closed routine.
  * Owns: Rust signatures, execution form and completion of one native item.

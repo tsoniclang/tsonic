@@ -1,4 +1,7 @@
 /** [lld]
+ * For a projected open payload the end requirement on the containing routine supplies its
+ * operation, failure and executor. Consume the displaced value returned by the exchange.
+ * Never move a field out of a mutable loan or end the installed value instead.
  * Whole bindings share the physical end decision with their frame. Call a fallible end if any application requires it, including when the selected binding itself is infallible.
  * Resolve the physical owner and its fields through the binding correspondence.
  * Keep the written binding for order, address, modes and generic obligations.

@@ -8,7 +8,8 @@ import type { Requirements } from "@program/targets/needs/carry";
  * only after resolving the complete receiver and trait arguments.
  * A static witness records the declared interface or the checked lexical scalar overload and its supplied function. Key an overload by the originating need throughout propagation. Keep distinct lexical selections apart even when the first closed answer agrees.
  * For a lexical operation the first distinct scalar selector supplies Self and the others supply ordered trait arguments. Project each through the shared remapping of the checked signature. Compare the full selector tuple before checking coherence.
- * A fieldOnly copy belongs to the conditional implementation. Demand a routine bound only for an actual use.
+ * A fieldOnly copy or end belongs to the conditional implementation. Demand a routine bound only
+ * for an actual use. A read of a generic container alone does not call the end of its payload.
  * Derive Scalar from native word shapes and operations, and FetchAdd only from integer addition. Use the projected element of each requirement, including forwarded uses.
  * Obtain scalar membership from the declared range. A possible string rules out a Rust Copy bound.
  * Owns Rust predicates for requirements and the concrete implementations supplied on closed edges.

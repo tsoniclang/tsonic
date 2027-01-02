@@ -8,7 +8,9 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { EndPlan } from "./ends.js";
 /** [lld]
- * For a structural record, pass the End of each owned field to shared as an obligation on that part.
+ * A storage end for a record needs both its consuming operation and the bounds of its owned fields.
+ * Retain the whole subject for an ordinary use. On expansion retain only proper parts, so the
+ * supplier never asks the same growing question of itself. Give shared the original End on each owned part.
  * Read the supplied operations for the whole record at its declared End. Join failure and executor
  * independently. A storage end consumes the record through that operation even when it is not a bare binder.
  * Keep a record parameter generic if all its fields use native destruction, even for a single application.

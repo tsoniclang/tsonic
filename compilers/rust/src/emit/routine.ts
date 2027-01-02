@@ -11,14 +11,14 @@ import { AsyncSequence, Executor, SequenceBody, Task } from "@program/targets/co
 import type { SelectedBody, Signature } from "@program/targets/control/bodies";
 import { Refusal } from "@program/targets/refusal";
 import type { ResultBinding } from "@types/rows/origins";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import type { Frame } from "./frame/frame.js";
 import { callerLoan } from "./frame/source.js";
 import type { Source } from "./frame/source.js";
 import { lentType, namesOf } from "./types/typing.js";
 import { callerParameter } from "../layout/driver.js";
 import { environmentName } from "../layout/environment.js";
-import type { Layout } from "../layout/layout.js";
+import { aggregate, type Layout } from "../layout/layout.js";
 import { Lending } from "../layout/origins.js";
 import type { Run } from "../tree/run.js";
 import { concat } from "../platform/format.js";
@@ -39,21 +39,22 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const signature: borrow<Signature> = body.signature;
     const result = signature.result;
     const outputType = is<Task>(body.form) ? page.program.types.argument(result.type, 0) : result.type;
+    const storage = loanShape(page, outputType, page.resultStorage(outputType));
     const origins = page.program.types.binding(result.origins);
     const optional = is<Id<InstanceKey>>(id) && page.layout.optionalReference(id);
     const bound =
-        (result.mode.owned() && page.layout.lifetime(outputType)) ||
+        (result.mode.owned() && page.layout.lifetime(storage)) ||
         (origins.count() !== 0 &&
             (optional ||
                 page.wholeResult() ||
                 page.layout.pointer(outputType, result.mode) ||
-                page.layout.lifetime(outputType) ||
+                page.layout.lifetime(storage) ||
                 (result.mode.read() && page.layout.viewAddress(outputType))));
     const bare = routineType(frame.tree, page, outputType, result.mode, page.wholeResult());
     if (bare === null) {
         return internal("selected result representation", body.definition.site);
     }
-    const lending = bodyLending(page, signature, outputType, origins);
+    const lending = bodyLending(page, signature, storage, origins);
     let native = bare;
     const inner = native.inner;
     if (optional && inner !== null && frame.tree.types.at(inner).name !== "&") {
@@ -162,14 +163,22 @@ function lentInput(frame: mut<Frame>, page: Source, id: BindingRef, lending: Len
     return lending === null ? type : lentType(frame.tree, type, lending, lending.input(index));
 }
 
+function loanShape(page: Source, type: TypeId, storage: TypeId): TypeId {
+    return is<Variable>(page.program.types.at(aggregate(page.program, type)).shape) ? type : storage;
+}
+
+function inputShape(page: Source, id: BindingRef): TypeId {
+    return loanShape(page, page.body.binding(id).type, page.bindingStorage(id));
+}
+
 function bodyLending(page: Source, signature: Signature, result: TypeId, origins: ResultBinding): Lending {
     let inputs = new IdList<TypeRow>();
     const receiver = signature.receiver;
     if (receiver !== null) {
-        inputs.append(page.body.binding(receiver).type);
+        inputs.append(inputShape(page, receiver));
     }
     for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
-        inputs.append(page.body.binding(rowAt(signature.parameters, i)).type);
+        inputs.append(inputShape(page, rowAt(signature.parameters, i)));
     }
     return new Lending(page.layout, result, origins, inputs, receiver !== null);
 }

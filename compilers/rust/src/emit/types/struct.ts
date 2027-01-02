@@ -226,9 +226,11 @@ function environments(tree: mut<Tree>, typesOf: Forms): Refusal | null {
     const forms: borrow<Layout> = typesOf.layout;
     for (let i: uint32 = 0; i < program.closures(); i += 1) {
         const id = new Id<ClosureKey>(i);
+        const number = forms.selection.facts.bodies.closure(id);
         if (
-            forms.selection.facts.index.body(forms.selection.facts.bodies.closure(id)) &&
+            forms.selection.facts.index.body(number) &&
             rowCount(forms.selection.environment(id)) !== 0 &&
+            forms.families.written.body(id).number === number &&
             !environment(tree, typesOf, id)
         ) {
             return internal("capture representation or cleanup", siteOf(program, program.closure(id).origin));

@@ -1,6 +1,5 @@
 import { carrierWord } from "@types/rows/carrier";
 import type { BindingRef } from "@core/bodies/structure";
-import { Task } from "@program/targets/control/bodies";
 import type { Program } from "@program/rows/program";
 import { routineSubject } from "@program/targets/parameters/subject";
 import { DirectField } from "../../tree/choices.js";
@@ -626,13 +625,7 @@ export function routineType(
     }
     const body = page.body.id;
     const key = is<Id<InstanceKey>>(body) ? body : page.program.closure(body).owner;
-    let storage: TypeId;
-    if (is<BindingRef>(origin)) {
-        storage = page.bindingStorage(origin);
-    } else {
-        const output = page.layout.selection.body(page.body.number, page.body.domain).signature.result.type;
-        storage = is<Task>(page.body.form) ? page.program.types.argument(output, 0) : output;
-    }
+    const storage = is<BindingRef>(origin) ? page.bindingStorage(origin) : page.resultStorage(origin);
     const value = argument(tree, forms, key, id, storage);
     if (whole || page.layout.pointer(id, mode)) {
         return new Type(!whole && mode.mutable() ? "&mut" : "&", tree.types.add(value), null, null);

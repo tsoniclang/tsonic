@@ -1,4 +1,7 @@
 /** [lld]
+ * Emit the environment once for the arrow that owns the written body. The other applications
+ * share that body and cannot construct separate records. A selected storage-only arrow may still
+ * have captures, even if it needs no callable wrapper.
  * Count the projected formal parameters of the selected shape. A record can have more fields than parameters.
  * Store only the required release bounds on a generic end implementation. Keep the declaration and its unrelated methods free of them.
  * Place the static trait declarations with the other selected Rust types.
