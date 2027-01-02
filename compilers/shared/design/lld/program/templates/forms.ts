@@ -14,7 +14,7 @@
  * For each open slot take the strongest duty of the members in order:
  * no work, physical storage, a total end, an end that can fail. A proof
  * without physical storage work cannot represent a member that has it.
-
+ *
  * For each call through a requirement take whether a member can fail or wait there. For each run-time
  * check take the strictest of proven, only in tests and always, for every profile of the build. Do this by the place in the source and the step there,
  * in the function and in every arrow. An arrow has the path of the template, mapped to its number in each
@@ -27,6 +27,8 @@
  * A machine call whose receiver type was substituted cannot stand for
  * its open operation. Preserve the checked storage and element type even
  * when no use of the result mentions it.
+ * A retained test must have its declared view and original question.
+ * Specialization can change the arms even without erasing a statement.
  * A closed calculation, number or type identity has already replaced
  * its open operand or operator and cannot supply this proof. Use the unspecialized
  * expression and its original evaluation point. Verify once for each form, never for each caller.

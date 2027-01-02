@@ -12,6 +12,7 @@ import type { Demand } from "../applications/demand.js";
 import { origins } from "../applications/instantiate.js";
 import { kindVoid } from "../../types/domains/domains.js";
 import { ExpressionRef, samePoint } from "../../core/bodies/structure.js";
+import { Test } from "../../core/operations/compute.js";
 import { MachineTarget } from "../../core/operations/machine.js";
 import { Call } from "../../core/operations/call.js";
 import type { OperationRow } from "../../core/operations/operation.js";
@@ -174,6 +175,23 @@ function intact(body: Body, open: TemplateTypes, whole: Body): boolean {
         const expected = whole.structure().link(id).point;
         const operation = whole.row(id).operation;
         const selected = body.row(id).operation;
+        // Normalization replaces the subject and narrows the matching arms
+        // even when a test still has two reachable outcomes.
+        if (is<Test>(operation)) {
+            if (
+                !is<Test>(selected) ||
+                !operation.view.same(selected.view) ||
+                operation.predicate !== null ||
+                operation.arms.count !== selected.arms.count
+            ) {
+                return false;
+            }
+            for (let j: uint32 = 0; j < operation.arms.count; j += 1) {
+                if (!whole.rows.pool.at(operation.arms, j).same(body.rows.pool.at(selected.arms, j))) {
+                    return false;
+                }
+            }
+        }
         if (is<Call>(operation) && is<MachineTarget>(operation.target)) {
             if (
                 !is<Call>(selected) ||
