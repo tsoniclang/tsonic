@@ -197,6 +197,7 @@ export function genericCases() {
         boundRecursion,
         foldedPhases,
         declaredEndEffects,
+        declaredEndProviders,
         endConstruction,
         nativeConstruction,
         appliedConversion,
@@ -1369,6 +1370,51 @@ function declaredEndEffects(api) {
             assert.deepEqual(api.declaredEndEffects(assembly, selected, rows[0].number), expected, bound + " " + type);
         }
     }
+}
+
+function declaredEndProviders(api) {
+    const work = "tasks: Task<void>[]; constructor() { this.tasks = []; }";
+    // The family has just one application. A provider that never reaches
+    // it still participates in the declared domain. A bystander does not.
+    for (const [provider, effects] of [
+        ["", [0, 0]],
+        [`class Other { ${work} }`, [0, 0]],
+        [`class Unused implements Rule { score():int32 { return 1; } ${work} }`, [2, 2]],
+    ]) {
+        const { assembly, selected, rows } = subjectRows(
+            api,
+            `
+            interface Rule { score(): int32; }
+            class Plain implements Rule { score(): int32 { return 0; } }
+            ${provider}
+            class Box<U> { item: U; constructor(item: owned<U>) { this.item = move(item); } }
+            function finish<T extends Rule>(items: owned<Box<T> | null>): void {}
+            export function run(): void { finish<Plain>(new Box<Plain>(new Plain())); }
+        `,
+            "finish",
+        );
+        assert.equal(rows.length, 1);
+        assert.deepEqual(api.declaredEndEffects(assembly, selected, rows[0].number), effects, provider);
+    }
+
+    // The fields end plainly. The class hook rules out escaping failure
+    // without proving anything about an executor in the declared contract.
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        import { drop } from "lang:classes";
+        class Ticket<U> {
+            id: U;
+            constructor(id: owned<U>) { this.id = move(id); }
+            @drop close(this: mut<this>): void {}
+        }
+        function finish<T extends int32 | int64>(items: owned<Ticket<T>[]>): void {}
+        export function run(): void { finish<int32>([new Ticket<int32>(1)]); }
+    `,
+        "finish",
+    );
+    assert.equal(rows.length, 1);
+    assert.deepEqual(api.declaredEndEffects(assembly, selected, rows[0].number), [0, 2]);
 }
 
 function endConstruction(api) {
