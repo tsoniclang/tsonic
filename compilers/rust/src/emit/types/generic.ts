@@ -638,7 +638,7 @@ function typeArguments(
             }
             const origin = open === null ? null : forms.program.types.argument(open, i);
             let field = storage;
-            if (origin !== null && forms.program.types.open(origin) && field.name === "&") {
+            if (origin !== null && forms.program.types.open(origin)) {
                 const actual = forms.program.types.argument(id, i);
                 const shape = forms.program.types.at(origin).shape;
                 if (!is<Variable>(shape) || parameterSlot(forms, scope, shape, origin) !== null) {

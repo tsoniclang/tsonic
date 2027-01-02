@@ -15,6 +15,12 @@ export function includesSlot(program: Program, type: TypeId, slot: TypeId): bool
     design();
 }
 
+/** [lld] A loan of the slot, an optional loan and fields containing those loans do not require a sized owner.
+ * A container of the slot or a callable mentioning it retains its own representation requirements. */
+export function storesSlot(program: Program, type: TypeId, read: boolean, slot: TypeId): boolean {
+    design();
+}
+
 export function absence(program: Program, type: TypeId): boolean {
     design();
 }

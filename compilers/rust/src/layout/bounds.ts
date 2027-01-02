@@ -5,7 +5,7 @@ import { endLinks, endSubject, type EndPlan } from "./ends.js";
 import { ScalarSet } from "@types/builtins/open-numbers";
 import { Atomic, FetchAdd, MachineTarget } from "@core/operations/machine";
 import { kindString, kindRecord, kindArray, kindList, kindUnion } from "@types/domains/domains";
-import { arity, argument, includesSlot } from "./union.js";
+import { arity, argument, storesSlot } from "./union.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
@@ -761,15 +761,13 @@ function endSuppliers(
 // parameter used only through shared references can be unsized itself.
 function storageRole(view: Choices, id: InstanceId, type: TypeId): boolean {
     const body = view.rules.written.body(id);
-    if (includesSlot(view.program, body.signature.result.type, type)) {
+    const result = body.signature.result;
+    if (storesSlot(view.program, result.type, result.mode.read(), type)) {
         return true;
     }
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const binding = rowAt(body.bindings, i);
-        if (binding.type.same(type) && binding.mode.read()) {
-            continue;
-        }
-        if (includesSlot(view.program, binding.type, type)) {
+        if (!binding.temporary && storesSlot(view.program, binding.type, binding.mode.read(), type)) {
             return true;
         }
     }
@@ -780,7 +778,7 @@ const unsizedRead: uint32 = 1;
 const associatedRead: uint32 = 2;
 const additionalRead: uint32 = 3;
 
-function readDemand(view: Choices, copies: PairIndex, owners: mut<PairIndex>): PairIndex {
+function readDemand(view: Choices, copies: PairIndex, words: PairIndex, owners: mut<PairIndex>): PairIndex {
     let reads = new PairIndex();
     const text = ScalarSet.member(kindString);
     for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
@@ -799,6 +797,9 @@ function readDemand(view: Choices, copies: PairIndex, owners: mut<PairIndex>): P
                 const row = body.binding(rowAt(body.signature.parameters, j));
                 const slot = view.slot(id, row.type);
                 if (slot === null || !row.mode.read() || reads.lookup(i, slot) !== null) {
+                    continue;
+                }
+                if (words.lookup(i, slot * 2) !== null || words.lookup(i, slot * 2 + 1) !== null) {
                     continue;
                 }
                 const domain = view.program.types.scalarBases(row.type);
@@ -879,7 +880,7 @@ export class Bounds {
         this.byNeed = move(operations);
         this.scalars = move(scalars);
         this.cells = cellDemand(view);
-        this.words = wordDemand(view);
+        const words = wordDemand(view);
         const copies = copyDemand(view);
         let modes = new PairIndex();
         const text = ScalarSet.member(kindString);
@@ -892,7 +893,8 @@ export class Bounds {
             modes.insert(id.position, position, bitwise ? 1 : 2);
         }
         let owners = new PairIndex();
-        this.reads = readDemand(view, modes, owners);
+        this.reads = readDemand(view, modes, words, owners);
+        this.words = move(words);
         this.readOwners = move(owners);
         this.copies = move(modes);
         const releases = releaseDemand(view, ends);

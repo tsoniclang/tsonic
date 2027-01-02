@@ -2,6 +2,9 @@ import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Operate, NeedId } from "@program/targets/needs/need";
 import type { Requirements } from "@program/targets/needs/carry";
 /** [lld]
+ * An atomic word already requires a sized scalar. The result and the non-temporary bindings
+ * determine storage obligations. A returned reference or record of references does not by
+ * itself require a second type. Ignore synthetic observations of the same parameter.
  * Classify each bare read by the declaration of its parameter. A read without storage uses
  * the binder itself, possibly unsized. Storage includes the receiver, composed terms and owned
  * copies. Keep one representation for a scalar range excluding text. Use an associated view

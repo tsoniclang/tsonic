@@ -5,7 +5,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import { concat } from "../platform/format.js";
 import type { Definitions } from "@program/targets/definitions";
 import type { Program } from "@program/rows/program";
-import { kindAbsence, kindRecord, kindUnion } from "@types/domains/domains";
+import { kindAbsence, kindCallable, kindRecord, kindUnion } from "@types/domains/domains";
 import { Variable, type TypeId } from "@types/rows/type-rows";
 
 // Rust requires every struct parameter to occur in storage. In particular, a
@@ -19,11 +19,41 @@ export function includesSlot(program: Program, type: TypeId, slot: TypeId): bool
     if (!program.types.open(type) || is<Variable>(program.types.at(type).shape)) {
         return false;
     }
-    const union = program.types.kind(type).same(kindUnion);
+    const kind = program.types.kind(type);
+    if (kind.same(kindCallable)) {
+        for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
+            if (includesSlot(program, program.types.parameterType(type, i), slot)) {
+                return true;
+            }
+        }
+        return includesSlot(program, program.types.resultType(type), slot);
+    }
+    const union = kind.same(kindUnion);
+    if (!union && !program.types.applied(type)) {
+        return false;
+    }
     const count = union ? program.types.memberCount(type) : program.types.argumentCount(type);
     for (let i: uint32 = 0; i < count; i += 1) {
         const child = union ? program.types.member(type, i) : program.types.argument(type, i);
         if (includesSlot(program, child, slot)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A borrow of a bare parameter has no storage of its own. A borrowed
+// container still needs the layout of its element, as does an owned field.
+export function storesSlot(program: Program, type: TypeId, read: boolean, slot: TypeId): boolean {
+    if (read && (optionalPayload(program, type) ?? type).same(slot)) {
+        return false;
+    }
+    if (!program.types.kind(type).same(kindRecord)) {
+        return includesSlot(program, type, slot);
+    }
+    for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+        const field = program.types.argument(type, i);
+        if (storesSlot(program, field, program.types.fieldAccess(type, i).read(), slot)) {
             return true;
         }
     }

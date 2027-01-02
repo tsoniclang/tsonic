@@ -1,5 +1,5 @@
 import { baseSubject } from "@program/targets/needs/need";
-import { readAddress, save } from "./places.js";
+import { readAddress, save, sharedReference } from "./places.js";
 import { concat } from "../../platform/format.js";
 import { Read, type Cast, type Scalar } from "@core/bodies/expressions";
 import type { PublishedExpression, Calculation } from "@program/targets/control/bodies";
@@ -24,7 +24,6 @@ import { Error, type borrow, is, type mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { rustConjunction, rustDisjunction } from "../../tree/operator.js";
 import {
-    Address,
     Binary,
     Method,
     Negated,
@@ -227,7 +226,7 @@ export function readOperand(frame: mut<Frame>, page: Source, use: Use, value: Ex
         return value;
     }
     let args = new IdList<Expression>();
-    args.append(frame.expression(new Address(value, false, true)));
+    args.append(sharedReference(frame, value));
     const path = concat("std::borrow::Borrow::<", concat(view.name, ">::borrow"));
     const inputs = frame.tree.expressions.run(args);
     const loan = frame.expression(new Builtin(path, inputs, false));
@@ -249,7 +248,7 @@ export function observeComparison(frame: mut<Frame>, page: Source, use: Use, val
     if (saved !== null) {
         // A module item is stable across the other operand. Store its address
         // rather than attempting to move a non-Copy value out of a static.
-        const loan = frame.expression(new Address(place, false, true));
+        const loan = sharedReference(frame, place);
         const staged = save(frame, page, saved, loan);
         place = frame.tree.dereference(staged);
     }

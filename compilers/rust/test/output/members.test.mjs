@@ -257,8 +257,10 @@ test("two domain slots share one marker while the field named marker keeps its s
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /struct PairKey<T, U>/);
     assert.match(code, /marker_2: (?:core::marker::)?PhantomData<fn\(\) -> \(T, U\)>/);
-    assert.match(code, /impl PairKey<i32, (?:[\w:]+::)?String>/);
-    assert.match(code, /impl PairKey<(?:[\w:]+::)?String, i32>/);
+    assert.equal(code.match(/impl<T, U> PairKey<T, U>/g)?.length, 1);
+    assert.doesNotMatch(code, /impl PairKey</);
+    assert.match(code, /PairKey::<i32, String>::new/);
+    assert.match(code, /PairKey::<String, i32>::new/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 
@@ -295,7 +297,7 @@ test("typed indices in optional fields and lists retain their domains alongside 
     runClient(project, "fn main(){assert_eq!(library::run(),4);}");
 });
 
-test("a fixed slot stays concrete at the impl, the method and explicit calls", () => {
+test("a repeated actual never fixes a declared slot at the impl, method or call", () => {
     const { project, diagnostic } = emit(`
         class PairKey<A,B> {
             readonly n: int32;
@@ -311,11 +313,14 @@ test("a fixed slot stays concrete at the impl, the method and explicit calls", (
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(code, /impl<T> PairKey<T, i32>/);
-    assert.match(code, /fn get<V>\([\s\S]*?same: i32,[\s\S]*?other: &V,/);
-    assert.match(code, /fn count<T>\([\s\S]*?value: i32/);
-    assert.match(code, /count::<i32>\(\s*6i32,?\s*\)/);
-    assert.match(code, /count::<bool>\(7i32\)/);
+    assert.equal(code.match(/impl<T, U> PairKey<T, U>/g)?.length, 1);
+    assert.match(
+        code,
+        /fn get<V: \?Sized, ReadU: \?Sized>\([^{}]*same: &ReadU,[^{}]*other: &V,[^{}]*U: std::borrow::Borrow<ReadU>/,
+    );
+    assert.match(code, /fn count<T, U: \?Sized>\([^{}]*value: &U/);
+    assert.match(code, /count::<i32, i32>\(\s*&6i32,?\s*\)/);
+    assert.match(code, /count::<bool, i32>\(&7i32\)/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 

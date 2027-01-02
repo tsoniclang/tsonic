@@ -4,6 +4,8 @@ import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 /** [lld]
+ * A read record returned from an open cursor has a reference for each
+ * represented open field, even when one scalar application can copy the field.
  * Project finite mixed owners to their associated View. A read alone can be unsized on the
  * original binder. For an extra view bind it at the method, after the ordinary parameters.
  * A projected input alone cannot determine an owner by Rust inference. Name the owner in the

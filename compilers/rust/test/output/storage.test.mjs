@@ -810,7 +810,7 @@ export function total(): int32 {
     const text = project.files.map(file => file.text).join("\n");
     assert.equal(text.match(/\bstruct Entry\b/g)?.length, 1);
     assert.match(text, /struct Entry<K, V>\s*\{[^}]*key: K,[^}]*value: V/);
-    assert.match(text, /Entry<&'\w+ str, &'\w+ U>/);
+    assert.match(text, /Entry<&'\w+ T, &'\w+ U>/);
     runClient(project, "fn main(){assert_eq!(library::total().unwrap(),42);}");
 });
 
@@ -841,6 +841,7 @@ export function total(): int32 {
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /struct \w+<First, Second>\s*\{[^}]*first: First,[^}]*second: Second/);
+    assert.match(text, /fn both<'a, T: \?Sized>\(value: &'a T\) -> Both<&'a T, &'a T>/);
     assert.match(text, /struct \w+<Rows>\s*\{[^}]*rows: Rows/);
     runClient(project, "fn main(){assert_eq!(library::total().unwrap(),42);}");
 });
@@ -1009,6 +1010,7 @@ test("forwarded declared loans keep their address and optional loans keep their 
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.doesNotMatch(body, /&(?:at|forward|choose)\(/);
+    assert.doesNotMatch(body, /ReadT|ToOwned/);
     assert.match(body, /Option<&(?:'\w+ )?T>/);
     checkClient(project, "assert_eq!(library::inspect(true),42); assert_eq!(library::inspect(false),0);");
 });

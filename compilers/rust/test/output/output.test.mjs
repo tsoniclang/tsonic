@@ -292,13 +292,14 @@ test("a tagged scalar and text union has named Rust payloads", () => {
         export function run(n: int32): int32 { return value(n) + value("empty"); }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /pub enum (?:Int32OrString|StringOrInt32)/);
+    assert.match(code, /pub enum (?:Int32OrString|StringOrInt32)Loan<'a>/);
     assert.doesNotMatch(code, /Union_\d+|\w+_[a-f\d]{8}\b/);
     assert.match(code, /Int32\(i32\)/);
-    assert.match(code, /String\(String\)/);
+    assert.match(code, /String\(&'a str\)/);
     assert.match(code, /if let [\w:]+::Int32\((\w+)\) = &x \{\s+return \*\1;/);
     assert.doesNotMatch(code, /unreachable!\(\)|let payload =/);
-    assert.match(code, /::Int32\(\*int32\)/);
+    assert.match(code, /Loan::Int32\(n\)/);
+    assert.doesNotMatch(code, /String::from|\.to_owned\(\)|\.to_string\(\)/);
     checkClient(project, "assert_eq!(library::run(43), 42);");
 });
 
