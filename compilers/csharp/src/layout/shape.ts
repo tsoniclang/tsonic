@@ -37,7 +37,8 @@ import { className, type Declarations, title } from "./platform.js";
 import { shapeOf, Written } from "./scopes.js";
 import { nameStorage, separate, Shapes, ShapeTable } from "./size.js";
 import { aggregateType, armType, plainType, itemType } from "./typing.js";
-import { carrierName, nullablePayload, payloadNames } from "./union.js";
+import { carrierName, nullablePayload, payloadNames, tagged } from "./union.js";
+import type { Generics } from "./generic/classes.js";
 
 export function scalarLiteral(value: Scalar): Literal | null {
     const type = plainType(value.kind);
@@ -71,6 +72,39 @@ function unionHomes(program: Program, selected: Selection): Map<uint32, TypeId> 
         }
     }
     return move(aliases);
+}
+
+// An alternative with parameters has the name of its class: Ok in Result<T>. Two applications of one class in the
+// written unions keep their own names, such as the two arms of Ok<string> | Ok<int32>.
+function formNames(program: Program, generics: Generics, products: TypeId[]): Map<uint32, string> {
+    let first = new Map<uint32, uint32>();
+    let several = new Set<uint32>();
+    for (const product of products) {
+        const written = generics.form(product);
+        if (!tagged(program, product) || (written !== null && !written.type.same(product))) {
+            continue;
+        }
+        for (let i: uint32 = 0; i < program.types.memberCount(product); i += 1) {
+            const arm = program.types.member(product, i);
+            const form = generics.number(arm);
+            if (form === null) {
+                continue;
+            }
+            const known = first.get(form);
+            if (known === null) {
+                first.set(form, arm.position);
+            } else if (known !== arm.position) {
+                several.insert(form);
+            }
+        }
+    }
+    let names = new Map<uint32, string>();
+    for (const entry of first) {
+        if (!several.contains(entry.key)) {
+            names.set(entry.value, generics.at(entry.key).stem);
+        }
+    }
+    return move(names);
 }
 
 export function prepareShapes(
@@ -158,7 +192,12 @@ export function prepareShapes(
     }
     joinFlags(program, selected, table, indices, aggregates);
     namePolicies(program, selected, table, used);
-    table.payloads = payloadNames(program, selected.facts.names, products);
+    table.payloads = payloadNames(
+        program,
+        selected.facts.names,
+        products,
+        formNames(program, table.generics, products),
+    );
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const plain = program.types.withoutAbsence(new Id<TypeRow>(i));
         if (plain.position !== i) {

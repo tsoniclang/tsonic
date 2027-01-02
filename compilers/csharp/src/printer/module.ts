@@ -8,7 +8,7 @@ import type { Execution } from "../tree/routine.js";
 import { frameMethod } from "./runtime/frame.js";
 import { withCaller } from "./runtime/executor.js";
 import { callbacks } from "./callback.js";
-import { activation } from "./runtime/async.js";
+import { Generics, activation } from "./runtime/async.js";
 import { attributes, methodAttributes } from "./attribute.js";
 import { ending, work, policy } from "./runtime/work.js";
 import { operand, parameterList } from "./code.js";
@@ -110,6 +110,8 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     const ctor = member && row.constructs;
     const parameters = symbols.arguments(row.method, row.ownerParameters, row.ownParameters);
     const where = symbols.spelling((member ? "" : row.ownerConstraints) + row.ownConstraints);
+    // The second method or the class of a function that waits or yields has the same type parameters.
+    const helper = `${row.method}${parameters}`;
     const modifiers = methodModifiers(symbols, row);
     const signature =
         ctor && receiver !== null
@@ -127,23 +129,21 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         const task = "global::System.Threading.Tasks.Task";
         const policy = symbols.spelling(symbols.executor.of(row.result));
         const release = policy.isEmpty() ? "" : ", " + policy;
-        lines.push(
-            `        try { return new(${task}.FromResult(Ready${row.method}(${names.join(", ")}))${release}); }`,
-        );
+        lines.push(`        try { return new(${task}.FromResult(Ready${helper}(${names.join(", ")}))${release}); }`);
         lines.push(
             `        catch (${symbols.support("Fault")} error) { return new(${task}.FromException<${result}>(error)${release}); }`,
         );
         lines.push("    }");
-        lines.push(methodHeader(`    private static ${result} Ready${row.method}`, args, ""));
+        lines.push(methodHeader(`    private static ${result} Ready${helper}`, args, where));
         lines.push("    {");
     } else if (is<IteratorBody>(form) && !form.asyncRequest && row.unopened === null) {
-        lines.push(`        return ${type}.Import(Items${row.method}(${names.join(", ")}));`);
+        lines.push(`        return ${type}.Import(Items${helper}(${names.join(", ")}));`);
         lines.push("    }");
         lines.push(
             methodHeader(
-                `    private static global::System.Collections.Generic.IEnumerator<${row.result.item}> Items${row.method}`,
+                `    private static global::System.Collections.Generic.IEnumerator<${symbols.spelling(row.result.item)}> Items${helper}`,
                 args,
-                "",
+                where,
             ),
         );
         lines.push("    {");
@@ -151,7 +151,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         localTask(symbols, lines, row, tree);
         return;
     } else if (!is<Direct>(form)) {
-        activation(symbols, lines, row, row.outcome);
+        activation(symbols, lines, row, row.outcome, new Generics(parameters, where));
         control(symbols, lines, row, "            ", tree);
         lines.push("        }");
         const initial = row.unopened;

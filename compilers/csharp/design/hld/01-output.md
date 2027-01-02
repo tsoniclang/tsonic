@@ -113,9 +113,12 @@ Check the remaining files against this list in both directions.
         owners.test.mjs
         places.test.mjs
         entry.test.mjs
-        generic-absence.test.mjs
-        generic-ends.test.mjs
-        generic-products.test.mjs
+        generics/
+          absence.test.mjs
+          ends.test.mjs
+          forms.test.mjs
+          products.test.mjs
+          tasks.test.mjs
         one-definition.test.mjs
         nominal-members.test.mjs
         keywords.test.mjs

@@ -1,14 +1,12 @@
 // Taking, copying and ending a value. A parameter and Maybe<T> do it through the policy of the parameter.
 import type { Frame } from "../frame/frame.js";
-import { Syntax } from "../../tree/expression.js";
+import { type Expression, Conditional, Syntax } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
 
 // The operation around the place that it works on.
 function around(frame: mut<Frame>, code: string, value: uint32): uint32 {
     const parts = code.split("@");
-    let syntax = new Syntax([parts[0], parts[1]], [value]);
-    syntax.spelled = true;
-    return frame.add(move(syntax));
+    return frame.add(new Syntax([parts[0], parts[1]], [value]));
 }
 
 export function copied(frame: mut<Frame>, type: Type, value: uint32): uint32 {
@@ -24,8 +22,12 @@ export function comparedValue(frame: Frame, value: uint32): uint32 {
     return frame.copies.get(value) ?? value;
 }
 
-// The place keeps the empty value.
+// The place keeps the empty value. A choice between two values is no place, and its arms have taken what they give.
 export function taken(frame: mut<Frame>, type: Type, value: uint32): uint32 {
+    const row: borrow<Expression> = frame.routine.expressions[value];
+    if (is<Conditional>(row) && !row.byRef) {
+        return value;
+    }
     return around(frame, type.takeOf("@"), value);
 }
 

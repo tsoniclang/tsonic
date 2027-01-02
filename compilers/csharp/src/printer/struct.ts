@@ -431,19 +431,20 @@ export function unionLoans(declarations: Struct[], symbols: Symbols): string {
         }
         lines.push("internal readonly partial struct UnionLoan");
         lines.push("{");
-        const space = symbols.modules.products.get(item.type.keyword) ?? "Tsonic.Generated";
-        lend(lines, item, space, false, symbols);
-        lend(lines, item, space, true, symbols);
+        lend(lines, item, false, symbols);
+        lend(lines, item, true, symbols);
         lines.push("}");
     }
     return lines.len() === 0 ? "" : lines.join("\n") + "\n";
 }
 
-function lend(lines: mut<string[]>, item: Struct, space: string, snapshot: boolean, symbols: Symbols): void {
-    const name = `global::${space}.${symbols.modules.declared.get(item.type.keyword) ?? item.type.keyword}`;
+function lend(lines: mut<string[]>, item: Struct, snapshot: boolean, symbols: Symbols): void {
+    const name = symbols.modules.qualified(item.definition());
+    const parameters = item.parameters.len() === 0 ? "" : `<${item.parameters.join(", ")}>`;
+    const where = symbols.modules.qualified(item.constraints);
     const signature = snapshot
-        ? `Snapshot(in ${name} source) => source.Tag`
-        : `From(Loan<${name}> source) => source.Value.Tag`;
+        ? `Snapshot${parameters}(in ${name} source)${where} => source.Tag`
+        : `From${parameters}(Loan<${name}> source)${where} => source.Value.Tag`;
     lines.push(`    internal static UnionLoan ${signature} switch`);
     lines.push("    {");
     lines.push("        0 => default,");
@@ -469,6 +470,7 @@ export function unionMembers(
     fields: string[],
 ): void {
     const prefix = names === null ? "this." : "Data.";
+    const constructor = name.split("<")[0];
     let cases: string[] = [];
     for (let i: uint32 = 0; i < tags.len(); i += 1) {
         const tag = tags[i];
@@ -477,7 +479,7 @@ export function unionMembers(
         const slot = prefix + field;
         const set = names !== null ? `Data = new Payload { ${field} = value }` : `${slot} = value`;
         const check = type === "string" ? "global::System.ArgumentNullException.ThrowIfNull(value); " : "";
-        lines.push(`    public ${name}(${type} value) { ${check}Tag = ${tag}; ${set}; }`);
+        lines.push(`    public ${constructor}(${type} value) { ${check}Tag = ${tag}; ${set}; }`);
         lines.push(
             `    public readonly bool TryGetValue(out ${type} value) { value = ${slot}; return Tag == ${tag}; }`,
         );

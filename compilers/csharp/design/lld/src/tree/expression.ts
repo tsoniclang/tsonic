@@ -183,7 +183,6 @@ export class MachineUnit {
 
 /** [lld] Native member access, index, conversion or call. Spelling fragments alternate with child indices. No statement or shared row is stored here. */
 export class Syntax {
-    spelled: boolean;
     /** [lld] Apply the file spelling to a projection type argument or to a static call receiver only when the file and routine are known. */
     typeArgument: string;
     /** [lld] Syntax before a named type, such as new or an opening cast. Only an unprefixed static qualifier can be captured by a local expression. */

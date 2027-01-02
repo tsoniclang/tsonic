@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { run } from "../support/generated-program.mjs";
+import { run } from "../../support/generated-program.mjs";
 
 // How often a struct of that name is declared.
 function structs(code, name) {

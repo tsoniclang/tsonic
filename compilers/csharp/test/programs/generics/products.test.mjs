@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { build, project } from "../support/project.mjs";
-import { run } from "../support/generated-program.mjs";
+import { build, project } from "../../support/project.mjs";
+import { run } from "../../support/generated-program.mjs";
 
 test("a generic routine keeps every parameter with its own name, also where all applications agree", () => {
     const code = run(`function leaf<T>(x: T, n: int32): int32 { return n; }
@@ -230,7 +230,7 @@ export function main(): void {
 });
 
 test("imported products shadow the runtime even when only their neighbour is named", () => {
-    const runtime = join(import.meta.dirname, "../../runtime");
+    const runtime = join(import.meta.dirname, "../../../runtime");
     const names = new Set();
     for (const path of readdirSync(runtime, { recursive: true })) {
         if (!path.endsWith(".cs")) {

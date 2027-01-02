@@ -232,17 +232,15 @@ export class MachineUnit {
 }
 
 export class Syntax {
-    // The parts name types, which the file can shorten.
-    spelled: boolean;
     typeArgument: string;
     typePrefix: string;
     qualifier: string;
     transfer: boolean;
+    // The code around the children. The file can shorten the types in it. It never holds a text of the author.
     readonly parts: string[];
     readonly children: uint32[];
     projection: boolean;
     constructor(parts: owned<string[]>, children: owned<uint32[]>) {
-        this.spelled = false;
         this.typeArgument = "";
         this.typePrefix = "";
         this.qualifier = "";

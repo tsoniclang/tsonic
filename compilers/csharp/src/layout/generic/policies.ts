@@ -17,7 +17,7 @@ import type { Definitions } from "@program/targets/definitions";
 import { instanceTarget } from "@program/targets/parameters/dependence";
 import { routineSubject, type Subject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
-import { kindArray, kindList, kindUnion } from "@types/domains/domains";
+import { kindArray, kindList, kindUnion, produces } from "@types/domains/domains";
 import { Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { argumentsOf, openArm, openField } from "../application.js";
 import { fieldRun, ownStruct, applied } from "../class.js";
@@ -319,7 +319,7 @@ export class Policies {
         this.names(program, source, subject, written);
     }
 
-    // The name of a type contains the policies of its elements: ListBlock<K, KItems>, Row<K, V, KItems>.
+    // The name of a type contains the policies of its elements: ListBlock<K, KItems>, Row<K, V, KItems>, Job<T, TItems>.
     private names(
         this: mut<Policies>,
         program: Program,
@@ -362,7 +362,7 @@ export class Policies {
         }
         const carrier = program.types.carrier(written.type);
         const cell = carrier !== null && carrierUnsafeCell.same(carrier.kind);
-        const keeps = cell || kind.same(kindList) || kind.same(kindArray);
+        const keeps = cell || kind.same(kindList) || kind.same(kindArray) || produces(kind);
         for (let i: uint32 = 0; i < program.types.argumentCount(declared); i += 1) {
             const open = program.types.argument(declared, i);
             const part = new Written(open, program.types.argument(written.type, i), 0);

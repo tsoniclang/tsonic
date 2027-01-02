@@ -89,6 +89,8 @@ Shared gives the alias and the arguments of a closed record. A record without an
 
 Assignment replaces a value whose end has nothing to do. A value of a parameter type goes through the policy.
 
+A union with parameters is one struct as well: `Result<T, TItems>` for `type Result<T> = Ok<T> | Bad`. An alternative has the name of its class, `ok` and `UnionTag.Ok`, unless the written unions contain two applications of that class. The tag is the one of the first application, so all applications read and write the same number. `UnionLoan.From` and `UnionLoan.Snapshot` have the parameters of the union.
+
 ## Native requirement calls under rule 62
 
 A shared body calls a function of an interface through the policy of the parameter, as it does for a chosen function ([below](#what-a-policy-adds-for-its-type)):
@@ -161,6 +163,16 @@ A function with one body for several applications follows the same rule. Shared 
     internal static void Retire<T, TItems>(in Allocation<Header, T> id, Executor executor = null!) where TItems : struct, Items<T>
 
 A caller that has the executor passes it. A caller that has none belongs to an application whose end never asks for it, so it leaves the input out. `Routines.needsExecutor` and `Routines.optionalExecutor` decide this from the applications of the body, and the printer reads `Routine.optionalExecutor`.
+
+A task and a sequence end themselves with what they got at their start. So their policy is `StoredItems<Job<T, TItems>>` and `StoredItems<Cursor<T>>` of the runtime everywhere, in closed and in generic code, and no caller is handed over. The name of a task contains the policy of its result, so a parameter that only a task holds has a policy too.
+
+The class and the second method of a function that waits or yields have the type parameters of that function:
+
+    internal static Cursor<T> Two<T, TItems>(T a, T b) where TItems : struct, Items<T>
+    {
+        return Cursor<T>.Import(Items39<T, TItems>(a, b));
+    }
+    private static IEnumerator<T> Items39<T, TItems>(T a, T b) where TItems : struct, Items<T>
 
 A native call that serves all applications of a class, such as the constructor of `Allocation<H, T>`, only keeps its inputs. It ends none of them and has no executor.
 

@@ -427,7 +427,7 @@ function syntaxCode(symbols: Symbols, row: Routine, value: Syntax): string {
             return `${symbols.support("Transfer")}.Take(ref ${childCode(symbols, row, source)})`;
         }
     }
-    let text = value.spelled ? symbols.spelling(value.parts[0]) : value.parts[0];
+    let text = symbols.spelling(value.parts[0]);
     if (!value.qualifier.isEmpty()) {
         const name = value.typePrefix.isEmpty()
             ? symbols.qualifier(value.qualifier)
@@ -435,8 +435,10 @@ function syntaxCode(symbols: Symbols, row: Routine, value: Syntax): string {
         text = value.typePrefix + name + text;
     }
     for (let i: uint32 = 0; i < value.children.len(); i += 1) {
-        const part = value.parts[i + 1];
-        text += childCode(symbols, row, value.children[i]) + (value.spelled ? symbols.spelling(part) : part);
+        const child = childCode(symbols, row, value.children[i]);
+        const part = symbols.spelling(value.parts[i + 1]);
+        const waits = is<Await>(row.expressions[value.children[i]]) && part.startsWith(".");
+        text += (waits ? `(${child})` : child) + part;
     }
     if (!value.typeArgument.isEmpty()) {
         text += "<" + symbols.spelling(value.typeArgument) + ">()";

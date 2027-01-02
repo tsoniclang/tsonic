@@ -33,6 +33,13 @@ export function bindingType(shapes: Shapes, scopes: Scopes, body: SelectedBody, 
     return slotType(shapes, scopes, new Written(declared, row.type, 0));
 }
 
+// The same value where a container or a task holds it. It has no T? of C# there: Maybe<string>.
+export function expressionItem(shapes: Shapes, scopes: Scopes, body: SelectedBody, ref: ExpressionRef): Type {
+    const id = openBody(shapes, body);
+    const declared = id === null ? null : shapes.table.definitions.expression(id, ref);
+    return itemType(shapes, scopes, new Written(declared, body.expression(ref).type, 0));
+}
+
 export function resultOf(shapes: Shapes, scopes: Scopes, body: SelectedBody): Type {
     const id = openBody(shapes, body);
     const declared = id === null ? null : shapes.table.definitions.result(id);

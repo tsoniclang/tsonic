@@ -35,7 +35,12 @@ export function carrierName(definitions: Definitions, type: TypeId): string {
     design();
 }
 
-/** [lld] Allocate one escaped field name per distinct nonzero arm tag in numeric tag order in the closed layout. Limit generated stems to 96 scalars before suffix allocation, ignoring @ for identity. The tag is the lookup key for retained, borrowed and widened representations. */
-export function payloadNames(program: Program, names: TypeNames, products: TypeId[]): Map<uint32, string> {
+/** [lld] Allocate one escaped field name per distinct nonzero arm tag in numeric tag order in the closed layout. An alternative in forms has the name of its class. Limit generated stems to 96 scalars before suffix allocation, ignoring @ for identity. The tag is the lookup key for retained, borrowed and widened representations. */
+export function payloadNames(
+    program: Program,
+    names: TypeNames,
+    products: TypeId[],
+    forms: Map<uint32, string>,
+): Map<uint32, string> {
     design();
 }

@@ -72,8 +72,10 @@ internal readonly struct Turn<T>
     internal Turn(Cursor<T> rest, T item) { Rest = rest; Item = item; }
 }
 
-internal struct Cursor<T>
+internal struct Cursor<T> : StoredValue<Cursor<T>>
 {
+    static void StoredValue<Cursor<T>>.Release(ref Cursor<T> value, object? caller) => value.End();
+
     // Converting a nested cursor can copy the descriptor. It must transfer
     // the same registration that the original owner's cleanup will see.
     private sealed class Registration(Source<T> source)

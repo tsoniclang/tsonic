@@ -20,6 +20,11 @@ export function bindingType(shapes: Shapes, scopes: Scopes, body: SelectedBody, 
     design();
 }
 
+/** [lld] The same value where a container or a task holds it. A wait gives this form, and adapt turns Maybe<string> into string?. */
+export function expressionItem(shapes: Shapes, scopes: Scopes, body: SelectedBody, ref: ExpressionRef): Type {
+    design();
+}
+
 export function resultOf(shapes: Shapes, scopes: Scopes, body: SelectedBody): Type {
     design();
 }

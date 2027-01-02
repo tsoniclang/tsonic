@@ -9,7 +9,7 @@ import {
     calledOn,
     elementSlot,
 } from "../types/signature.js";
-import { lentChoice, optionalForm, presentLoan, Conversion } from "../values/optional.js";
+import { adapt, lentChoice, optionalForm, presentLoan, Conversion } from "../values/optional.js";
 import {
     type Frame,
     ResultHome,
@@ -39,7 +39,7 @@ import {
 import { kindNever } from "@types/domains/domains";
 import { Type } from "../../tree/type.js";
 import { armType } from "../../layout/typing.js";
-import { expressionType, fieldSlot, writtenOf, itemSlot } from "../types/declared.js";
+import { expressionItem, expressionType, fieldSlot, writtenOf, itemSlot } from "../types/declared.js";
 import {
     type ExpressionKind,
     Literal,
@@ -710,7 +710,14 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): uint32 {
     const value = writeUse(frame, source, node.task);
     const task = finishValue(frame, source, node.task.handoff, value, "");
-    return suspend(frame, source, node.waiting, task, true);
+    const wanted = frame.type;
+    if (!wanted.nullable()) {
+        return suspend(frame, source, node.waiting, task, true);
+    }
+    frame.type = expressionItem(source.layout.shapes, frame.scopes, source.body, id);
+    const result = suspend(frame, source, node.waiting, task, true);
+    frame.type = wanted;
+    return adapt(frame, result, wanted);
 }
 
 function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | null, target: TypeId | null): uint32 {

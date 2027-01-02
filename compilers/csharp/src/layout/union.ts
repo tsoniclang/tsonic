@@ -69,7 +69,12 @@ export function carrierName(definitions: Definitions, type: TypeId): string {
     return bounded(definitions.unionName(type));
 }
 
-export function payloadNames(program: Program, names: TypeNames, products: TypeId[]): Map<uint32, string> {
+export function payloadNames(
+    program: Program,
+    names: TypeNames,
+    products: TypeId[],
+    forms: Map<uint32, string>,
+): Map<uint32, string> {
     let fields = new Map<uint32, string>();
     let taken = new Set<string>();
     let members = new Set<uint32>();
@@ -87,7 +92,7 @@ export function payloadNames(program: Program, names: TypeNames, products: TypeI
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         if (members.contains(i)) {
             const arm = new Id<TypeRow>(i);
-            const stem = valueName(bounded(initial(names.type(arm), false)));
+            const stem = valueName(bounded(initial(forms.get(i) ?? names.type(arm), false)));
             const name = distinct(identifierKey(stem), taken);
             fields.set(armTag(program, arm), valueName(name));
         }

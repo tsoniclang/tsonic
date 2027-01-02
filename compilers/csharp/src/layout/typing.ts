@@ -383,8 +383,8 @@ export function itemType(shapes: Shapes, scopes: Scopes | null, written: Written
     if (item.variable || item.optional || shapes.table.generics.number(type) !== null) {
         return item;
     }
-    // The list of the runtime copies and ends its own elements.
-    if (item.block && item.inlineStorage.isEmpty()) {
+    // The list of the runtime copies and ends its own elements. A task and a sequence end themselves.
+    if ((item.block && item.inlineStorage.isEmpty()) || produces(kind)) {
         item.itemRelease = `StoredItems<${slotName(item)}>`;
         return item;
     }
@@ -450,7 +450,8 @@ export function elementEnd(shapes: Shapes, item: Type): string {
 
 // The same if the end of an element needs the caller, and empty if it does not.
 function callerEnd(shapes: Shapes, item: Type, type: TypeId): string {
-    const called = item.called || shapes.selected.facts.needsExecutorRelease(type);
+    const own = produces(shapes.program.types.kind(type));
+    const called = item.called || (!own && shapes.selected.facts.needsExecutorRelease(type));
     return called && item.storage() ? elementEnd(shapes, item) : "";
 }
 
