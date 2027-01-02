@@ -308,7 +308,9 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     if ((type.name === "fn" || type.name === "try-fn") && inner !== null && inputs !== null) {
         out.text("fn(");
         for (let i: uint32 = 0; i < inputs.count; i += 1) {
-            if (i !== 0) out.text(", ");
+            if (i !== 0) {
+                out.text(", ");
+            }
             printType(out, tree, tree.types.at(tree.types.item(inputs, i)));
         }
         out.text(type.name === "fn" ? ") -> " : ") -> Result<");
