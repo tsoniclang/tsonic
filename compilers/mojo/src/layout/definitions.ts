@@ -67,8 +67,8 @@ function copying(program: Program, layout: Layout, type: TypeId): boolean {
 
 // Refine matching positions by the native passing form and the release that a definition needs.
 class Paths {
-    private index: PairIndex;
     exact: PairIndex;
+    private index: PairIndex;
 
     constructor() {
         this.index = new PairIndex();
@@ -707,8 +707,10 @@ export class Families {
             const whole = sizes.at(groups.routine(id).position) === calls.at(source.groups.routine(id).position);
             if (
                 owner === null ||
-                !whole ||
                 !layout.demand.body(i) ||
+                // Which selects each constructor overload, including the executor signature.
+                (!whole &&
+                    (routines.at(i) <= bodies || !is<ConstructorBody>(layout.selected.body(i, new Host()).form))) ||
                 !routineSubject(program, layout.selected, id).plain(program) ||
                 !exposures.none(program, id)
             ) {

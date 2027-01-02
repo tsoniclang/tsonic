@@ -52,6 +52,8 @@ export function dependence(
 ): Dependence {
     const scope = new Scope(program, layout, generics, source);
     let needs = new Needs(program.instances());
+    let steps = new Needs(program.instances());
+    let typed = false;
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         const subject = routineSubject(program, layout.selected, id);
@@ -86,13 +88,30 @@ export function dependence(
         }
         if (!lends(program, body)) {
             needs.hide(id.position);
+            steps.hide(id.position);
         }
         for (let j: uint32 = 0; j < subject.count; j += 1) {
             if (positions.steps.at(j) !== 0) {
-                exact.insert(i, j, 1);
+                steps.mark(i, j);
+                typed = true;
                 needs.mark(i, j);
             } else if (positions.forms.at(j) !== 0) {
                 needs.mark(id.position, j);
+            }
+        }
+    }
+    if (typed) {
+        const required = new Dependence(program, layout.selected, source, move(steps));
+        for (let i: uint32 = 0; i < program.instances(); i += 1) {
+            if (!layout.demand.body(i)) {
+                continue;
+            }
+            const id = new Id<InstanceKey>(i);
+            const subject = routineSubject(program, layout.selected, id);
+            for (let j: uint32 = 0; j < subject.count; j += 1) {
+                if (required.at(id, j)) {
+                    exact.insert(i, j, 1);
+                }
             }
         }
     }

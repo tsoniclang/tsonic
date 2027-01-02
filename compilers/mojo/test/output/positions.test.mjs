@@ -252,6 +252,37 @@ test("a stored callback signature supplies no owned type arguments to storage bo
     assert.equal(runOutput(files, "generic-maker", undefined, [], memoryCheck()), "");
 });
 
+test("a generic constructor can transfer a value with or without an executor", async () => {
+    const source = `
+        import { Rc } from "common:rc";
+        async function pause(): Task<void> {}
+        class Job {
+            work: Task<void>;
+            constructor() { this.work = pause(); }
+        }
+        class Entry<T> {
+            value: T;
+            constructor(value: owned<T>) { this.value = move(value); }
+        }
+        function pending<T>(value: owned<T>): Rc<Entry<T>> {
+            return new Rc<Entry<T>>(new Entry<T>(move(value)));
+        }
+        export async function main(): Task<void> {
+            const n = pending<int32>(7);
+            const active = new Rc<Job>(new Job());
+            if (n.value.value !== 7 || !active.ptrEq(active)) throw new Error("constructor");
+            await pause();
+        }
+    `;
+    const output = await emitInstalled("constructor-executor", { "main.ts": source }, undefined, ["lang:all"]);
+    const rc = generated(output, "tsonic_program/tsonic/common/rc");
+    assert.equal(rc.match(/^struct Rc\[/gm)?.length, 1);
+    assert.match(rc, /def __init__\(out self, (?:which: Which\[\d+\], )?executor: Executor, var value: Self\.T\)/);
+    assert.match(rc, /def __init__\(out self, (?:which: Which\[\d+\], )?var value: Self\.T\)/);
+    assert.doesNotMatch(rc, /def __init__\(out self: Rc\[Entry\[Int32\]\]/);
+    await runInstalled(output);
+});
+
 test("records use one release contract for an action and a native value", async () => {
     const source = `
         type Row<K, V> = { key: K; value: V };
