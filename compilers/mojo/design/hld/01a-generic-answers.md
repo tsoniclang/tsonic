@@ -146,10 +146,11 @@ The body is one. It asks a function for the test, and another one for the value 
 
 - A union of the program that can hold the tested type reads its tag. Every other type answers with a constant, and the native compiler drops a side.
 - Every type that the program gives for `T` has one branch. A type without one stops the build (`choice_gap`).
+- On the host a union is a `Variant`. Its test is `payload.isa[String]()`. Mojo gives the content of a `Variant` an origin of its own, and the result of `as_text` has the origin of the whole value. Therefore `as_text` itself casts the place to the origin and the access of its own input, as `unionarm` does for the words of a device. There is no general helper for the cast. It is sound because the loan covers the whole union: nothing can replace the content while the loan lives.
 - `as_text` is called only behind the test. Its last branch belongs to types for which the test is always `False`.
 - A test for an ability of the type, such as `T implements Copy`, needs no function: `comptime if conforms_to(T, Copyable)`, and inside it `rebind[downcast[T, Copyable]](x)`.
 
-Evidence: `choice_union`, `choice_gap`, and `choice` in the evidence of the shared design.
+Evidence: `choice_union`, `choice_variant` with the two layouts of the runtime, `choice_readonly`, `choice_gap`, and `choice` in the evidence of the shared design.
 
 ## What a caller supplies
 

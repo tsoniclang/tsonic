@@ -19,7 +19,7 @@ import { optionalPayload } from "@program/types/type-contents";
 import { Types } from "@types/formation/formation";
 import { PassingMode, type TypeId, TypeRange } from "@types/rows/type-rows";
 import { typeOwner } from "../../layout/application.js";
-import { entered, contractArguments, typeArguments } from "../../layout/generic/arguments.js";
+import { declaredArguments, entered, giveContract, typeArguments } from "../../layout/generic/arguments.js";
 import { constraints } from "../../layout/generic/bounds.js";
 import type { GenericForm, Generics } from "../../layout/generic/classes.js";
 import { storedInput } from "../../layout/loan.js";
@@ -342,10 +342,12 @@ export function policyOf(
     let scope = old ?? 0;
     if (old === null) {
         const contract = program.types.nominalOwner(key.contract);
-        let types = contractArguments(shapes, new Written(key.contract, 0));
+        const asked = new Written(key.contract, 0);
+        let types = declaredArguments(shapes, asked);
         addActuals(shapes, types, key.member, actualsOf(program, key.actuals));
         let use = new Use(move(types), 0);
         use.give(ordered(shapes, key.owner, key.member), new CallOrigin(source.body.id, question.need, question.site));
+        giveContract(shapes, scopes, use, asked);
         scope = scopes.answer(contract, move(use), new Written(key.owner, 0));
         scopes.call(id.position, scope);
     }
@@ -490,7 +492,7 @@ function nativeScope(shapes: Shapes, scopes: mut<Scopes>, owner: Written): uint3
     if (old !== null) {
         return old;
     }
-    const use = new Use(typeArguments(shapes, owner), owner.scope);
+    const use = new Use(declaredArguments(shapes, owner), owner.scope);
     return scopes.enter(typeOwner(shapes.program, shapes.table.definitions, owner.type), owner, move(use));
 }
 

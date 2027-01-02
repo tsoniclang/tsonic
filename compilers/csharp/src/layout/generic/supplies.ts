@@ -109,7 +109,7 @@ function inside(program: Program, term: TypeId): Supply {
 }
 
 // A record or union that only a function writes, { key: K, value: V }. Its struct has the policy of every parameter in it.
-function nameless(program: Program, term: TypeId): boolean {
+export function nameless(program: Program, term: TypeId): boolean {
     const kind = program.types.kind(term);
     return (
         (kind.same(kindRecord) || (kind.same(kindUnion) && optionalPayload(program, term) === null)) &&

@@ -29,7 +29,7 @@ function headText(symbols: Symbols, head: PolicyHead): string {
 
 export function memberInterface(symbols: Symbols, row: PolicyInterface): string[] {
     return [
-        `    internal interface ${row.name}<${row.parameters.join(", ")}>`,
+        `    internal interface ${row.name}<${row.parameters.join(", ")}>${symbols.spelling(row.constraints)}`,
         "    {",
         `        ${headText(symbols, row.head)};`,
         "    }",
@@ -44,7 +44,7 @@ function callText(symbols: Symbols, head: PolicyHead, answer: CallAnswer): strin
     const member = symbols.members.contains(body);
     let inputs: string[] = [];
     for (let i: uint32 = member ? 1 : 0; i < head.inputs.len(); i += 1) {
-        inputs.push(head.inputs[i].mode + head.inputs[i].name);
+        inputs.push(head.inputs[i].passed + head.inputs[i].name);
     }
     const passed = head.executor.isEmpty()
         ? inputs.join(", ")

@@ -1,19 +1,18 @@
-import { structOwner } from "../layout/backing.js";
-import { optionalPayload } from "@program/types/type-contents";
-import { Cleanup } from "@core/storage/layout";
-import type { Field, ClassLayout } from "@core/storage/layout";
+import { type ClassLayout, Cleanup, type Field } from "@core/storage/layout";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import { kindSequence, kindArray, kindError, kindAbsence, kindTask, kindList, kindSlice } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
-import type { PassingMode } from "@types/rows/type-rows";
-import { clrHandle, opaqueValue, ownStruct, fieldAt, nativeHandle, platformOwner } from "../layout/class.js";
-import { identifier, qualified } from "../layout/platform.js";
-import { armType, managedType, plainType, foreignType } from "../layout/typing.js";
+import { optionalPayload } from "@program/types/type-contents";
+import { kindAbsence, kindArray, kindError, kindList, kindSequence, kindSlice, kindTask } from "@types/domains/domains";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { structOwner } from "../layout/backing.js";
+import { clrHandle, fieldAt, nativeHandle, opaqueValue, ownStruct, platformOwner } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
-import { tagged, armTag } from "../layout/union.js";
-import { Type, unionLoanType } from "../tree/type.js";
+import { identifier, qualified } from "../layout/platform.js";
+import { managedType, plainType } from "../layout/spelling.js";
+import { armType, foreignType } from "../layout/typing.js";
+import { armTag, tagged } from "../layout/union.js";
 import { Transport } from "../tree/binding.js";
+import { Type, unionLoanType } from "../tree/type.js";
 
 export function transport(program: Program, id: TypeId): Type | null {
     const kind = program.types.kind(id);

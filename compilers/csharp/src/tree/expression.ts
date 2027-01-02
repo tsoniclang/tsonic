@@ -1,8 +1,7 @@
-import { type Applied } from "./applied.js";
-import type { MachineMethod, IndexedMethod } from "./operator.js";
 import { NumericBits } from "@platform/bits";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { NumericMethod } from "./operator.js";
+import type { Applied } from "./applied.js";
+import type { IndexedMethod, MachineMethod, NumericMethod } from "./operator.js";
 import type { Type } from "./type.js";
 
 export class Member implements ImplicitlyCopyable {
@@ -213,8 +212,9 @@ export class MachineUnit {
     owner: string;
     readonly element: string;
     readonly instrument: boolean;
-    booleanWord: boolean;
     pointerWord: boolean;
+    // What operates on a word of an open type. Empty for a closed one.
+    policy: string;
     release: uint32 | null;
     // The method that ends the element, where the parameters of a declaration write its type.
     // The type and the policy of the value in a cell that ends.
@@ -226,8 +226,8 @@ export class MachineUnit {
         this.owner = owner;
         this.element = element;
         this.instrument = instrument;
-        this.booleanWord = false;
         this.pointerWord = false;
+        this.policy = "";
         this.release = null;
         this.endWith = "";
         this.arguments = [];

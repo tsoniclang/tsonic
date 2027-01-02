@@ -25,12 +25,12 @@ import {
     foreignType,
     handleValue,
     plainBinding,
-    plainType,
     sequenceType,
     taskType,
     WorkForm,
     workType,
 } from "./typing.js";
+import { plainType } from "./spelling.js";
 import { tagged } from "./union.js";
 import { replace } from "lang:storage";
 

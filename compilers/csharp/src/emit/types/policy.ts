@@ -20,7 +20,7 @@ import {
 import { Types } from "@types/formation/formation";
 import { Scalar } from "@types/domains/value";
 import { StaticCalculation, TypeId, Variable } from "@types/rows/type-rows";
-import { entered, subjectAt, contractArguments } from "../../layout/generic/arguments.js";
+import { declaredArguments, entered, giveContract, subjectAt } from "../../layout/generic/arguments.js";
 import { constraints, memberInterface, numberOf } from "../../layout/generic/bounds.js";
 import type { GenericForm, Generics } from "../../layout/generic/classes.js";
 import { type Head, type HeadParameter, headType } from "../../layout/generic/heads.js";
@@ -37,7 +37,8 @@ import type { Layout } from "../../layout/layout.js";
 import { Root, Scopes, Written } from "../../layout/scopes.js";
 import { scalarLiteral } from "../../layout/shape.js";
 import { Shapes } from "../../layout/size.js";
-import { argumentNames, AskedOf, closedItem, itemType, memberTypes, slotName } from "../../layout/typing.js";
+import { argumentNames, AskedOf, closedItem, itemType, memberTypes } from "../../layout/typing.js";
+import { slotName } from "../../layout/spelling.js";
 import { storedTag, tagged } from "../../layout/union.js";
 import { Applied } from "../../tree/applied.js";
 import { type Expression, type Literal, Syntax } from "../../tree/expression.js";
@@ -100,7 +101,7 @@ function memberRow(layout: Layout, number: uint32): PolicyInterface {
     }
     const outer = generics.heads.of(contract);
     const inner = generics.heads.of(bound.declared.declaration);
-    let parameters = typeNames(outer);
+    let parameters = namesOf(outer);
     let taken = new Set<string>();
     for (const name of parameters) {
         taken.insert(name);
@@ -114,11 +115,10 @@ function memberRow(layout: Layout, number: uint32): PolicyInterface {
         new Root(contract, generics.heads.number(contract), generics.heads.number(bound.declared.declaration), self),
     );
     const place = new MemberScope(number, new Type(self), 0, inner);
-    return new PolicyInterface(
-        member.name + "Items",
-        move(parameters),
-        boundHead(layout, scopes, bound, place, member.name),
-    );
+    const head = boundHead(layout, scopes, bound, place, member.name);
+    let row = new PolicyInterface(member.name + "Items", move(parameters), move(head));
+    row.constraints = outer === null ? "" : constraints(shapes, scopes, outer);
+    return move(row);
 }
 
 // interface HashItems<T1, TResult> { TResult Hash(in T1 value); }
@@ -154,19 +154,6 @@ function namesOf(head: Head | null): string[] {
         return [];
     }
     return head.names();
-}
-
-// The interface has the types of the source. What the source adds for them belongs to the functions.
-function typeNames(head: Head | null): string[] {
-    let result: string[] = [];
-    if (head !== null) {
-        for (const row of head.rows) {
-            if (row.form === headType && row.source !== null) {
-                result.push(row.name);
-            }
-        }
-    }
-    return move(result);
 }
 
 function answerRow(layout: Layout, row: PolicyStruct, number: uint32): PolicyRow {
@@ -233,13 +220,14 @@ function overloadRow(
     const shapes: borrow<Shapes> = layout.shapes;
     const asked = row.contract;
     const answer = row.answer;
-    if (!is<TypeId>(asked) || !is<Id<InstanceKey>>(answer)) {
+    if (asked === null || !is<Id<InstanceKey>>(answer)) {
         throw new Error("A function of several types without the one that is chosen");
     }
+    const signature = shapes.table.generics.asked.requirements.terms().term(asked);
     const types = memberTypes(shapes, scopes, new AskedOf(row.need, asked), 0);
     const name = shapes.table.generics.asked.members.at(number).name;
     const contract = memberInterface(shapes, scopes, number, "", asked);
-    const head = signatureHead(layout, number, name, shapes.program.types.parameterCount(asked), types);
+    const head = signatureHead(layout, number, name, shapes.program.types.parameterCount(signature), types);
     return new PolicyRow(move(place), contract, move(head), new CallAnswer(called(layout, row, answer, null)));
 }
 
@@ -261,8 +249,9 @@ function primitiveAnswer(primitive: PrimitiveWitness, head: PolicyHead, own: Typ
 
 // K and V of the interface in the source stand for the types with which this type answers it.
 function contractScope(layout: Layout, scopes: mut<Scopes>, bound: BoundMember, asked: Subject, self: Written): uint32 {
-    const types = contractArguments(layout.shapes, subjectAt(layout.shapes, scopes, asked, 0));
-    const use = memberUse(layout, move(types), bound.declared.declaration);
+    const contract = subjectAt(layout.shapes, scopes, asked, 0);
+    let use = memberUse(layout, declaredArguments(layout.shapes, contract), bound.declared.declaration);
+    giveContract(layout.shapes, scopes, use, contract);
     return scopes.answer(bound.contract, move(use), self);
 }
 
@@ -348,9 +337,9 @@ function optionalRow(layout: Layout, row: PolicyStruct, number: uint32): PolicyR
 
 // struct NoTake<TSelf, K> : TakeItems<TSelf, K>
 function excludedRow(layout: Layout, row: PolicyStruct, number: uint32): PolicyRow {
-    const { name, parameters, head } = memberRow(layout, number);
+    const { name, parameters, constraints, head } = memberRow(layout, number);
     const contract = `CompilerServices.${name}<${parameters.join(", ")}>`;
-    const place = new PolicyPlace(row.name, move(parameters), "");
+    const place = new PolicyPlace(row.name, move(parameters), constraints);
     return new PolicyRow(move(place), contract, move(head), new TextAnswer(noCall));
 }
 
@@ -380,22 +369,38 @@ function operationAnswer(layout: Layout, row: PolicyStruct, need: Need, types: O
     if (domain === null) {
         throw new Error("An operation on a type that is no number");
     }
+    if (fact.destinationFirst && second !== null) {
+        return conversionAnswer(layout, second, row.term, own);
+    }
     const contract = row.contract;
     const wanted = is<TypeId>(form) ? (program.types.open(form) && is<TypeId>(contract) ? contract : form) : null;
-    const destination = wanted === null ? null : numeric(program.types.kind(wanted));
-    const operation = new OpenOperation(form, need.subject).close(domain, destination);
-    if (is<NumericConversion>(operation) && wanted !== null) {
-        const value = add(routine, new Syntax(["value"], []), own);
-        const target = closedItem(layout.shapes, wanted);
-        const result = add(routine, converted(target, operation, value), target);
-        return new OperationAnswer(move(routine), result, "");
+    if (wanted !== null) {
+        return conversionAnswer(layout, row.term, wanted, closedItem(layout.shapes, wanted));
     }
+    const operation = new OpenOperation(form, need.subject).close(domain, null);
     if (!is<NumericOperation>(operation)) {
         throw new Error("An operation that the type does not have");
     }
     const left = add(routine, new Syntax(["left"], []), own);
     const other = second === null ? null : add(routine, new Syntax(["right"], []), types.second ?? own);
     const result = add(routine, computed(own, operation, new Operands(left, other, false)), own);
+    return new OperationAnswer(move(routine), result, "");
+}
+
+// The conversion between two closed types, as a closed function writes it.
+function conversionAnswer(layout: Layout, from: TypeId, to: TypeId, type: Type): PolicyAnswer {
+    const types: borrow<Types> = layout.shapes.program.types;
+    const source = numeric(types.kind(from));
+    if (source === null) {
+        throw new Error("A conversion of a type that is no number");
+    }
+    const operation = new OpenOperation(to, from).close(source, numeric(types.kind(to)));
+    if (!is<NumericConversion>(operation)) {
+        throw new Error("A conversion that the type does not have");
+    }
+    let routine = new Routine(0, type);
+    const value = add(routine, new Syntax(["value"], []), closedItem(layout.shapes, from));
+    const result = add(routine, converted(type, operation, value), type);
     return new OperationAnswer(move(routine), result, "");
 }
 

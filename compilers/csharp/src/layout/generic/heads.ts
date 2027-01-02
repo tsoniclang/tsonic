@@ -37,7 +37,6 @@ import { title } from "../platform.js";
 import { ownStructs } from "./answers.js";
 import type { Limits } from "./loading.js";
 import type { Members } from "./members.js";
-import { atomicWord } from "./supplies.js";
 
 // A type of the source: K.
 export const headType: uint32 = 0;
@@ -147,10 +146,10 @@ export class Head {
     }
 
     // The parameter that stands for a term, with the policy of its values. Null for a term without one.
-    native(program: Program, term: TypeId): NativeParameter | null {
+    native(subject: Subject, term: TypeId): NativeParameter | null {
         for (const row of this.rows) {
-            if ((row.form === headType || row.form === headField) && sameSubject(row.subject, term)) {
-                const policy = this.serving(term, headStorage);
+            if ((row.form === headType || row.form === headField) && sameSubject(row.subject, subject)) {
+                const policy = this.serving(subject, headStorage);
                 return policy === null
                     ? new NativeParameter(row.name, row.known, term, row.plain)
                     : new NativeParameter(row.name, policy.name, term, false);
@@ -541,7 +540,7 @@ function formOf(program: Program, asked: Asked, row: Requirement): uint32 {
 // C# has no name for the type itself. The type of a list has one, with the policy of its elements.
 export function unwritable(program: Program, type: TypeId): boolean {
     const kind = program.types.kind(type);
-    return kind.same(kindArray) || kind.same(kindApplication) || atomicWord(program, type);
+    return kind.same(kindArray) || kind.same(kindApplication);
 }
 
 export function sameSubject(left: Subject, right: Subject): boolean {

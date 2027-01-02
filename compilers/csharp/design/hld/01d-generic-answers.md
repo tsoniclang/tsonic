@@ -28,9 +28,10 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Constant` | anything else | parameter: [a value known at compile time](#a-value-known-at-compile-time) |
 | `Shape` | `T \| null`, a class, record or union with arguments | native: `Maybe<T>`, `Box<T, TItems>`. The requirements of the class go on |
 | `Shape` | a list, a task or a sequence | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface). `ListBlock<T, TItems>` has the policy of its elements in its type |
-| `Shape` | an atomic word of numbers and `boolean` | native: `Word<T>` with the generic operations of `Interlocked` |
-| `Shape` | `T[N]`, `F<T>`, an atomic word that can be a pointer | parameter: [a field whose type C# cannot write](#a-field-whose-type-c-cannot-write) |
-| `Choice` | | parameter: [a choice at compile time](#a-choice-at-compile-time) |
+| `Shape` | an atomic word of numbers, `boolean` and `char` | native: `Word<T>` with the generic operations of `Interlocked` |
+| `Shape` | `T[N]`, `F<T>`, the operations of any other atomic word | parameter: [a field whose type C# cannot write](#a-field-whose-type-c-cannot-write) |
+| `Choice` | the test of `T \| null` for `null` | native: `Maybe<T>.HasValue` |
+| `Choice` | any other test | parameter: [a choice at compile time](#a-choice-at-compile-time) |
 
 A call whose arguments are closed is no open need. It names the selected function directly.
 
@@ -201,7 +202,17 @@ A list of fixed length is a `Fixed<int, V4<int>>`, an `OwnedFixed` if its elemen
 
 The runtime has one struct for each of the three forms: `FixedPlain<T, S>`, `FixedOwned<T, S, P>` and `FixedBlock<T, P>`.
 
-An atomic word needs one only if it can be a pointer. `Interlocked.CompareExchange<T>` takes every number, `bool` and `char`, and it throws for a struct. An addition goes through the static object of its type, because a loop of exchanges takes twice the time with four threads. Atomicity and order come from the specified operations, as for the closed words: `Volatile.Read` and `Volatile.Write` or a full barrier with a plain access of a word that the processor reads in one step, and `Interlocked` for every change. `Word<T>` contains only widths for which .NET gives this guarantee.
+The type of an atomic word has a name, `Word<T>`, and the word holds the value itself. Its operations need a parameter unless the declared range has only numbers, `boolean` and `char`. `Interlocked.CompareExchange<T>` takes those and throws for a struct, and a pointer is a struct with one address. An addition has one instruction for each number type and none for `T`, and a loop of exchanges takes twice the time with four threads:
+
+    class Atomic<T extends Copy> { private readonly word: Word<T>; … }
+
+    internal struct Atomic<T, WordItems> where WordItems : struct, AtomicWord<T>
+    {
+        internal Word<T> _word;
+        internal T Exchange(T v) => default(WordItems).Exchange(ref this._word, v);
+    }
+
+The runtime has the policies: `PlainWord<int, AddInt>` for a number, `PlainWord<bool, NoAdd<bool>>` for a type without an addition. Atomicity and order come from the specified operations, as for the closed words: `Interlocked` for every change, and for a read or a write in an open body a plain access with `Volatile.ReadBarrier` after it or `Volatile.WriteBarrier` before it. `Word<T>` contains only widths for which .NET gives this guarantee.
 
 Evidence: `type-function`, `constant-length`, `atomic`.
 

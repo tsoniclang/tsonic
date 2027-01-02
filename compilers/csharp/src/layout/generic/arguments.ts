@@ -11,6 +11,7 @@ import { Built, FromCaller, FromTerm, type Supplier, Unreachable } from "@progra
 import type { Requirements } from "@program/targets/needs/carry";
 import type { Subject } from "@program/targets/needs/need";
 import { variables } from "@program/targets/needs/substitution";
+import { kindInterface } from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
 import type { TypeId } from "@types/rows/type-rows";
 import { argumentsOf, typeOwner } from "../application.js";
@@ -41,18 +42,38 @@ export function entered(shapes: Shapes, scopes: mut<Scopes>, type: Written): uin
         return old;
     }
     const form = generics.form(written.type);
-    if (form === null) {
+    const contract = program.types.kind(written.type).same(kindInterface)
+        ? program.types.nominalOwner(written.type)
+        : null;
+    if (form === null && contract === null) {
         throw new Error("Expected the application of a declaration");
     }
     const requirements: borrow<Requirements> = generics.asked.requirements;
-    const types = typeArguments(shapes, written);
-    const own = form.own;
+    const types = contract === null ? typeArguments(shapes, written) : declaredArguments(shapes, written);
+    const own = form === null ? contract : form.own;
     const place = open ? scopes.place(program, requirements.terms(), written) : new Place(null, written.type, 0);
     let use = new Use(move(types), own === null ? written.scope : place.scope);
     if (own !== null) {
         use.give(requirements.of(own), new TypeOrigin(place.own, place.subject));
     }
-    return scopes.enter(typeOwner(program, definitions, written.type), written, move(use));
+    return scopes.enter(contract ?? typeOwner(program, definitions, written.type), written, move(use));
+}
+
+// The policies that the types in the members of an interface need: TItems for a member with a T[].
+export function giveContract(shapes: Shapes, scopes: Scopes, use: mut<Use>, contract: Written): void {
+    const program: borrow<Program> = shapes.program;
+    const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
+    const order = requirements.of(program.types.nominalOwner(contract.type));
+    if (order.count() === 0) {
+        return;
+    }
+    const place = contract.open(program)
+        ? scopes.place(program, requirements.terms(), contract)
+        : new Place(null, contract.type, use.scope);
+    if (place.scope !== use.scope) {
+        throw new Error("The interface of a bound in the scope of another application");
+    }
+    use.give(move(order), new TypeOrigin(place.own, place.subject));
 }
 
 // The parameters of the declaration and the parts of the type that stand for them.
@@ -64,8 +85,9 @@ export function typeArguments(shapes: Shapes, written: Written): Arguments {
     return move(result);
 }
 
-// What an interface gets for its parameters: uint32 for the K of Rule<uint32>. It has no struct, so it has no form either.
-export function contractArguments(shapes: Shapes, written: Written): Arguments {
+// What an interface or a class of .NET gets for its parameters: uint32 for the K of Rule<uint32>. It has no struct of the
+// program, so it has no form either.
+export function declaredArguments(shapes: Shapes, written: Written): Arguments {
     const types: borrow<Types> = shapes.program.types;
     const formals = shapes.table.definitions.formals(types.nominalOwner(written.type));
     let result = new Arguments();
@@ -109,7 +131,7 @@ export function subjectAt(shapes: Shapes, scopes: mut<Scopes>, subject: Subject,
         return new Written(subject, scope);
     }
     const row = shapes.table.generics.asked.requirements.terms().at(subject);
-    return new Written(row.term, scopes.map(subject, variables(shapes.program, row.term), row.arguments, scope));
+    return new Written(row.term, scopes.map(subject, row, variables(shapes.program, row.term), scope));
 }
 
 // What an application gives for a T[N], an F<T> or an atomic word of T, which C# cannot write with T. Null if the

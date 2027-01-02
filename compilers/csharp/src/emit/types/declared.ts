@@ -14,7 +14,7 @@ import { type GenericForm } from "../../layout/generic/classes.js";
 import { optionalLoan, unionLoan, wholeUnion, lendsOptional, bindingLoan } from "../../layout/loan.js";
 import { payloadOf, type Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes } from "../../layout/size.js";
-import { itemType, slotType } from "../../layout/typing.js";
+import { itemType, named, slotType } from "../../layout/typing.js";
 import { absence, tagged } from "../../layout/union.js";
 import type { Type } from "../../tree/type.js";
 
@@ -56,7 +56,7 @@ export function writtenOf(type: Type, own: TypeId): Written {
 export function armSlot(shapes: Shapes, scopes: mut<Scopes>, receiver: Written, arm: TypeId): Type {
     const program: borrow<Program> = shapes.program;
     const definitions: borrow<Definitions> = shapes.table.definitions;
-    const union = scopes.resolved(program, receiver);
+    const union = named(shapes, scopes, receiver);
     const payload = payloadOf(program, union);
     if (payload !== null && !absence(program, arm)) {
         return slotType(shapes, scopes, payload);
@@ -73,7 +73,7 @@ export function armSlot(shapes: Shapes, scopes: mut<Scopes>, receiver: Written, 
 // A field of an application has the type that its declaration gives it, in the scope of that application.
 export function fieldSlot(shapes: Shapes, scopes: mut<Scopes>, receiver: Written, position: uint32): Type {
     const program: borrow<Program> = shapes.program;
-    const whole = scopes.resolved(program, receiver);
+    const whole = named(shapes, scopes, receiver);
     const owner = payloadOf(program, whole) ?? whole;
     const scope = shapes.table.generics.form(owner.type) === null ? owner.scope : entered(shapes, scopes, owner);
     return declaredField(shapes, scopes, new Written(owner.type, scope), position);
@@ -120,7 +120,7 @@ function storedField(shapes: Shapes, type: Type, union: boolean, place: Place): 
 // The elements of a list, a slice or an array, and the value in a cell. The element is a term of the body.
 export function itemSlot(shapes: Shapes, scopes: mut<Scopes>, container: Type, element: TypeId): Type {
     const program: borrow<Program> = shapes.program;
-    const whole = scopes.resolved(program, writtenOf(container, element));
+    const whole = named(shapes, scopes, writtenOf(container, element));
     const list = payloadOf(program, whole) ?? whole;
     const carrier = program.types.carrier(list.type);
     if (container.term === null || (carrier === null && program.types.argumentCount(list.type) === 0)) {

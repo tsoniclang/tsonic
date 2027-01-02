@@ -7,6 +7,7 @@ import { type TypeRow, type TypeId } from "@types/rows/type-rows";
 import type { ModuleKey } from "@source/project";
 import type { TypeNames } from "@program/types/public-names";
 import { reservedProduct } from "../layout/generic/naming.js";
+import { pointerWords } from "../layout/carrier.js";
 import { className, title } from "../layout/platform.js";
 import { selectFrame } from "../selection/runtime/frame.js";
 import { replace } from "lang:storage";
@@ -303,7 +304,9 @@ function writeTypes(
     if (!tags.isEmpty()) {
         layouts.push(tags);
     }
-    const support = printLayouts(layout.widths, layout.rawAddress, layout.shapes.table.addressed.origin, compare);
+    const views = layout.shapes.table.addressed.origin;
+    const words = pointerWords(layout.shapes.program);
+    const support = printLayouts(layout.widths, layout.rawAddress, views, compare, words);
     if (!support.isEmpty()) {
         layouts.push(support);
     }
@@ -511,7 +514,7 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: st
     let modules = new Set<uint32>();
     let reserved = new Set<string>();
     reserved.insert("_");
-    for (const name of "Start CompilerServices UnionTag ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(
+    for (const name of "Start CompilerServices UnionTag ExportCalls ProcessCells RawLayouts RawStorage RawAddress PointerWord NativeSymbols".split(
         " ",
     )) {
         reserved.insert(name);

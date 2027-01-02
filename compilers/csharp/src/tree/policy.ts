@@ -9,11 +9,14 @@ export class PolicyInput {
     readonly name: string;
     // `ref `, `in ` or nothing.
     readonly mode: string;
+    // The same in the call of the written function. That one takes a number by value where the interface has `in V`.
+    passed: string;
     readonly type: Type;
 
     constructor(name: string, mode: string, type: Type) {
         this.name = name;
         this.mode = mode;
+        this.passed = mode;
         this.type = type;
     }
 }
@@ -44,10 +47,13 @@ export class PolicyInterface {
     readonly name: string;
     // The type that answers, and those of the interface in the source: R, K, V.
     readonly parameters: string[];
+    // where TItems : struct, Items<T>
+    constraints: string;
     readonly head: PolicyHead;
 
     constructor(name: string, parameters: owned<string[]>, head: owned<PolicyHead>) {
         this.name = name;
+        this.constraints = "";
         this.parameters = move(parameters);
         this.head = move(head);
     }

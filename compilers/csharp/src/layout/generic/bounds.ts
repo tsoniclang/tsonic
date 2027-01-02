@@ -22,7 +22,8 @@ import { TypeId } from "@types/rows/type-rows";
 import { scalarName } from "../class.js";
 import type { Scopes } from "../scopes.js";
 import type { Shapes } from "../size.js";
-import { AskedOf, itemType, memberTypes, slotName } from "../typing.js";
+import { AskedOf, itemType, memberNames } from "../typing.js";
+import { slotName } from "../spelling.js";
 import { ownStructs, staticTypes } from "./answers.js";
 import { services, subjectAt } from "./arguments.js";
 import { Generics } from "./classes.js";
@@ -58,7 +59,13 @@ function boundsOf(shapes: Shapes, scopes: mut<Scopes>, row: HeadParameter): stri
         const written = subjectAt(shapes, scopes, row.subject, 0);
         const item = itemType(shapes, scopes, written);
         const name = slotName(item);
-        result.push(item.fixedRows ? `${runtime}FixedItems<${item.viewItem}, ${name}>` : `${runtime}Items<${name}>`);
+        result.push(
+            item.fixedRows
+                ? `${runtime}FixedItems<${item.viewItem}, ${name}>`
+                : item.atomicWord
+                  ? `${runtime}AtomicWord<${item.viewItem}>`
+                  : `${runtime}Items<${name}>`,
+        );
         return move(result);
     }
     for (const id of row.requirements) {
@@ -96,8 +103,8 @@ export function memberInterface(
 ): string {
     const row = shapes.table.generics.asked.members.at(member);
     let names: string[] = row.types === withSignature ? [] : [own];
-    for (const argument of memberTypes(shapes, scopes, new AskedOf(row.need, contract), 0)) {
-        names.push(slotName(argument));
+    for (const name of memberNames(shapes, scopes, new AskedOf(row.need, contract), 0)) {
+        names.push(name);
     }
     return `${services(row.name)}Items<${names.join(", ")}>`;
 }
@@ -115,8 +122,8 @@ function nativeBound(shapes: Shapes, scopes: mut<Scopes>, own: string, requireme
             return "";
         }
         let names: string[] = [own];
-        for (const argument of memberTypes(shapes, scopes, new AskedOf(requirement.need, requirement.contract), 0)) {
-            names.push(slotName(argument));
+        for (const name of memberNames(shapes, scopes, new AskedOf(requirement.need, requirement.contract), 0)) {
+            names.push(name);
         }
         return `${services(program.name(program.types.nominalOwner(open.contract)))}<${names.join(", ")}>`;
     }

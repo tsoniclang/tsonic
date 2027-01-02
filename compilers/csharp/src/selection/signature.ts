@@ -6,7 +6,7 @@ import type { Layout } from "../layout/layout.js";
 import { Transport } from "../tree/binding.js";
 import { metadata, transport, outcome } from "./arguments.js";
 import { optionalPayload } from "@program/types/type-contents";
-import { managedType } from "../layout/typing.js";
+import { managedType } from "../layout/spelling.js";
 import { armTag } from "../layout/union.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { qualified } from "../layout/platform.js";

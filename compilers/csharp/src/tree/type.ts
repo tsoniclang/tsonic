@@ -76,6 +76,8 @@ export class Type implements ImplicitlyCopyable {
     itemRelease: string;
     // A list of fixed length behind a parameter: its policy gives the elements.
     fixedRows: boolean;
+    // The policy with the operations of an atomic word of an open type.
+    wordPolicy: string;
     // The elements of a fixed list as a span: rows.ReadPart(), or default(TRowsItems).ReadPart(in rows). Empty for another list.
     partBefore(writable: boolean): string {
         return this.fixedRows ? `default(${this.itemRelease}).${writable ? "Part(ref " : "ReadPart(in "}` : "";
@@ -211,6 +213,7 @@ export class Type implements ImplicitlyCopyable {
         this.variable = false;
         this.itemRelease = "";
         this.fixedRows = false;
+        this.wordPolicy = "";
         this.argument = false;
         this.optional = false;
         this.lentOptional = false;

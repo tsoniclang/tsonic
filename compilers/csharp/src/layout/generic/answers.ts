@@ -11,6 +11,7 @@ import {
     type Answer,
     Call,
     Constant,
+    Choice,
     Copy,
     End,
     type Fact,
@@ -32,7 +33,7 @@ import { carrierWord } from "@types/rows/carrier";
 import { type TypeId, Variable } from "@types/rows/type-rows";
 import { inlineValue, openStruct, scalarName } from "../class.js";
 import type { Operations } from "./operation.js";
-import { contained, formInput, suppliesOf } from "./supplies.js";
+import { contained, formInput, nameless, suppliesOf } from "./supplies.js";
 
 export class CSharpLanguage implements Language {
     private readonly program: borrow<Program, program>;
@@ -83,7 +84,8 @@ export class CSharpLanguage implements Language {
         if (is<Shape>(fact)) {
             return this.shape(need.subject, range);
         }
-        return new Parameter(this.choice);
+        // `value === null` reads Maybe<T>.HasValue, whatever T is.
+        return this.by(is<Choice>(fact) && fact.absence, this.choice);
     }
 
     supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply {
@@ -115,9 +117,12 @@ export class CSharpLanguage implements Language {
 
     // `T | null`, a class, a record and a union are structs with the same parameters, and a function type is a class with
     // the types of its inputs and its result. The type of a list has the policy of
-    // its elements, and a fixed list or F<T> has no C# name at all.
+    // its elements, a record that only a function writes has those of its parameters, and a fixed list or F<T> has no C# name at all.
     private shape(subject: TypeId, range: Range): Answer {
         const program: borrow<Program> = this.program;
+        if (nameless(program, subject)) {
+            return new Parameter(this.unable);
+        }
         if (inlineValue(program, subject)) {
             return new Native();
         }
@@ -182,8 +187,13 @@ function operates(program: Program, fact: Operate, range: Range): boolean {
     }
     // CreateTruncating turns 300.7 into the byte 255, where the closed conversion of C# gives 0.
     const second = fact.second;
-    const whole = every(program, range, integral);
-    return numbers && second !== null && (whole || float(program.types.kind(second)));
+    if (!numbers || second === null) {
+        return false;
+    }
+    const kind = program.types.kind(second);
+    return fact.destinationFirst
+        ? integral(kind) || every(program, range, float)
+        : every(program, range, integral) || float(kind);
 }
 
 function every(program: Program, range: Range, test: (kind: Kind) => boolean): boolean {

@@ -5,7 +5,7 @@ import { domainBFloat16, domainFloat16, domainInt128, domainUInt128 } from "@nam
 import type { Program } from "@program/rows/program";
 import { type Calculation, PublishedExpression } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
-import { Choice, Constant, Operate } from "@program/targets/needs/need";
+import { Choice, Constant, type Fact, Operate } from "@program/targets/needs/need";
 import {
     NumericOperator,
     opAdd,
@@ -151,7 +151,11 @@ export function choice(frame: mut<Frame>, source: Source, id: ExpressionRef, val
     }
     const member = memberText(shapes, frame.scopes, source.body, asked);
     if (member === null) {
-        throw new Error("A test of a parameter without its requirement");
+        const fact: borrow<Fact> = shapes.table.generics.asked.requirements.need(asked.need).fact;
+        if (!is<Choice>(fact) || !fact.absence) {
+            throw new Error("A test of a parameter without its requirement");
+        }
+        return null;
     }
     return frame.add(new Syntax([`${member}(`, ")"], [value]));
 }

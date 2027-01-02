@@ -28,7 +28,6 @@ import { armTag, tagged } from "../../layout/union.js";
 import { outsideHolder } from "./places.js";
 import { spanType } from "../frame/bindings.js";
 import { storage } from "../../layout/shape.js";
-import { kindBoolean } from "@types/domains/domains";
 import { rolePointer } from "@source/facts";
 
 // The local through which an operation of a list reaches it.
@@ -161,8 +160,8 @@ export function emitMachine(
         const element = carrier.element;
         if (method.owner === "Word") {
             const layout = source.program.classLayout(element);
-            code.booleanWord = source.program.types.kind(element).same(kindBoolean);
             code.pointerWord = layout !== null && rolePointer.same(layout.form.runtime);
+            code.policy = owner === null ? "" : owner.wordPolicy;
         }
         if (
             method.name === "End" &&

@@ -2,15 +2,24 @@ import { type Routine } from "../tree/routine.js";
 import { leading, trailing } from "./comments.js";
 import type { Notes } from "../tree/notes.js";
 import { tagged } from "./code.js";
-import { addressType } from "./machine/pointer.js";
+import { addressType, pointerWord } from "./machine/pointer.js";
 import { attributes, inlineHint } from "./attribute.js";
 import { typeName, type Symbols, movesOnly } from "./types.js";
 import { type Placement, type Struct } from "../tree/item.js";
 
-export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: string, compare: boolean): string {
+export function printLayouts(
+    widths: Set<uint32>,
+    rawAddress: boolean,
+    views: string,
+    compare: boolean,
+    words: boolean,
+): string {
     let lines: string[] = [];
     if (rawAddress) {
         addressType(lines, views, compare);
+        if (words) {
+            pointerWord(lines);
+        }
     }
     for (const width of widths) {
         if (width !== 0) {

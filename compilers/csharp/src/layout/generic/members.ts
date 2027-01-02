@@ -2,15 +2,14 @@
 // share `interface HashItems<T>`. Copy and end are no members: every policy has them from `Items<T>`.
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { InstanceKey } from "@core/storage/key";
-import { OverloadKey, RequirementKey } from "@core/storage/key";
-import type { DeclarationId } from "@names/declarations/declaration";
+import { type InstanceKey, OverloadKey, RequirementKey } from "@core/storage/key";
 import { WrappingOperator } from "@names/declarations/core";
+import type { DeclarationId } from "@names/declarations/declaration";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Needs } from "@program/targets/needs/sites";
 import type { Target } from "@program/targets/control/bodies";
 import { Call, Choice, type Fact, type Need, type NeedId, Operate } from "@program/targets/needs/need";
+import type { Needs } from "@program/targets/needs/sites";
 import { NumericOperator } from "@syntax/tokens/operators";
 import type { OpenForm } from "@types/builtins/open-numbers";
 import { Relation } from "@types/domains/operators";
@@ -121,6 +120,10 @@ function typesOf(program: Program, need: Need): uint32 {
     if (!is<Operate>(fact)) {
         return withNothing;
     }
+    // I(code): the name of the member has the fixed input, FromUint.
+    if (fact.destinationFirst) {
+        return withNothing;
+    }
     const form: borrow<OpenForm> = fact.operation;
     const second = fact.second;
     const other = is<TypeId>(form) ? program.types.open(form) : second !== null && !second.same(need.subject);
@@ -154,6 +157,10 @@ function nameOf(program: Program, needs: Needs, fact: Fact): string {
     }
     if (is<Call>(fact)) {
         const target: borrow<Target> = fact.target;
+        const open = fact.open;
+        if (is<OverloadKey>(open)) {
+            return program.name(open.member);
+        }
         return is<Id<InstanceKey>>(target) ? program.instance(target).name : "Call";
     }
     return is<Operate>(fact) ? operationOf(program, fact) : "";
@@ -171,9 +178,13 @@ function testName(program: Program, needs: Needs, test: uint32): string {
     return "Is" + (scalar === null ? "Chosen" : title(scalar, true));
 }
 
-// Same, Less, Add, WrappingAdd, ToUint8.
+// Same, Less, Add, WrappingAdd, ToByte, FromUint.
 function operationOf(program: Program, fact: Operate): string {
     const form = fact.operation;
+    const second = fact.second;
+    if (fact.destinationFirst && second !== null) {
+        return "From" + title(scalarName(program.types.kind(second)) ?? "Number", true);
+    }
     if (is<Relation>(form)) {
         return relationName(form.label);
     }

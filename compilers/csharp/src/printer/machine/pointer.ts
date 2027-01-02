@@ -204,25 +204,58 @@ export function addressType(lines: mut<string[]>, origin: string, compare: boole
     const pinType =
         origin === "Range" ? "RawStorage.Source?" : "global::System.Func<global::System.Buffers.MemoryHandle>?";
     const input = views ? `, ${pinType} pin = null` : "";
-    lines.push(`internal readonly struct RawAddress<T>(global::System.IntPtr address${input})`);
+    lines.push(`internal struct RawAddress<T>(global::System.IntPtr address${input})`);
     lines.push("{");
-    lines.push("    internal readonly global::System.IntPtr Address = address;");
+    // An atomic word of a pointer changes the address in its place.
+    lines.push("    internal global::System.IntPtr Address = address;");
     if (views) {
         lines.push(`    internal readonly ${pinType} Source = pin;`);
 
         const invoke = origin === "Range" ? "Pin" : "Invoke";
-        lines.push(`    internal global::System.Buffers.MemoryHandle Pin() => Source?.${invoke}() ?? default;`);
+        lines.push(
+            `    internal readonly global::System.Buffers.MemoryHandle Pin() => Source?.${invoke}() ?? default;`,
+        );
     }
     if (!views) {
-        lines.push("    internal bool Same(RawAddress<T> other) => Address == other.Address;");
+        lines.push("    internal readonly bool Same(RawAddress<T> other) => Address == other.Address;");
     } else if (compare) {
-        lines.push("    internal bool Same(RawAddress<T> other)");
+        lines.push("    internal readonly bool Same(RawAddress<T> other)");
         lines.push("    {");
         pin(lines, "", 0);
         pin(lines, "other.", 1);
         lines.push(`        return ${location("", 0)} == ${location("other.", 1)};`);
         lines.push("    }");
     }
+    lines.push("}");
+}
+
+// The operations of an atomic word of a pointer, for a generic class such as Atomic<T, WordItems>.
+export function pointerWord(lines: mut<string[]>): void {
+    const lock = "global::System.Threading.Interlocked.";
+    const order = "global::System.Threading.Volatile.";
+    const word = "ref global::Tsonic.Runtime.Word<RawAddress<T>> word";
+    lines.push("internal readonly struct PointerWord<T> : global::Tsonic.Runtime.AtomicWord<RawAddress<T>>");
+    lines.push("{");
+    lines.push("    public bool Releases => false;");
+    lines.push("    public bool Called => false;");
+    lines.push("    public void Enter(object caller) {}");
+    lines.push(
+        "    public global::Tsonic.Runtime.Word<RawAddress<T>> Copy(global::Tsonic.Runtime.Word<RawAddress<T>> value)",
+    );
+    lines.push('        => throw new global::System.InvalidOperationException("A copy of an atomic word");');
+    lines.push("    public void Release(ref global::Tsonic.Runtime.Word<RawAddress<T>> value) {}");
+    lines.push(`    public RawAddress<T> Read(${word}) => new(${order}Read(ref word.Value.Address));`);
+    lines.push(`    public RawAddress<T> CompareRead(${word})`);
+    lines.push(`        => new(${lock}CompareExchange(ref word.Value.Address, default, default));`);
+    lines.push(
+        `    public void Write(${word}, RawAddress<T> value) => ${order}Write(ref word.Value.Address, value.Address);`,
+    );
+    lines.push(`    public RawAddress<T> Exchange(${word}, RawAddress<T> value)`);
+    lines.push(`        => new(${lock}Exchange(ref word.Value.Address, value.Address));`);
+    lines.push(`    public RawAddress<T> CompareExchange(${word}, RawAddress<T> expected, RawAddress<T> value)`);
+    lines.push(`        => new(${lock}CompareExchange(ref word.Value.Address, value.Address, expected.Address));`);
+    lines.push(`    public RawAddress<T> FetchAdd(${word}, RawAddress<T> increment)`);
+    lines.push('        => throw new global::System.InvalidOperationException("An addition without an integer");');
     lines.push("}");
 }
 

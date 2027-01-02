@@ -22,9 +22,9 @@ import {
 import { optionalPayload } from "@program/types/type-contents";
 import { kindUnion } from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
-import { ClassType, SelfType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
+import { BaseProjection, ClassType, SelfType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import type { Generics } from "./generic/classes.js";
-import { type HeadParameter, type Heads, NativeParameter, sameSubject } from "./generic/heads.js";
+import { type HeadParameter, type Heads, headStorage, NativeParameter, sameSubject } from "./generic/heads.js";
 
 // A term and the scope of its parameters. Zero is the definition that is written. The scope of a closed type is not read.
 export class Written implements ImplicitlyCopyable {
@@ -216,11 +216,22 @@ class Scoped implements ImplicitlyCopyable {
 }
 
 // An entered application, or a term of shared whose parameters stand for terms of another definition.
+// F<T> with the arguments of a call.
+class Mapping implements ImplicitlyCopyable {
+    readonly id: Id<Remapped>;
+    readonly term: TypeId;
+
+    constructor(id: Id<Remapped>, term: TypeId) {
+        this.id = id;
+        this.term = term;
+    }
+}
+
 class Entered {
     // Null for a record or union that only a function writes.
     readonly own: DeclarationId | null;
     readonly use: Use | null;
-    readonly map: Id<Remapped> | null;
+    readonly map: Mapping | null;
     readonly mapped: Arguments;
     // The scope of the mapped terms.
     readonly outer: uint32;
@@ -230,7 +241,7 @@ class Entered {
     constructor(
         own: DeclarationId | null,
         use: owned<Use | null>,
-        map: Id<Remapped> | null,
+        map: Mapping | null,
         mapped: owned<Arguments>,
         place: Scoped,
     ) {
@@ -289,22 +300,23 @@ export class Scopes {
     }
 
     // A term that shared built by substitution. Its own parameters stand for terms of the definition in `scope`.
-    map(this: mut<Scopes>, id: Id<Remapped>, formals: IdList<TypeRow>, actuals: List<Subject>, scope: uint32): uint32 {
+    map(this: mut<Scopes>, id: Id<Remapped>, row: Remapped, formals: IdList<TypeRow>, scope: uint32): uint32 {
         for (let i: uint32 = 0; i < this.rows.len(); i += 1) {
             const old = this.rows[i].map;
-            if (old !== null && old.position === id.position && this.rows[i].outer === scope) {
+            if (old !== null && old.id.position === id.position && this.rows[i].outer === scope) {
                 return i + 1;
             }
         }
         let mapped = new Arguments();
         for (let i: uint32 = 0; i < formals.count(); i += 1) {
-            const actual = rowAt(actuals, i);
+            const actual = rowAt(row.arguments, i);
             if (is<Id<Remapped>>(actual)) {
                 throw new Error("A substituted term inside a substituted term");
             }
             mapped.add(formals.at(i), new Written(actual, scope));
         }
-        this.rows.push(new Entered(this.own(scope), null, id, move(mapped), new Scoped(scope, null)));
+        const source = new Mapping(id, row.term);
+        this.rows.push(new Entered(this.own(scope), null, source, move(mapped), new Scoped(scope, null)));
         return this.rows.len();
     }
 
@@ -333,22 +345,22 @@ export class Scopes {
             return new Place(this.own(written.scope), written.type, written.scope);
         }
         const row: borrow<Entered> = this.rows[written.scope - 1];
-        return new Place(row.own, terms.find(program, written.type, map), row.outer);
+        return new Place(row.own, terms.find(program, written.type, map.id), row.outer);
     }
 
     // What a parameter stands for where its declaration is applied. Null for a parameter of the written definition and for
     // any other term.
     actual(program: Program, written: Written): Written | null {
         const shape = program.types.at(written.type).shape;
+        // base(K) has the C# type of K: a Month is an int.
+        if (is<BaseProjection>(shape)) {
+            return new Written(shape.subject, written.scope);
+        }
         if (!is<Variable | SelfType>(shape)) {
             return null;
         }
         if (written.scope === 0) {
             const root: borrow<Root | null> = this.root;
-            // `this` in a method is the class with its own parameters, and in an interface it is the type that answers.
-            if (is<SelfType>(shape)) {
-                return root !== null && !root.self.isEmpty() ? null : new Written(shape.subject, 0);
-            }
             return root === null ? null : root.aliases.of(written.type);
         }
         const row: borrow<Entered> = this.rows[written.scope - 1];
@@ -416,8 +428,14 @@ export class Scopes {
     // The parameter of the written definition that stands for a term. Null for any other term.
     parameter(program: Program, heads: Heads, written: Written): NativeParameter | null {
         const root: borrow<Root | null> = this.root;
-        if (root === null || written.scope !== 0) {
+        if (root === null) {
             return null;
+        }
+        if (written.scope !== 0) {
+            const map = this.rows[written.scope - 1].map;
+            return map === null || this.rows[written.scope - 1].outer !== 0 || !map.term.same(written.type)
+                ? null
+                : this.held(heads, root, map.id, written.type);
         }
         if (is<SelfType>(program.types.at(written.type).shape)) {
             return new NativeParameter(root.self, "", written.type, false);
@@ -427,10 +445,32 @@ export class Scopes {
                 return row;
             }
         }
+        return this.held(heads, root, written.type, written.type);
+    }
+
+    private held(heads: Heads, root: Root, subject: Subject, term: TypeId): NativeParameter | null {
         const inner = root.inner;
-        const own = inner === null ? null : heads.at(inner).native(program, written.type);
+        const own = inner === null ? null : heads.at(inner).native(subject, term);
         const outer = root.outer;
-        return own ?? (outer === null ? null : heads.at(outer).native(program, written.type));
+        return own ?? (outer === null ? null : heads.at(outer).native(subject, term));
+    }
+
+    // The policy of a composed type that the head of the written definition has, such as that of Word<T>.
+    policy(heads: Heads, written: Written): string {
+        const root: borrow<Root | null> = this.root;
+        if (root === null || written.scope !== 0) {
+            return "";
+        }
+        const inner = root.inner;
+        const own: borrow<HeadParameter | null> =
+            inner === null ? null : heads.at(inner).serving(written.type, headStorage);
+        if (own !== null) {
+            return own.name;
+        }
+        const outer = root.outer;
+        const row: borrow<HeadParameter | null> =
+            outer === null ? null : heads.at(outer).serving(written.type, headStorage);
+        return row === null ? "" : row.name;
     }
 
     // The parameter of the written definition that holds what its caller gave.

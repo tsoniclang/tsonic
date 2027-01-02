@@ -10,13 +10,9 @@ import { NeedId, type Requirement, RequirementId, type Subject } from "@program/
 import { optionalPayload } from "@program/types/type-contents";
 import { rolePointer, roleSimdPacked } from "@source/facts";
 import {
-    type Kind,
-    kindAbsence,
     kindApplication,
     kindArray,
     kindCallable,
-    kindError,
-    kindInterface,
     kindList,
     kindNever,
     kindNominal,
@@ -33,9 +29,9 @@ import { type Carrier, carrierBlock, carrierUnsafeCell, carrierWord } from "@typ
 import type { TypeId } from "@types/rows/type-rows";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { CallableForm, CallableInput, callableName } from "../tree/callable.js";
-import { bindingType, Type } from "../tree/type.js";
+import { Type } from "../tree/type.js";
 import { backedElement, nativeBlock, structOwner, wide } from "./backing.js";
-import { carrierType, Element } from "./carrier.js";
+import { carrierType, Element, wordPolicy } from "./carrier.js";
 import {
     applied,
     clrHandle,
@@ -44,7 +40,6 @@ import {
     nativeHandle,
     opaqueValue,
     platformOwner,
-    scalarName,
     storedHandle,
     storedSlot,
 } from "./class.js";
@@ -59,7 +54,7 @@ import {
     typeArguments,
 } from "./generic/arguments.js";
 import type { GenericForm, Generics } from "./generic/classes.js";
-import { type Members, withNothing, withSecond, withSignature } from "./generic/members.js";
+import { type Members, withContract, withNothing, withSecond, withSignature } from "./generic/members.js";
 import {
     Asked,
     Head,
@@ -72,55 +67,12 @@ import {
     unwritable,
 } from "./generic/heads.js";
 import { formNumber } from "./generic/supplies.js";
+import { plainType, errorType, managedType, slotName } from "./spelling.js";
 import { unionLoan } from "./loan.js";
 import { className, qualified } from "./platform.js";
 import { CallOrigin, payloadOf, Scopes, Use, Written } from "./scopes.js";
 import { fits, type Shapes } from "./size.js";
 import { nullablePayload, tagged } from "./union.js";
-
-const owner: string = "global::Tsonic.Runtime.Owner";
-
-export function plainType(kind: Kind): Type | null {
-    if (kind.same(kindInterface) || kind.same(kindCallable)) {
-        let binding = bindingType();
-        binding.retained = true;
-        return binding;
-    }
-    if (kind.same(kindString)) {
-        return new Type("string");
-    }
-    if (kind.same(kindAbsence)) {
-        return new Type("byte");
-    }
-    if (kind.same(kindError)) {
-        return errorType();
-    }
-    if (kind.same(kindVoid) || kind.same(kindNever)) {
-        return new Type("void");
-    }
-    const name = scalarName(kind);
-    if (name === null) {
-        return null;
-    }
-    let type = new Type(name);
-    type.scalar = true;
-    return type;
-}
-
-export function errorType(): Type {
-    let type = new Type("global::Tsonic.Runtime.ErrorValue");
-    type.failure = true;
-    return type;
-}
-
-export function managedType(): Type {
-    return new Type("object");
-}
-
-// The name of a type as an argument or as the type of a slot. A shared object is a handle there.
-export function slotName(type: Type): string {
-    return type.indirect ? owner : type.keyword;
-}
 
 function known(type: TypeId): Written {
     return new Written(type, 0);
@@ -209,7 +161,10 @@ function spelled(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
     }
     const carrier = program.types.carrier(type);
     if (carrier !== null) {
-        return carrierWritten(shapes, scopes, carrier, written.part(carrier.element));
+        let value = carrierWritten(shapes, scopes, carrier, written.part(carrier.element));
+        value.wordPolicy =
+            value.atomicWord && written.open(program) ? scopes.policy(shapes.table.generics.heads, written) : "";
+        return value;
     }
     return (
         handleWritten(shapes, scopes, written) ??
@@ -229,6 +184,18 @@ function fieldActual(shapes: Shapes, scopes: mut<Scopes>, written: Written): Wri
         throw new Error("An application without its type for a field");
     }
     return actual;
+}
+
+// The same value as the written definition names it, also where the type is a field F<T> of an application.
+export function named(shapes: Shapes, scopes: mut<Scopes>, written: Written): Written {
+    let value = scopes.resolved(shapes.program, written);
+    for (;;) {
+        const actual = fieldActual(shapes, scopes, value);
+        if (actual === null) {
+            return value;
+        }
+        value = scopes.resolved(shapes.program, actual);
+    }
 }
 
 // A function value is an object of a class that derives from the class of its type: Function<uint, string>. The parts are
@@ -560,6 +527,10 @@ export function itemType(shapes: Shapes, scopes: mut<Scopes>, written: Written):
         const optional = optionalType(shapes, scopes, written, true);
         return optional === null ? item : placed(optional, written);
     }
+    // A parameter of an application got the type and the policy of what stands for it.
+    if (item.argument && written.open(program)) {
+        return item;
+    }
     if (item.variable || item.optional || item.callable || shapes.table.generics.form(type) !== null) {
         return item;
     }
@@ -574,6 +545,13 @@ export function itemType(shapes: Shapes, scopes: mut<Scopes>, written: Written):
             : item.keyword.startsWith("Owned")
               ? `FixedOwned<${own}${storage}, ${policy}>`
               : `FixedPlain<${own}${storage}>`;
+        return item;
+    }
+    // A generic class operates on its atomic word through the policy.
+    const carrier = program.types.carrier(type);
+    if (item.atomicWord && carrier !== null) {
+        const inside = program.types.kind(carrier.element);
+        item.itemRelease = written.open(program) ? item.wordPolicy : wordPolicy(inside, item.viewItem);
         return item;
     }
     // The list of the runtime copies and ends its own elements. A task and a sequence end themselves.
@@ -876,8 +854,8 @@ function memberName(shapes: Shapes, scopes: mut<Scopes>, row: HeadParameter, sou
         const term = subjectAt(shapes, scopes, supplier.subject, source.scope);
         const item = itemType(shapes, scopes, term);
         let names: string[] = [slotName(item)];
-        for (const part of memberTypes(shapes, scopes, new AskedOf(need, supplier.contract), source.scope)) {
-            names.push(slotName(part));
+        for (const part of memberNames(shapes, scopes, new AskedOf(need, supplier.contract), source.scope)) {
+            names.push(part);
         }
         return `${services(generics.policies.excluded(generics.asked, need).name)}<${names.join(", ")}>`;
     }
@@ -980,7 +958,7 @@ export function memberTypes(shapes: Shapes, scopes: mut<Scopes>, asked: AskedOf,
     const form = number === null ? withNothing : members.at(number).types;
     const contract = asked.contract;
     let result: Type[] = [];
-    if (contract !== null && form !== withNothing) {
+    if (contract !== null && (form === withSecond || form === withSignature)) {
         const written = subjectAt(shapes, scopes, contract, scope);
         if (form === withSecond) {
             result.push(itemType(shapes, scopes, written));
@@ -996,9 +974,28 @@ export function memberTypes(shapes: Shapes, scopes: mut<Scopes>, asked: AskedOf,
             }
             return move(result);
         }
-        for (let i: uint32 = 0; i < program.types.argumentCount(written.type); i += 1) {
-            result.push(itemType(shapes, scopes, written.part(program.types.argument(written.type, i))));
-        }
     }
     return move(result);
+}
+
+// What stands in the interface of a member after the type that answers: K, V, VItems of TakeItems<R, K, V, VItems>.
+export function memberNames(shapes: Shapes, scopes: mut<Scopes>, asked: AskedOf, scope: uint32): string[] {
+    const generics: borrow<Generics> = shapes.table.generics;
+    const number = generics.asked.members.number(asked.need);
+    const contract = asked.contract;
+    if (number === null || contract === null || generics.asked.members.at(number).types !== withContract) {
+        let names: string[] = [];
+        for (const type of memberTypes(shapes, scopes, asked, scope)) {
+            names.push(slotName(type));
+        }
+        return move(names);
+    }
+    const written = subjectAt(shapes, scopes, contract, scope);
+    const head = generics.heads.of(shapes.program.types.nominalOwner(written.type));
+    if (head === null) {
+        return [];
+    }
+    const inside = entered(shapes, scopes, written);
+    let types: Type[] = [];
+    return argumentNames(shapes, scopes, head, inside, types);
 }

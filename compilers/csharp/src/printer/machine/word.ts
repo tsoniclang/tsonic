@@ -2,15 +2,12 @@
 import type { MachineUnit } from "../../tree/expression.js";
 
 function bits(row: MachineUnit, value: string): string {
-    if (row.booleanWord) {
-        return "(byte)(" + value + " ? 1 : 0)";
-    }
     return row.pointerWord ? value + ".Address" : value;
 }
 
 function instruction(row: MachineUnit, args: string[]): string {
     const method = row.method.name;
-    const place = "ref " + args[0] + ".Value";
+    const place = "ref " + args[0] + (row.pointerWord ? ".Value.Address" : ".Value");
     const interlocked = "global::System.Threading.Interlocked.";
     const ordered = "global::System.Threading.Volatile.";
     if (method === "CompareRead") {
@@ -35,14 +32,15 @@ function instruction(row: MachineUnit, args: string[]): string {
 export function wordCall(row: MachineUnit, args: string[]): string {
     const method = row.method.name;
     if (method === "Create") {
-        return "new " + row.owner + "(" + bits(row, args[0]) + ")";
+        return "new " + row.owner + "(" + args[0] + ")";
+    }
+    if (!row.policy.isEmpty()) {
+        const name = method === "ExchangeStore" ? "Exchange" : method;
+        return `default(${row.policy}).${name}(ref ${args.join(", ")})`;
     }
     const access = instruction(row, args);
     if (method === "ExchangeStore" || method === "Write") {
         return access;
-    }
-    if (row.booleanWord) {
-        return "(" + access + " != 0)";
     }
     return row.pointerWord ? "new " + row.element + "(" + access + ")" : access;
 }

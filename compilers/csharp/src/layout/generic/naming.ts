@@ -42,6 +42,7 @@ export function reservedProduct(name: string): boolean {
         name === "RawLayouts" ||
         name === "RawStorage" ||
         name === "RawAddress" ||
+        name === "PointerWord" ||
         name === "NativeSymbols" ||
         name === "Absent" ||
         name === "Payload" ||

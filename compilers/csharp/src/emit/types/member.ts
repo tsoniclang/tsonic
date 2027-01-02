@@ -187,8 +187,9 @@ export function boundHead(
         inputs.push(new PolicyInput("self", kept ? "" : receiver.mutable() ? "ref " : "in ", type));
     }
     for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
-        const slot = slotType(layout.shapes, scopes, new Written(types.parameterType(signature, i), place.scope));
-        inputs.push(inputOf(layout, body, i, slot));
+        const declared = types.parameterType(signature, i);
+        const slot = slotType(layout.shapes, scopes, new Written(declared, place.scope));
+        inputs.push(inputOf(layout, body, i, slot, types.open(declared)));
     }
     const output = slotType(layout.shapes, scopes, new Written(types.resultType(signature), place.scope));
     let head = new PolicyHead(name, resultOf(layout, body, output), move(inputs));
@@ -202,13 +203,19 @@ export function boundHead(
 }
 
 // Without a body every answer is an operation of C#, which only reads.
-function inputOf(layout: Layout, body: SelectedBody | null, index: uint32, slot: Type): PolicyInput {
+function inputOf(layout: Layout, body: SelectedBody | null, index: uint32, slot: Type, open: boolean): PolicyInput {
     if (body === null) {
         return new PolicyInput(`value${index + 1}`, "in ", slot);
     }
     const id = rowAt(body.signature.parameters, index);
-    const local = bindingSlot(layout, body, id, slot);
-    return new PolicyInput(body.binding(id).name ?? `value${index + 1}`, local.mode, local.type);
+    const passed = bindingSlot(layout, body, id, slot).mode;
+    // An interface takes `in V` for a type that it does not know, so a number for V comes by reference as well.
+    let type = slot;
+    type.scalar = type.scalar && !open;
+    const local = bindingSlot(layout, body, id, type);
+    let input = new PolicyInput(body.binding(id).name ?? `value${index + 1}`, local.mode, local.type);
+    input.passed = passed;
+    return move(input);
 }
 
 function resultOf(layout: Layout, body: SelectedBody | null, output: Type): Type {
@@ -226,7 +233,7 @@ export function signatureHead(layout: Layout, number: uint32, name: string, coun
     const body: borrow<SelectedBody | null> = first === null ? null : layout.shapes.body(first);
     let inputs: PolicyInput[] = [];
     for (let i: uint32 = 0; i < count; i += 1) {
-        inputs.push(inputOf(layout, body, i, types[i]));
+        inputs.push(inputOf(layout, body, i, types[i], true));
     }
     const output = types.len() === count ? new Type("void") : types[count];
     let head = new PolicyHead(name, resultOf(layout, body, output), move(inputs));
@@ -245,7 +252,8 @@ export class OperationTypes {
     }
 }
 
-// bool Same(in T left, in T right), T Add(in T left, in T right), byte ToByte(in T value), bool IsText(in T value)
+// bool Same(in T left, in T right), T Add(in T left, in T right), byte ToByte(in T value), T FromUint(in uint value),
+// bool IsText(in T value)
 export function operationHead(layout: Layout, need: Need, types: OperationTypes, name: string): PolicyHead {
     const type = types.own;
     const fact: borrow<Fact> = need.fact;
@@ -269,6 +277,10 @@ export function operationHead(layout: Layout, need: Need, types: OperationTypes,
             inputs.push(new PolicyInput("right", "in ", types.second ?? type));
         }
         return new PolicyHead(name, type, move(inputs));
+    }
+    const fixed = fact.second;
+    if (fact.destinationFirst && fixed !== null) {
+        return new PolicyHead(name, type, [new PolicyInput("value", "in ", armType(layout.shapes, fixed))]);
     }
     const result = types.second ?? armType(layout.shapes, form);
     return new PolicyHead(name, result, [new PolicyInput("value", "in ", type)]);

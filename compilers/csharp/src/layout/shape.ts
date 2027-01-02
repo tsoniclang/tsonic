@@ -40,7 +40,8 @@ import type { GenericSources } from "./generic/sources.js";
 import { loanCells } from "./loan.js";
 import { className, type Declarations, title } from "./platform.js";
 import { nameStorage, separate, Shapes, ShapeTable } from "./size.js";
-import { aggregateType, armType, closedItem, plainType } from "./typing.js";
+import { aggregateType, armType, closedItem } from "./typing.js";
+import { plainType } from "./spelling.js";
 import { armTag, carrierName, nullablePayload, payloadNames, tagged } from "./union.js";
 
 export function scalarLiteral(value: Scalar): Literal | null {
