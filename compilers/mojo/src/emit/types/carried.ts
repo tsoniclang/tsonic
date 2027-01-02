@@ -63,7 +63,7 @@ export function carriedInput(link: Link, body: SelectedBody, id: BindingRef): bo
 export function storedContent(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Id<Type> {
     const inside = link.inside;
     link.inside = true;
-    const result = declaredContent(link, source, type, content);
+    const result = contentType(link, type, content);
     link.inside = inside;
     return result;
 }
@@ -74,7 +74,7 @@ export function storedInput(link: mut<Link>, body: SelectedBody, id: BindingRef)
     const input = body.binding(id);
     const inside = link.inside;
     link.inside = true;
-    const result = declaredInput(link, input.declared, input.type, input.mode);
+    const result = inputForm(link, input.type, input.mode);
     link.inside = inside;
     const projected = inputOrigins(link, body, id, result.type);
     return new SignatureInput(result.convention, projected);
@@ -169,7 +169,7 @@ export function storedView(link: Link, body: SelectedBody, id: BindingRef): bool
     const row = body.binding(id);
     return (
         row.mode.read() &&
-        loanForm(link.program, row.type, false).same(loanUnion) &&
+        link.layout.forms.of(row.type, false).same(loanUnion) &&
         storedAccess(link, body, id) !== null &&
         (!changesLoans(link, row.type) || changesLoans(link, body.signature.result.type))
     );

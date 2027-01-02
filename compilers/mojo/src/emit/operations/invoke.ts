@@ -357,7 +357,7 @@ export function machineList(
         const type = inputType(frame, call, 0);
         const element = frame.link.program.types.argument(type, 0);
         const list = values.at(0);
-        if (!frame.link.layout.releasing.has(element)) {
+        if (!frame.link.layout.ends(element)) {
             return method0(frame.link.tree, list, "clear");
         }
         const old = runtimeCall(frame.link, runtimeDrainlist, list);
@@ -390,7 +390,7 @@ function changeLength(
 ): ExpressionId | Block | null {
     const type = inputType(frame, call, 0);
     const element = frame.link.program.types.argument(type, 0);
-    const plain = !frame.link.layout.releasing.has(element);
+    const plain = !frame.link.layout.ends(element);
     if (plain && action.clone === null) {
         return listCall(frame, call, values, runtimeResizelist);
     }
@@ -476,7 +476,7 @@ export function machineCall(
                 const event = eventAt(frame.body, node.invoke);
                 const replacement = outcomesAt(event, frame.contextAt(event)).replacement;
                 const carrier = frame.link.program.types.carrier(target.type);
-                if (replacement !== null && carrier !== null && frame.link.layout.releasing.has(carrier.element)) {
+                if (replacement !== null && carrier !== null && frame.link.layout.ends(carrier.element)) {
                     frame.removed = new RemovedRange(node.invoke, action);
                     return null;
                 }

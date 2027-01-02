@@ -125,13 +125,13 @@ export function emptyLiteral(frame: Frame, node: Construct<Use>, use: Use | null
     return (
         frame.link.program.types.kind(receiver.type).same(kindList) &&
         !receiver.storage.partial &&
-        !frame.link.layout.releasing.has(receiver.type) &&
+        !frame.link.layout.ends(receiver.type) &&
         (saved === null || (saved.position === node.receiver.position && samePoint(use.handoff, use.observe)))
     );
 }
 
 export function growsList(reading: Reading, frame: Frame, id: ExpressionRef, node: Construct<Use>): uint32 {
-    if (rowCount(node.parts) === 0 || frame.link.layout.releasing.requiresPlan(reading.body.expression(id).type)) {
+    if (rowCount(node.parts) === 0 || frame.link.layout.requiresPlan(reading.body.expression(id).type)) {
         return growsNot;
     }
     const first = rowAt(node.parts, 0);

@@ -85,7 +85,7 @@ export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
         }
         const register =
             field !== null && !rights.sharedCell && !row.mode.mutable() && scalar(link.program.types.kind(row.type));
-        const release = row.mode.owned() && link.layout.releasing.has(row.type);
+        const release = row.mode.owned() && link.layout.ends(row.type);
         const capturedLoan = field !== null && !row.mode.owned() && captureIndex(body.signature, position) !== null;
         // An absent arm has nothing to end, and Mojo asks for the end of every value that it follows.
         const absentArm =
@@ -137,7 +137,7 @@ function arrowHome(link: mut<Link>, arrow: ClosureId, field: string | null, cond
 }
 
 function union(link: Link, type: TypeId): boolean {
-    return link.layout.releasing.requiresPlan(type) && link.program.types.kind(type).same(kindUnion);
+    return link.layout.requiresPlan(type) && link.program.types.kind(type).same(kindUnion);
 }
 
 // The values that a flag decides about. Mojo has no flag of its own for them.
@@ -277,7 +277,7 @@ export function guardLent(link: mut<Link>, body: SelectedBody, storage: mut<List
     for (let i: uint32 = 0; i < rowCount(body.bindings) && !erased; i += 1) {
         const type = rowAt(body.bindings, i).type;
         // A Keep is declared before its value, so its type cannot name the owners of the loans in it.
-        erased = link.names.families.changes.erased(type) || (rowAt(storage, i).guarded && link.layout.changes(type));
+        erased = link.layout.changing.erased(type) || (rowAt(storage, i).guarded && link.layout.changes(type));
     }
     if (!erased) {
         return;
@@ -456,7 +456,7 @@ export function keptType(link: mut<Link>, row: Binding, arrow: ClosureId | null)
 }
 
 export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id<Type> {
-    const form = declaredContent(link, row.declared, row.type, row.mode);
+    const form = contentType(link, row.type, row.mode);
     if (!guarded) {
         return form;
     }

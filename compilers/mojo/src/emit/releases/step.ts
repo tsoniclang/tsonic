@@ -92,14 +92,10 @@ function used(link: Link, type: TypeId): boolean {
 
 // The fields that Mojo would release by itself end before the last planned one.
 function drops(step: mut<Step>, statements: mut<IdList<Statement>>): void {
-    const count = fieldRun(step.link.program, step.type).count;
+    const count = step.link.layout.fields.count(step.type);
     for (let position: uint32 = 0; position < count; position += 1) {
-        const field: Field = fieldAt(step.link.program, step.type, position);
-        if (
-            !field.content.owned() ||
-            plainType(step.link.program, field.type) ||
-            step.link.layout.releasing.has(field.type)
-        ) {
+        const field: Field = step.link.layout.fields.at(step.type, position);
+        if (!field.content.owned() || plainType(step.link.program, field.type) || step.link.layout.ends(field.type)) {
             continue;
         }
         const place = step.place();
@@ -123,10 +119,10 @@ function parts(step: mut<Step>): List<Block> {
     let last = new IdList<Statement>();
     drops(step, last);
     let first = true;
-    for (let position = fieldRun(step.link.program, step.type).count; position > 0; position -= 1) {
-        const field: Field = fieldAt(step.link.program, step.type, position - 1);
+    for (let position = step.link.layout.fields.count(step.type); position > 0; position -= 1) {
+        const field: Field = step.link.layout.fields.at(step.type, position - 1);
         const type = field.type;
-        if (!field.content.owned() || !step.link.layout.releasing.has(type)) {
+        if (!field.content.owned() || !step.link.layout.ends(type)) {
             continue;
         }
         if (last.count() !== 0 && !first) {
@@ -406,7 +402,7 @@ function writeStep(link: mut<Link>, type: TypeId, number: uint32): void {
 function run(step: mut<Step>, work: ExpressionId, forget: ExpressionId | null): Statement {
     const loop = step.loop ?? step.link.tree.addExpression(absent);
     const started = method1(step.link.tree, work, "run", loop);
-    const throws = step.link.layout.releasing.throws(step.type);
+    const throws = step.link.layout.throws(step.type);
     if (throws && forget === null) {
         return new Evaluate(started, true);
     }
@@ -489,7 +485,7 @@ function entry(step: mut<Step>, held: ExpressionId, number: uint32): IdList<Stat
     const forget = runtimeCall(step.link, runtimeForget, owner);
     const statement = run(step, work, forget);
     add(step.link, statements, statement);
-    if (!step.link.layout.releasing.throws(step.type)) {
+    if (!step.link.layout.throws(step.type)) {
         call(step.link, statements, forget);
     }
     return move(statements);
@@ -504,7 +500,7 @@ function writeRelease(link: mut<Link>, type: TypeId, number: uint32): void {
     inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, value, form)));
     const loop = link.layout.releaseLooped(type) ? loopParameter(link, inputs) : null;
     const held = reference(link.tree, value);
-    const throws = link.layout.releasing.throws(type);
+    const throws = link.layout.throws(type);
     const executor = loop === null ? link.plain(intrinsicNoneType) : loopInput(link).type;
     let step = new Step(link, type, executor, stored);
     step.loop = loop;

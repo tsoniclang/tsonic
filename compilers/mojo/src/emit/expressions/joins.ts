@@ -114,7 +114,7 @@ function recordChoice(
 
 // The conversion to a tagged read can give each arm a distinct origin.
 function taggedRead(reading: Reading, type: TypeId): boolean {
-    const shape = loanForm(reading.program, type, false);
+    const shape = reading.layout.forms.of(type, false);
     return shape.same(loanUnion) || shape.same(loanWide);
 }
 
@@ -136,7 +136,7 @@ export function joinPlace(
         frame.link.variables !== null && is<Id<InstanceKey>>(body)
             ? frame.link.names.families.source.expression(body, id)
             : null;
-    const initial = boundContent(frame.link, declared, type, access, from);
+    const initial = boundContent(frame.link, type, access, from);
     const row = reading.body.expression(id);
     const name = frame.proposed(row.names);
     let form = initial;
@@ -159,7 +159,7 @@ export function joinPlace(
         const view = reading.program.types.kind(record).same(kindInterface);
         if (
             (view || (access.owned() && loanRecord(frame.link, record))) &&
-            !frame.link.names.families.applied(record)
+            !frame.link.layout.generics.applied(record)
         ) {
             form = recordChoice(reading, frame, node, record, form);
             if (
@@ -178,7 +178,7 @@ export function joinPlace(
             loanRecord(frame.link, record) &&
             ownReads(frame.link, record) &&
             !changesLoans(frame.link, record) &&
-            !frame.link.names.families.applied(record) &&
+            !frame.link.layout.generics.applied(record) &&
             (is<Conditional<Use>>(node) || is<Coalesce<Use>>(node))
         ) {
             let origins = new Owners(readPassing);
@@ -320,7 +320,7 @@ export function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef 
         !binding.mode.owned() ||
         frame.kept(taken) ||
         onlyArm(reading.program, binding.type) === null ||
-        !frame.link.layout.releasing.requiresPlan(binding.type)
+        !frame.link.layout.requiresPlan(binding.type)
     ) {
         return other;
     }

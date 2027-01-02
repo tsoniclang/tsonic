@@ -129,11 +129,11 @@ function activeView(link: mut<Link>, type: TypeId, number: uint32): Id<Type> {
     const form = valueType(link, type);
     const name = link.tree.types.at(form).name;
     const from = link.tree.types.at(form).inputs;
-    const width = link.names.families.changes.count(type);
+    const width = link.layout.changing.count(type);
     const first = from.count - width;
     let inputs = new IdList<Type>();
     for (let i: uint32 = 0; i < from.count; i += 1) {
-        if (i < first || link.names.families.changes.supplies(type, index, i - first)) {
+        if (i < first || link.layout.changing.supplies(type, index, i - first)) {
             inputs.append(link.plain(intrinsicAny));
         } else {
             const empty = link.runtime(runtimeEmptyChange);
@@ -157,7 +157,7 @@ export function readView(
     let subject = slice ? value : holding(link, value, heldRead);
     const name = link.struct(type);
     let constructor = reference(link.tree, name);
-    if (link.names.families.changes.separate(type)) {
+    if (link.layout.changing.separate(type)) {
         const form = activeView(link, type, number);
         const make = typeValue(link.tree, form);
         const tag = whichConstructor(link, number);
@@ -185,13 +185,13 @@ export function readView(
             form = readFrom(link, form, read, null);
             closed = readFrom(link, closed, read, null);
         }
-        const width = link.names.families.changes.count(concrete);
+        const width = link.layout.changing.count(concrete);
         if (
             saved !== null &&
             width !== 0 &&
-            width === link.names.families.changes.count(type) &&
+            width === link.layout.changing.count(type) &&
             usesOrigin(link, closed, true) &&
-            !link.names.families.applied(concrete)
+            !link.layout.generics.applied(concrete)
         ) {
             carried = link.plain(saved);
             form = objectOrigins(link, concrete, form, carried);

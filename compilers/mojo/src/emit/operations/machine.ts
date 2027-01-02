@@ -128,7 +128,7 @@ export function construct(
         frame.link.variables !== null && is<Id<InstanceKey>>(caller) && is<ExpressionRef>(at)
             ? frame.link.names.families.source.expression(caller, at)
             : null;
-    const type = declaredType(frame.link, source, target.type);
+    const type = valueType(frame.link, target.type);
     const make = typeValue(frame.link.tree, type);
     const item = values.at(0);
     return invoke1(frame.link.tree, make, item);
@@ -166,7 +166,7 @@ export function storage(
     if (boundEnd(frame.link, element, carrier.element)) {
         return openRelease(frame.link, carrier.element, result);
     }
-    if (!frame.link.layout.releasing.has(carrier.element)) {
+    if (!frame.link.layout.ends(carrier.element)) {
         return runtimeCall(frame.link, runtimeEndvalue, result);
     }
     return released(frame.link, carrier.element, result, frame.loop);

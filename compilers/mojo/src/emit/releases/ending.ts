@@ -96,7 +96,7 @@ function raisesAny(link: Link, type: TypeId): boolean {
 
 // Whether this end leaves `Failure` in a function whose caller names the error type.
 function converted(link: Link, type: TypeId): boolean {
-    return link.raises !== null && link.layout.releasing.throws(type) && !raisesAny(link, type);
+    return link.raises !== null && link.layout.throws(type) && !raisesAny(link, type);
 }
 
 // def release[E: Raised = Never](deinit self) raises E
@@ -168,7 +168,7 @@ export function released(link: mut<Link>, type: TypeId, value: ExpressionId, loo
             return runtimeCall(link, runtimeEndvalue, value);
         }
         const item = method0(link.tree, value, "opencell");
-        if (!link.layout.releasing.has(carrier.element)) {
+        if (!link.layout.ends(carrier.element)) {
             return runtimeCall(link, runtimeEndvalue, item);
         }
         return released(link, carrier.element, item, loop);
@@ -178,7 +178,7 @@ export function released(link: mut<Link>, type: TypeId, value: ExpressionId, loo
         if (loop !== null && looped) {
             return method1(link.tree, value, releaseName, loop);
         }
-        if (!planned(link, type) || !link.layout.releasing.throws(type)) {
+        if (!planned(link, type) || !link.layout.throws(type)) {
             return method0(link.tree, value, releaseName);
         }
         let errors = new IdList<Type>();
@@ -223,7 +223,7 @@ export function containerRelease(link: mut<Link>, type: TypeId, inside: TypeId, 
         throw new Error("Expected a container of values with a release");
     }
     const name = container(link, type);
-    if (!link.layout.releasing.throws(inside)) {
+    if (!link.layout.throws(inside)) {
         return runtimeCall(link, name, value);
     }
     const error = raising(link);
@@ -232,7 +232,7 @@ export function containerRelease(link: mut<Link>, type: TypeId, inside: TypeId, 
 
 // The statement that ends an owner. What Mojo releases by itself is only taken out of its place.
 export function ending(link: mut<Link>, type: TypeId, value: ExpressionId, loop: ExpressionId | null): Statement {
-    if (!link.layout.releasing.has(type)) {
+    if (!link.layout.ends(type)) {
         return new Evaluate(value, false);
     }
     const end = new Evaluate(released(link, type, value, loop), true);
@@ -255,7 +255,7 @@ export function boundEnd(link: Link, source: TypeId | null, type: TypeId): boole
 }
 
 export function openRelease(link: mut<Link>, type: TypeId, value: ExpressionId): ExpressionId {
-    if (!link.layout.releasing.throws(type)) {
+    if (!link.layout.throws(type)) {
         return runtimeCall(link, runtimeEnd, value);
     }
     const error = raising(link);
@@ -399,7 +399,7 @@ export class Endings {
     ): void {
         const self = link.tree.addExpression(receiver);
         const place = member(link.tree, self, name);
-        const throws = link.layout.releasing.throws(type);
+        const throws = link.layout.throws(type);
         if (parameter && !link.layout.typedEnd(type)) {
             const owner = take(link.tree, place);
             const end = openRelease(link, type, owner);
@@ -497,7 +497,7 @@ function heldParameters(link: mut<Link>, type: TypeId): Run<TypeParameter> | nul
 // Whether the struct of a class or a record has parameters that stand for different ends and copies.
 function shares(link: Link, type: TypeId): boolean {
     const kind = link.program.types.kind(type);
-    return link.names.families.applied(type) && (kind.same(kindNominal) || kind.same(kindRecord));
+    return link.layout.generics.applied(type) && (kind.same(kindNominal) || kind.same(kindRecord));
 }
 
 // Whether every application of the struct has a planned end.
@@ -505,12 +505,12 @@ function endsAlways(link: Link, type: TypeId): boolean {
     if (genericClass(link.program, type)) {
         return link.names.families.generics.ending(link.program, type);
     }
-    const fields = fieldRun(link.program, type);
+    const fields = link.layout.fields.count(type);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = link.program.field(link.program.at(fields, i));
         const declared = openField(link.program, link.names.families.source, type, i);
         const open = declared !== null && link.names.families.generics.owns(link.program, declared);
-        if (!open && link.layout.releasing.requiresPlan(field.type)) {
+        if (!open && link.layout.requiresPlan(field.type)) {
             return true;
         }
     }
@@ -531,7 +531,7 @@ export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): Str
         const copyable = link.names.families.copyable(link.program, link.layout, type);
         copied = copyable ? held : null;
         copying = copyable && held === null ? copyWritten : copyNever;
-    } else if (link.layout.releasing.requiresPlan(type)) {
+    } else if (link.layout.requiresPlan(type)) {
         const trait = planned(link, type) ? link.runtime(runtimePlanned) : null;
         const leaves = link.program.types.kind(type).same(kindUnion) ? link.runtime(runtimeLeaving) : null;
         end = new StructEnd(trait, leaves, null);

@@ -603,7 +603,7 @@ function endOf(dispatch: mut<Dispatch>, target: ClosureId | InstanceId | Deliver
 
 // def release(deinit self): the end of what the value owns.
 function releasing(link: mut<Link>, type: TypeId): Method {
-    const throws = link.layout.releasing.throws(type);
+    const throws = link.layout.throws(type);
     const named = planned(link, type) ? openEnd(link) : null;
     const rows = link.names.callables.of(type);
     let dispatch = new Dispatch(link);
@@ -677,7 +677,7 @@ function callbackMethod(link: mut<Link>, type: TypeId, owned: boolean, fresh: bo
 
 function callbackEnd(link: mut<Link>, type: TypeId): Method {
     let statements = new IdList<Statement>();
-    if (link.layout.releasing.has(type)) {
+    if (link.layout.ends(type)) {
         const self = link.tree.addExpression(receiver);
         const value = member(link.tree, self, "f");
         let given = new IdList<Expression>();
@@ -787,7 +787,7 @@ export function writeDispatch(link: mut<Link>, type: TypeId): void {
     const receivers = link.layout.views.receivers(type);
     dispatchFields(link, type, fields, receivers, count === null);
     let methods = new IdList<Method>();
-    if (receivers > 1 && link.names.families.changes.separate(type)) {
+    if (receivers > 1 && link.layout.changing.separate(type)) {
         receiverConstructors(link, type, fields, methods);
     }
     if (count === null) {
@@ -808,7 +808,7 @@ export function writeDispatch(link: mut<Link>, type: TypeId): void {
             methods.append(link.tree.methods.add(method));
         }
     }
-    if (link.layout.releasing.has(type)) {
+    if (link.layout.ends(type)) {
         const method = releasing(link, type);
         methods.append(link.tree.methods.add(method));
     }

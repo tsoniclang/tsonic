@@ -95,7 +95,7 @@ function closeArms(link: mut<Link>, type: TypeId, taken: TypeId | null, body: mu
     const self = link.tree.addExpression(receiver);
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const other = link.program.types.member(type, i);
-        if ((taken !== null && other.same(taken)) || !link.layout.releasing.requiresPlan(other)) {
+        if ((taken !== null && other.same(taken)) || !link.layout.requiresPlan(other)) {
             continue;
         }
         const armField = itemName(link, type, other);
@@ -110,7 +110,7 @@ function closeArms(link: mut<Link>, type: TypeId, taken: TypeId | null, body: mu
 function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
     const self = link.tree.addExpression(receiver);
     let body = new IdList<Statement>();
-    if (link.layout.releasing.requiresPlan(type)) {
+    if (link.layout.requiresPlan(type)) {
         closeArms(link, type, arm, body);
     }
     const none = absence(link.program, arm);
@@ -126,7 +126,7 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
     } else {
         const armField = itemName(link, type, arm);
         const field = member(link.tree, self, armField);
-        if (link.layout.releasing.requiresPlan(arm)) {
+        if (link.layout.requiresPlan(arm)) {
             const owner = take(link.tree, field);
             value = runtimeCall(link, runtimeTakeOption, owner);
         } else {
@@ -167,7 +167,7 @@ function releaseFields(link: mut<Link>, type: TypeId): Method {
     const reason = text(link.tree, "Invalid tag at the end of a union");
     const failure = damaged(link, reason);
     body.append(link.tree.addStatement(new Evaluate(failure, true)));
-    const error = link.raises ?? (link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null);
+    const error = link.raises ?? (link.layout.throws(type) ? link.runtimeType(runtimeFailure) : null);
     const parameters = link.tree.parameters.run(inputs);
     const block = link.tree.block(body);
     const routine = new Routine(parameters, new Outcome(null, error), block, false, null);
@@ -191,7 +191,7 @@ function wideArm(link: mut<Link>, arm: TypeId, place: ExpressionId): ExpressionI
         return readField(link, arm, place);
     }
     const type = loanType(link, arm, false);
-    if (!loanForm(link.program, arm, false).whole) {
+    if (!link.layout.forms.of(arm, false).whole) {
         const pointer = holding(link, place, heldRead);
         return readsLoans(link, arm) && !changesLoans(link, arm) ? concreteField(link, type, pointer) : pointer;
     }
@@ -211,8 +211,7 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
         return form.wide ? wideArm(link, arm, child) : readField(link, arm, child);
     }
     const place = readChoice(link, type, self, arm, true);
-    const value =
-        spanArm(link, arm) || loanForm(link.program, arm, false).whole ? place : load(link.tree, place, false);
+    const value = spanArm(link, arm) || link.layout.forms.of(arm, false).whole ? place : load(link.tree, place, false);
     return copyValue(link, arm, value);
 }
 
@@ -238,7 +237,7 @@ function convert(link: mut<Link>, type: TypeId, result: Id<Type>, form: Conversi
         }
         let value = transfer(link, type, arm, self, form);
         let yes = new IdList<Statement>();
-        if (form.wide && !absence(link.program, arm) && !loanForm(link.program, arm, false).whole) {
+        if (form.wide && !absence(link.program, arm) && !link.layout.forms.of(arm, false).whole) {
             const name = link.tree.bindings.add(temporary("loan", 1));
             yes.append(link.tree.addStatement(new Inferred(name, value, false)));
             value = reference(link.tree, name);
@@ -353,7 +352,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     let fields = new IdList<StructField>();
     const native = read || recordChoice(link, type);
     const changes = changesLoans(link, type);
-    const separate = !native && link.names.families.changes.separate(type);
+    const separate = !native && link.layout.changing.separate(type);
     link.inside = read;
     const payload = native ? choiceType(link, type, read) : link.plain(intrinsicUInt32);
     link.inside = false;
@@ -361,19 +360,19 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     let methods = new IdList<Method>();
     const family = link.variables === null ? null : link.names.families.source.union(type);
     const pattern = family === null ? null : family.pattern;
-    let origins = unionInputs(link, type, pattern);
+    let origins = structInputs(link, type);
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const arm = link.program.types.member(type, i);
         const none = absence(link.program, arm);
-        if (!read && (!none || link.layout.releasing.requiresPlan(type))) {
+        if (!read && (!none || link.layout.requiresPlan(type))) {
             const transfer = takeField(link, type, arm);
             methods.append(link.tree.methods.add(transfer));
         }
         if (none) {
             continue;
         }
-        const pointer = !loanForm(link.program, arm, false).whole;
+        const pointer = !link.layout.forms.of(arm, false).whole;
         if (pointer) {
             if (read) {
                 const test = query(link, type, arm, true);
@@ -412,14 +411,14 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     }
     if (
         !read &&
-        link.layout.releasing.requiresPlan(type) &&
+        link.layout.requiresPlan(type) &&
         link.layout.steps.at(type) === null &&
         link.layout.demand.release(type)
     ) {
         const release = releaseFields(link, type);
         methods.append(link.tree.methods.add(release));
     }
-    if (!read && !native && link.layout.releasing.requiresPlan(type)) {
+    if (!read && !native && link.layout.requiresPlan(type)) {
         const leave = leaveFields(link, type);
         methods.append(link.tree.methods.add(leave));
     }
@@ -459,7 +458,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
 
 export function writeFieldChoice(link: mut<Link>, type: TypeId, binding: Id<Binding>, name: string): void {
     const companion = link.companion(type, name);
-    const generic = link.names.families.applied(type);
+    const generic = link.layout.generics.applied(type);
     if (generic) {
         link.parameters(type, null);
     }

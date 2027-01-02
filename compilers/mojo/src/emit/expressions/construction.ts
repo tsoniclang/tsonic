@@ -147,7 +147,7 @@ export class RecordInputs {
         value: ExpressionId,
         fields: mut<IdList<Expression>>,
     ): void {
-        const row = fieldAt(frame.link.program, this.type, field.position);
+        const row = frame.link.layout.fields.at(this.type, field.position);
         const declared = declaredAt(frame, field.value.expression);
         const held = heldOf(frame.link, declared, row.type, row.content);
         const operand = row.content.read() ? readInput(reading, frame, field.value, value) : value;

@@ -41,7 +41,7 @@ export function constructed(frame: mut<Frame>, id: ExpressionRef, receiver: Bind
 export function emptyList(frame: mut<Frame>, id: ExpressionRef, receiver: BindingRef): ExpressionId {
     const source = constructedType(frame, id, receiver);
     const type = frame.body.expression(id).type;
-    const form = declaredType(frame.link, source, type);
+    const form = valueType(frame.link, type);
     let exact = form;
     if (usesOrigin(frame.link, form, true)) {
         const name = frame.link.runtime(runtimeEmptyChange);
@@ -58,7 +58,7 @@ export function filled(frame: mut<Frame>, type: TypeId, source: TypeId | null): 
         const nothing = new IdList<Expression>();
         return list(frame.link.tree, nothing);
     }
-    const form = declaredType(frame.link, source, type);
+    const form = valueType(frame.link, type);
     const callee = typeValue(frame.link.tree, form);
     return invoke0(frame.link.tree, callee);
 }
@@ -72,7 +72,7 @@ export function listStorage(
 ): ExpressionId {
     const source = constructedType(frame, id, receiver);
     const type = frame.body.expression(id).type;
-    const form = declaredType(frame.link, source, type);
+    const form = valueType(frame.link, type);
     if (items.count() === 1 && usesOrigin(frame.link, form, true)) {
         const place = placeType(frame.link.tree, items.at(0));
         if (place !== null) {

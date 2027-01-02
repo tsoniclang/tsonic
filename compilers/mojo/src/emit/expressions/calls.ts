@@ -251,7 +251,7 @@ function lentArgument(reading: Reading, frame: mut<Frame>, input: Use, value: Ex
         const held = heldOf(frame.link, declared, type, input.mode);
         return holding(frame.link, value, held);
     }
-    const whole = loanForm(frame.link.program, type, false).whole;
+    const whole = frame.link.layout.forms.of(type, false).whole;
     return whole || spanArm(frame.link, type) ? value : runtimeCall(frame.link, runtimeLendany, value);
 }
 
@@ -394,7 +394,7 @@ function chooserOf(frame: Frame, target: Target, source: InstanceKey | null): Ty
 
 function choosing(link: mut<Link>, target: InstanceId, argument: TypeId): ExpressionId {
     const actual = link.program.at(link.program.instance(target).application.actuals, 0);
-    const type = declaredType(link, argument, actual);
+    const type = valueType(link, actual);
     const first = link.names.families.template(target);
     const binding = link.chooser(first);
     let inputs = new IdList<Type>();
@@ -430,8 +430,8 @@ export function prepareCall(
         if (built !== null) {
             const owner = source === null ? null : source.owner;
             const type = infersOrigins(frame.link, target)
-                ? inferredType(frame.link, owner, built)
-                : declaredType(frame.link, owner, built);
+                ? inferredType(frame.link, built)
+                : valueType(frame.link, built);
             const proven = independentConstruction(frame.link, target) ? frame.link.plain(intrinsicStaticOrigin) : null;
             const concrete = proven === null ? type : readFrom(frame.link, type, proven, null);
             const object = inferredObject(frame.link, concrete);
@@ -532,7 +532,7 @@ function sharedRecord(
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(input.expression).kind;
     const root = is<Read>(kind) && is<BindingRef>(kind.root) ? kind.root : null;
     const declared = root === null ? null : reading.body.binding(root).declared;
-    const form = declaredType(frame.link, declared, type);
+    const form = valueType(frame.link, type);
     if (!usesOrigin(frame.link, form, true)) {
         return value;
     }

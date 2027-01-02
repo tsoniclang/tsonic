@@ -63,14 +63,14 @@ function operation(link: mut<Link>, layout: Layout, key: RequirementKey, id: Ins
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const input = body.binding(rowAt(body.signature.parameters, i));
         const source = link.program.types.parameterType(key.signature, i);
-        const form = declaredInput(link, source, input.type, input.mode);
+        const form = inputForm(link, input.type, input.mode);
         const binding = link.localName(input.name);
         inputs.append(link.tree.parameters.add(new Parameter(form.convention, binding, form.type)));
     }
     const parameters = link.tree.parameters.run(inputs);
     const original = link.program.types.resultType(key.signature);
     const output = link.program.types.at(original).open
-        ? declaredType(link, original, body.signature.result.type)
+        ? valueType(link, body.signature.result.type)
         : resultType(link, body.signature.result.type, true, false);
     const error = link.names.families.groups.requirementFails(key) ? link.runtimeType(runtimeFailure) : null;
     const header = new Routine(parameters, new Outcome(output, error), new Block(0, 0), false, null);

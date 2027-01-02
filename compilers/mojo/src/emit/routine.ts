@@ -477,16 +477,16 @@ export function sourceRoutine(
     let output: Id<Type> | null = null;
     if (!is<ConstructorBody>(body.form)) {
         if (declared !== null && link.program.types.at(declared).open) {
-            output = boundContent(link, declared, result.type, result.mode, from);
+            output = boundContent(link, result.type, result.mode, from);
         } else if (wholeResult(link, body.number, result.type, result.mode)) {
             if (from === null) {
                 output = resultPointer(link, result.type);
             } else {
-                const value = declaredType(link, null, result.type);
+                const value = valueType(link, result.type);
                 output = link.typeOf2(intrinsicPointer, value, from);
             }
         } else if (from !== null) {
-            output = boundContent(link, null, result.type, result.mode, from);
+            output = boundContent(link, result.type, result.mode, from);
         } else {
             output = resultType(link, result.type, result.mode.owned(), result.mode.mutable());
         }
@@ -558,7 +558,7 @@ function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Typ
         const operations: borrow<Operations> = frame.link.names.families.contracts.operands;
         for (let i: uint32 = 0; i < operations.count(caller); i += 1) {
             if (operations.at(caller, i).declared.same(row.declared)) {
-                return declaredType(frame.link, row.declared, row.type);
+                return valueType(frame.link, row.type);
             }
         }
     }
@@ -574,12 +574,12 @@ function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Typ
             hasChangeSlots(frame.link, row.type) &&
             frame.link.names.records.order(frame.body).writesThrough.at(id.position) !== 0
         ) {
-            const value = declaredType(frame.link, row.declared, row.type);
+            const value = valueType(frame.link, row.type);
             return argumentOrigins(frame.link, row.type, value, null);
         }
-        return inferredType(frame.link, row.declared, row.type);
+        return inferredType(frame.link, row.type);
     }
-    const closed = declaredType(frame.link, row.declared, row.type);
+    const closed = valueType(frame.link, row.type);
     const reads = read ? frame.link.plain(originRead) : null;
     const value = readFrom(frame.link, closed, reads, null);
     return inputOrigins(frame.link, frame.body, id, value);
@@ -588,7 +588,7 @@ function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Typ
 // key: ReadOf[Self.K, origin_key]. A constructor that stores the loan names the origin of its object.
 function lentParameter(frame: mut<Frame>, id: BindingRef, inputs: mut<IdList<Parameter>>): ExpressionId {
     const row = frame.body.binding(id);
-    const type = declaredType(frame.link, row.declared, row.type);
+    const type = valueType(frame.link, row.type);
     const word: string = row.name ?? "value";
     const stored = retained(frame, id);
     const origin = stored ?? frame.link.loanOrigin(word);
@@ -638,41 +638,41 @@ function parameter(
     const form = span
         ? new SignatureInput(conventionRead, frame.link.plain(intrinsicStringSpan))
         : whole
-          ? new SignatureInput(conventionRead, declaredType(frame.link, row.declared, row.type))
+          ? new SignatureInput(conventionRead, valueType(frame.link, row.type))
           : carried
             ? storedInput(frame.link, reading.body, id)
-            : declaredInput(frame.link, row.declared, row.type, row.mode);
+            : inputForm(frame.link, row.type, row.mode);
     const local = rowAt(frame.storage, id.position).field === null;
     const kept = local && row.mode.owned() && frame.kept(id);
     const name = kept ? frame.link.localName(row.name) : frame.name(id);
     if (span) {
         frame.link.tree.markText(name, true);
     }
-    const maybe = origin !== null && loanForm(reading.program, row.type, row.mode.mutable()).same(loanMaybe);
+    const maybe = origin !== null && reading.layout.forms.of(row.type, row.mode.mutable()).same(loanMaybe);
     // A record with an own address comes as a pointer to it.
     const record = loanRecord(frame.link, row.type) && !cell && !carried;
     const view =
         row.mode.read() &&
         form.convention.same(conventionOwn) &&
-        !loanForm(reading.program, row.type, false).same(loanMaybe);
+        !reading.layout.forms.of(row.type, false).same(loanMaybe);
     const object = storedView(frame.link, reading.body, id);
     const type =
         span && origin !== null
             ? frame.link.typeOf1(intrinsicStringSpan, origin)
             : maybe
-              ? boundContent(frame.link, row.declared, row.type, row.mode, origin)
+              ? boundContent(frame.link, row.type, row.mode, origin)
               : record
                 ? recordInput(frame, id, origin !== null)
                 : object
                   ? retainedView(frame, id)
                   : view
-                    ? inferredView(frame.link, row.type, row.declared)
+                    ? inferredView(frame.link, row.type)
                     : form.type;
     let offered = span ? type : kept ? closedInput(frame.link, type) : openInput(frame.link, type);
     if (
         !frame.link.inDevice() &&
         row.mode.mutable() &&
-        loanForm(reading.program, row.type, true).same(loanView) &&
+        reading.layout.forms.of(row.type, true).same(loanView) &&
         usesOrigin(frame.link, offered, true)
     ) {
         const owner = origin ?? frame.link.writableOrigin();

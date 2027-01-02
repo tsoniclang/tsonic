@@ -66,7 +66,7 @@ export function presentLeft(
     }
     if (!target.same(type)) {
         const inner = widen(frame, type, new InputType(target, null), false, left.value);
-        const lent = loanForm(reading.program, target, false);
+        const lent = reading.layout.forms.of(target, false);
         return copies && !lent.same(loanValue) ? copyLoan(frame, target, lent, inner) : inner;
     }
     if (!copies) {

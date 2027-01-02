@@ -4,22 +4,20 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import type { Binding } from "../../tree/binding.js";
-import type { TypeParameter } from "../../tree/type.js";
+import type { Type, TypeParameter } from "../../tree/type.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class ScopeRow implements ImplicitlyCopyable {
     readonly source: TypeId;
-    readonly binding: Id<Binding>;
-    readonly parameter: Id<TypeParameter>;
-    // It belongs to the struct around a method.
-    readonly member: boolean;
+    // K, Self.K, or what an application gives for it while the type of one of its fields is written.
+    readonly value: Id<Type>;
+    // Null for what an application gives.
+    readonly parameter: Id<TypeParameter> | null;
 
-    constructor(source: TypeId, binding: Id<Binding>, parameter: Id<TypeParameter>, member: boolean) {
+    constructor(source: TypeId, value: Id<Type>, parameter: Id<TypeParameter> | null) {
         this.source = source;
-        this.binding = binding;
+        this.value = value;
         this.parameter = parameter;
-        this.member = member;
     }
 }
 
@@ -66,7 +64,10 @@ export class Scope {
     parameters(first: uint32): IdList<TypeParameter> {
         let result = new IdList<TypeParameter>();
         for (let i = first; i < this.count(); i += 1) {
-            result.append(this.at(i).parameter);
+            const parameter = this.at(i).parameter;
+            if (parameter !== null) {
+                result.append(parameter);
+            }
         }
         return result;
     }

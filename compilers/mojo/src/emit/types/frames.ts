@@ -137,7 +137,7 @@ function discardAnswer(
     const form = link.typeOf1(base, item);
     const free = applied(link, runtimeFreeframe, form, at);
     const release = link.tree.addStatement(new Evaluate(free, true));
-    if (!link.layout.releasing.has(result)) {
+    if (!link.layout.ends(result)) {
         inside.append(release);
         return;
     }

@@ -82,7 +82,7 @@ function adapter(link: mut<Link>, id: ExternalId, symbol: string): Id<Binding> {
         const form = inputForm(link, input.type, input.content);
         const name = link.tree.bindings.add(new Binding(concat("argument", decimal(i))));
         let type = form.type;
-        if (input.content.mutable() && loanForm(link.program, input.type, true).same(loanView)) {
+        if (input.content.mutable() && link.layout.forms.of(input.type, true).same(loanView)) {
             const parameter = link.writableParameter(variables.count());
             variables.append(parameter);
             const origin = link.tree.typeParameters.at(parameter).binding;

@@ -68,7 +68,7 @@ import {
 
 // Pointer comparison needs nonempty, addressable storage for every owner.
 function emptyReference(link: Link, type: TypeId): boolean {
-    return identity(link.program, type) && fieldRun(link.program, type).count === 0;
+    return identity(link.program, type) && link.layout.fields.count(type) === 0;
 }
 
 function withIdentity(link: mut<Link>, routine: Routine): Routine {
@@ -86,7 +86,7 @@ function withIdentity(link: mut<Link>, routine: Routine): Routine {
 
 // The fields in the order of the program.
 function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>): IdList<StructField> {
-    const count = fieldRun(link.program, type).count;
+    const count = link.layout.fields.count(type);
     let rows = new IdList<StructField>();
     if (emptyReference(link, type)) {
         const byte = link.plain(intrinsicBool);
@@ -96,7 +96,7 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
     for (let position: uint32 = 0; position < count; position += 1) {
         const plan = link.program.packed(type);
         const logical = plan === null ? position : plan.at(position).logical;
-        const field: Field = fieldAt(link.program, type, logical);
+        const field: Field = link.layout.fields.at(type, logical);
         const form = storage(link, type, logical) ?? fieldType(link, type, logical);
         const property = link.tree.fields.add(new StructField(link.names.structs.field(type, field.name), form));
         rows.append(property);
@@ -142,11 +142,11 @@ function releasing(link: mut<Link>, type: TypeId, standalone: boolean): Method {
         const throws = link.layout.releasing.hookThrows(type);
         endings.native(link, new Evaluate(call, true), throws);
     }
-    for (let position = fieldRun(link.program, type).count; position > 0; position -= 1) {
-        const field: Field = fieldAt(link.program, type, position - 1);
+    for (let position = link.layout.fields.count(type); position > 0; position -= 1) {
+        const field: Field = link.layout.fields.at(type, position - 1);
         const inside = field.type;
         const parameter = fieldParameter(link, type, position - 1);
-        if (!field.content.owned() || (!parameter && !link.layout.releasing.has(inside))) {
+        if (!field.content.owned() || (!parameter && !link.layout.ends(inside))) {
             continue;
         }
         const name = link.names.structs.field(type, field.name);
@@ -154,7 +154,7 @@ function releasing(link: mut<Link>, type: TypeId, standalone: boolean): Method {
     }
     const statements = endings.finish(link);
     const body = link.tree.block(statements);
-    const error = link.raises ?? (link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null);
+    const error = link.raises ?? (link.layout.throws(type) ? link.runtimeType(runtimeFailure) : null);
     const parameters = link.tree.parameters.run(inputs);
     const routine = new Routine(parameters, new Outcome(null, error), body, false, null);
     return named === null ? new Method(releaseName, conventionEnd, null, routine) : closeEnd(link, named, routine);
@@ -230,7 +230,7 @@ function closedMaking(link: mut<Link>, program: Program, layout: Layout, id: Ins
 
 // What a field gives up. A value of a parameter type moves for every argument.
 function fieldOut(link: mut<Link>, type: TypeId, position: uint32, place: ExpressionId): ExpressionId {
-    const field: Field = fieldAt(link.program, type, position);
+    const field: Field = link.layout.fields.at(type, position);
     if (!field.content.owned()) {
         return place;
     }
@@ -244,9 +244,9 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     let inputs = new IdList<Parameter>();
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, which, marked)));
     let statements = new IdList<Statement>();
-    const count = fieldRun(link.program, type).count;
+    const count = link.layout.fields.count(type);
     for (let position: uint32 = 0; position < count; position += 1) {
-        const field: Field = fieldAt(link.program, type, position);
+        const field: Field = link.layout.fields.at(type, position);
         link.inside = true;
         const form = fieldType(link, type, position);
         link.inside = false;
@@ -276,9 +276,9 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
     let members = new IdList<Type>();
     let values = new IdList<Expression>();
     link.inside = true;
-    const count = fieldRun(link.program, type).count;
+    const count = link.layout.fields.count(type);
     for (let i: uint32 = 0; i < count; i += 1) {
-        const row = fieldAt(link.program, type, i);
+        const row = link.layout.fields.at(type, i);
         const form = fieldType(link, type, i);
         const place = member(link.tree, object, link.names.structs.field(type, row.name));
         const stored = storedField(link, type, i, place, row.type);
@@ -326,7 +326,7 @@ export function writeStruct(
     layoutContracts: Contracts,
 ): void {
     const binding = link.struct(type);
-    const generic = link.names.families.applied(type);
+    const generic = link.layout.generics.applied(type);
     if (generic) {
         link.parameters(type, null);
     }
@@ -395,7 +395,7 @@ export function writeStruct(
         end !== null &&
         layout.steps.at(type) === null &&
         (generic || layout.demand.release(type)) &&
-        layout.releasing.requiresPlan(type)
+        layout.requiresPlan(type)
     ) {
         const method = releasing(link, type, end.trait !== null);
         methods.append(link.tree.methods.add(method));

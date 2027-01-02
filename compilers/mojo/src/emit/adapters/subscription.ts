@@ -92,7 +92,7 @@ function callback(link: mut<Link>, id: ExternalId, type: TypeId, end: boolean): 
         body.append(link.tree.addStatement(new Evaluate(call, true)));
     }
     const binding = entryName(link, end ? "end_delivery_" : "deliver_", id);
-    const raises = end ? link.layout.releasing.throws(type) : link.layout.selected.facts.failures.value(type);
+    const raises = end ? link.layout.throws(type) : link.layout.selected.facts.failures.value(type);
     const failure = raises ? link.runtimeType(runtimeFailure) : null;
     const parameters = link.tree.parameters.run(inputs);
     const statements = link.tree.block(body);
@@ -102,7 +102,7 @@ function callback(link: mut<Link>, id: ExternalId, type: TypeId, end: boolean): 
 
 function delivery(link: mut<Link>, id: ExternalId, type: TypeId, cell: ExpressionId): ExpressionId {
     const call = callback(link, id, type, false);
-    const end = link.layout.releasing.has(type) ? callback(link, id, type, true) : null;
+    const end = link.layout.ends(type) ? callback(link, id, type, true) : null;
     return supplied(link, type, cell, call, end);
 }
 

@@ -115,7 +115,7 @@ export function deviceForm(link: mut<Link>, type: TypeId): Id<Type> {
     let changed = false;
     let packed = false;
     for (let i: uint32 = 0; i < members.count; i += 1) {
-        const field: Field = fieldAt(link.program, type, i);
+        const field: Field = link.layout.fields.at(type, i);
         const original = valueType(link, field.type);
         const device = deviceForm(link, field.type);
         if (!device.same(original)) {
@@ -269,7 +269,7 @@ function encodeField(link: mut<Link>, launch: KernelLaunch, at: Projection, spot
         if (!spot.content.read() || !link.program.types.kind(type).same(kindUnion)) {
             return value;
         }
-        const loan = loanForm(link.program, type, false);
+        const loan = link.layout.forms.of(type, false);
         return copiedArm(link, type, loan, value);
     }
     const layout = link.program.classLayout(type);
@@ -291,7 +291,7 @@ function encodeField(link: mut<Link>, launch: KernelLaunch, at: Projection, spot
     }
     let inputs = new IdList<Expression>();
     for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const field: Field = fieldAt(link.program, type, i);
+        const field: Field = link.layout.fields.at(type, i);
         const part = member(link.tree, value, link.names.structs.field(type, field.name));
         const child = at.part(link, launch, i);
         inputs.append(encodeField(link, launch, child, new EncodedField(part, field.type, field.content)));

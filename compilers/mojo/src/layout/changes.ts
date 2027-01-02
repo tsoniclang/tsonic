@@ -12,54 +12,74 @@ import {
     type ImplicitlyCopyable,
     type uint32,
 } from "@platform/core";
-import { rowCount } from "@platform/list";
+import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Definitions } from "@program/targets/definitions";
-import type { SharedShape } from "@program/targets/families";
-import type { Layout } from "./layout.js";
-import type { Views } from "./view.js";
 import type { TypeContents } from "@program/types/type-contents";
 import { kindCallable, kindInterface, kindUnion } from "@types/domains/domains";
 import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
-import { fieldAt, fieldRun, ownStruct, openField } from "./class.js";
-import { open } from "./generic.js";
+import { ownStruct } from "./class.js";
+import type { Generics } from "./generic/classes.js";
+import type { Fields } from "./generic/fields.js";
+import type { Choice, Terms } from "./generic/terms.js";
 import { NativeOrigins } from "./loan.js";
-import { tagged } from "./union.js";
+import { shaped, tagged } from "./union.js";
+import type { Views } from "./view.js";
 
 function erasedWord(program: Program, contents: TypeContents, type: TypeId): boolean {
     const kind = program.types.kind(type);
     return (kind.same(kindCallable) || kind.same(kindInterface)) && contents.changes(type);
 }
 
-function inside(program: Program, type: TypeId, union: boolean, position: uint32): TypeId {
-    return union ? program.types.member(type, position) : program.types.argument(type, position);
+// Whether the type names other types in its brackets: a list, a class, a record.
+function applied(program: Program, type: TypeId): boolean {
+    const kind = program.types.kind(type);
+    return !kind.same(kindUnion) && !kind.same(kindCallable) && program.types.applied(type);
 }
 
-// What one field needs, in the order of its spelling: zero for a loan, otherwise one more than a struct.
+// What one field needs, in the order of its spelling: zero for a loan, otherwise one more than a struct. Every struct is
+// described by its declaration. The loans inside of an argument belong to the argument, so a parameter adds none.
 class Needs {
     readonly program: borrow<Program, program>;
-    readonly contents: borrow<TypeContents, layout>;
-    readonly views: borrow<Views, layout>;
+    readonly generics: borrow<Generics, generics>;
+    readonly fields: borrow<Fields, fields>;
+    readonly terms: borrow<Terms, terms>;
+    readonly views: borrow<Views, views>;
+    readonly contents: borrow<TypeContents, contents>;
     parts: Uint32Vector;
 
-    constructor(program: Program, layout: Layout) {
+    constructor(
+        program: Program,
+        generics: Generics,
+        fields: Fields,
+        terms: Terms,
+        views: Views,
+        contents: TypeContents,
+    ) {
         this.program = program;
-        this.contents = layout.selected.facts.contents;
-        this.views = layout.views;
+        this.generics = generics;
+        this.fields = fields;
+        this.terms = terms;
+        this.views = views;
+        this.contents = contents;
         this.parts = new Uint32Vector(0xffff_ffff);
     }
 
-    // The declared type is beside the closed one. It is null inside a type that no class parameter reaches.
-    add(this: mut<Needs>, source: Definitions, declared: TypeId | null, type: TypeId): void {
+    add(this: mut<Needs>, type: TypeId): void {
         const program: borrow<Program> = this.program;
-        const pattern = declared !== null && program.types.at(declared).open ? declared : null;
-        if (pattern !== null && is<Variable>(program.types.at(pattern).shape)) {
+        if (is<Variable>(program.types.at(type).shape)) {
             return;
         }
         const kind = program.types.kind(type);
         if (kind.same(kindInterface) && this.views.receivers(type) !== 0) {
             this.parts.append(type.position + 1);
+            return;
+        }
+        if (this.terms.has(type)) {
+            // The alias has the origins that any of its structs has.
+            if (this.chosen(type) !== 0) {
+                this.parts.append(0);
+            }
             return;
         }
         if (kind.same(kindCallable) || kind.same(kindInterface)) {
@@ -70,45 +90,37 @@ class Needs {
         }
         const own = ownStruct(program, type);
         if (own) {
-            this.parts.append(type.position + 1);
+            this.parts.append(this.generics.first(type).position + 1);
         } else if (new NativeOrigins(program, type).changes) {
             this.parts.append(0);
         }
-        const shape = own ? (source.record(type) ?? source.union(type)) : null;
-        if (shape !== null) {
-            this.shaped(source, shape, pattern, type);
+        if (own && shaped(program, type)) {
+            const count = this.generics.parameters(type).count();
+            for (let i: uint32 = 0; i < count; i += 1) {
+                this.add(this.generics.argument(type, i));
+            }
             return;
         }
-        if (own && program.classLayout(type) === null) {
+        if (kind.same(kindUnion)) {
+            for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+                this.add(program.types.member(type, i));
+            }
             return;
         }
-        const union = kind.same(kindUnion);
-        if (!union && !open(kind)) {
-            return;
-        }
-        const count: uint32 = union ? program.types.memberCount(type) : program.types.argumentCount(type);
-        const counted: uint32 =
-            pattern === null
-                ? 0
-                : union
-                  ? program.types.memberCount(pattern)
-                  : open(program.types.kind(pattern))
-                    ? program.types.argumentCount(pattern)
-                    : 0;
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const inner = pattern === null || counted !== count ? null : inside(this.program, pattern, union, i);
-            const actual = inside(this.program, type, union, i);
-            this.add(source, inner, actual);
+        for (let i: uint32 = 0; applied(program, type) && i < program.types.argumentCount(type); i += 1) {
+            this.add(program.types.argument(type, i));
         }
     }
 
-    private shaped(this: mut<Needs>, source: Definitions, shape: SharedShape, open: TypeId | null, type: TypeId): void {
-        for (let i: uint32 = 0; i < rowCount(shape.parameters); i += 1) {
-            const actual = shape.argument(type, i);
-            if (actual !== null) {
-                this.add(source, open === null ? null : shape.argument(open, i), actual);
+    chosen(type: TypeId): uint32 {
+        const choices: borrow<List<Choice>> = this.terms.at(this.terms.number(type)).choices;
+        for (let i: uint32 = 0; i < rowCount(choices); i += 1) {
+            const choice = rowAt(choices, i).type;
+            if (this.views.receivers(choice) !== 0 || erasedWord(this.program, this.contents, choice)) {
+                return 1;
             }
         }
+        return 0;
     }
 }
 
@@ -116,38 +128,31 @@ function alternativesOf(program: Program, type: TypeId): boolean {
     return program.types.kind(type).same(kindInterface) || tagged(program, type);
 }
 
-function describe(
-    program: Program,
-    source: Definitions,
-    needs: mut<Needs>,
-    starts: mut<Uint32Vector>,
-    type: TypeId,
-): void {
+function describe(needs: mut<Needs>, starts: mut<Uint32Vector>, type: TypeId): void {
+    const program: borrow<Program> = needs.program;
     const count = needs.views.receivers(type);
     if (count !== 0) {
         for (let i: uint32 = 0; i < count; i += 1) {
             const concrete = needs.views.subject(type, i);
             starts.append(needs.parts.count());
-            needs.add(source, null, concrete);
+            needs.add(concrete);
         }
         return;
     }
     if (tagged(program, type)) {
-        const family = source.union(type);
-        for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-            const arm = program.types.member(type, i);
+        const pattern = needs.generics.pattern(type);
+        for (let i: uint32 = 0; i < program.types.memberCount(pattern); i += 1) {
             starts.append(needs.parts.count());
-            needs.add(source, family === null ? null : source.arm(family.pattern, type, arm), arm);
+            needs.add(program.types.member(pattern, i));
         }
         return;
     }
-    for (let i: uint32 = 0; i < fieldRun(program, type).count; i += 1) {
-        const field = fieldAt(program, type, i);
+    for (let i: uint32 = 0; i < needs.fields.count(type); i += 1) {
         starts.append(needs.parts.count());
-        if (field.content.mutable()) {
+        if (needs.fields.at(type, i).content.mutable()) {
             needs.parts.append(0);
         }
-        needs.add(source, openField(program, source, type, i), field.type);
+        needs.add(needs.fields.declared(type, i));
     }
 }
 
@@ -169,7 +174,7 @@ class Found implements ImplicitlyCopyable {
 
 // The loans for change inside a type, each with an origin parameter of its own. The structs of a cycle have the same ones.
 export class Changes {
-    private readonly needs: origins<Needs, program | layout>;
+    private readonly needs: origins<Needs, program | generics | fields | terms | views | contents>;
     // By field: where its parts start. By type: its first field.
     private readonly starts: Uint32Vector;
     private readonly fields: Uint32Vector;
@@ -178,24 +183,28 @@ export class Changes {
     private owned: Uint32Vector;
     private totals: Uint32Vector;
 
-    constructor(program: Program, layout: Layout, source: Definitions) {
+    constructor(
+        program: Program,
+        generics: Generics,
+        content: Fields,
+        terms: Terms,
+        views: Views,
+        contents: TypeContents,
+    ) {
         const count = program.types.count();
-        let needs = new Needs(program, layout);
+        let needs = new Needs(program, generics, content, terms, views, contents);
         let starts = new Uint32Vector(0xffff_ffff);
         let fields = new Uint32Vector(0xffff_ffff);
         let graph = new Graph(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
             fields.append(starts.count());
-            if (
-                program.types.at(type).open ||
-                (layout.views.receivers(type) === 0 &&
-                    (!ownStruct(program, type) || (!tagged(program, type) && program.fieldsOf(type) === null)))
-            ) {
+            const plain = !ownStruct(program, type) || (!tagged(program, type) && !content.has(type));
+            if (!generics.first(type).same(type) || (views.receivers(type) === 0 && plain)) {
                 continue;
             }
             const first = needs.parts.count();
-            describe(program, source, needs, starts, type);
+            describe(needs, starts, type);
             for (let j = first; j < needs.parts.count(); j += 1) {
                 const part = needs.parts.at(j);
                 if (part !== 0) {
@@ -287,8 +296,33 @@ export class Changes {
         return sum;
     }
 
+    // All applications of a declaration have its positions. A sequence or a function value has those of an alias.
+    private of(type: TypeId): TypeId {
+        return this.needs.generics.first(type);
+    }
+
+    // The alternatives of an application can stand in another order than those of its declaration.
+    private row(union: TypeId, position: uint32): uint32 {
+        const program: borrow<Program> = this.needs.program;
+        if (!tagged(program, union)) {
+            return position;
+        }
+        const generics: borrow<Generics> = this.needs.generics;
+        const pattern = generics.pattern(union);
+        const arm = generics.image(pattern, union, program.types.member(union, position));
+        for (let i: uint32 = 0; i < program.types.memberCount(pattern); i += 1) {
+            if (arm !== null && program.types.member(pattern, i).same(arm)) {
+                return i;
+            }
+        }
+        throw new Error("An alternative that the declaration of its union does not decide");
+    }
+
     count(type: TypeId): uint32 {
-        return this.totals.at(type.position);
+        if (this.needs.terms.has(type)) {
+            return this.needs.chosen(type);
+        }
+        return this.totals.at(this.of(type).position);
     }
 
     private fieldStart(type: TypeId, row: uint32): uint32 {
@@ -302,13 +336,14 @@ export class Changes {
         return base;
     }
 
-    overlaps(type: TypeId, field: uint32, position: uint32): boolean {
+    overlaps(source: TypeId, field: uint32, position: uint32): boolean {
+        const type = this.of(source);
         if (this.circles.of(type.position) === null || alternativesOf(this.needs.program, type)) {
             return false;
         }
         const count = this.fields.at(type.position + 1) - this.fields.at(type.position);
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (i !== field && this.supplies(type, i, position)) {
+            if (i !== field && this.gives(type, i, position)) {
                 return true;
             }
         }
@@ -316,6 +351,10 @@ export class Changes {
     }
 
     supplies(type: TypeId, field: uint32, position: uint32): boolean {
+        return this.gives(this.of(type), this.row(type, field), position);
+    }
+
+    private gives(type: TypeId, field: uint32, position: uint32): boolean {
         const group = this.circles.of(type.position);
         const row = this.fields.at(type.position) + field;
         let base = this.fieldStart(type, row);
@@ -333,7 +372,8 @@ export class Changes {
         return false;
     }
 
-    separate(type: TypeId): boolean {
+    separate(source: TypeId): boolean {
+        const type = this.of(source);
         const width = this.count(type);
         if (width === 0 || !alternativesOf(this.needs.program, type)) {
             return false;
@@ -342,7 +382,7 @@ export class Changes {
         const count = this.fields.at(type.position + 1) - this.fields.at(type.position);
         for (let i: uint32 = 0; i < count; i += 1) {
             for (let j: uint32 = 0; j < width; j += 1) {
-                if (this.supplies(type, i, j)) {
+                if (this.gives(type, i, j)) {
                     if (found) {
                         return true;
                     }
@@ -355,9 +395,8 @@ export class Changes {
     }
 
     field(type: TypeId, step: uint32): uint32 | null {
-        const count = this.fields.at(type.position + 1) - this.fields.at(type.position);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            if (fieldAt(this.needs.program, type, i).step.position === step) {
+        for (let i: uint32 = 0; i < this.needs.fields.count(type); i += 1) {
+            if (this.needs.fields.at(type, i).step.position === step) {
                 return i;
             }
         }
@@ -365,11 +404,13 @@ export class Changes {
     }
 
     // The position in the struct of a position in the type of one of its fields.
-    inField(type: TypeId, field: uint32, position: uint32): uint32 {
+    inField(source: TypeId, position: uint32, offset: uint32): uint32 {
+        const type = this.of(source);
+        const field = this.row(source, position);
         const group = this.circles.of(type.position);
         const row = this.fields.at(type.position) + field;
         let base = this.fieldStart(type, row);
-        let rest = position;
+        let rest = offset;
         for (let at = this.starts.at(row); at < this.starts.at(row + 1); at += 1) {
             const part = this.needs.parts.at(at);
             const size: uint32 = part === 0 ? 1 : this.totals.at(part - 1);
@@ -418,14 +459,15 @@ export class Changes {
     private stem(type: TypeId, position: uint32): string {
         const found = this.find(type, position);
         const program: borrow<Program> = this.needs.program;
-        const field = alternativesOf(program, found.type) ? "arm" : fieldAt(program, found.type, found.field).name;
+        const field = alternativesOf(program, found.type) ? "arm" : this.needs.fields.at(found.type, found.field).name;
         return found.part === 0
             ? field
             : concat(concat(field, "_"), this.stem(new Id<TypeRow>(found.part - 1), found.rest));
     }
 
     // table_origin, or options_table_origin for a loan that the struct in the field declares.
-    name(type: TypeId, position: uint32): string {
+    name(source: TypeId, position: uint32): string {
+        const type = this.of(source);
         const stem = this.stem(type, position);
         let same: uint32 = 1;
         for (let i: uint32 = 0; i < position; i += 1) {

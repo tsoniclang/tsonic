@@ -43,7 +43,7 @@ export function recordChoice(link: Link, type: TypeId): boolean {
     if (
         !fieldChoice(link, type) ||
         !link.program.implicit(type) ||
-        link.layout.releasing.has(type) ||
+        link.layout.ends(type) ||
         link.layout.reads(type) ||
         link.layout.changes(type)
     ) {
@@ -80,10 +80,10 @@ export function choiceArm(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type>
 
 // Each borrowed arm takes its origin from the matching slot in the declaration.
 export function viewPosition(link: Link, union: TypeId, arm: TypeId): uint32 | null {
-    if (absence(link.program, arm) || loanForm(link.program, arm, false).whole) {
+    if (absence(link.program, arm) || link.layout.forms.of(arm, false).whole) {
         return null;
     }
-    const representative = link.names.families.groups.layout(union);
+    const representative = link.layout.generics.first(union);
     const member = link.names.families.arm(union, arm);
     let position: uint32 = 0;
     for (let i: uint32 = 0; i < link.program.types.memberCount(representative); i += 1) {
@@ -91,7 +91,7 @@ export function viewPosition(link: Link, union: TypeId, arm: TypeId): uint32 | n
         if (before.same(member)) {
             return position;
         }
-        if (!absence(link.program, before) && !loanForm(link.program, before, false).whole) {
+        if (!absence(link.program, before) && !link.layout.forms.of(before, false).whole) {
             position += 1;
         }
     }
@@ -128,7 +128,7 @@ function selector(link: mut<Link>, union: TypeId, arm: TypeId, value: Expression
 export function choiceType(link: mut<Link>, type: TypeId, view: boolean): Id<Type> {
     const binding = link.library("std.utils", "Variant");
     let arms = new IdList<Type>();
-    const representative = link.names.families.groups.layout(type);
+    const representative = link.layout.generics.first(type);
     for (let i: uint32 = 0; i < link.program.types.memberCount(representative); i += 1) {
         const payload = link.program.types.member(representative, i);
         const arm = link.names.families.image(type, representative, payload);
@@ -307,7 +307,7 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
             item = absence(link.program, arm) ? link.tree.addExpression(absent) : optionalArm(link, arm, value);
         } else if (!fields) {
             item = readChoice(link, from, value, arm, false);
-        } else if (absence(link.program, arm) && !link.layout.releasing.requiresPlan(from)) {
+        } else if (absence(link.program, arm) && !link.layout.requiresPlan(from)) {
             item = link.tree.addExpression(absent);
         } else {
             const moved = take(link.tree, value);

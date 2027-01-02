@@ -36,7 +36,7 @@ function consuming(frame: Frame, type: TypeId): string | null {
 // In a body with parameters a field of a parameter type only moves, though its type here can be a number.
 function partPasses(frame: Frame, type: TypeId, position: uint32): boolean {
     const declared = openField(frame.link.program, frame.link.names.families.source, type, position);
-    return opens(frame.link, declared) && fieldAt(frame.link.program, type, position).content.owned();
+    return opens(frame.link, declared) && frame.link.layout.fields.at(type, position).content.owned();
 }
 
 // The name of the object that gives up its fields.
@@ -79,7 +79,7 @@ export function bindParts(
     let taken = new IdList<Binding>();
     let results = new IdList<Binding>();
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
-        const field = fieldAt(frame.link.program, type, i);
+        const field = frame.link.layout.fields.at(type, i);
         if (partPasses(frame, type, i)) {
             frame.link.tree.markPassing(bindings.at(i));
         }
@@ -123,7 +123,7 @@ export function bindParts(
 
 // var t_1, t_2 = row^.unpack()
 export function ownedParts(frame: mut<Frame>, type: TypeId, object: ExpressionId): IdList<Expression> {
-    const count = fieldRun(frame.link.program, type).count;
+    const count = frame.link.layout.fields.count(type);
     const name = consuming(frame, type);
     let places = new IdList<Expression>();
     if (name === null) {
@@ -142,7 +142,7 @@ export function ownedParts(frame: mut<Frame>, type: TypeId, object: ExpressionId
     }
     let values = new IdList<Expression>();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const field = fieldAt(frame.link.program, type, i);
+        const field = frame.link.layout.fields.at(type, i);
         const place = places.at(i);
         values.append(field.content.owned() ? movedOut(frame.link, field.type, place) : place);
     }
@@ -154,10 +154,10 @@ export function leaveParts(frame: mut<Frame>, type: TypeId, object: ExpressionId
     if (consuming(frame, type) !== null) {
         return;
     }
-    let empties = frame.link.layout.releasing.has(type);
-    const count = fieldRun(frame.link.program, type).count;
+    let empties = frame.link.layout.ends(type);
+    const count = frame.link.layout.fields.count(type);
     for (let i: uint32 = 0; i < count && !empties; i += 1) {
-        const field = fieldAt(frame.link.program, type, i);
+        const field = frame.link.layout.fields.at(type, i);
         empties = field.content.owned() && !plainType(frame.link.program, field.type);
     }
     if (empties) {

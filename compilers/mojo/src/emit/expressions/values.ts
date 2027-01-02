@@ -82,7 +82,7 @@ export function writeLiteral(
         use !== null &&
         backingOwner(reading, use) === null &&
         ((!use.mode.owned() && selects(use)) || (use.save !== null && !reading.body.binding(use.save).mode.owned())) &&
-        !loanForm(reading.program, actual, false).whole
+        !reading.layout.forms.of(actual, false).whole
     ) {
         return constantLoan(frame, reading, node.constant, id, !use.literalLoanEscapes);
     }
@@ -139,7 +139,7 @@ export function projected(
         if (kind.same(kindList) || kind.same(kindArray)) {
             return value;
         }
-        const field = fieldAt(reading.program, type, part.position);
+        const field = reading.layout.fields.at(type, part.position);
         const source = use === null ? null : declaredAt(frame, use.expression);
         const held = heldOf(frame.link, source, field.type, field.content);
         return exposed(frame.link, value, held);
@@ -214,7 +214,7 @@ export function castValue(
             const operand = loan ? readInput(reading, frame, node.value, value) : value;
             result = widen(frame, from, destination, owned, operand);
             if (shows && reading.program.types.kind(expression.type).same(kindUnion)) {
-                const form = loanForm(reading.program, expression.type, false);
+                const form = reading.layout.forms.of(expression.type, false);
                 result = copyLoan(frame, expression.type, form, result);
             }
         }

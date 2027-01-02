@@ -175,7 +175,7 @@ export function returned(
         return grant(frame.link, origin, given, held);
     }
     // Mojo converts a pointer to the origin of its owner, but not the one inside an optional.
-    const whole = loanForm(reading.program, output.type, output.mode.mutable()).same(loanMaybe);
+    const whole = reading.layout.forms.of(output.type, output.mode.mutable()).same(loanMaybe);
     const loan = (output.mode.read() && !held.same(heldChange)) || (output.mode.mutable() && held.same(heldChange));
     // A StringSpan borrows the bytes field of a String, also of an input.
     const bytes = held.same(heldSpan) && !frame.link.tree.form(given).textSpan;
@@ -194,7 +194,7 @@ function returnedWhole(
     given: ExpressionId,
 ): ExpressionId {
     const output = reading.body.signature.result;
-    const form = loanForm(reading.program, output.type, output.mode.mutable());
+    const form = reading.layout.forms.of(output.type, output.mode.mutable());
     const union = form.same(loanUnion) || form.same(loanWide);
     if (!union && !form.same(loanMaybe) && !form.same(loanView)) {
         return given;
@@ -205,7 +205,7 @@ function returnedWhole(
         return given;
     }
     const declared = resultSource(frame);
-    const type = boundContent(frame.link, declared, output.type, output.mode, origin);
+    const type = boundContent(frame.link, output.type, output.mode, origin);
     return rebound(frame.link, intrinsicRebind, type, given);
 }
 

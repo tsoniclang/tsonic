@@ -4,10 +4,11 @@ import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
-import type { SharedShape } from "@program/targets/families";
+import { ShapeParameter, type SharedShape } from "@program/targets/families";
+import type { InstanceId } from "@core/storage/key";
 import { kindNominal, kindUnion } from "@types/domains/domains";
 import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { genericClass } from "../class.js";
@@ -134,6 +135,7 @@ export class Generics {
         return this.source.union(type) ?? this.source.record(type);
     }
 
+    // Whether the struct has parameters.
     applied(type: TypeId): boolean {
         if (genericClass(this.program, type)) {
             return true;
@@ -145,16 +147,38 @@ export class Generics {
     // The parameters of the declaration, as its own fields and alternatives name them.
     parameters(type: TypeId): IdList<TypeRow> {
         let result = new IdList<TypeRow>();
-        if (genericClass(this.program, type)) {
-            const formals = this.source.formals(type);
-            for (let i: uint32 = 0; i < rowCount(formals); i += 1) {
-                result.append(rowAt(formals, i).type);
-            }
-            return move(result);
+        const rows = this.named(type);
+        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+            result.append(rowAt(rows, i).type);
         }
+        return move(result);
+    }
+
+    // The same with the names of the source.
+    named(type: TypeId): List<ShapeParameter> {
+        if (genericClass(this.program, type)) {
+            return this.rows(type);
+        }
+        let result = createList<ShapeParameter>();
         const shape = shaped(this.program, type) ? this.shape(type) : null;
         for (let i: uint32 = 0; shape !== null && i < rowCount(shape.parameters); i += 1) {
-            result.append(rowAt(shape.parameters, i).type);
+            appendRow(result, rowAt(shape.parameters, i));
+        }
+        return move(result);
+    }
+
+    // The parameters that a function declares itself.
+    formals(id: InstanceId): List<ShapeParameter> {
+        return this.rows(id);
+    }
+
+    private rows(subject: TypeId | InstanceId): List<ShapeParameter> {
+        let result = createList<ShapeParameter>();
+        const formals = this.source.formals(subject);
+        for (let i: uint32 = 0; i < rowCount(formals); i += 1) {
+            const formal = rowAt(formals, i);
+            const name: string = formal.name;
+            appendRow(result, new ShapeParameter(formal.type, name));
         }
         return move(result);
     }
@@ -209,7 +233,8 @@ export class Generics {
 // All applications of one class have its declaration, and those of a union or a record the pattern of their family.
 function firstOf(program: Program, source: Definitions, forms: mut<PairIndex>, type: TypeId): uint32 {
     if (program.types.kind(type).same(kindNominal)) {
-        return genericClass(program, type)
+        // Those of a native class share its name.
+        return program.types.applied(type)
             ? (forms.insert(program.types.nominalOwner(type).position, ofClass, type.position) ?? type.position)
             : type.position;
     }

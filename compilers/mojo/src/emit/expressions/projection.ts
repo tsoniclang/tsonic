@@ -19,7 +19,7 @@ export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, 
         }
         return frame.link.tree.addExpression(new Subscript(value, index));
     }
-    const field = fieldAt(frame.link.program, type, position);
+    const field = frame.link.layout.fields.at(type, position);
     if (path !== null) {
         const next = insideField(frame.link, type, path, position, field.type);
         return frame.packedValue(next);

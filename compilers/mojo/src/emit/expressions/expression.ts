@@ -546,12 +546,12 @@ function writeCoalesce(
     const hasFallback = reading.body.expression(node.fallback.expression).reachable;
     // A call can give a class with a loan in it. Mojo moves that value, and nobody else holds it.
     const computed = computedValue(reading, frame, node.left);
-    const planned = frame.link.layout.releasing.requiresPlan(type);
+    const planned = frame.link.layout.requiresPlan(type);
     const given =
         computed &&
         !kept &&
         payload !== null &&
-        (target.same(type) || planned || loanForm(reading.program, payload, false).whole);
+        (target.same(type) || planned || reading.layout.forms.of(payload, false).whole);
     const lentLeft = source !== null && !reading.body.binding(source).mode.owned();
     const ownedLeft = (node.left.mode.owned() && !lentLeft) || (given && !reading.program.implicit(type));
     const value = !hasFallback || kept || followed(frame.link.tree, first) ? first : frame.temporary(first, !ownedLeft);
@@ -916,7 +916,7 @@ export function writeConstruct(
     }
     frame.finishParts(before);
     const declared = constructedType(frame, id, node.receiver);
-    const form = declaredType(frame.link, declared, type);
+    const form = valueType(frame.link, type);
     const native = read === null ? form : readFrom(frame.link, form, read, null);
     return newObject(frame.link, type, native, move(fields));
 }

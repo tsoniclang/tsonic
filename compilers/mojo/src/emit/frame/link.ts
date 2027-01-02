@@ -45,7 +45,7 @@ import { Import, type Item } from "../../tree/item.js";
 import { TextLiteral } from "../../tree/literal.js";
 import type { Run } from "../../tree/run.js";
 import { Tree } from "../../tree/tree.js";
-import { OriginOfPlaces, TraitPair, Type, type TypeName, TypeParameter } from "../../tree/type.js";
+import { OriginOfPlaces, TraitPair, Type, type TypeName, TypeParameter, VariableName } from "../../tree/type.js";
 
 class ChangeInput implements ImplicitlyCopyable {
     readonly input: uint32;
@@ -225,6 +225,24 @@ export class Link {
         this.enter(own, false);
     }
 
+    // What stands for a parameter of the source here.
+    parameter(source: TypeId): Id<Type> {
+        const row = this.scope.find(source);
+        if (row === null) {
+            throw new Error("A parameter outside of its function or class");
+        }
+        return row.value;
+    }
+
+    // The parameters of the struct whose method is written.
+    own(this: mut<Link>): IdList<Type> {
+        let result = new IdList<Type>();
+        for (let i: uint32 = 0; i < this.structScope; i += 1) {
+            result.append(this.scope.at(i).value);
+        }
+        return move(result);
+    }
+
     // Outside of every generic definition.
     leave(this: mut<Link>): void {
         this.scope.close(0);
@@ -250,7 +268,8 @@ export class Link {
             const constraint = this.bound(formal.type);
             const binding = this.tree.bindings.add(new Binding(name));
             const parameter = this.tree.typeParameters.add(new TypeParameter(binding, constraint, null));
-            this.scope.add(new ScopeRow(formal.type, binding, parameter, member));
+            const value = this.plain(new VariableName(binding, member));
+            this.scope.add(new ScopeRow(formal.type, value, parameter));
         }
     }
 
@@ -459,7 +478,12 @@ export class Link {
     }
 
     // The own binding of a module for something of this or another module.
-    private own(this: mut<Link>, module: ModuleId, name: string, declaration: Origin | TypeId | null): Id<Binding> {
+    private declared(
+        this: mut<Link>,
+        module: ModuleId,
+        name: string,
+        declaration: Origin | TypeId | null,
+    ): Id<Binding> {
         if (this.module !== null && module.same(this.module)) {
             return this.tree.bindings.add(definition(name));
         }
@@ -498,7 +522,7 @@ export class Link {
             throw new Error("Missing host specialization");
         }
         const name = this.names.host(instance);
-        const binding = this.own(module, name, null);
+        const binding = this.declared(module, name, null);
         this.gpu.hosts.insert(index, 0, binding.position + 1);
         return binding;
     }
@@ -512,7 +536,7 @@ export class Link {
         const module = this.program.instance(id).module;
         const name = this.names.instance(id);
         const origin = this.program.instance(id).origin;
-        const binding = this.own(module, name, origin);
+        const binding = this.declared(module, name, origin);
         this.instances.replace(id.position, binding.position + 1);
         return binding;
     }
@@ -525,7 +549,7 @@ export class Link {
             return new Id<Binding>(known - 1);
         }
         const row = this.names.closures.at(id);
-        const binding = this.own(row.module, row.name, null);
+        const binding = this.declared(row.module, row.name, null);
         this.closures.replace(id.position, binding.position + 1);
         return binding;
     }
@@ -537,7 +561,7 @@ export class Link {
             return new Id<Binding>(known - 1);
         }
         const row = this.names.closures.at(id);
-        const binding = this.own(row.module, row.environment, null);
+        const binding = this.declared(row.module, row.environment, null);
         this.environments.replace(id.position, binding.position + 1);
         return binding;
     }
@@ -554,7 +578,7 @@ export class Link {
             return new Id<Binding>(known - 1);
         }
         const row: FrameName = this.names.frames.row(position);
-        const binding = this.own(row.module, row.name, null);
+        const binding = this.declared(row.module, row.name, null);
         this.frames.replace(position, binding.position + 1);
         return binding;
     }
@@ -567,7 +591,7 @@ export class Link {
         const module = this.program.constant(id).module;
         const name = this.names.constant(id);
         const origin = this.program.constant(id).origin;
-        const binding = this.own(module, name, origin);
+        const binding = this.declared(module, name, origin);
         this.constants.replace(id.position, binding.position + 1);
         if (is<TextConstant>(this.program.value(this.program.constant(id).value))) {
             this.tree.markText(binding, false);
@@ -663,7 +687,7 @@ export class Link {
 
     private where(this: mut<Link>, module: ModuleId | null, name: string, type: TypeId): Id<Binding> {
         if (module !== null) {
-            return this.own(module, name, type);
+            return this.declared(module, name, type);
         }
         return this.shared ? this.tree.bindings.add(definition(name)) : this.use(typesModule, name, type);
     }

@@ -35,7 +35,7 @@ function field(link: mut<Link>, name: string): ExpressionId {
 // A refused or cancelled job still owns its entire environment.
 function abandoned(link: mut<Link>, operation: TypeId): Method | null {
     let body = new IdList<Statement>();
-    if (link.layout.releasing.requiresPlan(operation)) {
+    if (link.layout.requiresPlan(operation)) {
         const action = field(link, "operation");
         const end = fieldEnding(link, operation, action, null);
         add(link, body, end);
@@ -55,7 +55,7 @@ function abandoned(link: mut<Link>, operation: TypeId): Method | null {
 
 // The function is closed over the result type, never over the submitting loop.
 function keep(link: mut<Link>, result: TypeId, value: ExpressionId, id: ExternalId): ExpressionId {
-    if (!link.layout.releasing.requiresPlan(result)) {
+    if (!link.layout.requiresPlan(result)) {
         return value;
     }
     const type = valueType(link, result);
@@ -87,8 +87,7 @@ function perform(
     let statements = new IdList<Statement>();
     const place = field(link, "operation");
     // A consuming call or a selected worker entry owns release, including on failure.
-    const ends =
-        scopedWorker === null && link.layout.releasing.requiresPlan(operation) && !link.program.callableOnce(operation);
+    const ends = scopedWorker === null && link.layout.requiresPlan(operation) && !link.program.callableOnce(operation);
     const action = ends ? takenField(link, operation, place, statements) : place;
     let call: ExpressionId;
     if (scopedWorker !== null) {

@@ -116,7 +116,7 @@ function releasing(link: mut<Link>, id: ClosureId): Method {
     for (let position = captureCount(link, id); position > 0; position -= 1) {
         const slot = captureSlot(link, id, position - 1);
         const fieldType = slot.type;
-        if (!slot.content.owned() || !link.layout.releasing.has(slot.type)) {
+        if (!slot.content.owned() || !link.layout.ends(slot.type)) {
             continue;
         }
         const name = captureName(position - 1);
@@ -129,7 +129,7 @@ function releasing(link: mut<Link>, id: ClosureId): Method {
             let inside = new IdList<Statement>();
             inside.append(link.tree.addStatement(end));
             const guard = new If(present, link.tree.block(inside), null);
-            const fails = link.layout.releasing.throws(fieldType);
+            const fails = link.layout.throws(fieldType);
             endings.add(link, guard, fails);
         } else {
             endings.endField(link, name, false, fieldType, loop);

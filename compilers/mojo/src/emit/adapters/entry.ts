@@ -31,7 +31,7 @@ function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method 
     const field = member(link.tree, self, "operation");
     let statements = new IdList<Statement>();
     // The call of a function that is called once ends its captures itself.
-    const ends = link.layout.releasing.requiresPlan(operation) && !link.program.callableOnce(operation);
+    const ends = link.layout.requiresPlan(operation) && !link.program.callableOnce(operation);
     const action = ends ? takenField(link, operation, field, statements) : field;
     const call = link.layout.valueLooped(operation)
         ? method1(link.tree, action, "call", executor)

@@ -106,11 +106,11 @@ function bindRecord(
     if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
         return;
     }
-    const count = fieldRun(frame.link.program, type).count;
+    const count = frame.link.layout.fields.count(type);
     let bindings = new IdList<Binding>();
     let places = new IdList<Expression>();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const field = fieldAt(frame.link.program, type, i);
+        const field = frame.link.layout.fields.at(type, i);
         const binding = frame.link.localName(field.name);
         const place = reference(frame.link.tree, binding);
         if (is<PackedValue>(storedField(frame.link, type, i, place, field.type))) {
@@ -125,7 +125,7 @@ function bindRecord(
         const place = places.at(i);
         const previous = frame.unfinished(id, i);
         if (previous !== null) {
-            const field = fieldAt(frame.link.program, type, i);
+            const field = frame.link.layout.fields.at(type, i);
             const next = field.content.owned() ? movedOut(frame.link, field.type, place) : place;
             frame.statement(new Assign(previous, next));
             const child = frame.link.names.methods.transfer(field.type);
@@ -133,7 +133,7 @@ function bindRecord(
                 bindRecord(frame, previous, field.type, previous, child);
             }
         } else if (is<BindingRef>(id) && loosely(frame, id, i)) {
-            const field = fieldAt(frame.link.program, type, i);
+            const field = frame.link.layout.fields.at(type, i);
             const home = partKeep(frame, field);
             const value = movedOut(frame.link, field.type, place);
             const fill = method1(frame.link.tree, home, "fill", value);
@@ -212,7 +212,7 @@ export function leaveEmpty(
     if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
         return null;
     }
-    const field = fieldAt(reading.program, owner.type, step.index);
+    const field = reading.layout.fields.at(owner.type, step.index);
     if (!field.content.owned()) {
         return null;
     }
@@ -290,9 +290,9 @@ export function openParts(reading: Reading, frame: mut<Frame>): void {
         return;
     }
     const type = reading.body.binding(id).type;
-    const count = fieldRun(frame.link.program, type).count;
+    const count = frame.link.layout.fields.count(type);
     for (let i: uint32 = 0; i < count; i += 1) {
-        const field = fieldAt(frame.link.program, type, i);
+        const field = frame.link.layout.fields.at(type, i);
         const object = frame.local(id);
         const place = projectField(frame, type, i, object);
         if (!field.content.owned() || frame.packed(place) !== null) {
@@ -300,7 +300,7 @@ export function openParts(reading: Reading, frame: mut<Frame>): void {
         }
     }
     for (let i: uint32 = 0; i < count; i += 1) {
-        const field = fieldAt(frame.link.program, type, i);
+        const field = frame.link.layout.fields.at(type, i);
         const home = partKeep(frame, field);
         keepPart(frame, id, i, home);
     }
@@ -330,17 +330,17 @@ export function wholeParts(frame: mut<Frame>, type: TypeId, place: Location): Ex
     if (first === null || frame.link.tree.keptIn(first) === null) {
         return null;
     }
-    const count = fieldRun(frame.link.program, type).count;
+    const count = frame.link.layout.fields.count(type);
     let values = new IdList<Expression>();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const field = fieldAt(frame.link.program, type, i);
+        const field = frame.link.layout.fields.at(type, i);
         const part = frame.unfinished(root, i);
         if (part === null) {
             return null;
         }
         values.append(movedOut(frame.link, field.type, part));
     }
-    const form = declaredType(frame.link, frame.body.binding(root).declared, type);
+    const form = valueType(frame.link, type);
     return newObject(frame.link, type, form, move(values));
 }
 
@@ -352,9 +352,9 @@ export function joinParts(reading: Reading, frame: mut<Frame>): void {
     }
     const type = reading.body.binding(id).type;
     const object = frame.local(id);
-    const count = fieldRun(frame.link.program, type).count;
+    const count = frame.link.layout.fields.count(type);
     for (let i: uint32 = 0; i < count; i += 1) {
-        const field = fieldAt(frame.link.program, type, i);
+        const field = frame.link.layout.fields.at(type, i);
         const part = frame.unfinished(id, i);
         if (part !== null) {
             const place = projectField(frame, type, i, object);

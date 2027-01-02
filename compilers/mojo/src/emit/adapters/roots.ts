@@ -81,9 +81,9 @@ function dispatch(link: mut<Link>, name: string): ExpressionId {
 }
 
 function right(link: Link, pair: TypeId, name: string): TypeId {
-    const fields = fieldRun(link.program, pair);
+    const fields = link.layout.fields.count(pair);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const row = fieldAt(link.program, pair, i);
+        const row = link.layout.fields.at(pair, i);
         if (row.name === name) {
             return row.type;
         }
@@ -142,7 +142,7 @@ function callback(link: mut<Link>, type: TypeId, poll: boolean, end: boolean): E
     }
     const label = poll ? "poll_root" : "end_root";
     const name = link.tree.bindings.add(new Binding(end ? concat("release_", label) : label));
-    const raises = end ? link.layout.releasing.throws(type) : link.layout.selected.facts.failures.value(type);
+    const raises = end ? link.layout.throws(type) : link.layout.selected.facts.failures.value(type);
     const failure = raises ? link.runtimeType(runtimeFailure) : null;
     routine(link, name, inputs, body, new Outcome(result, failure));
     link.admissions.insert(type.position, key, name.position);
@@ -157,7 +157,7 @@ function accept(link: mut<Link>, frame: InstanceId, root: ExpressionId, loop: Ex
     for (let i: uint32 = 0; i < 2; i += 1) {
         const type = inputType(link, frame, i);
         const call = callback(link, type, i === 0, false);
-        const end = link.layout.releasing.has(type) ? callback(link, type, i === 0, true) : null;
+        const end = link.layout.ends(type) ? callback(link, type, i === 0, true) : null;
         given.append(supplied(link, type, root, call, end));
     }
     // A retained owner and a transferred background task already have their liveness policy.

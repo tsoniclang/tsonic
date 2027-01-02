@@ -331,9 +331,7 @@ function callStorage(
     if (given === null) {
         return new CallStorage(null, value);
     }
-    const form = given.whole
-        ? resultPointer(frame.link, given.type)
-        : declaredContent(frame.link, given.declared, given.type, given.mode);
+    const form = given.whole ? resultPointer(frame.link, given.type) : contentType(frame.link, given.type, given.mode);
     const origin = value === null ? null : calledOrigin(reading, frame, call, given.mode, given.held);
     if (origin === null || value === null) {
         return new CallStorage(form, value);

@@ -75,7 +75,7 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
         return true;
     }
     if (trait === "Deinitable") {
-        return !layout.releasing.requiresPlan(type);
+        return !layout.requiresPlan(type);
     }
     const kind = program.types.kind(type);
     const row = program.classLayout(type);
@@ -109,7 +109,7 @@ function missing(program: Program, layout: Layout, row: ClassLayout, id: string,
     for (let i: uint32 = 0; automatic && i < count; i += 1) {
         const storage = program.types.hiddenArgument(row.type, i);
         const type = program.types.argument(row.type, i);
-        if (storage !== null && storage.stored() && layout.releasing.requiresPlan(type)) {
+        if (storage !== null && storage.stored() && layout.requiresPlan(type)) {
             return concat(
                 concat(row.name, " cannot hold "),
                 concat(shown(program, type), " with a planned release. Keep the owner in Tsonic"),
@@ -136,12 +136,12 @@ function missing(program: Program, layout: Layout, row: ClassLayout, id: string,
 function workerProblem(program: Program, layout: Layout, site: External): string | null {
     const signature = site.signature;
     const result = signature.receiver ? signature.result : program.types.argument(signature.result, 0);
-    if (layout.releasing.requiresPlan(result) && (layout.releasing.throws(result) || layout.releaseLooped(result))) {
+    if (layout.requiresPlan(result) && (layout.throws(result) || layout.releaseLooped(result))) {
         return "An undelivered worker result needs an independent nonthrowing end";
     }
     for (let i: uint32 = signature.receiver ? 1 : 0; i < signature.inputs.count; i += 1) {
         const type = program.input(program.at(signature.inputs, i)).type;
-        if (layout.releasing.requiresPlan(type) && (layout.releasing.throws(type) || layout.releaseLooped(type))) {
+        if (layout.requiresPlan(type) && (layout.throws(type) || layout.releaseLooped(type))) {
             return "A cancelled worker order needs an independent nonthrowing end";
         }
     }

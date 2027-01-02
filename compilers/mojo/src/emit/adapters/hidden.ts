@@ -70,11 +70,11 @@ function environment(step: mut<Step>, statements: mut<IdList<Statement>>, id: Cl
     for (let position: uint32 = 0; position < captureCount(step.link, id); position += 1) {
         const slot = captureSlot(step.link, id, position);
         const type = slot.type;
-        if (!slot.content.owned() || (plainType(step.link.program, type) && !step.link.layout.releasing.has(type))) {
+        if (!slot.content.owned() || (plainType(step.link.program, type) && !step.link.layout.ends(type))) {
             continue;
         }
         const numbered = step.link.layout.steps.at(type) !== null;
-        if (!numbered && stepped && step.link.layout.releasing.has(type)) {
+        if (!numbered && stepped && step.link.layout.ends(type)) {
             throw new Error("Expected steps for each planned capture");
         }
         if (numbered) {

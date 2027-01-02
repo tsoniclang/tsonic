@@ -111,7 +111,7 @@ export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location
                     : frame.unfinished(selected, step.index);
             selected = part ?? projectField(frame, type, step.index, selected);
             if (!reading.program.types.kind(type).same(kindArray) && !reading.program.types.kind(type).same(kindList)) {
-                const mode = fieldAt(reading.program, type, step.index).content;
+                const mode = reading.layout.fields.at(type, step.index).content;
                 borrowed = !mode.owned() && !mode.mutable();
             }
         } else if (is<SharedField>(step)) {
@@ -159,7 +159,7 @@ export function readsOriginal(reading: Reading, frame: Frame, use: Use): boolean
         use.save === null &&
         !use.mode.owned() &&
         !use.mode.mutable() &&
-        !frame.link.layout.releasing.requiresPlan(type)
+        !frame.link.layout.requiresPlan(type)
     );
 }
 
@@ -190,7 +190,7 @@ export function originalRead(
     }
     let place = value;
     if (reading.program.types.kind(type).same(kindUnion) && !readCarrier(reading, frame, use)) {
-        place = readLoan(frame, type, loanForm(reading.program, type, false), value);
+        place = readLoan(frame, type, reading.layout.forms.of(type, false), value);
     }
     return typedInput(frame, type, target, false, place);
 }
@@ -246,7 +246,7 @@ export function copiedRead(
     lent: boolean,
 ): ExpressionId {
     if (lent && reading.program.types.kind(type).same(kindUnion)) {
-        const form = loanForm(reading.program, type, false);
+        const form = reading.layout.forms.of(type, false);
         if (!form.same(loanValue)) {
             return copyLoan(frame, type, form, value);
         }
@@ -595,11 +595,11 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
             frame.statement(plain ? new Variable(name, type, given) : new Inferred(name, given, false));
         } else if (
             !empty &&
-            ((binding.mode.mutable() && loanForm(reading.program, binding.type, true).same(loanView)) ||
+            ((binding.mode.mutable() && reading.layout.forms.of(binding.type, true).same(loanView)) ||
                 (binding.mode.owned() && loanRecord(frame.link, binding.type)) ||
                 (binding.mode.read() &&
                     (fieldChoice(frame.link, binding.type) ||
-                        loanForm(reading.program, binding.type, false).same(loanMaybe))))
+                        reading.layout.forms.of(binding.type, false).same(loanMaybe))))
         ) {
             frame.statement(new Inferred(name, given, false));
         } else {
@@ -689,7 +689,7 @@ function sourceRead(reading: Reading, frame: Frame, use: Use, view: boolean): bo
         const parent = reading.body.expression(kind.base.expression).type;
         const domain = reading.program.types.kind(parent);
         if (!domain.same(kindArray) && !domain.same(kindList)) {
-            const mode = fieldAt(reading.program, parent, kind.part.position).content;
+            const mode = reading.layout.fields.at(parent, kind.part.position).content;
             return !mode.owned() && !mode.mutable();
         }
     }
@@ -763,7 +763,7 @@ export function savedOperand(
             if (wholeLocal(reading, frame, id, source, place)) {
                 return frame.local(id);
             }
-            const form = loanForm(reading.program, source, false);
+            const form = reading.layout.forms.of(source, false);
             place = readLoan(frame, source, form, place);
         }
         place = typedInput(frame, source, new InputType(binding.type, binding.declared), false, place);
@@ -820,7 +820,7 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
     if (owner === null) {
         const source = reading.body.expression(use.expression).type;
         const address =
-            is<Lend>(use.access) && owned(frame.link, value) && !loanForm(reading.program, source, false).whole;
+            is<Lend>(use.access) && owned(frame.link, value) && !reading.layout.forms.of(source, false).whole;
         return use.save === null && !address ? value : frame.temporary(value, false);
     }
     const type = reading.body.expression(use.expression).type;
@@ -830,8 +830,8 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
     // An addressless value still needs its backing when the reader takes a pointer.
     if (
         use.save === null &&
-        !frame.link.layout.releasing.requiresPlan(target) &&
-        (!owned(frame.link, place) || loanForm(reading.program, target, use.mode.mutable()).whole)
+        !frame.link.layout.requiresPlan(target) &&
+        (!owned(frame.link, place) || reading.layout.forms.of(target, use.mode.mutable()).whole)
     ) {
         frame.bind(owner, place);
         return place;
@@ -882,7 +882,7 @@ export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: 
         rowCount(place.path) !== 0 &&
         is<BindingRef>(place.root) &&
         frame.kept(place.root) &&
-        !frame.link.layout.releasing.requiresPlan(node.type) &&
+        !frame.link.layout.requiresPlan(node.type) &&
         !still(frame.link.program, node.type) &&
         frame.link.hole === null
     ) {
@@ -975,7 +975,7 @@ export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: 
     if (!reading.program.types.kind(source).same(kindUnion) || deliveredRead(reading, frame, use)) {
         return value;
     }
-    const form = loanForm(reading.program, source, false);
+    const form = reading.layout.forms.of(source, false);
     return readLoan(frame, source, form, value);
 }
 
@@ -988,11 +988,11 @@ export function partName(
     value: ExpressionId,
 ): ExpressionId {
     const home = reading.body.binding(receiver);
-    const field = fieldAt(reading.program, home.type, position);
+    const field = reading.layout.fields.at(home.type, position);
     if (
         !home.storage.partial ||
         !field.content.owned() ||
-        !frame.link.layout.releasing.requiresPlan(field.type) ||
+        !frame.link.layout.requiresPlan(field.type) ||
         frame.packed(value) !== null
     ) {
         return value;
@@ -1025,7 +1025,7 @@ export function presentCompare(
         (!fixed && onlyArm(reading.program, operand.type) !== null) ||
         reading.program.types.kind(operand.type).same(kindAbsence) ||
         !deliveredRead(reading, frame, node.left) ||
-        loanForm(reading.program, arm, false).whole
+        reading.layout.forms.of(arm, false).whole
     ) {
         return null;
     }

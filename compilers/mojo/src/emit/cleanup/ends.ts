@@ -80,7 +80,7 @@ export function endRaises(reading: Reading, frame: Frame, end: End): boolean {
 
 // The item of a producer that nobody has taken.
 function endOffer(reading: Reading, frame: mut<Frame>, value: BindingRef): void {
-    if (!frame.link.layout.releasing.has(reading.body.binding(value).type)) {
+    if (!frame.link.layout.ends(reading.body.binding(value).type)) {
         return;
     }
     // The item stands in the base of the frame until someone takes it.
@@ -130,7 +130,7 @@ export function writeEnd(
         return false;
     }
     if (is<EndRange>(end)) {
-        if (!frame.link.layout.releasing.has(end.element)) {
+        if (!frame.link.layout.ends(end.element)) {
             return false;
         }
         const removed = frame.removed;
@@ -144,7 +144,7 @@ export function writeEnd(
         endOffer(reading, frame, end.value);
         return false;
     }
-    if (end.hook === null && !frame.link.layout.releasing.has(end.type)) {
+    if (end.hook === null && !frame.link.layout.ends(end.type)) {
         return false;
     }
     const root = end.value.root;
@@ -156,7 +156,7 @@ export function writeEnd(
         rowCount(end.value.path) === 0
     ) {
         // _closechain took Head.inner before calling the parent step.
-        if (frame.link.layout.releasing.throws(end.type)) {
+        if (frame.link.layout.throws(end.type)) {
             const self = frame.link.tree.addExpression(receiver);
             const base = member(frame.link.tree, self, "base");
             const head = member(frame.link.tree, base, "head");
@@ -176,7 +176,7 @@ export function writeEnd(
         is<Deref>(rowAt(end.value.path, 0));
     const place = replacing && prepared !== null ? prepared : location(reading, frame, end.value);
     const hook = end.hook;
-    if (hook !== null && !frame.link.layout.releasing.requiresPlan(end.type)) {
+    if (hook !== null && !frame.link.layout.requiresPlan(end.type)) {
         if (is<Id<InstanceKey>>(hook)) {
             const call = hooked(frame.link, hook, place, frame.loop);
             frame.statement(new Evaluate(call, true));

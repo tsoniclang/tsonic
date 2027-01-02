@@ -7,6 +7,7 @@ import type { Program } from "@program/rows/program";
 import { carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
 import { type Kind, kindSlice, kindUnion } from "@types/domains/domains";
 import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
+import { numbers } from "./generic/answers.js";
 import type { Generics } from "./generic/classes.js";
 import { foreignClassName } from "./release.js";
 import { absence, dispatched, onlyArm, scalar, scalarUnion, tagged } from "./union.js";
@@ -90,7 +91,7 @@ function formOf(program: Program, type: TypeId, change: boolean): LoanForm {
         return loanPointer;
     }
     if (bare(program, type)) {
-        return loanAny;
+        return numbers(program, type) ? loanValue : loanAny;
     }
     // Absence alone has no place.
     if (scalar(kind) || dispatched(kind) || absence(program, type)) {
@@ -101,7 +102,7 @@ function formOf(program: Program, type: TypeId, change: boolean): LoanForm {
     }
     const single = onlyArm(program, type);
     if (single !== null && bare(program, single)) {
-        return loanAny;
+        return numbers(program, single) ? loanValue : loanAny;
     }
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         if (bare(program, program.types.member(type, i)) && single === null) {

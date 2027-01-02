@@ -4,6 +4,7 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Requirements } from "@program/targets/needs/carry";
 import { End, type Need } from "@program/targets/needs/need";
@@ -18,6 +19,7 @@ import type { Releasing } from "../release.js";
 import { dispatched } from "../union.js";
 import { onlyNumbers } from "./answers.js";
 import type { Fields } from "./fields.js";
+import type { Choice, Terms } from "./terms.js";
 
 const bitReads: uint32 = 1;
 const bitChanges: uint32 = 2;
@@ -54,7 +56,7 @@ export class Open {
     // By type: its bits. A class without arguments of its own here, such as the Row of Row<T>, is a type like any other.
     private bits: Uint32Vector;
 
-    constructor(program: Program, fields: Fields, requirements: Requirements, closed: Closed) {
+    constructor(program: Program, fields: Fields, requirements: Requirements, terms: Terms, closed: Closed) {
         const count = program.types.count();
         this.bits = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
@@ -65,6 +67,18 @@ export class Open {
             } else if (dispatched(program.types.kind(type)) || produces(program.types.kind(type))) {
                 // Function values, interface values and tasks own an object of the heap.
                 this.bits.replace(i, bitPlan);
+            }
+        }
+        // An alias can choose any of its structs, so it has what one of them has.
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (!program.types.open(type) || !terms.has(type)) {
+                continue;
+            }
+            const choices: borrow<List<Choice>> = terms.at(terms.number(type)).choices;
+            for (let j: uint32 = 0; j < rowCount(choices); j += 1) {
+                const known = this.bits.at(i) | closed.bits(rowAt(choices, j).type);
+                this.bits.replace(i, known);
             }
         }
         this.parameters(program, requirements);

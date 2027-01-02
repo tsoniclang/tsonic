@@ -57,7 +57,7 @@ export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
     if (
         content.owned() ||
         (link.inDevice() && link.gpu.registerRead(type, content)) ||
-        loanForm(link.program, type, content.mutable()).whole
+        link.layout.forms.of(type, content.mutable()).whole
     ) {
         return heldValue;
     }
@@ -70,7 +70,7 @@ export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
 // The same for a slot whose declared type can be a parameter.
 export function heldOf(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Held {
     return source !== null && content.read() && parameterType(link, source)
-        ? new Held("any", declaredType(link, source, type))
+        ? new Held("any", valueType(link, type))
         : heldAs(link, type, content);
 }
 

@@ -110,7 +110,7 @@ export function finishArguments(link: mut<Link>, owner: TypeId, value: Id<Type>)
         const stored = link.tree.types.item(from, args.count + i);
         const declared = openField(link.program, link.names.families.source, owner, field);
         inputs.append(
-            fieldAt(link.program, owner, field).content.mutable() || boundArgument(link, owner, declared) === null
+            link.layout.fields.at(owner, field).content.mutable() || boundArgument(link, owner, declared) === null
                 ? stored
                 : fieldOrigins(link, owner, field, stored),
         );
@@ -134,13 +134,13 @@ export function protocolChanges(link: mut<Link>, present: boolean): Run<Type> | 
 }
 
 function named(link: Link, type: TypeId, index: uint32, used: mut<TakenNames>): OriginName {
-    const source = link.names.families.changes.name(type, index);
+    const source = link.layout.changing.name(type, index);
     const preferred = link.names.spelling.value(source);
     return changeOrigin(used.free(0, preferred));
 }
 
 export function headerChanges(link: mut<Link>, type: TypeId): Run<Type> | null {
-    const width = link.names.families.changes.count(type);
+    const width = link.layout.changing.count(type);
     if (width === 0) {
         return null;
     }
@@ -185,14 +185,13 @@ class Projection {
         if (field === null && !this.whole) {
             return link.plain(intrinsicAny);
         }
-        const index =
-            field === null ? this.position : link.names.families.changes.inField(this.owner, field, this.position);
+        const index = field === null ? this.position : link.layout.changing.inField(this.owner, field, this.position);
         this.position += 1;
         const input = this.input;
         if (
             input !== null &&
             field !== null &&
-            (this.writable || link.names.families.changes.overlaps(this.owner, field, index))
+            (this.writable || link.layout.changing.overlaps(this.owner, field, index))
         ) {
             return link.changeInput(input, index);
         }
@@ -272,7 +271,7 @@ class Projection {
 
 // A storage pointer repeats a field's origin, including when the pointee has no loans.
 export function storageOrigins(link: mut<Link>, type: TypeId, value: Id<Type>): Id<Type> {
-    const width = link.names.families.changes.count(type);
+    const width = link.layout.changing.count(type);
     if (width === 0 || !genericClass(link.program, type)) {
         return value;
     }
@@ -290,7 +289,7 @@ export function storageOrigins(link: mut<Link>, type: TypeId, value: Id<Type>): 
     let changed = false;
     for (let i: uint32 = 0; i < extras; i += 1) {
         const field = link.names.families.generics.extraField(link.program, type, i);
-        if (!fieldAt(link.program, type, field).content.mutable()) {
+        if (!link.layout.fields.at(type, field).content.mutable()) {
             continue;
         }
         const declared = openField(link.program, link.names.families.source, type, field);
@@ -299,7 +298,7 @@ export function storageOrigins(link: mut<Link>, type: TypeId, value: Id<Type>): 
         if (index === null || !is<Intrinsic>(storage) || storage.name !== intrinsicPointer.name) {
             continue;
         }
-        const slot = link.names.families.changes.inField(type, field, 0);
+        const slot = link.layout.changing.inField(type, field, 0);
         const origin = inputs.at(from.count - width + slot);
         const pointer = link.typeOf2(intrinsicPointer, inputs.at(index), origin);
         inputs.replace(count + i, pointer);
@@ -313,9 +312,7 @@ export function storageOrigins(link: mut<Link>, type: TypeId, value: Id<Type>): 
 }
 
 export function hasChangeSlots(link: Link, type: TypeId): boolean {
-    return (
-        link.names.families.changes.count(type) !== 0 || (genericClass(link.program, type) && link.layout.changes(type))
-    );
+    return link.layout.changing.count(type) !== 0 || (genericClass(link.program, type) && link.layout.changes(type));
 }
 
 // Only descend into the written arguments. The header already accounts for recursive fields.
@@ -355,7 +352,7 @@ function recordOrigins(
     result: boolean,
 ): Id<Type> {
     const changes = headerChanges(link, type);
-    const nested = !result && genericClass(link.program, type) && link.names.families.applied(type);
+    const nested = !result && genericClass(link.program, type) && link.layout.generics.applied(type);
     if (changes === null && !nested) {
         return value;
     }
@@ -431,7 +428,7 @@ export function fieldOrigins(link: mut<Link>, owner: TypeId, field: uint32, type
         const declared = openField(link.program, link.names.families.source, owner, field);
         const argument = boundArgument(link, owner, declared);
         if (argument !== null) {
-            const content = fieldAt(link.program, owner, field).content;
+            const content = link.layout.fields.at(owner, field).content;
             if (content.owned()) {
                 return argument;
             }
@@ -444,17 +441,17 @@ export function fieldOrigins(link: mut<Link>, owner: TypeId, field: uint32, type
             }
         }
     }
-    return link.names.families.changes.count(owner) === 0 ? type : offset.apply(link, type);
+    return link.layout.changing.count(owner) === 0 ? type : offset.apply(link, type);
 }
 
 // The first field starts the projection. Embedded constructors can take different paths below that field.
 function below(link: Link, rows: ResultBinding, index: uint32, depth: uint32, owner: TypeId): uint32 {
     const step = rows.field(index, depth);
-    const field = link.names.families.changes.field(owner, step.position);
+    const field = link.layout.changing.field(owner, step.position);
     if (field === null) {
         throw new Error("Unknown field on the path of a retained loan");
     }
-    const nested = fieldAt(link.program, owner, field);
+    const nested = link.layout.fields.at(owner, field);
     let offset: uint32 = 0;
     if (depth + 1 < rows.at(index).fieldCount()) {
         offset = below(link, rows, index, depth + 1, nested.type);
@@ -462,7 +459,7 @@ function below(link: Link, rows: ResultBinding, index: uint32, depth: uint32, ow
             offset += 1;
         }
     }
-    return link.names.families.changes.inField(owner, field, offset);
+    return link.layout.changing.inField(owner, field, offset);
 }
 
 // A backing summary may stop at the input even though the selected place names its field.
@@ -522,10 +519,10 @@ export function independentConstruction(link: Link, id: InstanceId): boolean {
     if (independentInput(link, body)) {
         return true;
     }
-    const fields = fieldRun(link.program, type);
+    const fields = link.layout.fields.count(type);
     let field: uint32 | null = null;
     for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const row = fieldAt(link.program, type, i);
+        const row = link.layout.fields.at(type, i);
         if (link.layout.reads(row.type)) {
             if (field !== null || !row.content.owned()) {
                 return false;
@@ -605,7 +602,7 @@ export function independentReturn(link: Link, body: SelectedBody): boolean {
 
 function returnedIndex(link: Link, body: SelectedBody, source: BindingRef): uint32 | null {
     const type = body.binding(source).type;
-    if (link.names.families.changes.count(type) === 0) {
+    if (link.layout.changing.count(type) === 0) {
         return null;
     }
     const retained: borrow<List<StatementRef>> = link.names.records.order(body).retained;
@@ -622,10 +619,10 @@ function returnedIndex(link: Link, body: SelectedBody, source: BindingRef): uint
         }
         index = field;
     }
-    if (index === null || !fieldAt(link.program, type, index).content.mutable()) {
+    if (index === null || !link.layout.fields.at(type, index).content.mutable()) {
         return null;
     }
-    return link.names.families.changes.inField(type, index, 0);
+    return link.layout.changing.inField(type, index, 0);
 }
 
 export function returnedField(
@@ -784,7 +781,7 @@ function retainedRow(link: Link, body: SelectedBody, input: BindingRef, active: 
             return null;
         }
     }
-    const field = link.names.families.changes.field(body.signature.result.type, rows.field(first, 0).position);
+    const field = link.layout.changing.field(body.signature.result.type, rows.field(first, 0).position);
     if (field === null) {
         return null;
     }
@@ -807,13 +804,13 @@ function transferredField(link: Link, body: SelectedBody, input: BindingRef): ui
         if (!supplied(body, rows, i, input)) {
             continue;
         }
-        const next = link.names.families.changes.field(owner, rows.field(i, 0).position);
+        const next = link.layout.changing.field(owner, rows.field(i, 0).position);
         if (next === null || (field !== null && field !== next)) {
             return null;
         }
         field = next;
     }
-    if (field === null || !fieldAt(link.program, owner, field).type.same(body.binding(input).type)) {
+    if (field === null || !link.layout.fields.at(owner, field).type.same(body.binding(input).type)) {
         return null;
     }
     const retained: borrow<List<StatementRef>> = link.names.records.order(body).retained;
@@ -853,12 +850,12 @@ function destination(link: Link, body: SelectedBody, input: BindingRef, skip: bo
     let active = new Uint32Vector(0xffff_ffff);
     const i = retainedRow(link, body, input, active);
     if (i !== null) {
-        const field = link.names.families.changes.field(owner, rows.field(i, 0).position);
+        const field = link.layout.changing.field(owner, rows.field(i, 0).position);
         if (field !== null) {
             let offset = new Projection(owner, field, skip);
             offset.input = input.position;
-            if (rows.at(i).fieldCount() > 1 && link.names.families.changes.count(owner) !== 0) {
-                const nested = fieldAt(link.program, owner, field);
+            if (rows.at(i).fieldCount() > 1 && link.layout.changing.count(owner) !== 0) {
+                const nested = link.layout.fields.at(owner, field);
                 offset.position += below(link, rows, i, 1, nested.type);
                 if (nested.content.mutable()) {
                     offset.position += 1;
@@ -873,7 +870,7 @@ function destination(link: Link, body: SelectedBody, input: BindingRef, skip: bo
 // A single source may reach several positions. Keep its origin in every possible destination.
 function allDestinations(link: mut<Link>, body: SelectedBody, input: BindingRef): Id<Type> | null {
     const owner = body.signature.result.type;
-    if (link.names.families.changes.count(owner) === 0 || !body.binding(input).mode.mutable()) {
+    if (link.layout.changing.count(owner) === 0 || !body.binding(input).mode.mutable()) {
         return null;
     }
     const origins = body.signature.result.origins;

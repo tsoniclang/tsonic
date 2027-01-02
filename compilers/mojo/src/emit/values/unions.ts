@@ -41,7 +41,7 @@ export function armPlace(link: mut<Link>, base: UnionBase, type: TypeId): Expres
     if (base.read && spanArm(link, type)) {
         return link.tree.asSpan(source);
     }
-    if (base.read && !loanForm(link.program, type, false).whole) {
+    if (base.read && !link.layout.forms.of(type, false).whole) {
         return load(link.tree, source, false);
     }
     return base.read ? source : ownerPlace(link, base.type, type, source);
@@ -61,7 +61,7 @@ function present(field: SharedField): List<Member> {
 
 function memberAddress(link: mut<Link>, base: UnionBase, type: TypeId, position: uint32): ExpressionId {
     const item = armPlace(link, base, type);
-    const row = fieldAt(link.program, type, position);
+    const row = link.layout.fields.at(type, position);
     const name = link.names.structs.field(type, row.name);
     const stored = member(link.tree, item, name);
     const representation = heldAs(link, row.type, row.content);

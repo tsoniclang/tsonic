@@ -5,7 +5,7 @@ import { Host, type Target, type Invocation } from "@program/targets/control/bod
 import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
-import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type origins, type owned, type uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
@@ -26,6 +26,14 @@ import { Fields } from "./generic/fields.js";
 import { Generics } from "./generic/classes.js";
 import { Closed, Open } from "./generic/open.js";
 import { Routines } from "./generic/routines.js";
+import { MojoMembers } from "./generic/answers.js";
+import { type Bound, boundsOf } from "./generic/bounds.js";
+import { Contracts } from "./generic/contracts.js";
+import { Terms } from "./generic/terms.js";
+import { Members } from "@program/targets/needs/members";
+import { type List, rowAt, rowCount } from "@platform/list";
+import type { BodyId, ClosureId } from "@core/storage/key";
+import { Changes } from "./changes.js";
 import { Views } from "./view.js";
 
 // Mojo must name the origins of loans in field types. Task[T] and AsyncSequence[T] spell T.
@@ -134,6 +142,12 @@ export class Layout {
     readonly generics: Generics;
     readonly fields: Fields;
     readonly routines: Routines;
+    readonly terms: Terms;
+    // The functions for all types, and the traits of own interfaces.
+    readonly members: Members;
+    readonly contracts: Contracts;
+    // The origins for change in the heads of the structs.
+    readonly changing: Changes;
     readonly forms: LoanForms;
     private readonly open: Open;
     readonly demand: borrow<DemandIndex, selection>;
@@ -175,7 +189,11 @@ export class Layout {
         this.boxes = move(boxes);
         const releasing = new Releasing(program, selection);
         const closed = new Closed(move(parameters.reads), move(parameters.changes), releasing, selection);
-        const open = new Open(program, fields, requirements, closed);
+        const terms = new Terms(program, generics, requirements);
+        const open = new Open(program, fields, requirements, terms, closed);
+        const members = new Members(program, requirements, new MojoMembers(program, requirements));
+        this.contracts = new Contracts(program, members);
+        this.members = move(members);
         this.forms = new LoanForms(program, generics);
         const routines = new Routines(program, selection, requirements, templates.written);
         for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
@@ -189,7 +207,10 @@ export class Layout {
         this.open = move(open);
         this.loans = new Loans(program, order.types, places);
         this.places = move(places);
-        this.views = new Views(program, selection);
+        const views = new Views(program, selection);
+        this.changing = new Changes(program, generics, fields, terms, views, selection.facts.contents);
+        this.views = move(views);
+        this.terms = move(terms);
         this.native = move(externals);
         this.bits = move(bits);
         this.source = source;
@@ -224,6 +245,16 @@ export class Layout {
         return (this.foreign.at(type.position) & ownedInput) !== 0;
     }
 
+    // The arrow whose body stands for this one.
+    firstArrow(id: ClosureId): ClosureId {
+        const first = this.routines.first(this.bodies.instances + id.position);
+        return new Id<ClosureKey>(first - this.bodies.instances);
+    }
+
+    bounds(program: Program, parameter: TypeId): List<Bound> {
+        return boundsOf(program, this.contracts, parameter);
+    }
+
     functionObject(type: TypeId): boolean {
         return this.environments.functionObject(type, this.outside);
     }
@@ -252,6 +283,21 @@ export class Layout {
     // Neither copying the words nor ending the union calls an operation for these values.
     bitsOnly(type: TypeId): boolean {
         return this.bits.whole(type) && !this.releasing.has(type);
+    }
+
+    // All bodies for which one is written, by its number. A body of a device has no others.
+    applications(body: uint32): Uint32Vector {
+        let result = new Uint32Vector(0xffff_ffff);
+        if (body >= this.bodies.count) {
+            result.append(body);
+            return move(result);
+        }
+        const members = this.requirements.groups().members(this.routines.identity(this.routines.first(body)));
+        for (let i: uint32 = 0; i < rowCount(members); i += 1) {
+            const id = rowAt<BodyId>(members, i);
+            result.append(is<Id<InstanceKey>>(id) ? this.bodies.instance(id) : this.bodies.closure(id));
+        }
+        return move(result);
     }
 
     // What a call of the body gives.

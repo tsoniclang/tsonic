@@ -211,7 +211,7 @@ function testArm(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeI
 
 // The pointer supplies its own origin and the pointee supplies each stored change independently.
 function behindLoan(link: mut<Link>, from: TypeId, type: Id<Type>, binding: Id<Binding>): Id<Type> {
-    if (!loanRecord(link, from) || link.names.families.applied(from)) {
+    if (!loanRecord(link, from) || link.layout.generics.applied(from)) {
         return type;
     }
     const owner = link.plain(new PlaceType(binding, null, true));
@@ -220,7 +220,7 @@ function behindLoan(link: mut<Link>, from: TypeId, type: Id<Type>, binding: Id<B
         const read = link.plain(new Associated(owner, originRead.name));
         exact = readFrom(link, type, read, null);
     }
-    return usesOrigin(link, exact, true) && link.names.families.changes.count(from) !== 0
+    return usesOrigin(link, exact, true) && link.layout.changing.count(from) !== 0
         ? objectOrigins(link, from, exact, owner)
         : exact;
 }
@@ -228,7 +228,7 @@ function behindLoan(link: mut<Link>, from: TypeId, type: Id<Type>, binding: Id<B
 // An empty arm has no address. Keep the type of a single evaluated loan for every other arm.
 function injection(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): Id<Type> {
     const row = link.tree.expressions.at(value);
-    if (loanForm(link.program, from, false).whole) {
+    if (link.layout.forms.of(from, false).whole) {
         const fromEmpty = link.plain(intrinsicStaticOrigin);
         const empty = lent(link, to, false, fromEmpty);
         return readFrom(link, empty, fromEmpty, null);
@@ -238,11 +238,8 @@ function injection(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
     }
     const fromLoan = link.plain(new LoanOrigin(row.binding, false, null));
     const form = lent(link, to, false, fromLoan);
-    if (
-        onlyArm(link.program, to) === null &&
-        link.names.families.changes.count(to) !== link.names.families.changes.count(from)
-    ) {
-        if (link.names.families.changes.count(from) === 0) {
+    if (onlyArm(link.program, to) === null && link.layout.changing.count(to) !== link.layout.changing.count(from)) {
+        if (link.layout.changing.count(from) === 0) {
             const empty = link.runtimeType(runtimeEmptyChange);
             return readFrom(link, form, null, empty);
         }
@@ -252,7 +249,7 @@ function injection(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
 }
 
 function projection(link: mut<Link>, from: TypeId, arm: TypeId, value: ExpressionId): Id<Type> {
-    if (!hasArm(link, from, arm) || loanForm(link.program, arm, false).whole) {
+    if (!hasArm(link, from, arm) || link.layout.forms.of(arm, false).whole) {
         return link.plain(intrinsicStaticOrigin);
     }
     const row = link.tree.expressions.at(value);
@@ -284,8 +281,8 @@ function destination(link: mut<Link>, from: TypeId, to: TypeId, value: Expressio
         throw new Error("No companion for a union view");
     }
     const binding = link.companion(to, name);
-    let inputs = unionInputs(link, to, null);
-    const representative = link.names.families.groups.layout(to);
+    let inputs = structInputs(link, to);
+    const representative = link.layout.generics.first(to);
     let any = false;
     for (let i: uint32 = 0; i < link.program.types.memberCount(representative); i += 1) {
         const payload = link.program.types.member(representative, i);
@@ -323,7 +320,7 @@ function companionOf(link: mut<Link>, to: TypeId, value: ExpressionId): Expressi
 function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     if (
         fieldChoice(link, to) &&
-        !loanForm(link.program, from, false).whole &&
+        !link.layout.forms.of(from, false).whole &&
         !is<Reference>(link.tree.expressions.at(value))
     ) {
         const shell = companionOf(link, to, value);
@@ -334,7 +331,7 @@ function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
         const arm = carryingLoan(link, from, value, true);
         return makeRead(link, to, form, from, arm);
     }
-    const wanted = loanForm(link.program, to, false);
+    const wanted = link.layout.forms.of(to, false);
     const narrow = onlyArm(link.program, to);
     if (absence(link.program, from) && narrow !== null && loanRecord(link, narrow)) {
         // Mojo infers no origins from None.
@@ -342,7 +339,7 @@ function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
         const make = typeValue(link.tree, empty);
         return invoke0(link.tree, make);
     }
-    if (wanted.same(loanValue) && loanForm(link.program, from, false).same(loanValue)) {
+    if (wanted.same(loanValue) && link.layout.forms.of(from, false).same(loanValue)) {
         return widenValue(link, from, to, value, null);
     }
     if (!wanted.same(loanMaybe)) {
@@ -357,7 +354,7 @@ function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
     if (onlyArm(link.program, from) !== null) {
         return value;
     }
-    if (loanForm(link.program, from, false).whole || !loanRecord(link, from)) {
+    if (link.layout.forms.of(from, false).whole || !loanRecord(link, from)) {
         return plainInvoke(link, intrinsicOptional, value);
     }
     const type = injection(link, from, to, value);
@@ -370,7 +367,7 @@ function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
 // and for the loans inside the record. These last at least as long.
 function carryingLoan(link: mut<Link>, from: TypeId, value: ExpressionId, view: boolean): ExpressionId {
     const row = link.tree.expressions.at(value);
-    if (!loanRecord(link, from) || loanForm(link.program, from, false).whole || !is<Reference>(row)) {
+    if (!loanRecord(link, from) || link.layout.forms.of(from, false).whole || !is<Reference>(row)) {
         return value;
     }
     const origin = link.plain(new LoanOrigin(row.binding, false, null));
@@ -468,7 +465,7 @@ export function typedInput(
     const span = spanArm(frame.link, source);
     if (span) {
         arm = frame.link.tree.form(value).textSpan ? value : plainInvoke(frame.link, intrinsicStringSpan, value);
-    } else if (!loanForm(frame.link.program, source, false).whole) {
+    } else if (!frame.link.layout.forms.of(source, false).whole) {
         // A selection from a returned value may have no address of its own.
         const stored = frame.link.tree.form(value).place.projection !== null || hasStorage(frame.link, value);
         const place = stored ? value : frame.temporary(value, false);
@@ -477,10 +474,10 @@ export function typedInput(
     // The types of these name the origin more than once.
     let named = loanRecord(frame.link, source);
     if (into && !named) {
-        const inputs = unionInputs(frame.link, target, null);
+        const inputs = structInputs(frame.link, target);
         named = inputs.count() !== 0;
     }
-    const whole = !span && loanForm(frame.link.program, source, false).whole;
+    const whole = !span && frame.link.layout.forms.of(source, false).whole;
     if (named && !whole && !is<Reference>(frame.link.tree.expressions.at(arm))) {
         const name = frame.link.tree.bindings.add(temporary(span ? "text" : "loan", 1));
         frame.statement(new Inferred(name, arm, false));
@@ -501,7 +498,7 @@ function reader(link: mut<Link>, from: TypeId, through: TypeId, to: TypeId): Id<
         return new Id<Binding>(known);
     }
     // An optional and a text have no struct, and so no name of their own.
-    const form = loanForm(link.program, to, false);
+    const form = link.layout.forms.of(to, false);
     const view = form.same(loanUnion) || form.same(loanWide) ? link.names.structs.at(to).readName : null;
     const binding = link.tree.bindings.add(new Binding(view === null ? "read" : link.names.spelling.value(view)));
     link.readers.insert(pair, to.position, binding.position);

@@ -33,7 +33,7 @@ export function storage(link: mut<Link>, owner: TypeId, logical: uint32): Id<Typ
     if (!needsUnits(field, plan.alignment())) {
         return null;
     }
-    const type = fieldAt(link.program, owner, logical).type;
+    const type = link.layout.fields.at(owner, logical).type;
     let inputs = new IdList<Type>();
     inputs.append(valueType(link, type));
     inputs.append(link.plain(new CountName(field.alignment)));
@@ -59,7 +59,7 @@ export function fieldInput(link: mut<Link>, type: TypeId, position: uint32, valu
         return value;
     }
     const given = packedInput(link, type, position, value);
-    return named(link.tree, link.names.structs.field(type, fieldAt(link.program, type, position).name), given);
+    return named(link.tree, link.names.structs.field(type, link.layout.fields.at(type, position).name), given);
 }
 
 export class PackedValue implements ImplicitlyCopyable {

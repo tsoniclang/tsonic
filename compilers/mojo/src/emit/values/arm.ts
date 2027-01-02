@@ -290,7 +290,7 @@ export function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: 
         if (arm !== null && spanArm(link, arm)) {
             return textOption(link, type, value, true);
         }
-        if (arm === null || !loanForm(link.program, arm, false).same(loanPointer)) {
+        if (arm === null || !link.layout.forms.of(arm, false).same(loanPointer)) {
             throw new Error("Expected an arm whose loan is a pointer");
         }
         const boxed = link.layout.boxes.has(arm);

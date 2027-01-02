@@ -139,7 +139,7 @@ function unseenVacancy(reading: Reading, frame: Frame, node: Store<Use> | Update
         !movable(frame.link.tree, place) &&
         !freshPlace(reading, root, installed.priorWrite) &&
         frame.packed(place) === null &&
-        frame.link.layout.releasing.requiresPlan(type)
+        frame.link.layout.requiresPlan(type)
     );
 }
 
@@ -176,7 +176,7 @@ function replaceAt(
                 owned &&
                 (is<Guard>(occupied) || occupied) &&
                 onlyArm(reading.program, target) !== null &&
-                frame.link.layout.releasing.requiresPlan(target) &&
+                frame.link.layout.requiresPlan(target) &&
                 frame.packed(place) === null
             ) {
                 optional = target;
@@ -201,7 +201,7 @@ function replaceAt(
                     owned;
                 if (!staged && reading.body.binding(input).mode.owned()) {
                     const named = followed(frame.link.tree, value);
-                    const planned = frame.link.layout.releasing.has(type);
+                    const planned = frame.link.layout.ends(type);
                     const incoming = named || !planned ? value : frame.temporary(value, false);
                     given = named || planned ? movedOut(frame.link, type, incoming) : incoming;
                 }
@@ -365,7 +365,7 @@ function storedLoan(
         throw new Error("A stored field without its constructor");
     }
     const built = reading.body.binding(form.receiver).type;
-    const type = fieldAt(reading.program, built, position).type;
+    const type = reading.layout.fields.at(built, position).type;
     const declared = openField(reading.program, frame.link.names.families.source, built, position);
     const held = heldOf(frame.link, declared, type, use.mode);
     const nested = readsLoans(frame.link, type) || changesLoans(frame.link, type);
@@ -377,7 +377,7 @@ function storedLoan(
     const value = holding(frame.link, given, held);
     if (
         frame.link.inDevice() ||
-        (!nested && (use.mode.owned() || loanForm(reading.program, type, use.mode.mutable()).same(loanValue))) ||
+        (!nested && (use.mode.owned() || reading.layout.forms.of(type, use.mode.mutable()).same(loanValue))) ||
         is<AbsentLiteral>(frame.link.tree.expressions.at(given)) ||
         ((!nested || !frame.link.joinsChanges()) && storedExactly(reading, frame, use, type, held))
     ) {
@@ -421,9 +421,9 @@ function bindOwnedParts(reading: Reading, frame: mut<Frame>, node: Destructure<U
     }
     // Mojo ends a field without a name as soon as it is dropped. A planned release has its own name in the checked program.
     for (let i: uint32 = 0; i < values.count(); i += 1) {
-        const field = fieldAt(reading.program, type, i);
+        const field = reading.layout.fields.at(type, i);
         if (unnamed.at(i) !== 0 && field.content.owned()) {
-            if (frame.link.layout.releasing.requiresPlan(field.type)) {
+            if (frame.link.layout.requiresPlan(field.type)) {
                 throw new Error("A field with a planned release has no owner");
             }
             frame.statement(new Evaluate(values.at(i), false));
@@ -461,7 +461,7 @@ export function bindParts(reading: Reading, frame: mut<Frame>, node: Destructure
                 const element = field === null || kind.same(kindArray) || kind.same(kindList);
                 item = copiedPart(
                     frame,
-                    element ? reading.program.types.argument(type, 0) : fieldAt(reading.program, type, position).type,
+                    element ? reading.program.types.argument(type, 0) : reading.layout.fields.at(type, position).type,
                     item,
                 );
             }

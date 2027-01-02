@@ -82,7 +82,7 @@ function givesRead(frame: Frame, supplier: Supplier): boolean {
 }
 
 function optionalLoan(frame: Frame, supplier: Supplier): boolean {
-    return !supplier.carried && loanForm(frame.link.program, supplier.type, supplier.mode.mutable()).same(loanMaybe);
+    return !supplier.carried && frame.link.layout.forms.of(supplier.type, supplier.mode.mutable()).same(loanMaybe);
 }
 
 // Mojo infers one origin from one input. It infers nothing from an arm or from `None`, and it joins no origins.
@@ -128,7 +128,7 @@ function supplied(frame: mut<Frame>, supplier: Supplier, origin: Id<Type> | null
     if (!supplier.carried && supplier.mode.read() && spanArm(frame.link, supplier.type)) {
         return origin === null ? holding(frame.link, value, heldSpan) : grant(frame.link, origin, value, heldSpan);
     }
-    const whole = !supplier.mode.owned() && loanForm(frame.link.program, supplier.type, supplier.mode.mutable()).whole;
+    const whole = !supplier.mode.owned() && frame.link.layout.forms.of(supplier.type, supplier.mode.mutable()).whole;
     if (!supplier.carried && !whole && !optionalLoan(frame, supplier)) {
         if (origin === null || !supplier.mode.read() || covers(frame.link.tree, origin, value)) {
             return value;
@@ -145,7 +145,7 @@ function supplied(frame: mut<Frame>, supplier: Supplier, origin: Id<Type> | null
         const row = frame.link.tree.expressions.at(value);
         if (saved === null && whole && origin !== null && is<Invoke>(row)) {
             const callee = frame.link.tree.expressions.at(row.callee);
-            if (is<TypeValue>(callee) && frame.link.names.families.changes.count(supplier.type) !== 0) {
+            if (is<TypeValue>(callee) && frame.link.layout.changing.count(supplier.type) !== 0) {
                 const source = callee.type;
                 const exact = objectOrigins(frame.link, supplier.type, form, source);
                 return rebound(frame.link, intrinsicRebind, exact, value);
@@ -155,8 +155,8 @@ function supplied(frame: mut<Frame>, supplier: Supplier, origin: Id<Type> | null
             saved === null ||
             origin === null ||
             !supplier.carried ||
-            frame.link.names.families.changes.count(supplier.type) === 0 ||
-            frame.link.names.families.applied(supplier.type)
+            frame.link.layout.changing.count(supplier.type) === 0 ||
+            frame.link.layout.generics.applied(supplier.type)
         ) {
             return value;
         }
@@ -196,7 +196,7 @@ export function suppliedObject(
         values.replace(position, value);
     }
     const source = declaredOwner(frame, call);
-    const closed = declaredType(frame.link, source, built);
+    const closed = valueType(frame.link, built);
     if (origin === null) {
         return usesOrigin(frame.link, closed, true) ? null : typeValue(frame.link.tree, closed);
     }

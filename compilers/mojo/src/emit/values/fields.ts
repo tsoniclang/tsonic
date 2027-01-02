@@ -34,7 +34,7 @@ export function fieldChoice(link: Link, type: TypeId): boolean {
 }
 
 function armName(link: Link, union: TypeId, arm: TypeId): string {
-    return link.names.structs.arm(link.names.families.groups.layout(union), link.names.families.arm(union, arm));
+    return link.names.structs.arm(link.layout.generics.first(union), link.names.families.arm(union, arm));
 }
 
 export function itemName(link: Link, union: TypeId, arm: TypeId): string {
@@ -81,7 +81,7 @@ export function readField(link: mut<Link>, arm: TypeId, place: ExpressionId): Ex
     if (spanArm(link, arm)) {
         return plainInvoke(link, intrinsicStringSpan, place);
     }
-    if (loanForm(link.program, arm, false).whole) {
+    if (link.layout.forms.of(arm, false).whole) {
         return place;
     }
     const row = link.tree.expressions.at(place);
@@ -101,10 +101,10 @@ export function makeFields(
     item: ExpressionId,
 ): ExpressionId {
     let inputs = new IdList<Expression>();
-    const representative = link.names.families.groups.layout(union);
+    const representative = link.layout.generics.first(union);
     const member = link.names.families.arm(union, arm);
     const tag = link.names.families.tag(link.program, union, arm);
-    if (link.names.families.changes.separate(representative)) {
+    if (link.layout.changing.separate(representative)) {
         inputs.append(whichConstructor(link, tag));
         inputs.append(item);
         const active = typeValue(link.tree, form);
@@ -135,8 +135,8 @@ export function makeFields(
 
 // Inference sees only the supplied alternative. Other slots contain no places.
 function activeType(link: mut<Link>, union: TypeId, arm: TypeId, declared: TypeId | null): Id<Type> {
-    const type = declaredType(link, declared, union);
-    const width = link.names.families.changes.count(union);
+    const type = valueType(link, union);
+    const width = link.layout.changing.count(union);
     if (width === 0) {
         return type;
     }
@@ -145,7 +145,7 @@ function activeType(link: mut<Link>, union: TypeId, arm: TypeId, declared: TypeI
     const first = from.count - width;
     const reads = ownReads(link, union);
     const member = link.names.families.arm(union, arm);
-    const representative = link.names.families.groups.layout(union);
+    const representative = link.layout.generics.first(union);
     let index: uint32 = 0;
     while (
         index < link.program.types.memberCount(representative) &&
@@ -166,7 +166,7 @@ function activeType(link: mut<Link>, union: TypeId, arm: TypeId, declared: TypeI
         }
     }
     for (let i: uint32 = 0; i < width; i += 1) {
-        if (link.names.families.changes.supplies(representative, index, i)) {
+        if (link.layout.changing.supplies(representative, index, i)) {
             inputs.append(link.plain(intrinsicAny));
         } else {
             const empty = link.runtime(runtimeEmptyChange);

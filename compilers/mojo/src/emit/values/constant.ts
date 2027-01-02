@@ -295,7 +295,7 @@ export function constantLoan(
     confined: boolean,
 ): ExpressionId {
     const type = reading.body.expression(expression).type;
-    if (loanForm(reading.program, type, false).whole) {
+    if (reading.layout.forms.of(type, false).whole) {
         return constantOperand(frame.link, reading.program, id);
     }
     const row = reading.program.value(id);
@@ -431,7 +431,7 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
 export function objectValue(link: mut<Link>, type: TypeId, parts: IdList<Expression>): ExpressionId {
     let fields = new IdList<Expression>();
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
-        const field = fieldAt(link.program, type, position);
+        const field = link.layout.fields.at(type, position);
         if (!field.content.owned()) {
             throw new Error("Expected a fieldwise value without a loan");
         }

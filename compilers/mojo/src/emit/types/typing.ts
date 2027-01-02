@@ -1,14 +1,18 @@
 import { fieldOrigins, storageOrigins } from "../frame/origins.js";
-import type { InstanceKey } from "@core/storage/key";
-import { parameterIndex, parameterType, variableLoan, variablePosition, suppliedPosition } from "./parameters.js";
-import { type Generics } from "../../layout/generic.js";
+import { ScopeRow } from "../frame/scope.js";
+import type { Generics } from "../../layout/generic/classes.js";
+import type { Fields } from "../../layout/generic/fields.js";
+import { numbers } from "../../layout/generic/answers.js";
+import type { Layout } from "../../layout/layout.js";
 import type { UnionSupply } from "@program/targets/publication/select";
-import { rowCount, rowAt } from "@platform/list";
 import { carrierType } from "./carrier.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ClassLayout, Field } from "@core/storage/layout";
+import type { Field } from "@core/storage/layout";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
+import type { Types } from "@types/formation/formation";
+import { NumericOperation } from "@types/domains/operators";
+import { opAdd, opDivide, opMultiply, type NumericOperator, opRemainder, opSubtract } from "@syntax/tokens/operators";
 import {
     type Kind,
     kindArray,
@@ -16,18 +20,18 @@ import {
     kindCallable,
     kindInterface,
     kindList,
+    kindRecord,
     kindString,
     kindSequence,
-    kindStaticValue,
     kindTask,
     kindVoid,
 } from "@types/domains/domains";
-import { Variable, type PassingMode, type TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldRun, ownStruct, rawPointer, genericClass, openField } from "../../layout/class.js";
+import { Application, StaticCalculation, Variable, type PassingMode, type TypeId } from "@types/rows/type-rows";
+import { ownStruct, rawPointer, genericClass } from "../../layout/class.js";
 import {
     NativeOrigins,
     wholeLoan,
-    loanForm,
+    loanAny,
     loanMaybe,
     loanUnion,
     loanValue,
@@ -36,13 +40,15 @@ import {
 } from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
-import { dispatched, onlyArm, shaped, absence } from "../../layout/union.js";
+import { dispatched, onlyArm, absence, tagged } from "../../layout/union.js";
 import {
+    runtimeArmof,
     runtimeAsyncSequence,
     runtimeEmptyChange,
     runtimeBox,
     runtimeKeep,
     runtimeKeepMaybe,
+    runtimeMaybe,
     runtimeReadof,
     RuntimeName,
     runtimeReturned,
@@ -50,7 +56,15 @@ import {
     runtimeTask,
     runtimeWhich,
 } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
+import type { Binding } from "../../tree/binding.js";
+import {
+    type BinaryOperator,
+    operatorAdd,
+    operatorFloorDivide,
+    operatorModulo,
+    operatorMultiply,
+    operatorSubtract,
+} from "../../tree/operator.js";
 import {
     Intrinsic,
     intrinsicArray,
@@ -66,7 +80,6 @@ import {
     intrinsicAny,
     intrinsicRead,
     intrinsicSpan,
-    intrinsicSelf,
 } from "../../tree/intrinsic.js";
 import {
     type Convention,
@@ -80,7 +93,7 @@ import {
     originChange,
     originRead,
     SignatureInput,
-    VariableName,
+    OperationName,
     Associated,
     Type,
 } from "../../tree/type.js";
@@ -100,7 +113,7 @@ export function runtime1(link: mut<Link>, name: RuntimeName, first: Id<Type>): I
 export function keepType(link: mut<Link>, type: TypeId, inside: Id<Type>): Id<Type> {
     const row = link.tree.types.at(inside);
     const name = row.name;
-    if (is<Intrinsic>(name) && name.name === intrinsicOptional.name && link.layout.releasing.requiresPlan(type)) {
+    if (is<Intrinsic>(name) && name.name === intrinsicOptional.name && link.layout.requiresPlan(type)) {
         const payload = link.tree.types.item(row.inputs, 0);
         return runtime1(link, runtimeKeepMaybe, payload);
     }
@@ -281,41 +294,87 @@ export function changesLoans(link: Link, type: TypeId): boolean {
 
 // Whether the struct itself has the parameter. The arguments of a generic class bring their own origins.
 export function ownReads(link: Link, type: TypeId): boolean {
-    return genericClass(link.program, type)
-        ? link.names.families.generics.reads(link.program, type)
-        : link.layout.reads(type);
+    return heads(link, type, false);
 }
 
 export function ownChanges(link: Link, type: TypeId): boolean {
-    return genericClass(link.program, type)
-        ? link.names.families.generics.changes(link.program, type)
-        : link.layout.changes(type);
+    return heads(link, type, true);
 }
 
-// The stored form of a field. In the struct of its class it has the parameters of the class.
-export function fieldType(link: mut<Link>, type: TypeId, position: uint32): Id<Type> {
-    const field: Field = fieldAt(link.program, type, position);
-    const scope = link.variables;
-    const owner = link.genericOwner;
-    if (scope !== null && owner !== null && genericClass(link.program, type)) {
-        const generics: borrow<Generics> = link.names.families.generics;
-        const extra = generics.extra(link.program, type, position);
-        if (extra !== null) {
-            const index = generics.count(link.program, type) + extra;
-            const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(scope, index)).binding;
-            return link.plain(new VariableName(binding, true));
+function heads(link: Link, type: TypeId, change: boolean): boolean {
+    const layout: borrow<Layout> = link.layout;
+    if (!layout.generics.applied(type)) {
+        return change ? layout.changes(type) : layout.reads(type);
+    }
+    const pattern = layout.generics.pattern(type);
+    if (tagged(link.program, type)) {
+        for (let i: uint32 = 0; i < link.program.types.memberCount(pattern); i += 1) {
+            const arm = link.program.types.member(pattern, i);
+            if (change ? layout.changes(arm) : layout.reads(arm)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    for (let i: uint32 = 0; i < layout.fields.count(type); i += 1) {
+        const content = layout.fields.at(type, i).content;
+        const inside = layout.fields.declared(type, i);
+        if (change ? content.mutable() || layout.changes(inside) : content.read() || layout.reads(inside)) {
+            return true;
         }
     }
-    const declared = openField(link.program, link.names.families.source, type, position);
-    const stored = declaredContent(link, declared, field.type, field.content);
-    return link.inside ? fieldOrigins(link, type, position, stored) : stored;
+    return false;
 }
 
-function argumentType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
-    if (!link.program.types.kind(type).same(kindStaticValue)) {
-        return declaredType(link, source, type);
+// The stored form of a field: with the parameters of the class in its struct, and with the arguments of this type elsewhere.
+export function fieldType(link: mut<Link>, type: TypeId, position: uint32): Id<Type> {
+    const fields: borrow<Fields> = link.layout.fields;
+    const field: Field = fields.at(type, position);
+    const declared = fields.declared(type, position);
+    if (link.inside) {
+        const stored = contentType(link, declared, field.content);
+        return fieldOrigins(link, type, position, stored);
     }
-    const value = link.program.types.staticValue(type);
+    if (!link.program.types.open(type) || link.program.types.kind(type).same(kindRecord)) {
+        return contentType(link, field.type, field.content);
+    }
+    const parameters = link.layout.generics.parameters(type);
+    let values = new IdList<Type>();
+    for (let i: uint32 = 0; i < parameters.count(); i += 1) {
+        const actual = link.layout.generics.argument(type, i);
+        values.append(argumentType(link, actual));
+    }
+    const around = link.scope.count();
+    for (let i: uint32 = 0; i < parameters.count(); i += 1) {
+        link.scope.add(new ScopeRow(parameters.at(i), values.at(i), null));
+    }
+    const result = contentType(link, declared, field.content);
+    link.scope.close(around);
+    return result;
+}
+
+// An argument of a struct or a function: a type, or a number, a flag or a text that is known while Mojo builds.
+export function argumentType(link: mut<Link>, type: TypeId): Id<Type> {
+    return link.program.types.staticDomain(type) === null ? valueType(link, type) : staticTerm(link, type);
+}
+
+// 4, N, N - 1. Mojo counts in Int, whose division is //.
+export function staticTerm(link: mut<Link>, type: TypeId): Id<Type> {
+    const types: borrow<Types> = link.program.types;
+    const shape = types.at(type).shape;
+    if (is<Variable>(shape)) {
+        return link.parameter(type);
+    }
+    if (is<StaticCalculation>(shape)) {
+        const operation = shape.operation;
+        if (!is<NumericOperation>(operation) || shape.operands.count !== 2) {
+            throw new Error("Mojo has no parameter for this static argument yet");
+        }
+        const left = staticTerm(link, types.argument(shape.operands, 0));
+        const right = staticTerm(link, types.argument(shape.operands, 1));
+        return link.plain(new OperationName(staticOperator(operation.operator), left, right));
+    }
+    const value = types.staticValue(type);
     if (is<string>(value)) {
         return link.plain(new TextName(value, null));
     }
@@ -330,26 +389,38 @@ function argumentType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<
     return link.plain(new CountName(count));
 }
 
-// Separate the fields that cannot share a tuple transfer.
+function staticOperator(operator: NumericOperator): BinaryOperator {
+    if (operator.same(opAdd)) {
+        return operatorAdd;
+    }
+    if (operator.same(opSubtract)) {
+        return operatorSubtract;
+    }
+    if (operator.same(opMultiply)) {
+        return operatorMultiply;
+    }
+    if (operator.same(opDivide)) {
+        return operatorFloorDivide;
+    }
+    if (operator.same(opRemainder)) {
+        return operatorModulo;
+    }
+    throw new Error("Mojo has no parameter for this static operation yet");
+}
+
+// Separate the fields that cannot share a tuple transfer. One struct gives up its fields in the same way for every argument.
 export function separatePart(link: Link, type: TypeId, position: uint32): boolean {
-    const field: Field = fieldAt(link.program, type, position);
-    if (!field.content.owned()) {
-        return field.content.mutable();
+    const content = link.layout.fields.at(type, position).content;
+    if (!content.owned()) {
+        return content.mutable();
     }
-    // One struct gives up its fields in the same way for every argument.
-    if (link.names.families.applied(type)) {
-        const declared = openField(link.program, link.names.families.source, type, position);
-        if (declared !== null && link.names.families.generics.owns(link.program, declared)) {
-            return true;
-        }
-    }
-    return link.layout.changes(field.type) || link.layout.releasing.requiresPlan(field.type);
+    const inside = link.layout.fields.declared(type, position);
+    return link.layout.changes(inside) || link.layout.requiresPlan(inside);
 }
 
 export function separateParts(link: Link, type: TypeId): boolean {
-    const count = fieldRun(link.program, type).count;
     let found = false;
-    for (let i: uint32 = 0; i < count; i += 1) {
+    for (let i: uint32 = 0; i < link.layout.fields.count(type); i += 1) {
         if (separatePart(link, type, i)) {
             if (found) {
                 return true;
@@ -360,54 +431,38 @@ export function separateParts(link: Link, type: TypeId): boolean {
     return false;
 }
 
-function structType(link: mut<Link>, type: TypeId): Id<Type> {
-    if (link.names.families.applied(type)) {
-        return specialized(link, null, type);
-    }
-    const binding = link.struct(type);
+// Map[Text, List[Int32]]: the struct with what this use gives for its parameters. The owner and the view of a union take
+// the same.
+export function structInputs(link: mut<Link>, type: TypeId): IdList<Type> {
+    const generics: borrow<Generics> = link.layout.generics;
+    const count: uint32 = generics.applied(type) ? generics.parameters(type).count() : 0;
+    const lends = count !== 0 && (readsLoans(link, type) || changesLoans(link, type));
     let inputs = new IdList<Type>();
-    return withOrigins(link, binding, type, inputs);
-}
-
-// Both the owner and its companion take the arguments of this occurrence.
-export function unionInputs(link: mut<Link>, type: TypeId, source: TypeId | null): IdList<Type> {
-    let inputs = new IdList<Type>();
-    if (!link.names.families.applied(type)) {
-        return move(inputs);
-    }
-    const count = link.names.families.shapeCount(type);
     for (let i: uint32 = 0; i < count; i += 1) {
-        if (link.names.families.variable(type, null, i) === null) {
-            continue;
+        const argument = argumentType(link, generics.argument(type, i));
+        if (!lends && genericClass(link.program, type) && !generics.holds(type, i) && wildcard(link, argument)) {
+            // No stored field and no loan can supply this type parameter.
+            const read = link.plain(intrinsicStaticOrigin);
+            const change = link.runtimeType(runtimeEmptyChange);
+            inputs.append(readFrom(link, argument, read, change));
+        } else {
+            inputs.append(argument);
         }
-        const actual = link.names.families.shapeArgument(type, type, i);
-        const declared = source === null ? null : link.names.families.shapeArgument(type, source, i);
-        inputs.append(declaredType(link, declared, actual));
     }
     return move(inputs);
 }
 
-export function payloadType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
-    const owner = link.genericOwner;
-    const value = owner !== null && owner.same(union) ? declaredPayload(link, union, arm) : valueType(link, arm);
-    if (link.inside && link.names.families.changes.count(union) !== 0) {
-        for (let i: uint32 = 0; i < link.program.types.memberCount(union); i += 1) {
-            if (link.program.types.member(union, i).same(arm)) {
-                return fieldOrigins(link, union, i, value);
-            }
-        }
-        throw new Error("A union payload needs a declared arm");
-    }
-    return value;
+function structType(link: mut<Link>, type: TypeId): Id<Type> {
+    const binding = link.struct(type);
+    let inputs = structInputs(link, type);
+    return withOrigins(link, binding, type, inputs);
 }
 
-function declaredPayload(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
-    const family = link.names.families.source.union(union);
-    const source = family === null ? null : link.names.families.source.arm(family.pattern, union, arm);
-    if (source === null) {
-        throw new Error("Missing the open payload of a shared union");
-    }
-    return declaredType(link, source, arm);
+// An alternative as the struct of the union stores it.
+export function payloadType(link: mut<Link>, union: TypeId, position: uint32): Id<Type> {
+    const arm = link.program.types.member(union, position);
+    const value = valueType(link, arm);
+    return link.inside && link.layout.changing.count(union) !== 0 ? fieldOrigins(link, union, position, value) : value;
 }
 
 export function loanRecord(link: Link, type: TypeId): boolean {
@@ -418,109 +473,50 @@ export function loanRecord(link: Link, type: TypeId): boolean {
 
 // How many origins a view of the union carries.
 export function viewOrigins(link: Link, union: TypeId): uint32 {
-    const type = link.names.families.groups.layout(union);
+    const pattern = link.layout.generics.pattern(union);
     let count: uint32 = 0;
-    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
-        const arm = link.program.types.member(type, i);
-        if (!absence(link.program, arm) && !loanForm(link.program, arm, false).whole) {
+    for (let i: uint32 = 0; i < link.program.types.memberCount(pattern); i += 1) {
+        const arm = link.program.types.member(pattern, i);
+        const form = link.layout.forms.of(arm, false);
+        if (!absence(link.program, arm) && (!form.whole || form.same(loanAny))) {
             count += 1;
         }
     }
     return count;
 }
 
-export function inferredView(link: mut<Link>, type: TypeId, source: TypeId | null): Id<Type> {
+export function inferredView(link: mut<Link>, type: TypeId): Id<Type> {
     const name = link.names.structs.at(type).readName;
     if (name === null) {
         throw new Error("An inferred union loan needs a read companion");
     }
     const binding = link.companion(type, name);
-    const inputs = unionInputs(link, type, source);
+    const inputs = structInputs(link, type);
     const run = link.tree.types.run(inputs);
     return link.tree.types.add(new Type(binding, run));
 }
 
 // The type of a record with loans, whose origins Mojo infers.
-export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+export function inferredType(link: mut<Link>, type: TypeId): Id<Type> {
     if (!loanRecord(link, type)) {
-        return declaredType(link, source, type);
-    }
-    if (source !== null && link.program.types.at(source).open) {
-        if (parameterIndex(link, source) !== null) {
-            return declaredType(link, source, type);
-        }
+        return valueType(link, type);
     }
     if (foreignClassName(link.program, type) !== null) {
-        return libraryType(link, source, type, true);
+        return libraryType(link, type, true);
     }
-    if (link.names.families.applied(type)) {
-        const closed = specialized(link, source, type);
-        const opened = openInput(link, closed);
+    if (link.layout.generics.applied(type)) {
+        const exact = structType(link, type);
+        const opened = openInput(link, exact);
         return storageOrigins(link, type, opened);
     }
     const binding = link.struct(type);
     return link.plain(binding);
 }
 
-// A closed application may be the entire substitution for a bare parameter.
-export function writtenArgument(link: Link, source: TypeId | null, position: uint32): TypeId | null {
-    if (source === null || !link.program.types.applied(source)) {
-        return null;
-    }
-    return link.program.types.argument(source, position);
-}
-
-function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
-    const binding = link.struct(type);
-    if (shaped(link.program, type)) {
-        let argumentsList = unionInputs(link, type, source);
-        return withOrigins(link, binding, type, argumentsList);
-    }
-    let inputs = new IdList<Type>();
-    for (let i: uint32 = 0; i < link.program.types.argumentCount(type); i += 1) {
-        if (link.names.families.variable(type, null, i) === null) {
-            continue;
-        }
-        const actual = link.program.types.argument(type, i);
-        const declared = writtenArgument(link, source, i);
-        const argument = argumentType(link, declared, actual);
-        if (
-            wildcard(link, argument) &&
-            genericClass(link.program, type) &&
-            !readsLoans(link, type) &&
-            !changesLoans(link, type) &&
-            !link.names.families.generics.holds(link.program, type, i)
-        ) {
-            // No stored field and no loan can supply this type parameter.
-            const read = link.plain(intrinsicStaticOrigin);
-            const change = link.runtimeType(runtimeEmptyChange);
-            inputs.append(readFrom(link, argument, read, change));
-        } else {
-            inputs.append(argument);
-        }
-    }
-    const extras: uint32 = genericClass(link.program, type)
-        ? link.names.families.generics.extraCount(link.program, type)
-        : 0;
-    for (let i: uint32 = 0; i < extras; i += 1) {
-        const position = link.names.families.generics.extraField(link.program, type, i);
-        const field: Field = fieldAt(link.program, type, position);
-        inputs.append(contentType(link, field.type, field.content));
-    }
-    return withOrigins(link, binding, type, inputs);
-}
-
+// Self in full, where a method or a constructor names it.
 export function receiverType(link: mut<Link>, type: TypeId): Id<Type> {
-    const variables = link.variables;
-    if (variables === null) {
-        return valueType(link, type);
-    }
     const binding = link.struct(type);
-    let inputs = new IdList<Type>();
-    for (let i: uint32 = 0; i < variables.count; i += 1) {
-        const variable = link.tree.typeParameters.at(link.tree.typeParameters.item(variables, i)).binding;
-        inputs.append(link.plain(new VariableName(variable, true)));
-    }
+    let inputs = link.own();
     return withOrigins(link, binding, type, inputs);
 }
 
@@ -531,184 +527,14 @@ export function readLoan(link: mut<Link>, value: Id<Type>, from: Id<Type> | null
     return link.typeOf2(name, value, shown);
 }
 
-function projected(link: mut<Link>, source: TypeId): Id<Type> | null {
-    const contract = link.genericContract;
-    if (contract !== null) {
-        const row = rowAt(link.names.families.contracts.traits, contract);
-        for (let i: uint32 = 0; i < rowCount(row.associated); i += 1) {
-            const field = rowAt(row.associated, i);
-            if (field.source.same(source)) {
-                const name = link.names.spelling.type(field.name);
-                const self = link.plain(intrinsicSelf);
-                return link.plain(new Associated(self, name));
-            }
-        }
-        return null;
-    }
-    const id = link.genericRoutine;
-    const scope = link.variables;
-    if (id === null || scope === null) {
-        return null;
-    }
-    const shape = link.program.types.at(source).shape;
-    if (!is<Variable>(shape) || shape.asked) {
-        return null;
-    }
-    const position = variablePosition(link, source, link.genericOwner);
-    if (position === null) {
-        return null;
-    }
-    const first = link.names.families.groups.routine(id);
-    const field = link.names.families.contracts.association(first, position);
-    if (field === null || !field.source.same(source)) {
-        return null;
-    }
-    const index = link.names.families.variable(link.genericOwner, id, field.receiver);
-    if (index === null) {
-        throw new Error("A projected argument needs an independent receiver");
-    }
-    const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(scope, index)).binding;
-    const name = link.names.spelling.type(field.name);
-    const owner = link.plain(new VariableName(binding, false));
-    return link.plain(new Associated(owner, name));
-}
-
-export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
-    const scope = link.variables;
-    if ((scope === null && link.genericContract === null) || source === null || !link.program.types.at(source).open) {
-        return valueType(link, type);
-    }
-    const projection = projected(link, source);
-    if (projection !== null) {
-        return projection;
-    }
-    const index = parameterIndex(link, source);
-    if (index !== null && scope !== null) {
-        const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(scope, index)).binding;
-        const method = link.memberRoutine;
-        const position = method === null ? null : variablePosition(link, source, link.genericOwner);
-        const supplied = method !== null && position !== null && suppliedPosition(link, method, position);
-        const member = link.genericOwner !== null && link.genericRoutine === null && !supplied;
-        return link.plain(new VariableName(binding, member));
-    }
-    const arm = onlyArm(link.program, source);
-    if (arm !== null) {
-        const actual = onlyArm(link.program, type);
-        if (actual === null) {
-            throw new Error("Missing optional substitution");
-        }
-        const inside = declaredType(link, arm, actual);
-        const held = link.layout.boxes.has(actual) ? runtime1(link, runtimeBox, inside) : inside;
-        return link.typeOf1(intrinsicOptional, held);
-    }
-    if (link.program.types.kind(source).same(kindList)) {
-        const inner = link.program.types.argument(source, 0);
-        const actual = link.program.types.argument(type, 0);
-        const element = declaredType(link, inner, actual);
-        return link.typeOf1(intrinsicList, element);
-    }
-    const open = link.program.types.carrier(source);
-    const carrier = link.program.types.carrier(type);
-    if (open !== null && carrier !== null) {
-        const element = declaredType(link, open.element, carrier.element);
-        return carrierType(link, carrier, element);
-    }
-    if (foreignClassName(link.program, type) !== null) {
-        return libraryType(link, source, type, false);
-    }
-    if (link.names.families.applied(type)) {
-        return specialized(link, source, type);
-    }
-    return valueType(link, type);
-}
-
-export function declaredContent(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Id<Type> {
-    return boundContent(link, source, type, content, null);
-}
-
-export function boundContent(
-    link: mut<Link>,
-    source: TypeId | null,
-    type: TypeId,
-    content: PassingMode,
-    from: Id<Type> | null,
-): Id<Type> {
-    if (
-        (link.variables === null && link.genericContract === null) ||
-        source === null ||
-        !link.program.types.at(source).open
-    ) {
-        return from === null || content.owned()
-            ? contentType(link, type, content)
-            : lent(link, type, content.mutable(), from);
-    }
-    const shown = onlyArm(link.program, source) ?? source;
-    if (content.read() && parameterType(link, shown)) {
-        const inside = shown.same(source) ? type : (onlyArm(link.program, type) ?? type);
-        const value = declaredType(link, shown, inside);
-        const loan = readLoan(link, value, from);
-        return shown.same(source) ? loan : link.typeOf1(intrinsicOptional, loan);
-    }
-    if (content.read() && spanArm(link, type) && parameterIndex(link, source) === null) {
-        return from === null || content.owned()
-            ? contentType(link, type, content)
-            : lent(link, type, content.mutable(), from);
-    }
-    const form = loanForm(link.program, type, content.mutable());
-    if (!content.owned() && form.same(loanMaybe)) {
-        const arm = onlyArm(link.program, source);
-        const actual = onlyArm(link.program, type);
-        if (arm === null || actual === null) {
-            throw new Error("Missing optional loan substitution");
-        }
-        if (spanArm(link, actual)) {
-            return from === null ? loanType(link, type, false) : lent(link, type, false, from);
-        }
-        const inside = boundContent(link, arm, actual, content, from);
-        return link.typeOf1(intrinsicOptional, inside);
-    }
-    const value = declaredType(link, source, type);
-    if (content.owned() || form.same(loanValue)) {
-        return value;
-    }
-    return from === null ? pointerTo(link, value, content.mutable()) : link.typeOf2(intrinsicPointer, value, from);
-}
-
-export function declaredInput(
-    link: mut<Link>,
-    source: TypeId | null,
-    type: TypeId,
-    content: PassingMode,
-): SignatureInput {
-    if (
-        (link.variables === null && link.genericContract === null) ||
-        source === null ||
-        !link.program.types.at(source).open
-    ) {
-        return inputForm(link, type, content);
-    }
-    const maybe = content.read() && loanForm(link.program, type, false).same(loanMaybe);
-    if (maybe || cellInput(link, type, content)) {
-        const form = declaredContent(link, source, type, content);
-        return new SignatureInput(maybe && !link.inDevice() ? conventionOwn : conventionRead, openInput(link, form));
-    }
-    const declared = declaredType(link, source, type);
-    const value = openInput(link, declared);
-    if (content.owned()) {
-        return new SignatureInput(conventionOwn, value);
-    }
-    const place = link.layout.loans.keeps(type) && !loanForm(link.program, type, content.mutable()).whole;
-    return new SignatureInput(content.mutable() ? conventionChange : place ? conventionPlace : conventionRead, value);
-}
-
 // §32.3.1. Generated wrappers have the same parameters as the payload.
 function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId, inputs: mut<IdList<Type>>): Id<Type> {
     if (ownReads(link, type)) {
         inputs.append(origin(link, false));
     }
     const count: uint32 =
-        ownStruct(link.program, type) || link.layout.views.receivers(type) !== 0
-            ? link.names.families.changes.count(type)
+        ownStruct(link.program, type) || receivers(link, type)
+            ? link.layout.changing.count(type)
             : ownChanges(link, type)
               ? 1
               : 0;
@@ -719,6 +545,22 @@ function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId, inputs
     return link.tree.types.add(new Type(binding, run));
 }
 
+function receivers(link: Link, type: TypeId): boolean {
+    return link.layout.views.receivers(type) !== 0;
+}
+
+// ItemToResult[T, U, o]: the alias that chooses the struct of a closed type.
+function termType(link: mut<Link>, type: TypeId): Id<Type> {
+    const binding = link.common(link.names.terms.at(link.layout.terms.number(type)));
+    const actuals = link.layout.terms.actuals(type);
+    let inputs = new IdList<Type>();
+    for (let i: uint32 = 0; i < actuals.count(); i += 1) {
+        const argument = argumentType(link, actuals.at(i));
+        inputs.append(argument);
+    }
+    return withOrigins(link, binding, type, inputs);
+}
+
 // The type of a value of the program where it is stored.
 export function valueType(link: mut<Link>, type: TypeId): Id<Type> {
     if (link.inDevice()) {
@@ -726,6 +568,9 @@ export function valueType(link: mut<Link>, type: TypeId): Id<Type> {
         if (projected !== null) {
             return new Id<Type>(projected);
         }
+    }
+    if (link.program.types.open(type)) {
+        return openType(link, type);
     }
     const known = link.knownType(type, formValue);
     if (known !== null) {
@@ -736,40 +581,76 @@ export function valueType(link: mut<Link>, type: TypeId): Id<Type> {
     return result;
 }
 
+// A type with parameters depends on what is written around it, so it is not kept.
+function openType(link: mut<Link>, type: TypeId): Id<Type> {
+    const shape = link.program.types.at(type).shape;
+    if (is<Variable>(shape)) {
+        return link.parameter(type);
+    }
+    if (is<Application>(shape)) {
+        // F.Of[T], where the program gives a type function for F.
+        const head = link.parameter(shape.head);
+        let inputs = new IdList<Type>();
+        for (let i: uint32 = 0; i < shape.actuals.count; i += 1) {
+            const actual = argumentType(link, link.program.types.argument(shape.actuals, i));
+            inputs.append(actual);
+        }
+        const run = link.tree.types.run(inputs);
+        return link.tree.types.add(new Type(new Associated(head, "Of"), run));
+    }
+    if (link.layout.terms.chooses(type)) {
+        return termType(link, type);
+    }
+    const arm = onlyArm(link.program, type);
+    if (arm !== null && nullable(link, arm)) {
+        const inside = valueType(link, arm);
+        return runtime1(link, runtimeMaybe, inside);
+    }
+    return made(link, type);
+}
+
+// Whether an application can give a type that has an absence of its own. Then `T | null` has one absence for both.
+export function nullable(link: Link, arm: TypeId): boolean {
+    const shape = link.program.types.at(arm).shape;
+    return is<Application>(shape) || (is<Variable>(shape) && !numbers(link.program, arm));
+}
+
 // The type of an arm where a union stores it.
 export function armType(link: mut<Link>, arm: TypeId): Id<Type> {
-    const inside = valueType(link, arm);
-    return link.layout.boxes.has(arm) ? runtime1(link, runtimeBox, inside) : inside;
+    return storedArm(link, arm, valueType(link, arm));
+}
+
+export function storedArm(link: mut<Link>, arm: TypeId, inside: Id<Type>): Id<Type> {
+    if (link.layout.boxes.has(arm)) {
+        return runtime1(link, runtimeBox, inside);
+    }
+    return link.layout.boxes.asks(arm) ? runtime1(link, runtimeArmof, inside) : inside;
 }
 
 // §13. Only a payload with a source end needs an owner for lost delivery.
 export function workerResult(link: mut<Link>, type: TypeId): Id<Type> {
     const value = valueType(link, type);
-    return link.layout.releasing.requiresPlan(type) ? runtime1(link, runtimeReturned, value) : value;
+    return link.layout.requiresPlan(type) ? runtime1(link, runtimeReturned, value) : value;
 }
 
 // A struct of a native library: Allocation[Counts, Self.T]. An input leaves the origins to Mojo, because its caller supplies
 // them.
-function libraryType(link: mut<Link>, source: TypeId | null, type: TypeId, infer: boolean): Id<Type> {
-    const layout: borrow<ClassLayout | null> = link.program.classLayout(type);
-    if (rawPointer(layout)) {
-        const element = link.program.types.argument(type, 0);
-        const open = writtenArgument(link, source, 0);
-        const target = declaredType(link, open, element);
+function libraryType(link: mut<Link>, type: TypeId, infer: boolean): Id<Type> {
+    if (rawPointer(link.program, type)) {
+        const target = valueType(link, link.program.types.argument(type, 0));
         const from = link.plain(intrinsicUntracked);
         return link.typeOf2(intrinsicPointer, target, from);
     }
-    const struct = link.names.functions.type(type.position);
-    const binding = link.namedLibrary(struct.module, struct.name, type);
+    const first = link.layout.generics.first(type);
+    const struct = link.names.functions.type(first.position);
+    const binding = link.namedLibrary(struct.module, struct.name, first);
     let inputs = new IdList<Type>();
-    const count = link.program.types.argumentCount(type);
+    const count: uint32 = link.program.types.applied(type) ? link.program.types.argumentCount(type) : 0;
     for (let position: uint32 = 0; position < count; position += 1) {
-        const argument = link.program.types.argument(type, position);
-        const size = nativeCount(link.program, argument);
-        const open = writtenArgument(link, source, position);
-        inputs.append(size === null ? declaredType(link, open, argument) : link.plain(new CountName(size)));
+        const argument = argumentType(link, link.program.types.argument(type, position));
+        inputs.append(argument);
     }
-    const origins = new NativeOrigins(link.program, type);
+    const origins = new NativeOrigins(link.program, first);
     if (origins.reads && !infer) {
         inputs.append(origin(link, false));
     }
@@ -799,7 +680,7 @@ function made(link: mut<Link>, type: TypeId): Id<Type> {
         return structType(link, type);
     }
     if (foreignClassName(link.program, type) !== null) {
-        return libraryType(link, null, type, false);
+        return libraryType(link, type, false);
     }
     const kind = link.program.types.kind(type);
     return container(link, type, kind);
@@ -826,11 +707,9 @@ function container(link: mut<Link>, type: TypeId, kind: Kind): Id<Type> {
 
 function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
     const element = link.program.types.argument(type, 0);
-    const size = link.program.types.size(link.program.types.extent(type));
-    if (size === null) {
-        throw new Error("An array without a number of elements");
-    }
-    const count = link.plain(new CountName(size));
+    const extent = link.program.types.extent(type);
+    const size = link.program.types.size(extent);
+    const count = size === null ? staticTerm(link, extent) : link.plain(new CountName(size));
     // Mojo refuses a struct with an array of itself, also if the array has no element.
     const itself = size === 0 && link.layout.releasing.group(type) !== null;
     const inside = itself ? link.plain(intrinsicNoneType) : valueType(link, element);
@@ -857,6 +736,9 @@ export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Typ
     if (link.inDevice() && link.gpu.forms.lookup(type.position, 0) !== null) {
         return lent(link, type, change, null);
     }
+    if (link.program.types.open(type)) {
+        return lent(link, type, change, null);
+    }
     const known = link.knownType(type, change ? formChange : formRead);
     if (known !== null) {
         return known;
@@ -867,11 +749,15 @@ export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Typ
 }
 
 export function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<Type> | null): Id<Type> {
-    const form = loanForm(link.program, type, change);
+    const form = link.layout.forms.of(type, change);
     if (form.same(loanValue)) {
         return valueType(link, type);
     }
     const from = bound === null ? origin(link, change) : bound;
+    if (form.same(loanAny)) {
+        const value = valueType(link, type);
+        return readLoan(link, value, from);
+    }
     if (!change && spanArm(link, type)) {
         return link.typeOf1(intrinsicStringSpan, from);
     }
@@ -891,9 +777,9 @@ export function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<T
             const binding = link.companion(type, name);
             const count = viewOrigins(link, type);
             link.tree.markView(binding, count);
-            let inputs = unionInputs(link, type, null);
+            let inputs = structInputs(link, type);
             inputs.append(from);
-            const width = link.names.families.changes.count(type);
+            const width = link.layout.changing.count(type);
             for (let i: uint32 = 0; i < width; i += 1) {
                 inputs.append(origin(link, true));
             }
@@ -903,6 +789,13 @@ export function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<T
     }
     const target = valueType(link, type);
     return link.typeOf2(intrinsicPointer, target, from);
+}
+
+// The same with a given origin.
+export function boundContent(link: mut<Link>, type: TypeId, content: PassingMode, from: Id<Type> | null): Id<Type> {
+    return from === null || content.owned()
+        ? contentType(link, type, content)
+        : lent(link, type, content.mutable(), from);
 }
 
 // The type of what is in a slot, a field, a capture or a result.
@@ -919,16 +812,13 @@ export function wholeResult(link: Link, body: uint32 | null, type: TypeId, mode:
     if (body === null || !mode.read()) {
         return false;
     }
-    const supply = link.layout.selected.unions.result(body);
-    if (!loanForm(link.program, type, false).same(loanMaybe)) {
-        return wholeUnion(link, type, supply);
+    const members = link.layout.applications(body);
+    for (let i: uint32 = 0; i < members.count(); i += 1) {
+        if (!wholeUnion(link, type, link.layout.selected.unions.result(members.at(i)))) {
+            return false;
+        }
     }
-    // An optional in place of T is the stored owner. T | null lends only its payload.
-    if (link.inDevice() || body >= link.program.instances() || !wholeLoan(link.program, type, supply, true)) {
-        return false;
-    }
-    const id = new Id<InstanceKey>(body);
-    return variableLoan(link, id, link.names.families.source.result(id));
+    return true;
 }
 export function resultPointer(link: mut<Link>, type: TypeId): Id<Type> {
     const target = valueType(link, type);
@@ -936,19 +826,18 @@ export function resultPointer(link: mut<Link>, type: TypeId): Id<Type> {
 }
 // One definition serves all applications of a routine, so that an input takes a whole union only if each of them gets one.
 export function wholeInput(link: Link, type: TypeId, body: uint32, position: uint32): boolean {
-    let at: uint32 | null = link.names.families.first(body);
-    while (at !== null) {
-        if (!wholeUnion(link, type, link.layout.selected.unions.input(at, position))) {
+    const members = link.layout.applications(body);
+    for (let i: uint32 = 0; i < members.count(); i += 1) {
+        if (!wholeUnion(link, type, link.layout.selected.unions.input(members.at(i), position))) {
             return false;
         }
-        at = link.names.families.next(at);
     }
     return true;
 }
 export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null): boolean {
     return (
         !link.inDevice() &&
-        wholeLoan(link.program, type, supply, false) &&
+        wholeLoan(link.layout.forms, type, supply, false) &&
         link.names.structs.at(type).readName !== null
     );
 }
@@ -977,7 +866,7 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
         return new SignatureInput(conventionRead, valueType(link, type));
     }
     const change = content.mutable();
-    const form = loanForm(link.program, type, change);
+    const form = link.layout.forms.of(type, change);
     if (form.whole || cellInput(link, type, content)) {
         // §30.4.1. A copy of the view is a read. Its referent stays with the caller. An optional loan that stayed
         // in the caller would count as used until the last use of an erased origin.
@@ -985,6 +874,7 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
             !change &&
             !link.inDevice() &&
             (form.same(loanMaybe) ||
+                form.same(loanAny) ||
                 ((form.same(loanUnion) || form.same(loanWide)) && link.names.structs.at(type).readName !== null));
         const loan = loanType(link, type, change);
         return new SignatureInput(given ? conventionOwn : conventionRead, openInput(link, loan));
@@ -1042,7 +932,7 @@ export function cellInput(link: Link, type: TypeId, content: PassingMode): boole
         !content.owned() &&
         !content.mutable() &&
         link.layout.loans.cell(type) &&
-        !loanForm(link.program, type, false).whole &&
+        !link.layout.forms.of(type, false).whole &&
         !(link.inDevice() && link.gpu.registerRead(type, content))
     );
 }

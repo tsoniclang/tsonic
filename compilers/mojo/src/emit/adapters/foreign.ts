@@ -73,7 +73,7 @@ function writtenArgument(
             : owner === null
               ? null
               : link.program.types.argument(owner, formal.position);
-    return declaredType(link, open, parameter.type);
+    return valueType(link, parameter.type);
 }
 
 // `source` is the call as its declaration writes it. Null in a body without parameters.
@@ -86,7 +86,7 @@ export function nativeCallee(
     const row = link.names.functions.at(id);
     if (row.name === "__init__" && row.owner !== null) {
         const result = link.program.external(id).signature.result;
-        const type = declaredType(link, source === null ? null : source.owner, result);
+        const type = valueType(link, result);
         return typeValue(link.tree, type);
     }
     const owner = row.owner;

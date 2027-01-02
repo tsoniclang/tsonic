@@ -137,7 +137,7 @@ export function nextItem(
             decide(reading, frame, protocol.advance.decision);
         }
         const item = reading.body.binding(loop.item).type;
-        const planned = frame.link.layout.releasing.requiresPlan(item);
+        const planned = frame.link.layout.requiresPlan(item);
         const leave = exhaustion(reading, frame, loop, planned ? result : null);
         frame.statement(new If(finished, leave, null));
         const moved = planned ? take(frame.link.tree, result) : result;
@@ -155,7 +155,7 @@ function elementValue(reading: Reading, frame: mut<Frame>, binding: BindingRef, 
     if (target.mode.owned() || target.mode.mutable()) {
         return item;
     }
-    const form = loanForm(reading.program, target.type, false);
+    const form = reading.layout.forms.of(target.type, false);
     return readLoan(frame, target.type, form, item);
 }
 

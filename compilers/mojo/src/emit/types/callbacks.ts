@@ -32,7 +32,7 @@ export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Meth
         const row = link.tree.methods.at(methods.at(i));
         const name = row.name;
         const inputs = row.routine.parameters;
-        const throws = link.layout.releasing.throws(type);
+        const throws = link.layout.throws(type);
         // The end of a native object raises `Failure`. Only the end of the whole value names the error type of its caller.
         const error = throws ? link.runtimeType(runtimeFailure) : null;
         const outcome = row.variables === null ? row.routine.outcome : new Outcome(null, error);

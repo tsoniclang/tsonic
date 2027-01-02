@@ -29,7 +29,7 @@ export function keepsBlock(reading: Reading, frame: Frame, id: StatementRef): bo
         const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(child).kind;
         if (is<Declare<Use>>(kind) && reading.body.statement(child).reachable) {
             const local = reading.body.binding(kind.binding);
-            if (local.mode.owned() && frame.link.layout.releasing.requiresPlan(local.type)) {
+            if (local.mode.owned() && frame.link.layout.requiresPlan(local.type)) {
                 return true;
             }
         }

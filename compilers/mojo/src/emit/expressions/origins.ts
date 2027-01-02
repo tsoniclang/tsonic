@@ -82,7 +82,7 @@ export class Owners {
             this.known = false;
             return;
         }
-        const form = loanForm(reading.program, type, false);
+        const form = reading.layout.forms.of(type, false);
         if (
             is<Cast<Use>>(node) &&
             node.numeric === null &&
@@ -268,7 +268,7 @@ export class Owners {
             this.projected.append(frame.link.plain(new LoanOrigin(name, false, null)));
             return true;
         }
-        const form = loanForm(reading.program, binding.type, false);
+        const form = reading.layout.forms.of(binding.type, false);
         const home = frame.home(root);
         if (frame.references.at(root.position) !== 0 && !isInput(reading.body.signature, root)) {
             if (!insideOwner(place, first)) {
@@ -416,7 +416,7 @@ export class Owners {
             return;
         }
         // A view of a union is a variable of the function.
-        this.changing = this.changing || !row.mode.read() || loanForm(reading.program, row.type, false).whole;
+        this.changing = this.changing || !row.mode.read() || reading.layout.forms.of(row.type, false).whole;
         // A Keep ends its value as a whole, so that its fields have no origin of their own.
         const place = frame.kept(root) ? home : fieldsOf(frame, location, first, row.type, home);
         if (!this.has(frame.link, place)) {
@@ -577,7 +577,7 @@ function carriedRead(link: mut<Link>, record: uint32): Id<Type> {
 
 // Whether a branch can give its loan in the type with the joined origin.
 function joins(link: Link, type: TypeId, source: TypeId, read: boolean): boolean {
-    const form = loanForm(link.program, type, false);
+    const form = link.layout.forms.of(type, false);
     if (link.inDevice() || form.same(loanView)) {
         return false;
     }
@@ -752,7 +752,7 @@ export function granted(link: mut<Link>, joined: JoinedLoan, source: TypeId, val
     if (absence(link.program, source)) {
         return link.tree.addExpression(absent);
     }
-    if (source.same(joined.type) && loanForm(link.program, source, false).same(loanMaybe)) {
+    if (source.same(joined.type) && link.layout.forms.of(source, false).same(loanMaybe)) {
         const optional = lent(link, source, false, joined.origin);
         return rebound(link, intrinsicRebindVar, optional, value);
     }
@@ -817,7 +817,7 @@ export function calledOrigin(
             !loanRecord(frame.link, type) ||
             !readsLoans(frame.link, type) ||
             changesLoans(frame.link, type) ||
-            frame.link.names.families.applied(type) ||
+            frame.link.layout.generics.applied(type) ||
             reading.program.types.binding(signature.origins).count() === 0
         ) {
             return null;
