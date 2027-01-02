@@ -66,7 +66,7 @@ export class Site implements ImplicitlyCopyable {
 export class Call {
     readonly target: Target;
     readonly open: InstanceKey | RequirementKey | null;
-    constructor(target: Target, open: InstanceKey | RequirementKey | null) {
+    constructor(target: owned<Target>, open: InstanceKey | RequirementKey | null) {
         design();
     }
 }
@@ -121,7 +121,7 @@ export class Need {
     readonly fact: Fact;
     readonly subject: TypeId;
     readonly sites: List<Site>;
-    constructor(own: DeclarationId, fact: Fact, subject: TypeId, sites: owned<List<Site>>) {
+    constructor(own: DeclarationId, fact: owned<Fact>, subject: TypeId, sites: owned<List<Site>>) {
         design();
     }
 }
