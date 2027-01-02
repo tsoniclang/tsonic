@@ -4,7 +4,11 @@
  * generated structural implementation in cloneBody. A direct read has
  * neither. Preserve exclusions for sites with no selected execution.
  * Ask the target for each need and carry the requirements to the callers.
- * When a definition gains a requirement, revisit its callers.
+ * When a definition gains a requirement or a field-only operation becomes actual,
+ * revisit its callers. Do not change a supplier index or omit a conditional requirement.
+ * Preserve the distinction through substitution and member projections. A composed
+ * actual operation needs the matching operations of its fields. An unrelated type
+ * use, including a loan of the same composite, never activates those operations.
  * At the declaration, a native or additional operation on a composed subject is constructed
  * like an argument whenever the language supplies all outer work. Calls keep
  * their own argument lists, as do native type applications. A request for the entire subject stays direct.

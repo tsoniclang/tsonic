@@ -108,6 +108,16 @@ A target can need the same mechanism as another target for its own reason. Each 
 
 ## Carrying needs to the callers
 
+A field or union arm may require an operation to implement a conditional copy or end of its owner.
+Keep that requirement even when a body only names the owner. Mark a copy or end as `fieldOnly` while
+all its paths come from such fields or arms. Using a type or passing a loan leaves this fact intact.
+Performing the operation, including through a callee or an implementation selected for a member,
+makes the corresponding field requirements actual uses. A body that needs an operation on a type
+parameter also needs its parts when a caller supplies a composite type. One actual use suffices.
+Keep implicit copying distinct from an explicit clone. Keep the same head positions, ranges and
+suppliers when the fact changes and revisit the callers. This distinction says nothing about whether
+the representation itself needs a bound. A target must still meet its type and destruction rules.
+
 An answer `Native` or `Parameter` leaves a requirement on the definition: a bound or an extra parameter. A caller with an open argument has to have the requirement too.
 
     function inner<R extends Rule<int32>>(rule: R, n: int32): boolean { return rule.keeps(n); }

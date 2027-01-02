@@ -95,6 +95,8 @@ import {
     sameContract,
     carries,
     receiverNames,
+    fieldOperation,
+    conditional,
     Request,
     include,
     Suppliers,
@@ -332,7 +334,7 @@ class Solver {
         const result = this.heads.include(
             this.program,
             this.facts,
-            new Requirement(own, place, id, normalized, contract, answer),
+            new Requirement(own, place, id, normalized, contract, answer, request.fieldOnly),
         );
         if (before === this.heads.revision) {
             return result;
@@ -358,7 +360,7 @@ class Solver {
             this.heads.include(
                 this.program,
                 this.facts,
-                new Requirement(member, member, id, subject, onMember, answer),
+                new Requirement(member, member, id, subject, onMember, answer, request.fieldOnly),
             );
             if (this.heads.revision !== size) {
                 this.writeType(use, member, onMember);
@@ -375,7 +377,7 @@ class Solver {
         target: DeclarationId,
         map: Arguments,
         out: mut<List<Request>>,
-        unique: boolean,
+        operation: Request | null,
     ): void {
         if (!this.publishing) {
             this.work.watch(use, target);
@@ -386,8 +388,9 @@ class Solver {
             const id = row.need;
             const subject = this.terms.substitute(this.program, row.subject, map);
             const onClass = language.onClass(this.facts.need(id));
-            const next = new Request(id, subject, carries(this.program, this.terms, row.contract, map), onClass);
-            if (unique) {
+            const contract = carries(this.program, this.terms, row.contract, map);
+            const next = new Request(id, subject, contract, onClass, conditional(this.facts, row, operation));
+            if (operation !== null) {
                 include(out, this.program, this.facts, next);
             } else {
                 appendRow(out, next);
@@ -427,7 +430,7 @@ class Solver {
             if (receiver !== null) {
                 const base = application(this.program, this.needs, receiver, map);
                 if (base !== null && !base.same(to)) {
-                    this.read(language, use, base, map, destination, false);
+                    this.read(language, use, base, map, destination, null);
                 }
             }
             if (is<RequirementKey>(key)) {
@@ -438,7 +441,7 @@ class Solver {
         } else {
             application(this.program, this.needs, current.subject, map);
         }
-        this.read(language, use, to, map, destination, false);
+        this.read(language, use, to, map, destination, null);
     }
 
     // A use can be visited during declaration, several times as callees
@@ -478,9 +481,9 @@ class Solver {
         const receiver = owner(this.program, term);
         if (receiver !== null) {
             const map = mapped(this.program, this.needs, this.terms, subject, receiver);
-            this.read(language, use, receiver, map, parts, true);
+            this.read(language, use, receiver, map, parts, request);
             if (method !== null) {
-                this.read(language, use, method, map, parts, true);
+                this.read(language, use, method, map, parts, request);
             }
         }
         const count = rowCount(rowAt(this.answers, answer).parts);
@@ -490,7 +493,7 @@ class Solver {
             const child = at === null ? subject : this.terms.part(this.program, subject, at);
             const id = this.facts.part(this.program, language, use, own, part.fact, this.terms.term(child));
             const contract = id.same(request.id) ? request.contract : bound(this.facts.need(id));
-            const item = new Request(id, child, contract, part.onClass);
+            const item = new Request(id, child, contract, part.onClass, request.fieldOnly);
             include(parts, this.program, this.facts, item);
         }
         return move(parts);
@@ -581,7 +584,7 @@ class Solver {
         }
         const map = mapped(this.program, this.needs, this.terms, subject, declaration);
         let requests = createList<Request>();
-        this.read(language, use, declaration, map, requests, false);
+        this.read(language, use, declaration, map, requests, null);
         let values = createList<Supplier>();
         for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
             const request = rowAt(requests, i);
@@ -710,7 +713,13 @@ class Solver {
         const current = this.needs.at(use);
         const own = current.own;
         if (outer && !is<Call>(current.fact) && this.direct(use) === null) {
-            const request = new Request(use, current.subject, bound(current), language.onClass(current));
+            const request = new Request(
+                use,
+                current.subject,
+                bound(current),
+                language.onClass(current),
+                fieldOperation(current),
+            );
             const supplier = this.provide(language, use, own, request);
             appendRow<Supplier>(values, move(supplier));
         } else {
@@ -737,7 +746,13 @@ class Solver {
             const build = shape || (!call && this.constructed(language, id));
             if (!build && (!direct || extra)) {
                 const directNeed = this.needs.at(id);
-                const request = new Request(id, directNeed.subject, bound(directNeed), language.onClass(directNeed));
+                const request = new Request(
+                    id,
+                    directNeed.subject,
+                    bound(directNeed),
+                    language.onClass(directNeed),
+                    fieldOperation(directNeed),
+                );
                 const declaration = directNeed.own;
                 const head = this.insert(id, declaration, request);
                 this.roots.insert(i, 0, head.position);
@@ -786,7 +801,7 @@ class Solver {
                 const supplier = this.concrete(term, id, contract);
                 appendRow<Supplier>(parts, move(supplier));
             } else {
-                const request = new Request(id, term, contract, false);
+                const request = new Request(id, term, contract, false, row.fieldOnly);
                 const supplier = this.provide(language, id, declaration, request);
                 appendRow<Supplier>(parts, move(supplier));
             }

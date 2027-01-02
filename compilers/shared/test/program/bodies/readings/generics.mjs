@@ -170,6 +170,7 @@ export function genericCases() {
         branchEnds,
         closedFunctionHead,
         machineElementRequirements,
+        conditionalFieldOperations,
         nativeCellHolders,
         wholeChoice,
         discardedCalls,
@@ -509,6 +510,56 @@ function storageJoinOrder(api) {
         for (const { number } of rows) {
             assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, source);
         }
+    }
+}
+
+function conditionalFieldOperations(api) {
+    const declarations = `
+        import { Copy, Clone } from "lang:capabilities";
+        class Item<T extends Copy> implements Copy {
+            value:T;
+            constructor(value:T) { this.value=value; }
+        }
+        function observe<T extends Copy>(x:mut<Item<T>>):void {}
+        function forward<T extends Copy>(x:mut<Item<T>>):void { observe<T>(x); }
+        function copyOne<V extends Copy>(x: V): V { return x; }
+        function cloneOne<V extends Clone>(x: V): V { return x.clone(); }
+        function actual<T extends Copy>(x:Item<T>):void { const y = copyOne<Item<T>>(x); }
+        function byMember<T extends Copy>(x:Item<T>):void { const y = cloneOne<Item<T>>(x); }
+        function both<T extends Copy>(x:T):void { const a = copyOne<T>(x); const b = cloneOne<T>(x); }
+    `;
+    const first = `function first<T extends Copy>(x:mut<Item<T>>, stop:boolean):void { if (!stop) second<T>(x,true); }`;
+    const second = `function second<T extends Copy>(x:mut<Item<T>>, stop:boolean):void {
+        if (!stop) first<T>(x,true);
+        const kept = copyOne<T>(x.value);
+    }`;
+    const run = `export function run():void {
+        let x = new Item<int32>(1);
+        forward<int32>(x);
+        actual<int32>(x);
+        byMember<int32>(x);
+        both<int32>(1);
+        first<int32>(x,false);
+    }`;
+    // Adjacent numbers distinguish a field obligation from its actual use.
+    for (const order of [first + second, second + first]) {
+        const source = declarations + order + run;
+        const { assembly, selected } = subjectRows(api, source, "first");
+        function flags(name) {
+            const body = api.textBody(selected, name, null);
+            return api.fieldObligations(assembly, selected, body.number).sort((a, b) => a - b);
+        }
+        for (const name of ["observe", "forward"]) {
+            assert.deepEqual(flags(name), [0, 4], name);
+        }
+        for (const name of ["first", "second", "actual", "byMember"]) {
+            const values = flags(name);
+            assert.ok(values.includes(1) && !values.includes(0), name + " " + values);
+        }
+        assert.deepEqual(
+            flags("both").filter(x => x < 4),
+            [1, 3],
+        );
     }
 }
 

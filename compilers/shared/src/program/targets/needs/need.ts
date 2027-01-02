@@ -233,6 +233,7 @@ export class Requirement {
     readonly subject: Subject;
     readonly contract: Subject | null;
     readonly answer: Answer;
+    fieldOnly: boolean;
     constructor(
         own: DeclarationId,
         place: DeclarationId,
@@ -240,6 +241,7 @@ export class Requirement {
         subject: Subject,
         contract: Subject | null,
         answer: Answer,
+        fieldOnly: boolean,
     ) {
         this.own = own;
         this.place = place;
@@ -247,5 +249,6 @@ export class Requirement {
         this.subject = subject;
         this.contract = contract;
         this.answer = answer;
+        this.fieldOnly = fieldOnly;
     }
 }

@@ -214,6 +214,9 @@ export type Subject = TypeId | Id<Remapped>;
  * or the destination of a conversion. Keep it even when it equals the subject.
  * Substitute it with the subject in the caller. The original fact stays in source coordinates.
  * Only unary operations have no second type.
+ * fieldOnly starts true only on field or arm copies and ends. A head retains it
+ * while every route to the same requirement is conditional on that operation.
+ * It does not alter the identity of a requirement or remove its proof.
  * Two requirements of a definition are one if their fact, place, subject and substituted bound are the same. Keep the stronger answer.
  */
 export class Requirement {
@@ -223,6 +226,7 @@ export class Requirement {
     readonly subject: Subject;
     readonly contract: Subject | null;
     readonly answer: Answer;
+    fieldOnly: boolean;
     constructor(
         own: DeclarationId,
         place: DeclarationId,
@@ -230,6 +234,7 @@ export class Requirement {
         subject: Subject,
         contract: Subject | null,
         answer: Answer,
+        fieldOnly: boolean,
     ) {
         design();
     }

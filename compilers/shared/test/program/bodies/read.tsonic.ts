@@ -865,6 +865,33 @@ export function endConstruction(assembly: Assembly, selected: Selection, number:
     return false;
 }
 
+export function fieldObligations(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const requirements = new Requirements(program, selected, needs, null, new TestLanguage());
+    const own = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (own === null) {
+        throw new Error("Expected a source declaration");
+    }
+    const head = requirements.of(own);
+    let result = createList<uint32>();
+    for (let i: uint32 = 0; i < head.count(); i += 1) {
+        const row = requirements.at(head.at(i));
+        const need = requirements.need(row.need);
+        const fact: borrow<Fact> = need.fact;
+        if (is<CopyNeed>(fact)) {
+            const kind: uint32 = fact.explicit ? 2 : 0;
+            appendRow<uint32>(result, row.fieldOnly ? kind : kind + 1);
+        } else if (is<EndNeed>(fact)) {
+            const kind: uint32 = row.fieldOnly ? 4 : 5;
+            appendRow(result, kind);
+        } else if (row.fieldOnly) {
+            throw new Error("Only an operation on a stored part can be conditional");
+        }
+    }
+    return move(result);
+}
+
 export function elementContract(assembly: Assembly, selected: Selection, number: uint32): List<boolean> {
     const program: borrow<Program> = assembly.program;
     const needs = new Needs(program, selected);

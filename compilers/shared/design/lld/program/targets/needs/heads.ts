@@ -146,13 +146,26 @@ export function receiverNames(program: Program, method: DeclarationId): Argument
     design();
 }
 
-/** [lld] Carry the entire subject and contract after the same substitution. */
+/** [lld] A copy or end introduced only by fields or arms starts conditional. */
+export function fieldOperation(need: Need): boolean {
+    design();
+}
+
+/** [lld] Reading a declaration retains its field operations. When supplying an
+ * actual copy or end of that composite, activate its matching field operations. */
+export function conditional(facts: Questions, row: Requirement, operation: Request | null): boolean {
+    design();
+}
+
+/** [lld] Carry the entire subject and contract after the same substitution.
+ * Combine fieldOnly by conjunction independently of which answer survives. */
 export class Request implements ImplicitlyCopyable {
     readonly id: NeedId;
     readonly subject: Subject;
     readonly onClass: boolean;
     readonly contract: Subject | null;
-    constructor(id: NeedId, subject: Subject, contract: Subject | null, onClass: boolean) {
+    readonly fieldOnly: boolean;
+    constructor(id: NeedId, subject: Subject, contract: Subject | null, onClass: boolean, fieldOnly: boolean) {
         design();
     }
 }

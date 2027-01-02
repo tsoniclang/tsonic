@@ -26,6 +26,7 @@ import {
     type Answer,
     Requirement,
     type Site,
+    FieldSite,
     Copy,
     Operate,
     End,
@@ -168,7 +169,12 @@ export class Heads {
                 (other.need.same(row.need) || sameFact(program, facts.need(other.need).fact, facts.need(row.need).fact))
             ) {
                 if (!is<Parameter>(other.answer) && is<Parameter>(row.answer)) {
+                    row.fieldOnly = row.fieldOnly && other.fieldOnly;
                     replaceRow(this.rows, id.position, move(row));
+                    this.revision += 1;
+                } else if (other.fieldOnly && !row.fieldOnly) {
+                    let retained = editRow(this.rows, id.position);
+                    retained.fieldOnly = false;
                     this.revision += 1;
                 }
                 return id;
@@ -574,17 +580,40 @@ export function receiverNames(program: Program, method: DeclarationId): Argument
     return move(result);
 }
 
+export function fieldOperation(need: Need): boolean {
+    if (!is<Copy | End>(need.fact)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(need.sites); i += 1) {
+        if (!is<FieldSite>(rowAt(need.sites, i).at)) {
+            return false;
+        }
+    }
+    return rowCount(need.sites) !== 0;
+}
+
+export function conditional(facts: Questions, row: Requirement, operation: Request | null): boolean {
+    if (!row.fieldOnly || operation === null || operation.fieldOnly) {
+        return row.fieldOnly;
+    }
+    const parent: borrow<Fact> = facts.need(operation.id).fact;
+    const child: borrow<Fact> = facts.need(row.need).fact;
+    return !((is<Copy>(parent) && is<Copy>(child)) || (is<End>(parent) && is<End>(child)));
+}
+
 export class Request implements ImplicitlyCopyable {
     readonly id: NeedId;
     readonly subject: Subject;
     readonly onClass: boolean;
     readonly contract: Subject | null;
 
-    constructor(id: NeedId, subject: Subject, contract: Subject | null, onClass: boolean) {
+    readonly fieldOnly: boolean;
+    constructor(id: NeedId, subject: Subject, contract: Subject | null, onClass: boolean, fieldOnly: boolean) {
         this.contract = contract;
         this.id = id;
         this.subject = subject;
         this.onClass = onClass;
+        this.fieldOnly = fieldOnly;
     }
 }
 
@@ -596,8 +625,12 @@ export function include(requests: mut<List<Request>>, program: Program, question
             sameContract(item.contract, request.contract) &&
             sameFact(program, questions.need(item.id).fact, questions.need(request.id).fact)
         ) {
-            if (!is<Parameter>(questions.answer(item.id)) && is<Parameter>(questions.answer(request.id))) {
-                replaceRow(requests, i, request);
+            const stronger = !is<Parameter>(questions.answer(item.id)) && is<Parameter>(questions.answer(request.id));
+            if (stronger || (item.fieldOnly && !request.fieldOnly)) {
+                const chosen = stronger ? request : item;
+                const both = item.fieldOnly && request.fieldOnly;
+                const combined = new Request(chosen.id, chosen.subject, chosen.contract, chosen.onClass, both);
+                replaceRow(requests, i, combined);
             }
             return;
         }
