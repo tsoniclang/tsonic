@@ -35,17 +35,6 @@ internal abstract class Callable : Frame
     }
 }
 
-// The policy of a container whose elements are functions.
-internal struct CallableItems<F> : Items<F> where F : Callable
-{
-    private object? caller;
-    public readonly bool Releases => true;
-    public readonly bool Called => true;
-    public void Enter(object caller) => this.caller = caller;
-    public readonly F Copy(F value) => throw new InvalidOperationException("Copy of a value that only moves");
-    public readonly void Release(ref F value) => Callable.End(ref value, caller);
-}
-
 // A function or an interface value behind a delegate of C#. A provider can unregister inside the callback. Detach at once
 // but keep the value until the active invocation has returned.
 internal abstract class CallbackOwner(bool owns) : IDisposable

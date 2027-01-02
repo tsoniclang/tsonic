@@ -56,9 +56,9 @@ internal sealed class Registration : Gate
         return await this;
     }
 
-    internal static Job<Unit, PlainItems<Unit>> Start(Func<Action<Fault?>, Callable> install, Action<Callable> invoke)
+    internal static Job<Unit> Start(Func<Action<Fault?>, Callable> install, Action<Callable> invoke)
     {
-        var frame = new Execution<Unit, PlainItems<Unit>>();
+        var frame = new Execution<Unit>();
         var wait = new Registration(frame);
         return frame.Attach(wait.Begin(install, invoke));
     }

@@ -1,23 +1,8 @@
+#nullable enable
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+
 namespace Tsonic.Runtime;
-
-// A generated policy uses the verified release plan for a closed element.
-// Each member is called through default(Policy), so .NET knows the exact struct also where T is shared by reference types.
-internal interface ReleaseItem<T>
-{
-    void Release(ref T value);
-    // An end that needs the executor of its caller gets it before, with Transfer.For. No member has a default answer:
-    // a default member of an interface would box the policy, and a forgotten one would lose the executor in silence.
-    bool Called { get; }
-    void Enter(object caller);
-}
-
-internal interface Items<T> : ReleaseItem<T>
-{
-    bool Releases { get; }
-    // No copy instruction can reach a policy of a value that only moves. Such a policy throws here: a violation is a
-    // defect of the compiler and not a failure of the program.
-    T Copy(T value);
-}
 
 // A number or a flag that is known at compile time: struct Number4 : Number<uint>.
 internal interface Number<T>
@@ -25,27 +10,48 @@ internal interface Number<T>
     T Value { get; }
 }
 
-internal readonly struct PlainItems<T> : Items<T>
+// A type with an end or with a copy of its own. Each type answers for itself, so a generic body asks T.
+internal interface IStored<T>
 {
-    public bool Releases => false;
-    public bool Called => false;
-    public void Enter(object caller) {}
-    public T Copy(T value) => value;
-    public void Release(ref T value) {}
+    void Release(ref T value, object? caller);
+    // The checker admits no copy of a value that only moves. Such a type throws here.
+    T Copy(in T value);
 }
 
-internal interface StoredValue<T> where T : struct
+internal static class Ask
 {
-    T Duplicate();
-    void Release(object? caller = null);
-}
+    private const MethodImplOptions inline = MethodImplOptions.AggressiveInlining;
 
-internal struct StoredItems<T> : Items<T> where T : struct, StoredValue<T>
-{
-    private object? caller;
-    public readonly bool Releases => true;
-    public readonly bool Called => true;
-    public void Enter(object caller) => this.caller = caller;
-    public readonly T Copy(T value) => value.Duplicate();
-    public readonly void Release(ref T value) => value.Release(caller);
+    [MethodImpl(inline)]
+    internal static bool Stored<T>() => default(T) is IStored<T>;
+
+    // A number, a text and an object of .NET have no end.
+    [MethodImpl(inline)]
+    internal static bool Releases<T>() => Stored<T>() || (!typeof(T).IsValueType && typeof(T) != typeof(string));
+
+    [MethodImpl(inline)]
+    internal static void End<T>(ref T value, object? caller = null)
+    {
+        if (default(T) is IStored<T>) ((IStored<T>)default(T)!).Release(ref value, caller);
+        else if (!typeof(T).IsValueType && value is Callable) Function(ref value, caller);
+    }
+
+    private static void Function<T>(ref T value, object? caller)
+    {
+        var function = (Callable)(object)value!;
+        value = default!;
+        Callable.End(ref function, caller);
+    }
+
+    [MethodImpl(inline)]
+    internal static T Copy<T>(in T value) => default(T) is IStored<T> ? ((IStored<T>)default(T)!).Copy(in value) : value;
+
+    [MethodImpl(inline)]
+    internal static bool Same<T>(in T left, in T right)
+    {
+        if (typeof(T) == typeof(double)) return (double)(object)left! == (double)(object)right!;
+        if (typeof(T) == typeof(float)) return (float)(object)left! == (float)(object)right!;
+        if (left is string a && right is string b) return string.Equals(a, b);
+        return EqualityComparer<T>.Default.Equals(left, right);
+    }
 }

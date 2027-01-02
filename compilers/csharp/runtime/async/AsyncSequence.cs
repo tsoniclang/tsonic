@@ -5,8 +5,7 @@ using System.Threading.Tasks;
 
 namespace Tsonic.Runtime;
 
-internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T>
-    where Policy : struct, ReleaseItem<T>
+internal class Producer<T> : Execution<Unit>, Source<T>
 {
     private readonly Park park;
     private bool offered;
@@ -14,10 +13,10 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
     public Flow Worker => this;
     internal override bool Available => offered || Ready;
 
-    private readonly Policy policy;
-    internal Producer(Policy policy = default)
+    private readonly object? caller;
+    internal Producer(object? caller = null)
     {
-        this.policy = policy;
+        this.caller = caller;
         park = new Park(this);
     }
 
@@ -54,8 +53,8 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
 
     internal sealed class Park : Gate
     {
-        private readonly Producer<T, Policy> producer;
-        internal Park(Producer<T, Policy> producer) : base(producer) => this.producer = producer;
+        private readonly Producer<T> producer;
+        internal Park(Producer<T> producer) : base(producer) => this.producer = producer;
         public Park GetAwaiter() => this;
         public bool IsCompleted => false;
 
@@ -67,7 +66,7 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
                 producer.offered = false;
                 var unread = producer.item;
                 producer.item = default!;
-                try { producer.policy.Release(ref unread); }
+                try { Ask.End(ref unread, producer.caller); }
                 catch (Fault error) { throw new Closed(error); }
             }
             throw new Closed();

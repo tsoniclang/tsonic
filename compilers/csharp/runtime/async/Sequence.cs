@@ -72,10 +72,10 @@ internal readonly struct Turn<T>
     internal Turn(Cursor<T> rest, T item) { Rest = rest; Item = item; }
 }
 
-internal struct Cursor<T> : StoredValue<Cursor<T>>
+internal struct Cursor<T> : IStored<Cursor<T>>
 {
-    Cursor<T> StoredValue<Cursor<T>>.Duplicate() => throw new System.InvalidOperationException("Copy of a value that only moves");
-    void StoredValue<Cursor<T>>.Release(object? caller) => End();
+    Cursor<T> IStored<Cursor<T>>.Copy(in Cursor<T> value) => throw new System.InvalidOperationException("Copy of a value that only moves");
+    void IStored<Cursor<T>>.Release(ref Cursor<T> value, object? caller) => value.End();
 
     // Converting a nested cursor can copy the descriptor. It must transfer
     // the same registration that the original owner's cleanup will see.
@@ -322,8 +322,7 @@ internal struct Cursor<T> : StoredValue<Cursor<T>>
 
 // A published cursor has one reader. The enumerator owns the source until end, disposal or exit
 // from the host. This also works for cursors nested in copied containers.
-internal abstract class PublishedCursor<T, Policy, P>
-    where Policy : struct, ReleaseItem<T>
+internal abstract class PublishedCursor<T, P>
 {
     private readonly int owner = Environment.CurrentManagedThreadId;
     protected Source<T>? source;
@@ -331,10 +330,10 @@ internal abstract class PublishedCursor<T, Policy, P>
     private bool claimed;
     public P Current { get; private set; } = default!;
 
-    private readonly Policy policy;
-    protected PublishedCursor(Source<T> input, Func<T, P> convert, Policy policy)
+    private readonly object? caller;
+    protected PublishedCursor(Source<T> input, Func<T, P> convert, object? caller)
     {
-        this.policy = policy;
+        this.caller = caller;
         this.convert = convert;
         source = input;
     }
@@ -358,7 +357,7 @@ internal abstract class PublishedCursor<T, Policy, P>
     {
         if (!more) { Close(); return false; }
         try { Current = convert(item); }
-        finally { policy.Release(ref item); }
+        finally { Ask.End(ref item, caller); }
         return true;
     }
 
@@ -372,9 +371,8 @@ internal abstract class PublishedCursor<T, Policy, P>
     }
 }
 
-internal sealed class PublishedValues<T, Policy, P>(Source<T> input, Func<T, P> convert, Policy policy = default)
-    : PublishedCursor<T, Policy, P>(input, convert, policy), IEnumerable<P>, IEnumerator<P>
-    where Policy : struct, ReleaseItem<T>
+internal sealed class PublishedValues<T, P>(Source<T> input, Func<T, P> convert, object? caller = null)
+    : PublishedCursor<T, P>(input, convert, caller), IEnumerable<P>, IEnumerator<P>
 {
     public IEnumerator<P> GetEnumerator() { Claim(); return this; }
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
@@ -391,9 +389,8 @@ internal sealed class PublishedValues<T, Policy, P>(Source<T> input, Func<T, P> 
     }
 }
 
-internal sealed class PublishedAsyncValues<T, Policy, P>
-    : PublishedCursor<T, Policy, P>, IAsyncEnumerable<P>, IAsyncEnumerator<P>
-    where Policy : struct, ReleaseItem<T>
+internal sealed class PublishedAsyncValues<T, P>
+    : PublishedCursor<T, P>, IAsyncEnumerable<P>, IAsyncEnumerator<P>
 {
     private readonly Root root;
     private CancellationToken token;
@@ -401,7 +398,7 @@ internal sealed class PublishedAsyncValues<T, Policy, P>
     private TaskCompletionSource<bool>? pending;
     private bool polling;
 
-    internal PublishedAsyncValues(Source<T> input, Func<T, P> convert, Action<Root, bool> admit, Policy policy = default) : base(input, convert, policy)
+    internal PublishedAsyncValues(Source<T> input, Func<T, P> convert, Action<Root, bool> admit, object? caller = null) : base(input, convert, caller)
     {
         root = new Root(Poll, End);
         // Project owns the source until the view is successfully constructed.

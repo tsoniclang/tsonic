@@ -14,8 +14,8 @@ internal static class Arrays
         public static implicit operator ReadOnlySpan<byte>(Input input) => input.value.ReadOnlySpan();
     }
 
-    internal static T[][] Export<T, Policy>(Slice<ListBlock<T, Policy>> source)
-        where T : struct where Policy : struct, Items<T>
+    internal static T[][] Export<T>(Slice<ListBlock<T>> source)
+        where T : struct
     {
         var parts = source.ReadOnlySpan();
         var result = new T[parts.Length][];
@@ -23,8 +23,8 @@ internal static class Arrays
         return result;
     }
 
-    internal static T[] Export<T, Policy>(ListBlock<T, Policy> source)
-        where T : struct where Policy : struct, Items<T> => Export(source.Part());
+    internal static T[] Export<T>(ListBlock<T> source)
+        where T : struct => Export(source.Part());
 
     private static T[] Export<T>(Slice<T> source) where T : struct => source.ReadOnlySpan().ToArray();
 

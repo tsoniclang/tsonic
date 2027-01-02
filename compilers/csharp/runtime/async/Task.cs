@@ -6,34 +6,34 @@ namespace Tsonic.Runtime;
 
 // A job owns one observation right. The waiting body, a root,
 // or the releasing thread takes the only observation right.
-internal partial struct Job<T, Policy> : StoredValue<Job<T, Policy>> where Policy : struct, ReleaseItem<T>
+internal partial struct Job<T> : IStored<Job<T>>
 {
-    // A task keeps the policy of its result from its start, so its end needs no caller.
-    Job<T, Policy> StoredValue<Job<T, Policy>>.Duplicate() => throw new System.InvalidOperationException("Copy of a value that only moves");
-    void StoredValue<Job<T, Policy>>.Release(object? caller) => End();
+    // A task keeps the caller of its result from its start, so its end needs no caller.
+    Job<T> IStored<Job<T>>.Copy(in Job<T> value) => throw new System.InvalidOperationException("Copy of a value that only moves");
+    void IStored<Job<T>>.Release(ref Job<T> value, object? caller) => value.End();
 
-    private Execution<T, Policy>? execution;
+    private Execution<T>? execution;
     private Task<T>? completed;
     private readonly int owner;
-    private readonly Policy policy;
+    private readonly object? caller;
 
-    internal Job(Execution<T, Policy> body) => execution = body;
-    internal Job(Task<T> task, Policy policy = default)
+    internal Job(Execution<T> body) => execution = body;
+    internal Job(Task<T> task, object? caller = null)
     {
         if (!task.IsCompleted) throw new InvalidOperationException("Pending task without an execution");
         completed = task;
         owner = Environment.CurrentManagedThreadId;
-        this.policy = policy;
+        this.caller = caller;
     }
 
-    internal Job<T, Policy> Take()
+    internal Job<T> Take()
     {
         var saved = this;
         this = default;
         return saved;
     }
 
-    private Job<T, Policy> Consume()
+    private Job<T> Consume()
     {
         if (execution is { } flow)
         {
@@ -49,10 +49,10 @@ internal partial struct Job<T, Policy> : StoredValue<Job<T, Policy>> where Polic
     }
 
     // Publication and background roots drive their own flow.
-    private Execution<T, Policy> Detach()
+    private Execution<T> Detach()
     {
         var job = Consume();
-        return job.execution ?? new(job.completed!, job.policy);
+        return job.execution ?? new(job.completed!, job.caller);
     }
 
     internal void End()
@@ -60,7 +60,7 @@ internal partial struct Job<T, Policy> : StoredValue<Job<T, Policy>> where Polic
         if (execution == null && completed == null) return;
         var job = Consume();
         if (job.execution is { } flow) flow.Close();
-        else if (Execution<T, Policy>.Discard(job.completed!, job.policy, false) is Fault failure) throw failure;
+        else if (Execution<T>.Discard(job.completed!, job.caller, false) is Fault failure) throw failure;
     }
 
     private Task<T> TakeForWait(out Flow? pending)
@@ -76,14 +76,13 @@ internal partial struct Job<T, Policy> : StoredValue<Job<T, Policy>> where Polic
         return new(task, pending == null ? null : new ChildGate(caller, pending));
     }
 
-    internal Wait<T> Wait<U, Release>(ref Execution<U, Release>? caller)
-        where Release : struct, ReleaseItem<U>
+    internal Wait<T> Wait<U>(ref Execution<U>? caller)
     {
         var task = TakeForWait(out var pending);
         return new(task, pending == null ? null : new ChildGate(caller ??= new(), pending));
     }
 
-    internal Job<T, Policy> Retain(Action<Root, bool> admit)
+    internal Job<T> Retain(Action<Root, bool> admit)
     {
         if (completed != null) return Consume();
         var body = execution ?? throw new InvalidOperationException("Task already consumed");

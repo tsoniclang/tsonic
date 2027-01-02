@@ -6,7 +6,7 @@ namespace Tsonic.Runtime;
 
 // LLD 5a. The queue, start failure and an early close compete for
 // one operation. Only the claimant can invoke or end its environment.
-internal sealed class Entry<T, Policy> where Policy : struct, ReleaseItem<T>
+internal sealed class Entry<T>
 {
     private Func<T>? operation;
     private readonly Action end;
@@ -19,7 +19,7 @@ internal sealed class Entry<T, Policy> where Policy : struct, ReleaseItem<T>
 
     internal static R Start<R>(Func<T> run, Action end, Func<Func<T>, Action, R> submit)
     {
-        var job = new Entry<T, Policy>(run, end);
+        var job = new Entry<T>(run, end);
         try { return submit(job.Run, job.Cancel); }
         catch (Exception error) when (Fault.Capture(error, out var failure))
         {
@@ -46,7 +46,7 @@ internal sealed class Entry<T, Policy> where Policy : struct, ReleaseItem<T>
         {
             if (failure == null)
             {
-                try { default(Policy).Release(ref result); }
+                try { Ask.End(ref result, null); }
                 catch (Fault) { /* Preserve the earlier cleanup failure. */ }
                 throw cleanup;
             }
@@ -58,8 +58,7 @@ internal sealed class Entry<T, Policy> where Policy : struct, ReleaseItem<T>
 
 // The thread holds the completion alive until publication. Only the
 // handle can join. Neither joining nor releasing an item holds the gate.
-internal sealed class Dedicated<T, Policy> : IDisposable
-    where Policy : struct, ReleaseItem<T>
+internal sealed class Dedicated<T> : IDisposable
 {
     private readonly Lock gate = new();
     private readonly Thread worker;
@@ -75,18 +74,18 @@ internal sealed class Dedicated<T, Policy> : IDisposable
         worker = new Thread(() => Publish(run));
     }
 
-    internal static Dedicated<T, Policy> Start(Func<T> run, Action end, Action<Fault> report) =>
-        Entry<T, Policy>.Start(run, end, (invoke, _) =>
+    internal static Dedicated<T> Start(Func<T> run, Action end, Action<Fault> report) =>
+        Entry<T>.Start(run, end, (invoke, _) =>
         {
-            var owner = new Dedicated<T, Policy>(invoke, report);
+            var owner = new Dedicated<T>(invoke, report);
             owner.worker.Start();
             return owner;
         });
 
     internal static Action StartScoped(Func<T> run, Action end) =>
-        Entry<T, Policy>.Start(run, end, static (invoke, _) =>
+        Entry<T>.Start(run, end, static (invoke, _) =>
         {
-            var owner = new Dedicated<T, Policy>(invoke, null);
+            var owner = new Dedicated<T>(invoke, null);
             Action join = owner.JoinScoped;
             owner.worker.Start();
             return join;
@@ -157,7 +156,7 @@ internal sealed class Dedicated<T, Policy> : IDisposable
 
     private void Discard(T result)
     {
-        try { default(Policy).Release(ref result); }
+        try { Ask.End(ref result, null); }
         catch (Exception error) when (Fault.Capture(error, out var failure))
         {
             if (report == null) { throw new InvalidOperationException("A scoped worker cannot detach"); }

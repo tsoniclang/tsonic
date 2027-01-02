@@ -5,8 +5,16 @@ using System.Runtime.CompilerServices;
 namespace Tsonic.Runtime;
 
 // The `T | null` of a parameter, and of every T that C# cannot make nullable itself.
-internal struct Maybe<T>
+internal struct Maybe<T> : IStored<Maybe<T>>, System.IEquatable<Maybe<T>>
 {
+    void IStored<Maybe<T>>.Release(ref Maybe<T> value, object? caller)
+    {
+        if (value.HasValue) Ask.End(ref value.Leave(), caller);
+        value = default;
+    }
+    Maybe<T> IStored<Maybe<T>>.Copy(in Maybe<T> value) => value.HasValue ? new(Ask.Copy(in value.item)) : default;
+    public readonly bool Equals(Maybe<T> other) => HasValue == other.HasValue && (!HasValue || Ask.Same(in item, in other.item));
+
     private T item;
     internal bool HasValue { get; private set; }
 
@@ -52,27 +60,6 @@ internal static class Maybe
     }
 }
 
-internal struct MaybeItems<T, Policy> : Items<Maybe<T>> where Policy : struct, Items<T>
-{
-    private Policy policy;
-    public readonly bool Releases => default(Policy).Releases;
-    public readonly bool Called => default(Policy).Called;
-    public void Enter(object caller)
-    {
-        var next = policy;
-        next.Enter(caller);
-        policy = next;
-    }
-    public readonly Maybe<T> Copy(Maybe<T> value) => value.HasValue ? new(default(Policy).Copy(value.Item)) : default;
-    internal static Maybe<T> Read(in T value) => Absent.Is(in value) ? default : new(default(Policy).Copy(value));
-
-    public void Release(ref Maybe<T> value)
-    {
-        if (value.HasValue) policy.Release(ref value.Leave());
-        value = default;
-    }
-}
-
 // A read loan of `T | null` is a reference to the T, or no reference.
 internal static class Absent
 {
@@ -101,19 +88,5 @@ internal static class Transfer
         var result = value;
         value = default!;
         return result;
-    }
-
-    internal static void End<T, Policy>(ref T value) where Policy : struct, ReleaseItem<T> =>
-        default(Policy).Release(ref value);
-
-    internal static void End<T, Policy>(ref T value, object? caller) where Policy : struct, ReleaseItem<T> =>
-        For<T, Policy>(caller).Release(ref value);
-
-    // The policy for an end that runs on behalf of this caller.
-    internal static Policy For<T, Policy>(object? caller) where Policy : struct, ReleaseItem<T>
-    {
-        Policy policy = default;
-        if (policy.Called && caller != null) policy.Enter(caller);
-        return policy;
     }
 }

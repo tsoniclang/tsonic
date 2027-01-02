@@ -5,10 +5,10 @@ namespace Tsonic.Runtime;
 
 internal static class ManagedArrays
 {
-    internal static ListBlock<object, PlainItems<object>> Import<T>(T[] source)
+    internal static ListBlock<object> Import<T>(T[] source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        var result = ListBlock<object, PlainItems<object>>.Create((uint)source.Length);
+        var result = ListBlock<object>.Create((uint)source.Length);
         try
         {
             for (uint i = 0; i < source.Length; ++i)
@@ -20,7 +20,7 @@ internal static class ManagedArrays
         finally { result.End(); }
     }
 
-    internal static T[] Export<T>(ListBlock<object, PlainItems<object>> source)
+    internal static T[] Export<T>(ListBlock<object> source)
     {
         var result = new T[Capacity.Length(source.Count())];
         for (uint i = 0; i < result.Length; ++i) result[i] = (T)source.Element(i);

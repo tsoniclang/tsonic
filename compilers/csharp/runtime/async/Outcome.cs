@@ -81,24 +81,23 @@ internal abstract class Flow
     }
 }
 
-internal class Execution<T, Policy>(Policy policy = default) : Flow
-    where Policy : struct, ReleaseItem<T>
+internal class Execution<T>(object? caller = null) : Flow
 {
-    private Policy release = policy;
-    internal void Release(ref T result) => release.Release(ref result);
+    private object? release = caller;
+    internal void Release(ref T result) => Ask.End(ref result, release);
     internal Task<T> Body { get; private set; } = null!;
     internal override bool Ready => Body.IsCompleted;
 
     // The call to the local async function is evaluated before its caller
     // reads the execution it may have created at its first pending wait.
-    internal static Job<T, Policy> Start(Task<T> task, Execution<T, Policy>? flow, Policy policy = default)
+    internal static Job<T> Start(Task<T> task, Execution<T>? flow, object? caller = null)
     {
-        if (flow == null) return new(task, policy);
-        flow.release = policy;
+        if (flow == null) return new(task, caller);
+        flow.release = caller;
         return flow.Attach(task);
     }
 
-    internal Execution(Task<T> completed, Policy policy) : this(policy) => Body = completed;
+    internal Execution(Task<T> completed, object? caller) : this(caller) => Body = completed;
     private Root? registration;
 
     // This root drives a pending job without consuming its outcome.
@@ -122,7 +121,7 @@ internal class Execution<T, Policy>(Policy policy = default) : Flow
 
     protected void SetBody(Task<T> value) => Body = value;
 
-    internal Job<T, Policy> Attach(Task<T> value)
+    internal Job<T> Attach(Task<T> value)
     {
         Body = value;
         return new(this);
@@ -138,13 +137,13 @@ internal class Execution<T, Policy>(Policy policy = default) : Flow
 
     internal override Fault? Discard(bool interrupted) => Discard(Body, release, interrupted);
 
-    internal static Fault? Discard(Task<T> task, Policy policy, bool interrupted)
+    internal static Fault? Discard(Task<T> task, object? caller, bool interrupted)
     {
         T result;
         try { result = task.GetAwaiter().GetResult(); }
         catch (Closed close) { return close.Failure; }
         catch (Fault error) { return interrupted ? error : null; }
-        try { policy.Release(ref result); }
+        try { Ask.End(ref result, caller); }
         catch (Fault error) { return error; }
         return null;
     }

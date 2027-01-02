@@ -5,7 +5,7 @@ namespace Tsonic.Runtime;
 
 internal static class TextArrays
 {
-    internal static string[] Export<Policy>(ListBlock<string, Policy> source) where Policy : struct, Items<string> =>
+    internal static string[] Export(ListBlock<string> source) =>
         Export(source.Part());
 
     internal static string[] Export(ReadOnlySpan<string> source) => source.ToArray();
