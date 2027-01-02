@@ -1,12 +1,17 @@
+import type { Families } from "../../layout/definitions.js";
 import { DirectField } from "../../tree/choices.js";
-import { Variable as TypeVariable } from "@types/rows/type-rows";
+import { Declared } from "@program/targets/control/bodies";
+import { Call as CallNeed, type NeedId, Site } from "@program/targets/needs/need";
+import { Fixed } from "@program/targets/needs/supply";
+import { effectNever, type Contract } from "@program/targets/needs/range";
+import { RequirementKey } from "@core/storage/key";
 import type { Tree } from "../../tree/tree.js";
 import { callTypes, ownerTypes } from "../types/generic.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Call, Literal, Read } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
-import { BindingRef, ExpressionRef } from "@core/bodies/structure";
+import { BindingRef } from "@core/bodies/structure";
 import { MachineTarget } from "@core/operations/machine";
 import type { ClosureId, ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
 import type { CallSignature } from "@core/storage/signature";
@@ -18,8 +23,7 @@ import type { Invocation, Target as SharedTarget } from "@program/targets/contro
 import { CopyValue, Deferred, Immediate, Lend, MoveValue } from "@program/targets/control/events";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/publication/select";
-import type { SelectedFunction } from "../../layout/bounds.js";
-import { readPassing, type PassingMode } from "@types/rows/type-rows";
+import type { PassingMode } from "@types/rows/type-rows";
 import { kindString, kindUnion, kindVoid } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
@@ -36,7 +40,7 @@ import { stable } from "../values/constant.js";
 import { deliverUnion, storedView, wholeArgument } from "../values/union.js";
 import { callerArgument, externalExecutor } from "../../layout/driver.js";
 import { concat } from "../../platform/format.js";
-import { externalName, requirementName, selectorName } from "../../selection/names.js";
+import { externalName, requirementName } from "../../selection/names.js";
 import {
     Address,
     Builtin,
@@ -174,6 +178,19 @@ function literalHome(frame: mut<Frame>, page: Source, use: Use): ExpressionId | 
     return is<Literal>(kind) ? stable(frame.tree, new Forms(page.program, page.layout), kind.constant) : null;
 }
 
+function directGroup(page: Source, target: SharedTarget): Id<InstanceKey> | null {
+    if (is<Id<InstanceKey>>(target)) {
+        return target;
+    }
+    if (is<Declared>(target)) {
+        const key = target.key;
+        if (!is<RequirementKey>(key) && !key.made()) {
+            return page.layout.families.requirements.functionBody(key.declaration());
+        }
+    }
+    return null;
+}
+
 export function prepareInput(
     frame: mut<Frame>,
     page: Source,
@@ -189,16 +206,17 @@ export function prepareInput(
         frame.wholeInputs.insert(use.expression.position, 0, 1);
         return;
     }
-    if (!is<Id<InstanceKey>>(target)) {
+    const body = directGroup(page, target);
+    if (body === null) {
         return;
     }
     const saved = use.save;
     if (saved !== null && page.body.binding(saved).mode.owned()) {
         return;
     }
-    const inputs = page.program.instance(target).signature.inputs;
+    const inputs = page.program.instance(body).signature.inputs;
     const formal = page.program.input(page.program.at(inputs, position));
-    if (page.layout.wholeInput(target, position, formal.type)) {
+    if (page.layout.wholeInput(body, position, formal.type)) {
         frame.wholeInputs.insert(use.expression.position, 0, 1);
     }
 }
@@ -243,28 +261,31 @@ function formalInput(
     return frame.tree.isReference(delivered) ? frame.tree.dereference(delivered) : delivered;
 }
 
-function selectedFunction(page: Source, call: Call<Use, Invocation>): SelectedFunction | null {
-    const own = page.body.id;
-    const point = call.invoke.node;
-    const target: borrow<SharedTarget> = call.target.target;
-    if (
-        !is<Id<InstanceKey>>(own) ||
-        !is<Id<InstanceKey>>(target) ||
-        !is<ExpressionRef>(point) ||
-        !page.layout.families.generic(own)
-    ) {
-        return null;
+function callNeed(page: Source, site: Site): NeedId {
+    const families: borrow<Families> = page.layout.families;
+    const written = families.written.at(page.body.id);
+    const own = written.own;
+    if (own !== null) {
+        const requirements = families.requirements;
+        const uses = requirements.declared().here(own, site);
+        for (let i: uint32 = 0; i < uses.count(); i += 1) {
+            const id = uses.at(i);
+            if (is<CallNeed>(requirements.need(id).fact)) {
+                return id;
+            }
+        }
     }
-    const choice = page.layout.families.bounds.choice(target);
-    if (choice === null) {
-        return null;
+    throw new Error("Missing call at a declared Rust invocation");
+}
+
+function memberContract(page: Source, call: Call<Use, Invocation>): borrow<Contract, page> {
+    const definition = page.layout.families.written.at(page.body.id);
+    const site = new Site(definition.path, call.invoke);
+    const contract: borrow<Contract | null> = page.layout.families.requirements.range(callNeed(page, site)).contract;
+    if (contract === null) {
+        throw new Error("Missing contract of a declared Rust invocation");
     }
-    const open = page.layout.families.source.call(own, point);
-    if (open === null) {
-        return null;
-    }
-    const actual = page.program.types.argument(open.actuals, 0);
-    return page.layout.families.binder(page.program, own, actual) === null ? null : choice;
+    return contract;
 }
 
 export function handoff(
@@ -273,14 +294,17 @@ export function handoff(
     call: Call<Use, Invocation>,
     values: mut<IdList<Expression>>,
 ): void {
-    const selected = selectedFunction(page, call);
     separate(frame, page, eventAt(page.body, call.handoff), null);
     separate(frame, page, eventAt(page.body, call.invoke), null);
     const receiver: borrow<Use | null> = call.receiver;
     const offset: uint32 = receiver === null ? 0 : 1;
+    const destination: borrow<SharedTarget> = call.target.target;
     const signature: borrow<CallSignature | TypeId> = call.target.signature;
+    const body = directGroup(page, destination);
+    const member = is<Declared>(destination) && is<RequirementKey>(destination.key) ? memberContract(page, call) : null;
     const lends = is<Id<TypeRow>>(signature)
-        ? is<Callable>(call.target.target) && page.program.types.resultBinding(signature).count() !== 0
+        ? (is<Callable>(destination) || is<Declared>(destination)) &&
+          page.program.types.resultBinding(signature).count() !== 0
         : !signature.content.owned();
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
@@ -303,6 +327,22 @@ export function handoff(
             ) {
                 wanted = page.program.types.parameterType(signature, i - offset);
                 address = page.layout.pointer(wanted, page.program.types.parameterAccess(signature, i - offset));
+            } else if (is<Declared>(destination)) {
+                const type = page.body.expression(use.expression).type;
+                wanted = type;
+                let mode = use.mode;
+                if (member !== null) {
+                    const self = member.receiver;
+                    if (i === 0 && self !== null) {
+                        mode = self;
+                    } else {
+                        mode = rowAt(member.inputs, self === null ? i : i - 1);
+                    }
+                } else if (i >= offset && i - offset < page.program.types.parameterCount(signature)) {
+                    mode = page.program.types.parameterAccess(signature, i - offset);
+                }
+                address = page.layout.pointer(type, mode);
+                changing = mode.mutable();
             } else if (is<MachineTarget>(call.target.target)) {
                 wanted = call.target.target.storedInput(page.program.types, i);
             }
@@ -320,15 +360,9 @@ export function handoff(
             operand = deliverUnion(frame, page, use, operand, parameter.type);
         }
         const job = i < offset ? null : jobAt(frame, page, call, i - offset, operand);
-        if (selected !== null) {
-            values.replace(i, formalInput(frame, page, use, operand, readPassing));
-        } else if (job !== null) {
+        if (job !== null) {
             values.replace(i, job);
-        } else if (
-            wanted !== null &&
-            is<Id<InstanceKey>>(call.target.target) &&
-            page.layout.wholeInput(call.target.target, i, wanted)
-        ) {
+        } else if (wanted !== null && body !== null && page.layout.wholeInput(body, i, wanted)) {
             const supplied = values.at(i);
             values.replace(i, wholeArgument(frame, page, use, supplied, wanted));
         } else if (wanted !== null) {
@@ -338,12 +372,12 @@ export function handoff(
                 address &&
                 !changing &&
                 page.program.types.kind(wanted).same(kindString) &&
-                (is<Id<InstanceKey>>(target) || (is<Id<ExternalKey>>(target) && !page.layout.wholeString(target, i)));
+                (body !== null || (is<Id<ExternalKey>>(target) && !page.layout.wholeString(target, i)));
             const home = text ? literalRead(frame, supplied) : address && lends ? literalHome(frame, page, use) : null;
-            const mode = is<Id<InstanceKey>>(target) ? page.layout.inputMode(target, i) : null;
+            const mode = body !== null ? page.layout.inputMode(body, i) : null;
             const converted = home ?? deliverUnion(frame, page, use, supplied, wanted);
             const direct =
-                is<Id<InstanceKey>>(target) &&
+                body !== null &&
                 address &&
                 converted.same(supplied) &&
                 page.body.expression(use.expression).type.same(wanted) &&
@@ -380,7 +414,9 @@ function finishInputs(
     const destination: borrow<SharedTarget> = call.target.target;
     const needsCaller = is<Id<ExternalKey>>(destination)
         ? externalExecutor(page.program, page.layout.selection, destination)
-        : call.target.requiresExecutor;
+        : is<Declared>(destination) && is<RequirementKey>(destination.key)
+          ? memberContract(page, call).executor !== effectNever
+          : call.target.requiresExecutor;
     if (needsCaller) {
         const owns = taskBody(frame, page, call) !== null;
         callerArgument(frame.tree, values, owns);
@@ -539,31 +575,34 @@ function methodSyntax(tree: Tree, page: Source, receiver: Use | null, invocation
     return !page.layout.consumes(page.body.expression(receiver.expression).type, invocation.item.name);
 }
 
-function staticDispatch(page: Source, call: Call<Use, Invocation>, args: Run<Expression>): Dispatch | null {
+function directInvocation(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    destination: Id<InstanceKey>,
+    args: Run<Expression>,
+): ExpressionId {
+    const target: borrow<SharedTarget> = call.target.target;
+    const open = is<Declared>(target) && !is<RequirementKey>(target.key) ? target.key : null;
     const own = page.body.id;
-    const point = call.invoke.node;
-    if (!is<Id<InstanceKey>>(own) || !is<ExpressionRef>(point) || !page.layout.families.generic(own)) {
-        return null;
+    if (is<Id<InstanceKey>>(own) && own.position === destination.position) {
+        frame.recurse();
     }
-    const key = page.layout.families.source.requirement(own, point);
-    if (key !== null) {
-        const receiver = page.program.types.at(key.owner).shape;
-        if (is<TypeVariable>(receiver) && page.layout.families.binder(page.program, own, key.owner) !== null) {
-            const method = requirementName(page.program.name(key.member));
-            const effect = page.layout.families.groups.requirementFails(key)
-                ? page.layout.families.groups.requirementCallFails(page.body, point)
-                : null;
-            return new Dispatch(method, args, effect);
-        }
-        return null;
+    const resultMode = call.target.fails
+        ? true
+        : page.layout.families.written.at(destination).body.signature.fails
+          ? false
+          : null;
+    let invocationRow = new Invoke(page.layout.routines.at(destination), args, resultMode);
+    invocationRow.unit = page.program.types.kind(page.program.instance(destination).signature.result).same(kindVoid);
+    if (invocationRow.item.method) {
+        invocationRow.receiverSyntax = methodSyntax(frame.tree, page, call.receiver, invocationRow);
     }
-    const selected = selectedFunction(page, call);
-    if (selected === null) {
-        return null;
+    if (invocationRow.item.owner !== null && !invocationRow.receiverSyntax) {
+        invocationRow.ownerActuals = ownerTypes(frame.tree, page, open, destination, args);
     }
-    const word = rowAt(page.layout.structs.selectors, selected.group);
-    const checked = page.layout.families.groups.written(page.layout.selection, selected.target).signature.fails;
-    return new Dispatch(selectorName(word), args, checked ? call.target.fails : null);
+    invocationRow.actuals = callTypes(frame.tree, page, open, destination, args);
+    return frame.expression(invocationRow);
 }
 
 function application(
@@ -574,7 +613,27 @@ function application(
     values: IdList<Expression>,
 ): ExpressionId | null {
     const invocation: borrow<Invocation> = call.target;
-    const destination: borrow<SharedTarget> = invocation.target;
+    const givenTarget: borrow<SharedTarget> = invocation.target;
+    if (is<Declared>(givenTarget)) {
+        const key = givenTarget.key;
+        if (is<RequirementKey>(key)) {
+            const contract = memberContract(page, call);
+            const method = requirementName(page.program.name(key.member));
+            const args = frame.tree.expressions.run(values);
+            return frame.expression(
+                new Dispatch(method, args, contract.fails === effectNever ? null : invocation.fails),
+            );
+        }
+        const families: borrow<Families> = page.layout.families;
+        const written = families.written.at(page.body.id);
+        const site = new Site(written.path, call.invoke);
+        const answer = written.form(callNeed(page, site), site, families.requirements);
+        if (is<Fixed>(answer) && is<Id<InstanceKey>>(answer.term)) {
+            return directInvocation(frame, page, call, answer.term, frame.tree.expressions.run(values));
+        }
+        throw new Error("Declared Rust function has no written group");
+    }
+    const destination: borrow<SharedTarget> = givenTarget;
     if (is<MachineTarget>(destination)) {
         return machineCall(frame, page, destination, call, values);
     }
@@ -639,35 +698,11 @@ function application(
             new Dispatch(requirementName(page.program.requirement(key).name), args, plain ? null : fails),
         );
     } else if (is<Id<InstanceKey>>(destination)) {
-        const own = page.body.id;
-        if (is<Id<InstanceKey>>(own) && own.position === destination.position) {
-            frame.recurse();
-        }
-        const dispatched = staticDispatch(page, call, args);
-        if (dispatched !== null) {
-            return frame.expression(dispatched);
-        }
-        const resultMode = fails
-            ? true
-            : page.layout.families.written.at(destination).body.signature.fails
-              ? false
-              : null;
-        let invocationRow = new Invoke(page.layout.routines.at(destination), args, resultMode);
-        invocationRow.unit = page.program.types
-            .kind(page.program.instance(destination).signature.result)
-            .same(kindVoid);
-        if (invocationRow.item.method) {
-            invocationRow.receiverSyntax = methodSyntax(frame.tree, page, call.receiver, invocationRow);
-        }
-        if (invocationRow.item.owner !== null && !invocationRow.receiverSyntax) {
-            invocationRow.ownerActuals = ownerTypes(frame.tree, page, call.invoke, destination, args);
-        }
-        invocationRow.actuals = callTypes(frame.tree, page, call.invoke, destination, args);
-        result = frame.expression(invocationRow);
+        result = directInvocation(frame, page, call, destination, args);
     } else {
         const path = is<Id<ClosureKey>>(destination)
             ? page.layout.routines.closure(destination)
-            : concat("crate::", externalName(page.layout.families.source.external(destination) ?? destination));
+            : concat("crate::", externalName(page.layout.families.groups().external(destination) ?? destination));
         result = frame.expression(new Builtin(path, args, fails));
     }
     return result;
@@ -689,8 +724,9 @@ export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>
     const target: borrow<SharedTarget> = call.target.target;
     const selection: borrow<Selection> = page.layout.selection;
     let index: uint32;
-    if (is<Id<InstanceKey>>(target)) {
-        index = selection.facts.bodies.instance(target);
+    const body = directGroup(page, target);
+    if (body !== null) {
+        index = selection.facts.bodies.instance(body);
     } else {
         const closure = is<Id<ClosureKey>>(target) ? target : directClosure(frame, page, call);
         if (closure === null) {

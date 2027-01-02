@@ -1,12 +1,10 @@
-import type { Program } from "@program/rows/program";
 import { DirectField } from "../../tree/choices.js";
-import { SelectedFunction, type Term } from "../../layout/bounds.js";
+import type { Term } from "../../layout/bounds.js";
 import type { Families } from "../../layout/definitions.js";
 import type { Layout } from "../../layout/layout.js";
 import { RustNames, typeWord } from "../../selection/names.js";
 import { nullable, readRecord } from "../../layout/union.js";
 import { optionalPayload } from "@program/types/type-contents";
-import { Host } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
 import { Cloned, Address, Field, Invoke, Load, Truth, Variable as Local } from "../../tree/expression.js";
 import { Literal } from "../../tree/literal.js";
@@ -15,7 +13,6 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
 import type { ExternalId, InstanceId, InstanceKey } from "@core/storage/key";
-import { ExpressionRef, type Point } from "@core/bodies/structure";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { sliceUnits } from "@platform/strings";
 import type { Use } from "@program/targets/control/events";
@@ -65,18 +62,9 @@ export function witnessedTrait(name: string, slot: string): string {
     return concat(name, concat("<", concat(slot, ">")));
 }
 
-export function endOfParameter(
-    program: Program,
-    layout: Layout,
-    caller: InstanceId,
-    position: uint32,
-    explicit: boolean,
-): string | null {
+export function endOfParameter(layout: Layout, caller: InstanceId, position: uint32, explicit: boolean): string | null {
     const families: borrow<Families> = layout.families;
     const id = families.groups().instance(caller);
-    if (!families.usesOwnerArgument(program, id, position)) {
-        return null;
-    }
     let result: string | null = null;
     for (let action: uint32 = 1; action <= 4; action += 1) {
         const supplied = families.bounds.requiredEnd(id, position, action);
@@ -147,10 +135,6 @@ function termType(tree: mut<Tree>, forms: Forms, term: Term, loans: mut<Quantifi
 function predicateTrait(tree: mut<Tree>, forms: Forms, index: uint32, loans: mut<Quantifier>): Type {
     const bound = rowAt(forms.layout.families.bounds.clauses, index);
     const key = bound.witness;
-    if (is<SelectedFunction>(key)) {
-        const word = rowAt(forms.layout.structs.selectors, key.group);
-        return new Type(concat("crate::tsonic_types::", word), null, null, null);
-    }
     const witness = rowAt(forms.layout.families.bounds.witnesses, key);
     const head = forms.program.types.at(witness.requirement.contract).shape;
     if (!is<InterfaceType>(head)) {
@@ -262,7 +246,7 @@ function parameters(
         if (page !== null) {
             const key = page.body.id;
             if (is<Id<InstanceKey>>(key)) {
-                const release = endOfParameter(page.program, page.layout, key, offset + i, false);
+                const release = endOfParameter(page.layout, key, offset + i, false);
                 if (release !== null) {
                     const prior = slot.requirement;
                     slot.requirement = prior === null ? release : concat(prior, concat(" + ", release));
@@ -365,7 +349,7 @@ export function bridgeType(tree: mut<Tree>, forms: Forms, id: ExternalId, positi
     const member = forms.program.external(id);
     const owner = member.application.owner;
     const pattern = member.pattern;
-    if (owner === null || pattern === null || forms.layout.families.source.external(id) === null) {
+    if (owner === null || pattern === null || forms.layout.families.groups().external(id) === null) {
         return storage;
     }
     const count = member.signature.inputs.count;
@@ -606,7 +590,7 @@ function copyParameter(page: Source, key: InstanceId, use: Use): uint32 | null {
     if (!page.layout.families.generic(key)) {
         return null;
     }
-    const open = page.written().expression(use.expression).type;
+    const open = page.body.expression(use.expression).type;
     const shape = page.program.types.at(open).shape;
     return is<Variable>(shape) ? page.layout.families.binder(page.program, key, open) : null;
 }
@@ -751,7 +735,7 @@ function constrains(forms: Forms, id: InstanceId, open: TypeId, closed: TypeId, 
 }
 
 function inferred(tree: Tree, page: Source, id: InstanceId, inputs: Run<Expression>, forOwner: boolean): boolean {
-    const body = page.layout.selection.body(id.position, new Host());
+    const body = page.layout.families.written.at(id).body;
     const offset: uint32 = body.signature.receiver === null ? 0 : 1;
     const size = rowCount(body.signature.parameters);
     if (size + offset !== inputs.count) {
@@ -791,7 +775,7 @@ function inferred(tree: Tree, page: Source, id: InstanceId, inputs: Run<Expressi
 export function ownerTypes(
     tree: mut<Tree>,
     page: Source,
-    point: Point,
+    open: InstanceKey | null,
     id: InstanceId,
     inputs: Run<Expression>,
 ): Run<Type> | null {
@@ -800,20 +784,15 @@ export function ownerTypes(
         return null;
     }
     const key = page.body.id;
-    const node = point.node;
-    const shared = is<Id<InstanceKey>>(key) && page.layout.families.generic(key);
-    const open =
-        shared && is<Id<InstanceKey>>(key) && is<ExpressionRef>(node)
-            ? page.layout.families.source.call(key, node)
-            : null;
-    const scope = shared && is<Id<InstanceKey>>(key) ? key : null;
+    const root = is<Id<InstanceKey>>(key) ? key : page.program.closure(key).owner;
+    const scope = page.layout.families.generic(root) ? root : null;
     return typeArguments(tree, new Forms(page.program, page.layout), scope, open === null ? null : open.owner, type);
 }
 
 export function callTypes(
     tree: mut<Tree>,
     page: Source,
-    point: Point,
+    open: InstanceKey | null,
     id: InstanceId,
     inputs: Run<Expression>,
 ): Run<Type> | null {
@@ -825,13 +804,8 @@ export function callTypes(
         return null;
     }
     const key = page.body.id;
-    const node = point.node;
-    const shared = is<Id<InstanceKey>>(key) && page.layout.families.generic(key);
-    const open =
-        shared && is<Id<InstanceKey>>(key) && is<ExpressionRef>(node)
-            ? page.layout.families.source.call(key, node)
-            : null;
-    const scope = shared && is<Id<InstanceKey>>(key) ? key : null;
+    const root = is<Id<InstanceKey>>(key) ? key : page.program.closure(key).owner;
+    const scope = page.layout.families.generic(root) ? root : null;
     const forms = new Forms(page.program, page.layout);
     let args = new IdList<Type>();
     const offset = ownerCount(page, id);

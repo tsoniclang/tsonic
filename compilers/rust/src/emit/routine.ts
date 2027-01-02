@@ -58,7 +58,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     const lending = bodyLending(page, signature, outputType, origins);
     const declared =
-        is<Id<InstanceKey>>(id) && page.layout.families.generic(id) ? page.written().signature.result.type : null;
+        is<Id<InstanceKey>>(id) && page.layout.families.generic(id) ? page.body.signature.result.type : null;
     let native = routineStorage(frame.tree, page, declared, outputType, bare);
     const inner = native.inner;
     if (optional && inner !== null && frame.tree.types.at(inner).name !== "&") {

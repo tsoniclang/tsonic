@@ -1,5 +1,6 @@
 import { zeros } from "@base/identity/uint32-vector";
 import { EndPlan } from "../layout/ends.js";
+import { NativeRequirements } from "../layout/bounds.js";
 import { Definitions } from "@program/targets/definitions";
 import { Needs } from "@program/targets/needs/sites";
 import { Requirements } from "@program/targets/needs/carry";
@@ -118,7 +119,8 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const requirements = new Requirements(program, selection, needs, move(bridges), language);
     const written = new WrittenDefinitions(program, selection, requirements);
     let ends = new EndPlan(program, selection);
-    const families = new Families(program, ends, origins, structs.types, requirements, written);
+    const rules = new NativeRequirements(origins, structs.types, written);
+    const families = new Families(program, ends, rules, requirements);
     let modules = new OutputModules(program, output, families, rootNames(aliases, structs, links), options);
     const names = itemNames(program, output, modules, families);
     const context = new EntryContext(options.test, move(names), options.styleNames, families);
@@ -141,7 +143,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     notices(root, program, layout);
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
         const id = providers.externals.at(i);
-        const representative = origins.external(id);
+        const representative = requirements.groups().external(id);
         if (representative !== null && !representative.same(id)) {
             continue;
         }

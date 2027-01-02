@@ -24,7 +24,7 @@ import { design } from "../../../design.js";
 import type { PairIndex } from "../../../base/identity/pair-index.js";
 import type { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
-import type { borrow, owned } from "../../../platform/core.js";
+import type { borrow, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { BodyId, InstanceId } from "../../../core/storage/key.js";
 import type { Program } from "../../rows/program.js";
@@ -56,6 +56,15 @@ export class Requirements {
     /** [lld] Declared need or a copy or end introduced by a supplier part.
      * Preserve the identity of each source need. */
     /** [lld] The needs and occurrence map shared by publication and coverage. */
+    /** [lld] A direct call in a written body names the selected definition by declaration.
+     * A declaration with no output body has no group. This lookup never creates an application. */
+    functionBody(source: DeclarationId): InstanceId | null {
+        design();
+    }
+    /** [lld] All requirement identities are dense from zero up to this count. */
+    count(): uint32 {
+        design();
+    }
     declared(): borrow<Needs, this> {
         design();
     }

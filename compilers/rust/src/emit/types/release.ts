@@ -119,7 +119,7 @@ function bindParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, links: Pai
         }
         let slot = parameter(i);
         const ordered = families.orderedStorage(forms.program, owner, i);
-        const called = hook === null ? null : endOfParameter(forms.program, forms.layout, hook, i, true);
+        const called = hook === null ? null : endOfParameter(forms.layout, hook, i, true);
         if (called !== null && hook !== null) {
             slot.requirement = called;
             const first = families.groups().instance(hook);

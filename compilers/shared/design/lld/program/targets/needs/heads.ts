@@ -44,6 +44,10 @@ export class Heads {
     constructor() {
         design();
     }
+    /** [lld] Number of distinct rows, independent of the revision counter. */
+    count(): uint32 {
+        design();
+    }
     at(id: RequirementId): borrow<Requirement, this> {
         design();
     }

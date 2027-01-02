@@ -14,7 +14,8 @@ import type { PairIndex } from "@base/identity/pair-index";
  * Collect a static end bound for a retained argument only when emitting a physical release call. Select ordinary, fallible and executor forms separately. Preserve the Rust type argument order.
  * For each retained parameter attach the selected bounds with arguments substituted in this routine. Within a trait definition substitute by the open contract argument positions.
  * Take enum arguments from the shared binding of the selected enum. Map each variable through its open identity, even when arguments occur in a different order in different arms. Preserve the loan wrapper and optionality of each occurrence. Use the retained arm identity for inference.
- * Filter the routine parameters by variation after refinement. Use the original slot for its name and bounds. In a partially specialized impl retain the entire application with its fixed arguments. Use the same slots for inference and explicit call arguments.
+ * Use the declared positions for routine parameters, names, bounds, inference and explicit arguments.
+ * For a direct call take the open arguments from its declared key. A closed call uses its own arguments.
  * Substitute the declared open application through lists and a unique optional payload. Preserve the loan and lifetime of the occurrence. Match binders by declaration and position. Only retained shapes determine implicit call arguments.
  * Owns: Rust parameters in declaration order, substitution at a particular use, and bounds demanded by copies and ends. Bind the element operation of explicit ordered storage on the routine even when a single element drops natively.
  * A read returned by value requires Copy on its open binder. A result delivered by address keeps its loan without that requirement.
@@ -35,13 +36,11 @@ import type { PairIndex } from "@base/identity/pair-index";
  * When the body uses no local end, an actual forwarded trait is still required.
  * Project each open read field into the scope of the current body. References keep the selected address and read storage which is already concrete keeps its own form.
  * Obtain each distinct end operation on a retained parameter from Bounds, including ordered native storage.
- * Print a selected function as a bound on the substituted subject without interface arguments.
  * For an operation requiring a witness bind it on the routine and constrain the parameter in its where clause.
  * The selected end binds the same independent parameters on its trait. Exclude them from storage and from Drop.
  */
 import { design } from "../../../design.js";
-import type { InstanceId } from "@core/storage/key";
-import type { Point } from "@core/bodies/structure";
+import type { InstanceId, InstanceKey } from "@core/storage/key";
 import type { mut, uint32 } from "@platform/core";
 import type { Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
@@ -51,7 +50,6 @@ import type { Type } from "../../tree/type.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Source } from "../frame/source.js";
 import type { Layout } from "../../layout/layout.js";
-import type { Program } from "@program/rows/program";
 import type { Forms } from "./typing.js";
 
 /** [lld] Use the source parameter name for a single direct read field and a name derived from the field otherwise. Select a different Rust word for each field. */
@@ -99,7 +97,7 @@ export function bindRoutine(
 export function ownerTypes(
     tree: mut<Tree>,
     page: Source,
-    point: Point,
+    open: InstanceKey | null,
     id: InstanceId,
     inputs: Run<Expression>,
 ): Run<Type> | null {
@@ -108,7 +106,7 @@ export function ownerTypes(
 export function callTypes(
     tree: mut<Tree>,
     page: Source,
-    point: Point,
+    open: InstanceKey | null,
     id: InstanceId,
     inputs: Run<Expression>,
 ): Run<Type> | null {
@@ -162,13 +160,7 @@ export function witnessSlot(position: uint32, operation: uint32): string {
 }
 
 /** [lld] Join the selected end bounds of a parameter. Keep method witnesses on the method and bind explicit end witnesses in the trait. */
-export function endOfParameter(
-    program: Program,
-    layout: Layout,
-    caller: InstanceId,
-    position: uint32,
-    explicit: boolean,
-): string | null {
+export function endOfParameter(layout: Layout, caller: InstanceId, position: uint32, explicit: boolean): string | null {
     design();
 }
 

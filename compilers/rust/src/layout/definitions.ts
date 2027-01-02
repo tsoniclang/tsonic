@@ -1,5 +1,4 @@
 import { carrierWord } from "@types/rows/carrier";
-import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { classSubject, routineSubject } from "@program/targets/parameters/subject";
 import { Bounds, Variation, NativeRequirements } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
@@ -121,16 +120,6 @@ export class NativeForms implements Language {
         }
         return new Supply(0, move(parts));
     }
-}
-
-function layoutCounts(groups: Groups, size: uint32, types: IdList<TypeRow>): Uint32Vector {
-    let counts = zeros(size);
-    for (let i: uint32 = 0; i < types.count(); i += 1) {
-        const first = groups.type(types.at(i)).position;
-        const count = counts.at(first);
-        counts.replace(first, count + 1);
-    }
-    return move(counts);
 }
 
 // Rust requires every struct parameter to occur in storage. In particular, a
@@ -559,9 +548,9 @@ function recordPositions(
 export class Families {
     readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
-    readonly source: borrow<Definitions, source>;
+    readonly source: borrow<Definitions, rules>;
     readonly requirements: borrow<Requirements, requirements>;
-    readonly written: borrow<WrittenDefinitions, written>;
+    readonly written: borrow<WrittenDefinitions, rules>;
     private readonly program: borrow<Program, program>;
     private readonly routinesBySlot: Variation;
     private readonly nativeFields: NativeFields;
@@ -574,18 +563,11 @@ export class Families {
         return this.requirements.groups();
     }
 
-    constructor(
-        program: Program,
-        ends: mut<EndPlan>,
-        source: Definitions,
-        types: IdList<TypeRow>,
-        requirements: Requirements,
-        written: WrittenDefinitions,
-    ) {
-        const rules = new NativeRequirements(source, types);
+    constructor(program: Program, ends: mut<EndPlan>, rules: NativeRequirements, requirements: Requirements) {
+        const source: borrow<Definitions> = rules.source;
+        const types: borrow<IdList<TypeRow>> = rules.types;
         const groups = requirements.groups();
         const positions = variation(program, ends, source, requirements);
-        const counts = layoutCounts(groups, program.types.count(), types);
         while (true) {
             let changed = false;
             let consuming = zeros(program.types.count());
@@ -597,10 +579,7 @@ export class Families {
             }
             for (let i: uint32 = 0; i < types.count(); i += 1) {
                 const type = types.at(i);
-                if (
-                    !ends.nativeEnd(type) ||
-                    (counts.at(groups.type(type).position) < 2 && arity(program, source, type) === 0)
-                ) {
+                if (!ends.nativeEnd(type) || arity(program, source, type) === 0) {
                     continue;
                 }
                 const cleanup = program.cleanup(type);
@@ -622,7 +601,7 @@ export class Families {
         this.source = source;
         this.program = program;
         this.requirements = requirements;
-        this.written = written;
+        this.written = rules.written;
         this.nativeFields = new NativeFields(program, source, types, ends.selection);
         this.recordSlots = recordPositions(program, ends, source, groups, types);
         this.receivers = releaseOwners(program, ends, groups, types);
@@ -630,48 +609,6 @@ export class Families {
         this.bounds = new Bounds(program, ends, rules, requirements, positions);
         this.routinesBySlot = move(positions);
         this.ends = ends;
-    }
-
-    // A marker distinguishes two applications without holding a value.
-    // A method may still consume the argument or forward it to a callee.
-    usesOwnerArgument(program: Program, id: InstanceId, position: uint32): boolean {
-        const owner = program.instance(id).application.owner;
-        if (owner === null || position >= this.arity(program, owner) || this.stored(program, owner, position)) {
-            return true;
-        }
-        const sites = this.source.operations(id);
-        for (let i: uint32 = 0; i < rowCount(sites.ends); i += 1) {
-            const end = rowAt(sites.ends, i);
-            const root = is<EndValue>(end)
-                ? end.value.root
-                : is<EndRange>(end)
-                  ? end.source
-                  : is<EndOffer>(end)
-                    ? end.value
-                    : end.binding;
-            if (is<BindingRef>(root)) {
-                const open = this.source.binding(id, root);
-                if (open !== null && classSubject(program, owner).names(program, open, position)) {
-                    return true;
-                }
-            }
-        }
-        for (let i: uint32 = 0; i < rowCount(sites.calls); i += 1) {
-            const call = this.source.call(id, rowAt(sites.calls, i));
-            if (call === null) {
-                continue;
-            }
-            const receiver = call.owner;
-            if (receiver !== null && classSubject(program, owner).names(program, receiver, position)) {
-                return true;
-            }
-            for (let j: uint32 = 0; j < call.actuals.count; j += 1) {
-                if (classSubject(program, owner).names(program, program.types.argument(call.actuals, j), position)) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     nativeBinding(body: SelectedBody, ref: BindingRef): boolean {

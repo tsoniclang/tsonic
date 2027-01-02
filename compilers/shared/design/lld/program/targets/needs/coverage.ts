@@ -37,7 +37,6 @@ import type { SelectedBody } from "../control/bodies.js";
 import type { Selection } from "../publication/select.js";
 import type { Requirements } from "./carry.js";
 import type { Site } from "./need.js";
-import type { Needs } from "./sites.js";
 
 /** [lld] The source binding whose value, range, offer or storage ends. */
 export function endBinding(work: End): BindingRef | null {
@@ -57,7 +56,6 @@ export class Gap implements ImplicitlyCopyable {
 export function uncovered(
     program: Program,
     selected: Selection,
-    needs: Needs,
     requirements: Requirements,
     joined: SelectedBody,
     application: BodyId,

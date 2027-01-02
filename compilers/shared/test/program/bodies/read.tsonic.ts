@@ -23,7 +23,7 @@ import {
     Rules,
 } from "../../../src/program/targets/needs/need.js";
 import { type Contract, effectNever, type Range } from "../../../src/program/targets/needs/range.js";
-import { WrittenDefinitions } from "../../../src/program/targets/needs/supply.js";
+import { Fixed, WrittenDefinitions } from "../../../src/program/targets/needs/supply.js";
 import { Call } from "../../../src/core/bodies/expressions.js";
 import { RequirementKey } from "../../../src/core/storage/key.js";
 import { ExternalForms } from "../../../src/program/targets/external-forms.js";
@@ -592,7 +592,7 @@ export function coverageProperty(assembly: Assembly, selected: Selection, needs:
     const language = new TestLanguage();
     const requirements = new Requirements(program, selected, needs, null, language);
     const joined = needs.written.body(selected, needs.written.form(id));
-    const gap = uncovered(program, selected, needs, requirements, joined, id);
+    const gap = uncovered(program, selected, requirements, joined, id);
     return gap === null ? 0 : gap.property;
 }
 
@@ -664,8 +664,21 @@ export function growingCall(assembly: Assembly, selected: Selection, number: uin
     const declared = needs.of(own);
     for (let i: uint32 = 0; i < declared.count(); i += 1) {
         const key = declared.at(i);
-        if (is<CallNeed>(needs.at(key).fact) && requirements.range(key).expands) {
-            return true;
+        const need = needs.at(key);
+        if (is<CallNeed>(need.fact) && requirements.range(key).expands) {
+            const written = new WrittenDefinitions(program, selected, requirements);
+            const definition = written.at(new Id<InstanceKey>(number));
+            const owner = definition.own;
+            if (owner === null || !own.same(owner) || definition.path !== 0) {
+                return false;
+            }
+            const site = rowAt(need.sites, 0);
+            const form = definition.form(key, site, requirements);
+            if (!is<Fixed>(form)) {
+                return false;
+            }
+            const name = form.term;
+            return is<Id<InstanceKey>>(name) && requirements.groups().instance(name).same(name);
         }
     }
     return false;
@@ -683,6 +696,12 @@ export function requirementEffects(assembly: Assembly, selected: Selection, numb
     const own = program.rows.sourceOwner(id);
     if (own === null) {
         throw new Error("Missing source owner");
+    }
+    for (let i: uint32 = 0; i < definition.requirements.count(); i += 1) {
+        const row = definition.requirements.at(i);
+        if (row.position >= requirements.count() || !requirements.at(row).place.same(own)) {
+            throw new Error("Requirement outside the published head");
+        }
     }
     let result = createList<boolean>();
     const declared = needs.of(own);

@@ -1,4 +1,5 @@
-import type { NeedId, Site } from "@program/targets/needs/need";
+import type { WrittenDefinitions } from "@program/targets/needs/supply";
+import type { NeedId } from "@program/targets/needs/need";
 import type { Requirements } from "@program/targets/needs/carry";
 /** [lld]
  * Owns Rust predicates for requirements and the concrete implementations supplied on closed edges.
@@ -18,7 +19,6 @@ import type { Requirements } from "@program/targets/needs/carry";
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
-import type { Selection } from "@program/targets/publication/select";
 import type { ImplicitlyCopyable, mut, uint32, borrow } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -39,30 +39,24 @@ export class Term implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Name the need for its declared effects and keep its implementation separate from its closed receiver. */
 export class Witness implements ImplicitlyCopyable {
+    readonly need: NeedId;
     readonly requirement: RequirementKey;
     readonly target: InstanceId;
     readonly receiver: TypeId;
     readonly first: uint32;
-    constructor(requirement: RequirementKey, target: InstanceId, receiver: TypeId, first: uint32) {
+    constructor(need: NeedId, requirement: RequirementKey, target: InstanceId, receiver: TypeId, first: uint32) {
         design();
     }
 }
 
 /** [lld] Native types and source positions needed by the Rust answer. Shared owns the edge substitutions. */
 export class NativeRequirements {
+    readonly written: borrow<WrittenDefinitions, written>;
     readonly types: borrow<IdList<TypeRow>, types>;
     readonly source: borrow<Definitions, source>;
-    constructor(program: Program, selected: Selection, source: Definitions, types: IdList<TypeRow>) {
-        design();
-    }
-}
-
-export class SelectedFunction implements ImplicitlyCopyable {
-    readonly group: uint32;
-    readonly target: InstanceId;
-    readonly receiver: TypeId;
-    constructor(group: uint32, target: InstanceId, receiver: TypeId) {
+    constructor(source: Definitions, types: IdList<TypeRow>, written: WrittenDefinitions) {
         design();
     }
 }
@@ -70,9 +64,9 @@ export class SelectedFunction implements ImplicitlyCopyable {
 export class Bound implements ImplicitlyCopyable {
     readonly routine: InstanceId;
     readonly subject: Term;
-    readonly witness: uint32 | SelectedFunction;
+    readonly witness: uint32;
     readonly first: uint32;
-    constructor(routine: InstanceId, subject: Term, witness: uint32 | SelectedFunction, first: uint32) {
+    constructor(routine: InstanceId, subject: Term, witness: uint32, first: uint32) {
         design();
     }
 }
@@ -104,7 +98,6 @@ export class Bounds {
     readonly witnesses: List<Witness>;
     readonly foreign: PairIndex;
     readonly links: PairIndex;
-    readonly chosen: List<SelectedFunction>;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
     constructor(
@@ -116,11 +109,6 @@ export class Bounds {
     ) {
         design();
     }
-    /** [lld] The supplied operation for this site of the published definition, if any. */
-    choice(need: NeedId, site: Site): SelectedFunction | null {
-        design();
-    }
-
     /** [lld] Does this application supply an additional ordinary or fallible end to a retained operation? */
     suppliesEnd(type: TypeId, owner: TypeId, fails: boolean): boolean {
         design();

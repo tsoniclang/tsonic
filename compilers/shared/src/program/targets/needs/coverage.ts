@@ -86,7 +86,6 @@ import type { Requirements } from "./carry.js";
 import { Built, FromCaller, FromTerm, Unreachable, type Supplier } from "./answers.js";
 import { Site, Call, Choice, HeadSite, FieldSite, Parameter, type NeedId } from "./need.js";
 import type { Uses } from "./uses.js";
-import type { Needs } from "./sites.js";
 
 export function endBinding(work: End): BindingRef | null {
     if (is<EndValue>(work)) {
@@ -244,29 +243,25 @@ function cases(event: Event): uint32 {
 // The unprojected entries belong to a particular signal of a particular
 // source event. A structurally identical tail at another return cannot cover it.
 class Routes {
-    readonly written: borrow<Written, written>;
-    readonly uses: borrow<Uses, uses>;
-    readonly open: borrow<Cleanup, open>;
-    readonly closed: borrow<Cleanup, closed>;
+    readonly joined: borrow<SelectedBody, joined>;
+    readonly actual: borrow<SelectedBody, actual>;
+    readonly written: borrow<Written, requirements>;
+    readonly uses: borrow<Uses, requirements>;
+    readonly open: borrow<Cleanup, joined>;
+    readonly closed: borrow<Cleanup, actual>;
     readonly application: BodyId;
     readonly path: uint32;
     readonly declared: uint32;
-    constructor(
-        written: Written,
-        uses: Uses,
-        open: Cleanup,
-        closed: Cleanup,
-        application: BodyId,
-        path: uint32,
-        declared: uint32,
-    ) {
-        this.written = written;
-        this.uses = uses;
-        this.open = open;
-        this.closed = closed;
-        this.application = application;
-        this.path = path;
-        this.declared = declared;
+    constructor(requirements: Requirements, joined: SelectedBody, actual: SelectedBody, member: TemplateTypes) {
+        this.joined = joined;
+        this.actual = actual;
+        this.written = requirements.declared().written;
+        this.uses = requirements.events();
+        this.open = joined.plan();
+        this.closed = actual.plan();
+        this.application = actual.id;
+        this.path = member.path;
+        this.declared = member.bindingCount;
     }
 
     point(a: Point, b: Point): boolean {
@@ -332,8 +327,7 @@ class Routes {
                 if (!is<StepRef>(source) || !this.scope(left.scope, right.scope)) {
                     continue;
                 }
-                const general = rowAt(this.open.generals, source.plan.position);
-                if (!region(this, general, source, plan, start, member)) {
+                if (!region(this, source, start, member)) {
                     return false;
                 }
                 found = true;
@@ -461,15 +455,10 @@ function invocation(
     return sameTarget(requirements, a.target, b.target) ? 0 : 4;
 }
 
-function operation(
-    requirements: Requirements,
-    routes: Routes,
-    own: DeclarationId,
-    path: uint32,
-    open: SelectedBody,
-    closed: SelectedBody,
-    node: Occurrence,
-): Gap | null {
+function operation(routes: Routes, requirements: Requirements, own: DeclarationId, node: Occurrence): Gap | null {
+    const open: borrow<SelectedBody> = routes.joined;
+    const closed: borrow<SelectedBody> = routes.actual;
+    const path = routes.path;
     const application = closed.id;
     const steps = events(open, node);
     const uses = requirements.events();
@@ -640,14 +629,9 @@ function reached(plan: General, start: StepRef): Uint32Vector {
 
 // Two independent entries can share a tail. Preserve all matches until the
 // predecessor checks its own edges, without enumerating paths through guards.
-function region(
-    routes: Routes,
-    joined: General,
-    source: StepRef,
-    closed: General,
-    start: StepRef,
-    member: Uint32Vector,
-): boolean {
+function region(routes: Routes, source: StepRef, start: StepRef, member: Uint32Vector): boolean {
+    const joined = rowAt(routes.open.generals, source.plan.position);
+    const closed = rowAt(routes.closed.generals, start.plan.position);
     const left = reached(joined, source);
     const right = reached(closed, start);
     let open = new Uint32Vector(left.count());
@@ -746,11 +730,11 @@ function needsCovered(
 export function uncovered(
     program: Program,
     selected: Selection,
-    needs: Needs,
     requirements: Requirements,
     joined: SelectedBody,
     application: BodyId,
 ): Gap | null {
+    const needs = requirements.declared();
     const list: borrow<BodyList> = selected.facts.bodies;
     const index = is<Id<InstanceKey>>(application) ? list.instance(application) : list.closure(application);
     const first = needs.written.form(application);
@@ -815,23 +799,15 @@ export function uncovered(
             return new Gap(application, new Site(path, ref), 3);
         }
     }
-    const routes = new Routes(
-        needs.written,
-        requirements.events(),
-        joined.plan(),
-        closed.plan(),
-        application,
-        path,
-        member.bindingCount,
-    );
+    const routes = new Routes(requirements, joined, closed, member);
     for (let i: uint32 = 0; i < source.statementCount; i += 1) {
-        const gap = operation(requirements, routes, own, path, joined, closed, new StatementRef(joined.owner, i));
+        const gap = operation(routes, requirements, own, new StatementRef(joined.owner, i));
         if (gap !== null) {
             return gap;
         }
     }
     for (let i: uint32 = 0; i < source.expressions.count(); i += 1) {
-        const gap = operation(requirements, routes, own, path, joined, closed, joined.expressionRef(i));
+        const gap = operation(routes, requirements, own, joined.expressionRef(i));
         if (gap !== null) {
             return gap;
         }

@@ -6,12 +6,13 @@ import { Id } from "../../../base/identity/id.js";
 import { BodyList } from "../../rows/body-list.js";
 import { uncovered, endBinding, type Gap } from "./coverage.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
+import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import { IdList } from "../../../base/identity/list.js";
 import { BindingRef, Point, ExpressionRef } from "../../../core/bodies/structure.js";
 import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { EndValue, EndRange } from "../control/cleanup.js";
 import { Host } from "../control/bodies.js";
-import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../../../core/storage/key.js";
+import { type BodyId, type ExternalId, type InstanceId, InstanceKey } from "../../../core/storage/key.js";
 import {
     Error,
     is,
@@ -31,9 +32,11 @@ import type { Selection, UnionSupply } from "../publication/select.js";
 import type { Requirements } from "./carry.js";
 import type { Supplier } from "./answers.js";
 import {
+    Call,
     Parameter,
     HeadSite,
     FieldSite,
+    type Fact,
     type NeedId,
     type Requirement,
     type RequirementId,
@@ -66,25 +69,45 @@ export class EndEffects implements ImplicitlyCopyable {
     }
 }
 
-export class WrittenDefinition {
-    readonly body: borrow<SelectedBody, body>;
-    readonly requirements: borrow<IdList<Requirement>, requirements>;
-    private readonly selected: borrow<Selection, selected>;
-    private readonly table: borrow<Requirements, table>;
-    private readonly ends: borrow<Uint32Vector, ends>;
+export class WrittenHead {
+    readonly own: DeclarationId | null;
+    readonly path: uint32;
+    readonly number: uint32;
+    readonly requirements: IdList<Requirement>;
+    readonly ends: Uint32Vector;
 
     constructor(
-        body: SelectedBody,
-        requirements: IdList<Requirement>,
-        selected: Selection,
-        table: Requirements,
-        ends: Uint32Vector,
+        number: uint32,
+        own: DeclarationId | null,
+        path: uint32,
+        requirements: owned<IdList<Requirement>>,
+        ends: owned<Uint32Vector>,
     ) {
+        this.number = number;
+        this.own = own;
+        this.path = path;
+        this.requirements = move(requirements);
+        this.ends = move(ends);
+    }
+}
+
+export class WrittenDefinition {
+    readonly own: DeclarationId | null;
+    readonly path: uint32;
+    readonly body: borrow<SelectedBody, body>;
+    readonly requirements: borrow<IdList<Requirement>, head>;
+    private readonly selected: borrow<Selection, selected>;
+    private readonly table: borrow<Requirements, table>;
+    private readonly ends: borrow<Uint32Vector, head>;
+
+    constructor(body: SelectedBody, head: WrittenHead, selected: Selection, table: Requirements) {
         this.body = body;
-        this.requirements = requirements;
+        this.own = head.own;
+        this.path = head.path;
+        this.requirements = head.requirements;
         this.selected = selected;
         this.table = table;
-        this.ends = ends;
+        this.ends = head.ends;
     }
 
     private originsOf(binding: BindingRef | null): UnionSupply | null {
@@ -148,6 +171,16 @@ export class WrittenDefinition {
         const id = requirements.direct(need);
         if (id !== null && is<Parameter>(requirements.answer(need))) {
             return new ByParameter(id);
+        }
+        const fact: borrow<Fact> = requirements.need(need).fact;
+        if (is<Call>(fact)) {
+            const key = fact.open;
+            if (is<InstanceKey>(key) && !key.made()) {
+                const name = requirements.functionBody(key.declaration());
+                if (name !== null) {
+                    return new Fixed(name);
+                }
+            }
         }
         return new AsWritten();
     }
@@ -269,18 +302,6 @@ function explainGap(body: SelectedBody, first: uint32, number: uint32, gap: Gap)
     return finishText(message);
 }
 
-class WrittenHead {
-    readonly number: uint32;
-    readonly requirements: IdList<Requirement>;
-    readonly ends: Uint32Vector;
-
-    constructor(number: uint32, requirements: owned<IdList<Requirement>>, ends: owned<Uint32Vector>) {
-        this.number = number;
-        this.requirements = move(requirements);
-        this.ends = move(ends);
-    }
-}
-
 export class WrittenDefinitions {
     private readonly list: BodyList;
     private readonly rows: List<WrittenHead>;
@@ -307,7 +328,7 @@ export class WrittenDefinitions {
             const owner = program.rows.sourceOwner(root);
             const template: borrow<TemplateTypes | null> = list.code(program, i).body.rows.template;
             if (template !== null && owner !== null) {
-                const missing = uncovered(program, selected, needs, requirements, body, id);
+                const missing = uncovered(program, selected, requirements, body, id);
                 if (missing !== null) {
                     throw new Error(explainGap(body, first, i, missing));
                 }
@@ -315,7 +336,16 @@ export class WrittenDefinitions {
             if (first === i) {
                 const head = owner === null ? new IdList<Requirement>() : requirements.of(owner);
                 positions.insert(i, 0, rowCount(rows));
-                appendRow(rows, new WrittenHead(first, move(head), endings(selected, requirements, body)));
+                appendRow(
+                    rows,
+                    new WrittenHead(
+                        first,
+                        owner,
+                        template === null ? 0 : template.path,
+                        move(head),
+                        endings(selected, requirements, body),
+                    ),
+                );
             } else {
                 const index = positions.lookup(first, 0);
                 if (index === null) {
@@ -346,7 +376,7 @@ export class WrittenDefinitions {
     private view(index: uint32): origins<WrittenDefinition, this> {
         const row = rowAt(this.rows, index);
         const body = this.table.declared().written.body(this.selected, row.number);
-        return new WrittenDefinition(body, row.requirements, this.selected, this.table, row.ends);
+        return new WrittenDefinition(body, row, this.selected, this.table);
     }
 
     at(id: BodyId): origins<WrittenDefinition, this> {

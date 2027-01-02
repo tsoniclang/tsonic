@@ -34,7 +34,7 @@ export class Written {
         design();
     }
 
-    body(selected: Selection, form: uint32): borrow<SelectedBody, this | selected> {
+    body(selection: Selection, form: uint32): borrow<SelectedBody, this | selection> {
         design();
     }
 

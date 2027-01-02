@@ -45,11 +45,6 @@ export class Source {
         design();
     }
 
-    /** [lld] Read declared types from the same published definition body used at entry. Admission checks use closed storage separately. */
-    written(): borrow<SelectedBody, this> {
-        design();
-    }
-
     /** [lld] Consult the selected result for a borrowing routine. */
     wholeResult(): boolean {
         design();

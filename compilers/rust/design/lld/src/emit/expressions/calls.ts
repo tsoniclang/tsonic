@@ -1,6 +1,8 @@
 /** [lld]
  * Read WrittenDefinition.form for the NeedId and Site and supply for this call occurrence. A fixed body names its published
  * definition. A native bound uses the declared subject. A parameter uses its supplied position, including a selector.
+ * Read a declared member at the invocation point of the enclosing definition and arrow path. Use its
+ * declared failure and executor contract, also where a single selected implementation is infallible.
  * Bind every requirement against this edge, even for two occurrences of the same call with equal actual arguments.
  * Retain the verified order of receiver, arguments, staging, transfers, suspension and cleanup. A static supply performs
  * no new evaluation of a source operand. A call in a retained but unreached branch has complete symbolic supplies.

@@ -94,12 +94,12 @@ export class Written {
         return this.forms.at(number) - 1;
     }
 
-    body(selected: Selection, form: uint32): borrow<SelectedBody, this | selected> {
+    body(selection: Selection, form: uint32): borrow<SelectedBody, this | selection> {
         if (form >= this.forms.count() || this.forms.at(form) !== form + 1) {
             throw new Error("Unknown written form");
         }
         const position = this.positions.lookup(form, 0);
-        return position === null ? selected.body(form, new Host()) : rowAt(this.rows, position);
+        return position === null ? selection.body(form, new Host()) : rowAt(this.rows, position);
     }
 
     binding(id: BodyId, at: BindingRef): BindingRef | null {

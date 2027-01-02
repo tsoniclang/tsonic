@@ -5,11 +5,12 @@
  * Publish the joined body of each group for the function and for each arrow that the body keeps.
  */
 import { design } from "../../../design.js";
+import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import type { IdList } from "../../../base/identity/list.js";
 import type { BindingRef } from "../../../core/bodies/structure.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
-import type { ImplicitlyCopyable, borrow, origins, uint32 } from "../../../platform/core.js";
+import type { ImplicitlyCopyable, borrow, origins, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
@@ -48,16 +49,32 @@ export class EndEffects implements ImplicitlyCopyable {
     }
 }
 
-export class WrittenDefinition {
-    readonly body: borrow<SelectedBody, body>;
-    readonly requirements: borrow<IdList<Requirement>, requirements>;
+/** [lld] Keep the source coordinates, head and end effects once per written body. */
+export class WrittenHead {
+    readonly number: uint32;
+    readonly own: DeclarationId | null;
+    readonly path: uint32;
+    readonly requirements: IdList<Requirement>;
+    readonly ends: Uint32Vector;
     constructor(
-        body: SelectedBody,
-        requirements: IdList<Requirement>,
-        selected: Selection,
-        table: Requirements,
-        ends: Uint32Vector,
+        number: uint32,
+        own: DeclarationId | null,
+        path: uint32,
+        requirements: owned<IdList<Requirement>>,
+        ends: owned<Uint32Vector>,
     ) {
+        design();
+    }
+}
+
+/** [lld] The enclosing source declaration and arrow path identify the sites of this body.
+ * Use zero at the root and null for a body without a source declaration. */
+export class WrittenDefinition {
+    readonly own: DeclarationId | null;
+    readonly path: uint32;
+    readonly body: borrow<SelectedBody, body>;
+    readonly requirements: borrow<IdList<Requirement>, head>;
+    constructor(body: SelectedBody, head: WrittenHead, selected: Selection, table: Requirements) {
         design();
     }
     /** [lld] Join all sources at the mapped binding. A pruned binding contributes nothing. */
@@ -80,6 +97,8 @@ export class WrittenDefinition {
         design();
     }
 
+    /** [lld] For a direct declared call with one output group, give its name as Fixed.
+     * A bound member keeps its native operation. Never freeze a receiver from one application. */
     form(need: NeedId, site: Site, requirements: Requirements): Form {
         design();
     }

@@ -5,7 +5,6 @@ import type { FieldStorage } from "../tree/choices.js";
  * Owns: The struct of a class or a record: fields, what is derived.
  * Allow multiple type positions to name the same generic declaration.
  * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
- * Index the claimed trait names of type-selected functions by their first compatible application.
  * Keep the optional local name of the foreign end marker alongside other generated type names.
  * Excludes: Inferring source obligations from uses or walking a body.
  */
@@ -23,7 +22,6 @@ export class StructNames {
     unions: UnionNames;
     contracts: List<string>;
     endMarker: string;
-    selectors: List<string>;
     constructor(count: uint32) {
         design();
     }

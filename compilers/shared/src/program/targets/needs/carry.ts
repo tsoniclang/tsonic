@@ -232,13 +232,19 @@ class Solver {
             }
         }
     }
+    functionBody(source: DeclarationId): InstanceId | null {
+        const first = this.source.lookup(source.position, 0);
+        return first === null ? null : new Id<InstanceKey>(first);
+    }
+
     private target(term: TypeId, method: DeclarationId | null): InstanceId | null {
         if (method === null) {
             return null;
         }
-        const resolved = this.program.types.open(term)
-            ? this.source.lookup(method.position, 0)
-            : this.shapes.lookup(method.position, term.position);
+        if (this.program.types.open(term)) {
+            return this.functionBody(method);
+        }
+        const resolved = this.shapes.lookup(method.position, term.position);
         return resolved === null ? null : new Id<InstanceKey>(resolved);
     }
 
@@ -753,6 +759,14 @@ export class Requirements {
         this.representatives = move(groups);
         this.raised = familyLoans(program, selected, needs.written);
         this.uses = move(uses);
+    }
+
+    functionBody(source: DeclarationId): InstanceId | null {
+        return this.solved.functionBody(source);
+    }
+
+    count(): uint32 {
+        return this.solved.heads.count();
     }
 
     declared(): borrow<Needs, this> {

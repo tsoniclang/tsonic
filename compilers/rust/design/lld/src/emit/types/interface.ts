@@ -1,11 +1,12 @@
 import type { OutputModules } from "../../selection/modules.js";
 /** [lld]
+ * Use the declared range for both the trait and its implementations. Only forwarding to the
+ * supplied body uses that body's own executor and failure convention.
  * A witness impl names its own inherent method through Self so different specializations cannot compete.
  * Use the solved member effect for the trait declaration and each witness adapter.
  * Static declarations and witnesses use the planned compact input convention and the joined failure of the selected member.
  * Emit the selected static trait once, with its parameters. Each implementation forwards to the actual selected routine and preserves access, result origins, failure and executor. A static trait has no interface cleanup member.
  * Owns: The trait of an interface and its impl for each class.
- * A chosen free function has one static trait with a read receiver and remaining reads of Self. Keep the actual result, executor and failure shape. Forward reads by value for scalar inputs.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

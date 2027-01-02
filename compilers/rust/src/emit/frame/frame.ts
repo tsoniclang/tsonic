@@ -260,7 +260,7 @@ export class Frame {
         if (type === null) {
             throw new Error("Missing Rust storage type");
         }
-        const declared = page.written().binding(id).type;
+        const declared = page.body.binding(id).type;
         return routineStorage(this.tree, page, declared, binding.type, type);
     }
 

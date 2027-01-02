@@ -46,15 +46,14 @@ import type { EndPlan } from "./ends.js";
  * Use the same physical facts for bounds and implementations. A bitwise application cannot erase an owned transfer.
  */
 import { design } from "../../design.js";
-import type { IdList } from "@base/identity/list";
 import type { InstanceId } from "@core/storage/key";
 import type { borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import type { TypeId } from "@types/rows/type-rows";
 import type { FieldNames } from "./class.js";
 
-import type { Bounds } from "./bounds.js";
+import type { Bounds, NativeRequirements } from "./bounds.js";
 
 /** [lld] Resolve native obligations before forming groups. No output names or representative-dependent input. */
 export class NativeForms implements Language {
@@ -89,27 +88,16 @@ export class Families {
     /** [lld] All obligations for declarations and all suppliers by original call site. */
     readonly requirements: borrow<Requirements, requirements>;
     /** [lld] The joined body for each definition and each arrow built on a retained side. */
-    readonly written: borrow<WrittenDefinitions, written>;
+    readonly written: borrow<WrittenDefinitions, rules>;
     readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
-    readonly source: borrow<Definitions, source>;
+    readonly source: borrow<Definitions, rules>;
     /** [lld] Borrow the partition owned by requirements. */
     groups(): borrow<Groups, this> {
         design();
     }
     /** [lld] Seal the representation once the physical end requirements of generic hooks hold. An infallible hook without an executor has the same storage whether invoked by Drop or by a consuming end. Group it by the selected hook. If any member requires consumption, require it for every receiver of that layout and propagate to owners before refining again. Preserve public paths and use actual arguments for exposed applications. Physical destruction cannot change the shared group. */
-    constructor(
-        program: Program,
-        ends: mut<EndPlan>,
-        source: Definitions,
-        types: IdList<TypeRow>,
-        requirements: Requirements,
-        written: WrittenDefinitions,
-    ) {
-        design();
-    }
-    /** [lld] Check the declared storage of a receiver argument and its independent uses at selected end and call sites from shared. The marker itself has no end. */
-    usesOwnerArgument(program: Program, id: InstanceId, position: uint32): boolean {
+    constructor(program: Program, ends: mut<EndPlan>, rules: NativeRequirements, requirements: Requirements) {
         design();
     }
     /** [lld] A selected owned binding may end on the native stack only when every corresponding binding of its routine family permits that end. Use the same decision for an explicit end of the binding. */

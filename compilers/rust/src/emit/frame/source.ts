@@ -13,12 +13,11 @@ import { type borrow, is, move, type owned, type uint32 } from "@platform/core";
 import { Host, type Domain, type SelectedBody, type Signature } from "@program/targets/control/bodies";
 
 export function selectedBody(layout: Layout, number: uint32, domain: Domain): borrow<SelectedBody, layout> {
-    const closed = layout.selection.body(number, domain);
-    const id = closed.id;
-    if (is<Id<InstanceKey>>(id) && is<Host>(domain)) {
-        return layout.families.groups.implementation(layout.selection, id);
+    if (is<Host>(domain)) {
+        const id = layout.selection.facts.bodies.identity(number);
+        return layout.families.written.at(id).body;
     }
-    return closed;
+    return layout.selection.body(number, domain);
 }
 
 function borrowedInput(program: Program, layout: Layout, body: SelectedBody, id: BindingRef): boolean {
@@ -60,14 +59,6 @@ export class Source {
     readonly layout: borrow<Layout, layout>;
     readonly body: borrow<SelectedBody, body>;
     readonly cleanup: Cleanup;
-    written(): borrow<SelectedBody, this> {
-        const id = this.body.id;
-        if (is<Id<InstanceKey>>(id) && this.layout.families.groups().instance(id).same(id)) {
-            return this.layout.families.groups.written(this.layout.selection, id);
-        }
-        return this.body;
-    }
-
     wholeResult(): boolean {
         const routine = this.body.id;
         const result = this.body.signature.result;
@@ -126,7 +117,7 @@ export class Source {
                     }
                 }
             }
-            const supply = this.layout.selection.unions.binding(this.body.number, id.position);
+            const supply = this.layout.families.written.at(this.body.id).union(id);
             const declared = binding.declared;
             const closed = declared !== null && !this.program.types.open(declared);
             return (

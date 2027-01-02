@@ -394,8 +394,13 @@ export class Layout {
         if (!this.program.types.kind(type).same(kindUnion) || this.families.generic(id)) {
             return false;
         }
-        const number = this.selection.facts.bodies.instance(id);
-        return this.wholeUnion(type, this.selection.unions.input(number, position), true);
+        const definition = this.families.written.at(id);
+        const receiver = definition.body.signature.receiver;
+        const input =
+            receiver !== null && position === 0
+                ? receiver
+                : rowAt(definition.body.signature.parameters, receiver === null ? position : position - 1);
+        return this.wholeUnion(type, definition.union(input), true);
     }
 
     optionalReference(id: InstanceId): boolean {
@@ -424,8 +429,7 @@ export class Layout {
         if (!union) {
             return false;
         }
-        const number = this.selection.facts.bodies.instance(id);
-        return this.wholeUnion(type, this.selection.unions.result(number), false);
+        return this.wholeUnion(type, this.families.written.at(id).resultUnion(), false);
     }
 
     wholeUnion(type: TypeId, supply: UnionSupply | null, temporary: boolean): boolean {

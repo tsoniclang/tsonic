@@ -123,6 +123,10 @@ export class Heads {
         this.previous = new Uint32Vector(0xffff_ffff);
     }
 
+    count(): uint32 {
+        return rowCount(this.rows);
+    }
+
     at(id: RequirementId): borrow<Requirement, this> {
         return rowAt(this.rows, id.position);
     }
