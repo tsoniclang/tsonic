@@ -111,7 +111,7 @@ The same holds for an input of the member whose type is a parameter of the inter
         else if (!typeof(T).IsValueType && typeof(T) != typeof(string)) EndObject(ref value, caller);
     }
 
-.NET compiles one body for each struct, knows the test there and calls the member directly. It makes no object. For a text it compares the type once. The executor is an input of the end.
+.NET compiles one body for each struct, knows the test there and calls the member directly. It makes no object. For a text it compares the type once. The executor is an input of the end. An object answers for itself, since `default(T)` is no object there: a function value ends its captures once, also after a failure and if nobody has called it.
 
 **A condition.** `Box<T>` can be cloned if `T` can. The struct always implements the member and asks `T` inside. The checker has refused every call for which the condition does not hold.
 
@@ -124,9 +124,9 @@ The same holds for an input of the member whose type is a parameter of the inter
         return ((SizeItems<T>)default(T)!).Size(in value);
     }
 
-It names every type outside the program that answers, used or not, so the callers do not decide it. .NET keeps one line of it for a number and for a struct, and removes the conversion through `object`.
+It names every type outside the program that the declarations admit, used or not. A list of the types that callers supply today is no such proof, and no function is written from one. A composed type such as `T[]` answers by its own constructor: `ListBlock<T>` implements the interface and asks `T` inside. If neither is possible, the compiler refuses the program with a diagnostic. .NET keeps one line of it for a number and for a struct, and removes the conversion through `object`.
 
-**Equality.** `Ask.Same` uses `EqualityComparer<T>.Default`, and a struct of the program implements `IEquatable<T>`. Two types stand before it: `float` and `double`, because the comparer calls NaN equal to NaN, and `string`, because its comparison is then direct.
+**Equality.** `Ask.Same` uses `EqualityComparer<T>.Default`, and a struct of the program implements `IEquatable<T>`. Two types stand before it: `float` and `double`, because the comparer calls NaN equal to NaN, and `string`, because its comparison is then direct. A composed value compares its parts with `Ask.Same` too, so NaN inside a record or a `Maybe<double>` is not equal to itself. An operator that the source declares for a class is a member of that class and is never replaced by `Equals`.
 
 **A word.** `Interlocked.Exchange<T>` and `CompareExchange<T>` take numbers, `bool` and `char`. A pointer is a struct and answers itself with its address. An addition has one instruction for each number: `typeof(T) == typeof(int)` and then `Interlocked.Add` on the same place, seen as `int` through `MemoryMarshal.Cast`. A loop of exchanges takes 254 to 302 ms with four threads, this form 96 and a closed body 92 to 107.
 
@@ -226,7 +226,7 @@ A list of fixed length is a `Fixed<int, V4<int>>`, or a `ListBlock<int>` if it i
 
     static int At<N>(ReadOnlySpan<int> rows, uint i) where N : struct, Number<uint> => i < default(N).Value ? rows[(int)i] : 0;
 
-A field, a local and a result need the type of the list itself, so the definition has one argument for it, `TRows`. It has no second one for the end, because the list answers that itself.
+A span cannot wait, so a list that is read after an `await` or a `yield`, that is taken, or whose loan is kept or returned is no such input. A field, a local and a result need the type of the list itself, so the definition has one argument for it, `TRows`. It has no second one for the end, because the list answers that itself.
 
 Evidence: `type-function`, `constant-length`.
 
@@ -264,6 +264,7 @@ Used at once the loan takes 177 ms, as a plain `ref` 189 ms. Free to inline it t
         return default;
     }
 
+- The number behind `typeid<T>()` is the number of the program that shared gives, and never a hash of .NET.
 - The answer for a type is a constant. `HasClone` tests `default(T) is CloneItems<T>` and the types outside the program that answer, each with `typeof(T) == typeof(…)`.
 - `is<string>(x)` is `typeof(T) == typeof(string)`, and its side reads the value as `(string)(object)x`.
 - Only a union whose alternatives answer differently tests its tag: `x.Tag is 1U`. Shared says which alternatives answer yes.
@@ -281,7 +282,7 @@ If `U` is a task, it runs in the background and reports its failure itself. Ever
 
     internal static void Run<U>(Executor executor, Function<U> f) => Ask.Discard(f.Invoke(), executor);
 
-`Ask.Discard` starts a task and ends another value. Each task of the runtime answers one interface for this. The executor is an input because a range with tasks needs it. A type parameter whose range has no task ends its value with `Ask.End`, and `Task<U>` always runs in the background.
+`Ask.Discard` starts a task and ends another value. A struct with a task inside is another value. Each task of the runtime answers one interface for this. The executor is an input because a range with tasks needs it. A type parameter whose range has no task ends its value with `Ask.End`, and `Task<U>` always runs in the background.
 
 ## What a caller supplies
 
