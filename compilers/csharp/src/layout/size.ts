@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { BindingRef } from "@core/bodies/structure";
@@ -453,7 +454,7 @@ function variants(program: Program, requirements: Requirements): Variants {
         ) {
             continue;
         }
-        const term = program.types.withoutAbsence(row.term);
+        const term = optionalPayload(program, row.term) ?? row.term;
         if (program.types.kind(term).same(kindUnion)) {
             result.unions.insert(term.position);
         } else {

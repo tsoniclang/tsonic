@@ -14,6 +14,7 @@ import {
     DefaultValue,
     type Expression,
     Reference,
+    FieldAccess,
 } from "../../tree/expression.js";
 import { kindArray, kindList } from "@types/domains/domains";
 import { spanType, Type } from "../../tree/type.js";
@@ -212,6 +213,22 @@ export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {
     } else {
         result = frame.add(new Syntax(["", ".Part()"], [collection]));
     }
+    frame.type = outer;
+    return result;
+}
+
+// A list as the input that only reads it takes it: words.ReadPart() for a ReadOnlySpan<string>.
+export function spanOf(frame: mut<Frame>, collection: uint32, slot: Type): uint32 {
+    const type = frame.routine.expressionTypes[collection];
+    if (type.view || !slot.stackOnly || slot.writableView || type.partAfter(false).isEmpty()) {
+        return type.block ? sliceOf(frame, collection) : collection;
+    }
+    const outer = frame.type;
+    const row: borrow<Expression> = frame.routine.expressions[collection];
+    const place = is<Reference | FieldAccess>(row) || (is<Syntax>(row) && row.projection);
+    const held = place ? collection : frame.keep(collection);
+    frame.type = spanType(type, type.viewItem, false);
+    const result = frame.add(new Syntax([type.partBefore(false), type.partAfter(false)], [held]));
     frame.type = outer;
     return result;
 }

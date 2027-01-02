@@ -1,5 +1,6 @@
 // The native type of every slot. This is the only file that spells a type. A parameter gives its name, a container and an
 // application spell their parts first. So the closed type Row<string, uint> is Row<K, V> with the arguments put in.
+import { optionalPayload } from "@program/types/type-contents";
 import { type ClassLayout, Cleanup } from "@core/storage/layout";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -113,7 +114,7 @@ function functionType(program: Program, type: TypeId): Type {
 function givenField(shapes: Shapes, scopes: mut<Scopes>, field: TypeId, actual: Written): Type {
     const types: borrow<Types> = shapes.program.types;
     const given = itemType(shapes, scopes, actual);
-    const term = types.withoutAbsence(actual.type);
+    const term = optionalPayload(shapes.program, actual.type) ?? actual.type;
     if (!types.kind(field).same(kindUnion) || types.kind(term).same(kindUnion)) {
         return given;
     }

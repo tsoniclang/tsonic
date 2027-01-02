@@ -1,6 +1,7 @@
 // A list T[N] that a function only reads is a ReadOnlySpan<T>, and a union that it only reads is a UnionLoan. Neither names
 // the type that C# cannot write, so such an input adds no parameter to the function.
 import { Id } from "@base/identity/id";
+import { Read } from "@core/bodies/expressions";
 import { BindingRef, ExpressionRef, type Occurrence, Point } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
@@ -117,7 +118,8 @@ export class LentInputs {
             return false;
         }
         const row: borrow<Expression> = this.needs.written.body(this.selected, number).expression(node);
-        return row.place !== null && !row.copied;
+        // A test reads the input itself and has no place of its own.
+        return !row.copied && (row.place !== null || is<Read>(row.kind));
     }
 }
 

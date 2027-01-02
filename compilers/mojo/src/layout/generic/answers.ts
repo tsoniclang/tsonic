@@ -2,10 +2,12 @@
 // native: a function for all types chooses by the type while Mojo compiles, so a caller passes nothing.
 import { OverloadKey, RequirementKey } from "@core/storage/key";
 import { WrappingOperator } from "@names/declarations/core";
+import type { DeclarationId } from "@names/declarations/declaration";
 import { type borrow, is, move, type uint32 } from "@platform/core";
-import { createList } from "@platform/list";
+import { createList, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { type Language, type Part, Supply } from "@program/targets/needs/answers";
+import type { Requirements } from "@program/targets/needs/carry";
 import type { MemberForms } from "@program/targets/needs/members";
 import {
     type Answer,
@@ -19,7 +21,7 @@ import {
     Operate,
     Rules,
 } from "@program/targets/needs/need";
-import type { Range } from "@program/targets/needs/range";
+import { interfaceOf, type Range } from "@program/targets/needs/range";
 import { NumericOperator } from "@syntax/tokens/operators";
 import { scalarCount, scalarKind } from "@types/builtins/open-numbers";
 import { type Kind, numeric } from "@types/domains/domains";
@@ -56,9 +58,11 @@ export class MojoLanguage implements Language {
 // Which needs ask a member of the table of shared, and which of these a trait answers without a function between.
 export class MojoMembers implements MemberForms {
     private readonly program: borrow<Program, program>;
+    private readonly requirements: borrow<Requirements, requirements>;
 
-    constructor(program: Program) {
+    constructor(program: Program, requirements: Requirements) {
         this.program = program;
+        this.requirements = requirements;
     }
 
     // The runtime has sameany, copyany and end for every type.
@@ -76,12 +80,17 @@ export class MojoMembers implements MemberForms {
         return is<Constant>(fact) && fact.identity;
     }
 
-    // def ask[R: Rule](rule: R): the parameter itself has the member, since every type that its declaration admits is a
+    // def ask[R: Rule](rule: R): the parameter itself has the member, since every class that implements the interface is a
     // struct of the program. A number has all its widths in one struct, so an interface that it answers has a function.
     bounded(need: Need, range: Range): boolean {
         const program: borrow<Program> = this.program;
         const fact: borrow<Fact> = need.fact;
-        if (!is<Call>(fact) || !is<RequirementKey>(fact.open) || !is<Variable>(program.types.at(need.subject).shape)) {
+        const key = is<Call>(fact) ? fact.open : null;
+        if (!is<RequirementKey>(key) || !is<Variable>(program.types.at(need.subject).shape)) {
+            return false;
+        }
+        const role = interfaceOf(program, key.contract);
+        if (role === null || !this.structs(role.declaration)) {
             return false;
         }
         if (range.every || !range.memberProved || range.types.count() === 0) {
@@ -89,6 +98,16 @@ export class MojoMembers implements MemberForms {
         }
         for (let i: uint32 = 0; i < range.types.count(); i += 1) {
             if (!ownStruct(program, range.types.at(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private structs(contract: DeclarationId): boolean {
+        const providers = this.requirements.providers(contract, 0);
+        for (let i: uint32 = 0; i < rowCount(providers); i += 1) {
+            if (!ownStruct(this.program, rowAt(providers, i).receiver)) {
                 return false;
             }
         }
@@ -109,14 +128,8 @@ function operates(program: Program, subject: TypeId, fact: Operate, range: Range
 
 // Whether the declaration of the parameter admits only numbers. `T extends int32 | int64` lists them apart.
 export function onlyNumbers(program: Program, subject: TypeId, range: Range): boolean {
-    const choices = program.types.scalars(subject);
-    if (choices !== null) {
-        for (let i: uint32 = 0; i < scalarCount; i += 1) {
-            if (choices.at(i) && !number(scalarKind(i))) {
-                return false;
-            }
-        }
-        return true;
+    if (program.types.scalars(subject) !== null) {
+        return numbers(program, subject);
     }
     if (range.every || range.types.count() === 0) {
         return false;
@@ -131,4 +144,15 @@ export function onlyNumbers(program: Program, subject: TypeId, range: Range): bo
 
 function number(kind: Kind): boolean {
     return numeric(kind) !== null;
+}
+
+// The same question without the needs of a body: `T extends Integers`.
+export function numbers(program: Program, parameter: TypeId): boolean {
+    const choices = program.types.scalars(parameter);
+    for (let i: uint32 = 0; choices !== null && i < scalarCount; i += 1) {
+        if (choices.at(i) && !number(scalarKind(i))) {
+            return false;
+        }
+    }
+    return choices !== null;
 }

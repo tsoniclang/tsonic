@@ -106,7 +106,7 @@ import { fieldOf, sharedField, armOf } from "../values/place.js";
 import { tagged, absence, sameStruct, nullablePayload } from "../../layout/union.js";
 import { deliverValue, presence, test, widenValue, unionRead } from "../values/union.js";
 import { eventAt } from "../frame/events.js";
-import { elementOf, ElementUse, beginAggregate, array, sliceOf } from "../values/array.js";
+import { elementOf, ElementUse, beginAggregate, array, spanOf } from "../values/array.js";
 import { calculation, choice, conversion, binaryNumber, unaryNumber, comparison } from "../values/number.js";
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
@@ -823,7 +823,7 @@ function writeFormal(frame: mut<Frame>, source: Source, use: Use, type: TypeId, 
     if (slot.stackOnly) {
         callOnly(frame, original);
     }
-    return frame.routine.expressionTypes[original].block ? sliceOf(frame, original) : original;
+    return spanOf(frame, original, slot);
 }
 
 // The argument in the form that the class of the function type declares for this input.

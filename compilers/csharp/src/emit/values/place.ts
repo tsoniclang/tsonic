@@ -29,7 +29,7 @@ import { constantValue } from "./symbolic.js";
 import { reachable } from "./optional.js";
 import { slotName, Type } from "../../tree/type.js";
 import type { Shapes } from "../../layout/size.js";
-import { itemType, named } from "../../layout/typing.js";
+import { named } from "../../layout/typing.js";
 import { Scopes } from "../../layout/scopes.js";
 
 export function projection(
@@ -116,13 +116,18 @@ function readOnly(frame: Frame, value: uint32): boolean {
     }
 }
 
+// An alternative as the body that has the union writes it: One<A>.
+function namedArm(frame: mut<Frame>, source: Source, owner: Type, arm: TypeId, union: TypeId): Type {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    return owner.term === null
+        ? localType(shapes, frame.scopes, arm)
+        : armSlot(shapes, frame.scopes, writtenOf(owner, arm), arm, union);
+}
+
 // `union` is the type that the body has for the receiver.
 export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: TypeId, union: TypeId): uint32 {
     const owner = frame.routine.expressionTypes[receiver];
-    const type =
-        owner.term === null
-            ? localType(source.layout.shapes, frame.scopes, arm)
-            : armSlot(source.layout.shapes, frame.scopes, writtenOf(owner, arm), arm, union);
+    const type = namedArm(frame, source, owner, arm, union);
     frame.type = type;
     if (absence(source.program, arm)) {
         if (!is<Reference>(frame.routine.expressions[receiver])) {
@@ -188,7 +193,7 @@ export function armTest(frame: mut<Frame>, source: Source, value: uint32, union:
                 text = ".Tag == 0U";
                 continue;
             }
-            const name = slotName(itemType(shapes, frame.scopes, writtenOf(native, arm)));
+            const name = slotName(namedArm(frame, source, native, arm, union));
             if (native.variant) {
                 texts.push(`${text}global::Tsonic.Runtime.Variant.Is<${native.keyword}, ${name}>(in `);
                 text = ")";
