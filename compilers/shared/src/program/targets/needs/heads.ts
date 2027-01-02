@@ -29,6 +29,7 @@ import {
     FieldSite,
     Copy,
     Operate,
+    Choice,
     End,
     Need,
     Parameter,
@@ -38,7 +39,7 @@ import {
     type RequirementId,
     type Subject,
 } from "./need.js";
-import { Ranges, CallRange } from "./range.js";
+import { Ranges, CallRange, Provider } from "./range.js";
 import { type Language, Terms, type Supplied, type TestAnswer } from "./answers.js";
 
 // A declaration wakes exactly the uses that read its requirements. Record
@@ -474,17 +475,6 @@ export function mapped(
     return move(map);
 }
 
-export class Provider implements ImplicitlyCopyable {
-    readonly receiver: TypeId;
-    readonly contract: TypeId | null;
-    readonly method: DeclarationId;
-    constructor(receiver: TypeId, contract: TypeId | null, method: DeclarationId) {
-        this.receiver = receiver;
-        this.contract = contract;
-        this.method = method;
-    }
-}
-
 export function implementation(program: Program, term: TypeId, need: Need): Provider | null {
     const name = owner(program, term);
     if (name === null) {
@@ -528,7 +518,10 @@ export function implementation(program: Program, term: TypeId, need: Need): Prov
                 const claim = program.types.declaredInterface(candidate.contract, candidate.actuals);
                 if (
                     found !== null &&
-                    (!found.method.same(evidence.method) || found.contract === null || !found.contract.same(claim))
+                    (found.method === null ||
+                        !found.method.same(evidence.method) ||
+                        found.contract === null ||
+                        !found.contract.same(claim))
                 ) {
                     throw new Error("Unresolved implementation of a composed requirement");
                 }
@@ -541,6 +534,9 @@ export function implementation(program: Program, term: TypeId, need: Need): Prov
 
 export function bound(need: Need): Subject | null {
     const fact: borrow<Fact> = need.fact;
+    if (is<Choice>(fact)) {
+        return fact.pattern;
+    }
     if (is<Operate>(fact)) {
         return fact.second;
     }

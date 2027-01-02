@@ -587,7 +587,7 @@ export class Types {
         return path;
     }
 
-    private knownUnion(items: TypeList): TypeId | null {
+    knownUnion(items: TypeList): TypeId | null {
         let flat = new IdList<TypeRow>();
         for (let i: uint32 = 0; i < items.count(); i += 1) {
             const type = items.at(i);

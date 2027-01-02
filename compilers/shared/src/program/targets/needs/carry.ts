@@ -68,7 +68,7 @@ import {
     type RequirementId,
     type Subject,
 } from "./need.js";
-import type { Range, DeclaredAnswer } from "./range.js";
+import type { Range, DeclaredAnswer, Provider } from "./range.js";
 import {
     type Supply,
     type Language,
@@ -90,7 +90,6 @@ import {
     application,
     mapped,
     implementation,
-    type Provider,
     bound,
     sameContract,
     carries,
@@ -635,7 +634,15 @@ class Solver {
         const term = this.terms.term(subject);
         this.writeType(use, own, request.contract);
         if (!this.program.types.open(term)) {
-            return this.concrete(term, request.id, request.contract);
+            const contract = request.contract;
+            if (
+                contract !== null &&
+                is<Choice>(this.facts.need(request.id).fact) &&
+                this.program.types.open(this.terms.term(contract))
+            ) {
+                return new FromCaller(this.insert(use, own, request));
+            }
+            return this.concrete(term, request.id, contract);
         }
         if (is<Variable>(this.program.types.at(term).shape)) {
             return new FromCaller(this.insert(use, own, request));
@@ -1152,6 +1159,9 @@ export class Requirements {
         return this.range(need).answers;
     }
 
+    providers(contract: DeclarationId, position: uint32): List<Provider> {
+        return this.solved.facts.ranges.providers(this.program, contract, position);
+    }
     range(need: NeedId): borrow<Range, this> {
         return this.solved.facts.ranges.get(need);
     }

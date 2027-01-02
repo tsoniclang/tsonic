@@ -235,6 +235,12 @@ export class Types {
         design();
     }
 
+    /** [lld] Look up the canonical union of the alternatives, including the singleton case.
+     * Return null if it was never formed. Do not add a type during publication. */
+    knownUnion(items: TypeList): TypeId | null {
+        design();
+    }
+
     /** [lld] Register a successful constructor opening by the exact constructor
      * and the ordered argument domain. Record only closed applications with a
      * closed result. The same application must have the same result in all scopes. */

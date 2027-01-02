@@ -174,6 +174,8 @@ export function genericCases() {
         conditionalFieldOperations,
         nativeCellHolders,
         wholeChoice,
+        permutedTests,
+        declaredProviders,
         discardedCalls,
         absenceQuestion,
         storageJoinOrder,
@@ -722,6 +724,50 @@ function nativeCellHolders(api) {
         assert.equal(rows.length, 1);
         assert.equal(api.wordHeads(assembly, selected, rows[0].number), 3, type);
     }
+}
+
+// The subject alone is identical in both instances. The selected tags are not.
+function permutedTests(api) {
+    for (const subject of ["Pair<A, B>", "Pair<int32, string>"]) {
+        for (const [pattern, width] of [
+            ["One<A>", 2],
+            ["One<A> | Bad", 3],
+        ]) {
+            const { assembly, selected, rows } = subjectRows(
+                api,
+                `
+                class One<T> { value:T; constructor(v:owned<T>) { this.value = move(v); } }
+                class Bad {}
+                type Pair<A,B> = One<A> | One<B> | Bad;
+                function first<A,B>(x:${subject}):boolean { return is<${pattern}>(x); }
+                export function run():boolean {
+                    return first<int32,string>(new One<int32>(1)) && first<string,int32>(new One<string>("x"));
+                }`,
+                "first",
+            );
+            assert.equal(rows.length, 2);
+            assert.deepEqual(api.supplierTests(assembly, selected, rows[0].number), [width, width]);
+        }
+    }
+}
+
+function declaredProviders(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        interface Rule<K> { count(items: K[]): uint32; }
+        class Reader implements Rule<string> {
+            count(items: string[]): uint32 { return items.len(); }
+        }
+        class Unused<K> implements Rule<K> {
+            count(items: K[]): uint32 { return items.len(); }
+        }
+        function apply<K, R extends Rule<K>>(r:R, items:K[]):uint32 { return r.count(items); }
+        export function run():uint32 { const items:string[]=[]; return apply<string,Reader>(new Reader(),items); }`,
+        "apply",
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(api.memberProviders(assembly, selected), 2);
 }
 
 function wholeChoice(api) {

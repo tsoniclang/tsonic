@@ -93,6 +93,17 @@ export class CallRange implements ImplicitlyCopyable {
 
 export type DeclaredResult = OverloadProof | MemberProof | PrimitiveWitness | boolean | null;
 
+export class Provider implements ImplicitlyCopyable {
+    readonly receiver: TypeId;
+    readonly contract: TypeId | null;
+    readonly method: DeclarationId | null;
+    constructor(receiver: TypeId, contract: TypeId | null, method: DeclarationId | null) {
+        this.receiver = receiver;
+        this.contract = contract;
+        this.method = method;
+    }
+}
+
 export class DeclaredAnswer implements ImplicitlyCopyable {
     readonly term: TypeId;
     readonly result: DeclaredResult;
@@ -687,6 +698,21 @@ export class Ranges {
                 }
             }
         }
+    }
+
+    providers(program: Program, contract: DeclarationId, position: uint32): List<Provider> {
+        let rows = createList<Provider>();
+        const declared = program.contract(contract);
+        if (declared === null || position >= rowCount(declared.members)) {
+            throw new Error("Missing declared interface member");
+        }
+        for (let i: uint32 = 0; i < this.index.count(contract); i += 1) {
+            const item = rowAt(program.rows.implementations, this.index.at(contract, i));
+            const applied = program.types.declaredInterface(contract, item.actuals);
+            const proof = rowAt(item.methods, position);
+            appendRow(rows, new Provider(item.receiver, applied, proof === null ? null : proof.method));
+        }
+        return move(rows);
     }
 
     get(id: NeedId): borrow<Range, this> {

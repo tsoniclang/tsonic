@@ -174,7 +174,9 @@ export class Choice implements ImplicitlyCopyable {
     readonly test: uint32;
     readonly disposal: boolean;
     readonly absence: boolean;
-    constructor(point: Point, test: uint32, disposal: boolean, absence: boolean) {
+    readonly pattern: TypeId | null;
+    constructor(point: Point, test: uint32, disposal: boolean, absence: boolean, pattern: TypeId | null) {
+        this.pattern = pattern;
         this.absence = absence;
         this.disposal = disposal;
         this.point = point;

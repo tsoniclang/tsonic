@@ -917,7 +917,11 @@ export class Substitutions {
         }
         const result = this.perform(types, source, reports, site);
         const inputs = source.context.action;
-        if (result !== null && is<TypeRange>(inputs)) {
+        if (
+            result !== null &&
+            is<TypeRange>(inputs) &&
+            this.cache.lookup(source.context.scope, source.type.position) !== null
+        ) {
             types.recordOpening(constructor, inputs, result);
         }
         return result;
@@ -1001,7 +1005,7 @@ export class Substitutions {
             } else if (is<Resume>(step)) {
                 const result = mapped(this.cache, step.source.context.scope, step.source.type);
                 const inputs = step.source.context.action;
-                if (is<TypeRange>(inputs)) {
+                if (keep === null && is<TypeRange>(inputs)) {
                     const head = mapped(this.cache, step.target.context.scope, types.applicationHead(step.target.type));
                     types.recordOpening(head, inputs, result);
                 }

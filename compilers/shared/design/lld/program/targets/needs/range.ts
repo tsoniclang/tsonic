@@ -19,7 +19,7 @@
  * A target reads the kinds of types here and decides on which level its language covers them all.
  */
 import { design } from "../../../design.js";
-import type { Declaration } from "../../../names/declarations/declaration.js";
+import type { Declaration, DeclarationId } from "../../../names/declarations/declaration.js";
 import type { RequirementKey } from "../../../core/storage/key.js";
 import type { IdList } from "../../../base/identity/list.js";
 
@@ -83,6 +83,17 @@ export class CallRange implements ImplicitlyCopyable {
  * result of a type test. Null means no single proof on this type alone.
  * Never use the absence of a selected body as a negative type test. */
 export type DeclaredResult = OverloadProof | MemberProof | PrimitiveWitness | boolean | null;
+
+/** [lld] The method that implements a request, with the receiver and applied interface
+ * from the same checked clause. A finalizer has no interface. A clause without a source method has a null method. */
+export class Provider implements ImplicitlyCopyable {
+    readonly receiver: TypeId;
+    readonly contract: TypeId | null;
+    readonly method: DeclarationId | null;
+    constructor(receiver: TypeId, contract: TypeId | null, method: DeclarationId | null) {
+        design();
+    }
+}
 
 export class DeclaredAnswer implements ImplicitlyCopyable {
     readonly term: TypeId;
@@ -151,6 +162,14 @@ export class Ranges {
     }
 
     /** [lld] The identical range used to ask this need. Reject an unasked need. */
+    /** [lld] Read the same declaration index as the admitted range. Include each
+     * clause of the interface, whether called or not, in source order. The member
+     * position belongs to that interface. Use its declared receiver and contract
+     * in the implementing class's binders. Retain clauses without a method. */
+    providers(program: Program, contract: DeclarationId, position: uint32): List<Provider> {
+        design();
+    }
+
     get(id: NeedId): borrow<Range, this> {
         design();
     }

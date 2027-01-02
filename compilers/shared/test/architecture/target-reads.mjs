@@ -291,7 +291,7 @@ allow(
     Call Operate Copy End Lend Constant Shape Choice Fact Need Rule Rules Native Parameter Answer Remapped Subject Requirement`,
 );
 allow("program/targets/needs/sites", "Question Needs");
-allow("program/targets/needs/range", "effectNever effectAlways effectDiffers Contract CallRange Range");
+allow("program/targets/needs/range", "effectNever effectAlways effectDiffers Contract CallRange Range Provider");
 allow(
     "program/targets/needs/answers",
     "Part Supply Language Terms FromCaller FromTerm Built Supplied Unreachable TestAnswer Supplier",
@@ -382,7 +382,7 @@ const fields = new Map([
     [
         "program/targets/needs/carry.Requirements",
         words(
-            "declared need at groups terms test direct supplied range answer answers of instance type supply check functionBody",
+            "declared need at groups terms test direct supplied range providers answer answers of instance type supply check functionBody",
         ),
     ],
     ["program/targets/needs/answers.Terms", words("term find at")],
@@ -429,7 +429,7 @@ const fields = new Map([
     ["ThreadPromise", words("count parameter capability")],
     [
         "Program",
-        words(`generic sourceOwner cloneMethod parameterName main driverRoots driverModule packed addressCount address at entry alias attributes kernels aliases site comments position name importName types modules module instances instance closure closures entries
+        words(`generic sourceOwner contract hasEvidence cloneMethod parameterName main driverRoots driverModule packed addressCount address at entry alias attributes kernels aliases site comments position name importName types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies implicit threadPromise sendable shareable callableOnce threadQualified threadBound`),
     ],

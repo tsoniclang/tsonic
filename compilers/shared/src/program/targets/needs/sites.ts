@@ -209,7 +209,7 @@ class Collect {
     }
 
     private add(this: mut<Collect>, subject: TypeId, fact: owned<Fact>, site: Site): void {
-        if (!this.program.types.open(subject)) {
+        if (!this.program.types.open(subject) && !(is<Choice>(fact) && fact.pattern !== null)) {
             return;
         }
         const next = rowCount(this.rows);
@@ -579,7 +579,7 @@ class Collect {
                 const point = proof.structure().link(id).point;
                 this.add(
                     open.slots.at(test.value.position),
-                    new Choice(point, prior ?? next, true, false),
+                    new Choice(point, prior ?? next, true, false, null),
                     new Site(path, point),
                 );
                 continue;
@@ -588,29 +588,36 @@ class Collect {
                 continue;
             }
             const subject = test.predicate === null ? proof.place(test.place).type : test.view;
-            if (!this.program.types.open(subject)) {
-                continue;
-            }
-            // A nominal list and a condition are different questions even
-            // when a singleton and the condition have the same type index.
             const predicate = test.predicate;
             let key: uint32 = predicate === null ? 0 : 1;
+            let alternatives = new IdList<TypeRow>();
+            let pattern: TypeId | null = null;
             if (predicate !== null) {
                 key = this.question(key, predicate);
-            } else {
-                for (let j: uint32 = 0; j < test.arms.count; j += 1) {
-                    key = this.question(key, proof.rows.pool.at(test.arms, j));
+                if (this.program.types.open(predicate)) {
+                    pattern = predicate;
                 }
+            } else {
+                let openArm = false;
+                for (let j: uint32 = 0; j < test.arms.count; j += 1) {
+                    const arm = proof.rows.pool.at(test.arms, j);
+                    key = this.question(key, arm);
+                    alternatives.append(arm);
+                    openArm = openArm || this.program.types.open(arm);
+                }
+                if (openArm) {
+                    pattern = this.program.types.knownUnion(alternatives);
+                    if (pattern === null) {
+                        throw new Error("Missing checked type test pattern");
+                    }
+                }
+            }
+            if (!this.program.types.open(subject) && pattern === null) {
+                continue;
             }
             const next = rowCount(this.tests);
             const prior = this.named.insert(key, 0, next);
             if (prior === null) {
-                let alternatives = new IdList<TypeRow>();
-                if (predicate === null) {
-                    for (let j: uint32 = 0; j < test.arms.count; j += 1) {
-                        alternatives.append(proof.rows.pool.at(test.arms, j));
-                    }
-                }
                 appendRow(this.tests, new Question(predicate, move(alternatives)));
             }
             const point = proof.structure().link(id).point;
@@ -618,7 +625,7 @@ class Collect {
                 predicate === null &&
                 test.arms.count === 1 &&
                 this.program.types.kind(proof.rows.pool.at(test.arms, 0)).same(kindAbsence);
-            this.add(subject, new Choice(point, prior ?? next, false, absence), new Site(path, point));
+            this.add(subject, new Choice(point, prior ?? next, false, absence, pattern), new Site(path, point));
         }
         this.exits(body, path);
     }

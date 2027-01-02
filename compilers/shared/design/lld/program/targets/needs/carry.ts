@@ -27,6 +27,8 @@
  * Use the whole view of a reached test after substitution, including a compound view
  * such as T | null. Read the partition proved by that selected use, without recomputing
  * a test from the body's narrowed value or from the target language.
+ * A type test needs both its subject and its pattern. Carry a varying pattern to the
+ * caller even when the subject is fixed. Publish an answer only for the substituted pair.
  * A closed contract or alias can be named without any storage demand. Supply
  * it through its checked actuals, just as for a closed stored class.
  * Keep method requirements on their own calls. A runtime carrier without a declaration has no such edge.
@@ -65,7 +67,7 @@ import type { Selection } from "../publication/select.js";
 import type { Answer, Need, NeedId, Requirement, RequirementId } from "./need.js";
 import type { Site, Subject } from "./need.js";
 import type { Groups } from "./groups.js";
-import type { Range, DeclaredAnswer } from "./range.js";
+import type { Range, DeclaredAnswer, Provider } from "./range.js";
 import type { Needs } from "./sites.js";
 import type { Language, Terms, Supplied, Supplier, TestAnswer, Unreachable } from "./answers.js";
 
@@ -135,6 +137,11 @@ export class Requirements {
     /** [lld] All declared proofs for a need, including unused alternatives.
      * Only supplied() owns executable instance and exclusion evidence. */
     answers(need: NeedId): borrow<List<DeclaredAnswer>, this> {
+        design();
+    }
+    /** [lld] All declared providers of a static member, including library and unused
+     * clauses. Each has the applied interface in its own receiver's variables. */
+    providers(contract: DeclarationId, position: uint32): List<Provider> {
         design();
     }
     range(need: NeedId): borrow<Range, this> {

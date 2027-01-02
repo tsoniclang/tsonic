@@ -25,6 +25,9 @@
  * Shape: each term with a parameter that a field, a head, a local or an operation writes. The bare
  * parameter is no Shape. Include each nested application that writes a declaration with its own
  * requirements, even if no operation of the definition reads its fields.
+ * A type question depends on the whole subject and on its tested pattern.
+ * Retain the question when either is open, including a closed union tested against
+ * an open alternative. Preserve the nominal list independently of a predicate.
  * Number the needs by declaration, then in the order of their first site. Nothing of it depends on the
  * order in which applications were found.
  */

@@ -215,7 +215,9 @@ export class Substitutions {
 
     /** [lld] Direct and indirect constructor applications use the same work list.
      * Register the result of a successful opening with Types on either path,
-     * including a cached result. Crossing a binder to lift a term is not an opening. */
+     * including a cached result. Keep temporary images of pending calculations
+     * or unprojected result origins local to the walk, as for every other image.
+     * Crossing a binder to lift a term is not an opening. */
     apply(
         this: mut<Substitutions>,
         types: mut<Types>,

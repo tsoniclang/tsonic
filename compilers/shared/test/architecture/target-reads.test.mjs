@@ -487,6 +487,7 @@ test("part 24 denies private constructors, table access and changes through alia
         'import { SelectedBody as V } from "@program/targets/control/bodies"; import type { Program as P } from "@program/rows/program";';
     assert.throws(() => check(imports + "const A = V; new A();"), /construct.*SelectedBody/);
     check(imports + "function f(p: P, id: never){return p.sourceOwner(id);}");
+    check(imports + "function f(p: P, id: never){return p.hasEvidence(id) && p.contract(id);}");
     check(imports + "function f(p: P, owner: never){return p.cloneMethod(owner);}");
     assert.throws(() => check(imports + "function f(p: P){const q=p; return q.rows;}"), /Program.rows/);
     assert.throws(() => check(imports + "function f(p: P){const { rows } = p; return rows;}"), /Program.rows/);

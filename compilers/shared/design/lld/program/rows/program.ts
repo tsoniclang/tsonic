@@ -614,6 +614,15 @@ export class Program {
         design();
     }
 
+    /** [lld] Read the declaration of a static interface by its owner, including unused members. */
+    contract(owner: DeclarationId | null): borrow<StaticContract | null, this> {
+        design();
+    }
+    /** [lld] Is layout evidence present for this type? A name alone need not have it.
+     * This question grants no permission to copy. */
+    hasEvidence(type: TypeId): boolean {
+        design();
+    }
     /** [lld] Return the checked clone operator for the named class. Absence says nothing about copy permission. */
     cloneMethod(owner: DeclarationId): DeclarationId | null {
         design();

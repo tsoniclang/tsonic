@@ -139,13 +139,15 @@ export class Shape implements ImplicitlyCopyable {}
  * result when the declaration allows both tasks and ordinary values. In that
  * case the answer consumes the operand once. True detaches with the report
  * and false ends the ordinary value. Absence identifies a single null arm,
- * independent of the subject's layout. An ordinary numeric condition is no choice. */
+ * independent of the subject's layout. An ordinary numeric condition is no choice.
+ * The pattern is the open condition or canonical tested alternatives. It is null when closed. */
 export class Choice implements ImplicitlyCopyable {
     readonly point: Point;
     readonly test: uint32;
     readonly disposal: boolean;
     readonly absence: boolean;
-    constructor(point: Point, test: uint32, disposal: boolean, absence: boolean) {
+    readonly pattern: TypeId | null;
+    constructor(point: Point, test: uint32, disposal: boolean, absence: boolean, pattern: TypeId | null) {
         design();
     }
 }
@@ -224,7 +226,9 @@ export type Subject = TypeId | Id<Remapped>;
  * The contract on a Call is the interface type. On Operate it is the second operand
  * or the destination of a conversion. Keep it even when it equals the subject.
  * Substitute it with the subject in the caller. The original fact stays in source coordinates.
- * Only unary operations have no second type.
+ * On Choice carry the open pattern with the subject. A test of fixed alternatives
+ * or of disposal has no second type. Swapping binders may leave the subject
+ * unchanged while changing which alternative is selected.
  * fieldOnly starts true only on field or arm copies and ends. A head retains it
  * while every route to the same requirement is conditional on that operation.
  * It does not alter the identity of a requirement or remove its proof.

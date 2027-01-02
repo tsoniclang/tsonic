@@ -893,6 +893,12 @@ export class Program {
     sourceOwner(id: InstanceId): DeclarationId | null {
         return this.rows.sourceOwner(id);
     }
+    contract(owner: DeclarationId | null): borrow<StaticContract | null, this> {
+        return this.rows.contract(owner);
+    }
+    hasEvidence(type: TypeId): boolean {
+        return this.rows.hasEvidence(type);
+    }
     cloneMethod(owner: DeclarationId): DeclarationId | null {
         const method = this.rows.cloneMethods.lookup(owner.position, 0);
         return method === null ? null : new Id<Declaration>(method);

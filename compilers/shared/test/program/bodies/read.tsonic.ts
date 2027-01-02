@@ -590,6 +590,37 @@ export function familyProjection(assembly: Assembly, selected: Selection, number
     return move(result);
 }
 
+export function memberProviders(assembly: Assembly, selected: Selection): uint32 {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const requirements = new Requirements(program, selected, needs, null, new TestLanguage());
+    for (let i: uint32 = 0; i < needs.count(); i += 1) {
+        const fact: borrow<Fact> = needs.at(new Id<Need>(i)).fact;
+        if (!is<CallNeed>(fact) || !is<RequirementKey>(fact.open)) {
+            continue;
+        }
+        const contract = program.types.nominalOwner(fact.open.contract);
+        const declaration = program.contract(contract);
+        if (declaration === null || declaration.name !== "Rule") {
+            continue;
+        }
+        const rows = requirements.providers(contract, 0);
+        let varying = false;
+        for (let j: uint32 = 0; j < rowCount(rows); j += 1) {
+            const answer = rowAt(rows, j);
+            const type = answer.contract;
+            if (type === null || answer.method === null || !program.types.nominalOwner(type).same(contract)) {
+                throw new Error("Incomplete implementation");
+            }
+            if (program.types.open(answer.receiver)) {
+                varying = program.types.argument(type, 0).same(program.types.argument(answer.receiver, 0));
+            }
+        }
+        return varying ? rowCount(rows) : 0;
+    }
+    return 0;
+}
+
 export function contractShapes(assembly: Assembly, selected: Selection, name: string): uint32 {
     const program: borrow<Program> = assembly.program;
     const needs = new Needs(program, selected);
@@ -1216,6 +1247,15 @@ export function supplierTests(assembly: Assembly, selected: Selection, number: u
         }
         if (answer === null || (answer.constant === null) !== (answer.yes.count() !== 0)) {
             throw new Error("Incomplete closed test");
+        }
+        const pattern = record.contract;
+        if (
+            is<Id<TypeRow>>(pattern) &&
+            is<ClassType>(program.types.at(pattern).shape) &&
+            answer.constant === null &&
+            (answer.yes.count() !== 1 || !answer.yes.at(0).same(pattern))
+        ) {
+            throw new Error("A nominal partition used a different application's tested type");
         }
         const fixed = answer.constant;
         let result: uint32 = fixed !== null && fixed ? 1 : 0;

@@ -18,7 +18,7 @@ import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Answer, Copy, End, Need, NeedId, Requirement, RequirementId } from "./need.js";
 import type { Subject } from "./need.js";
-import type { Ranges } from "./range.js";
+import type { Ranges, Provider } from "./range.js";
 import type { Needs } from "./sites.js";
 import type { Language, Terms, Supplied } from "./answers.js";
 
@@ -117,22 +117,11 @@ export function mapped(
 ): Arguments {
     design();
 }
-/** [lld] The method that implements a request, with the receiver and applied interface
- * from the same checked clause. A finalizer has no interface. */
-export class Provider implements ImplicitlyCopyable {
-    readonly receiver: TypeId;
-    readonly contract: TypeId | null;
-    readonly method: DeclarationId;
-    constructor(receiver: TypeId, contract: TypeId | null, method: DeclarationId) {
-        design();
-    }
-}
-
 export function implementation(program: Program, term: TypeId, need: Need): Provider | null {
     design();
 }
 /** [lld] The second subject to substitute. A member's interface on Call,
- * the right operand or conversion destination on Operate, null otherwise. */
+ * the right operand or conversion destination on Operate, the open tested pattern on Choice, null otherwise. */
 export function bound(need: Need): Subject | null {
     design();
 }
