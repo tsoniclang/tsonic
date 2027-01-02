@@ -10,11 +10,17 @@ internal abstract class Location<T>
     internal abstract ref T Value { get; }
 }
 
-internal class Cell<T> : Location<T>
+internal class Cell<T> : Location<T>, IShared<Cell<T>>
 {
     internal T value;
     internal Cell(T initial) => value = initial;
     internal override ref T Value => ref value;
+
+    void IShared<Cell<T>>.Release(ref Owner<Cell<T>> owner, object? caller)
+    {
+        if (default(T) is OwnedValue<T>) ((OwnedValue<T>)default(T)!).Release(ref owner, caller);
+        else owner = default;
+    }
 }
 
 internal delegate ref T Getter<T>();
@@ -79,27 +85,39 @@ internal readonly partial struct UnionLoan
     internal ref T As<T>() => ref ((Location<T>)payload).Value;
 }
 
-// Copies of this descriptor preserve object identity. Only checked moves
+// Copies of this handle preserve object identity. Only checked moves
 // transfer a language end. The collector owns the object's lifetime.
-internal struct Owner
+// The object answers its own end, so a struct can hold a handle to its own type.
+internal struct Owner<C> : IStored<Owner<C>> where C : class, IShared<C>
 {
-    internal object? Identity { get; private set; }
-    internal static Owner Create<T>() where T : struct => new() { Identity = new Cell<T>(new T()) };
-    internal readonly Loan<T> Place<T>() => new((Cell<T>)Identity!);
-    internal readonly ref T Data<T>() => ref ((Cell<T>)Identity!).Value;
-    internal readonly bool Same(in Owner other) => ReferenceEquals(Identity, other.Identity);
-    internal Owner Take()
+    internal C? Identity;
+    internal readonly bool Same(in Owner<C> other) => ReferenceEquals(Identity, other.Identity);
+    internal Owner<C> Take()
     {
         var value = this;
         this = default;
         return value;
     }
-    internal void End() => this = default;
+    internal void End(object? caller = null) => Identity?.Release(ref this, caller);
+    readonly void IStored<Owner<C>>.Release(ref Owner<C> value, object? caller) => value.End(caller);
+    readonly Owner<C> IStored<Owner<C>>.Copy(in Owner<C> value) => value;
+}
+
+// The object behind a handle.
+internal interface IShared<C> where C : class, IShared<C>
+{
+    void Release(ref Owner<C> value, object? caller);
 }
 
 // The struct with the fields of a shared object ends it through its handle.
-internal interface OwnedValue
+internal interface OwnedValue<T>
 {
-    static abstract void Release(ref Owner value, object? caller = null);
+    void Release(ref Owner<Cell<T>> value, object? caller);
 }
 
+internal static class Owner
+{
+    internal static Owner<Cell<T>> Create<T>() where T : struct => new() { Identity = new Cell<T>(new T()) };
+    internal static Loan<T> Place<T>(this in Owner<Cell<T>> owner) => new(owner.Identity!);
+    internal static ref T Data<T>(this in Owner<Cell<T>> owner) => ref owner.Identity!.value;
+}

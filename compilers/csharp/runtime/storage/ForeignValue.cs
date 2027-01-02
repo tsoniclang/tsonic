@@ -6,8 +6,11 @@ namespace Tsonic.Runtime;
 
 // A native struct with an end stays inline. Its default value has no agreed
 // meaning, so a place that gave the struct away never disposes it.
-internal struct ForeignValue<T> where T : struct, IDisposable
+internal struct ForeignValue<T> : IStored<ForeignValue<T>> where T : struct, IDisposable
 {
+    void IStored<ForeignValue<T>>.Release(ref ForeignValue<T> value, object? caller) => value.End();
+    ForeignValue<T> IStored<ForeignValue<T>>.Copy(in ForeignValue<T> value) => Ask.Moved<ForeignValue<T>>();
+
     private T item;
     private bool held;
 

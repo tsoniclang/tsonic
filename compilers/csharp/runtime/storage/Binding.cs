@@ -5,8 +5,11 @@ namespace Tsonic.Runtime;
 
 // An interface value. The key selects a closed call. A loan retains its actual location.
 // Only an owning binding schedules the payload or disposes the target.
-internal struct Binding : PendingAction
+internal struct Binding : IStored<Binding>, PendingAction
 {
+    void IStored<Binding>.Release(ref Binding value, object? caller) => value.End(caller);
+    Binding IStored<Binding>.Copy(in Binding value) => Ask.Moved<Binding>();
+
     internal const ulong DelegateTag = 2UL << 32;
     internal readonly ulong Key;
     private readonly object? payload;
@@ -66,9 +69,9 @@ internal struct Binding : PendingAction
         return old;
     }
 
-    internal void End()
+    internal void End(object? caller = null)
     {
-        if (owns) Work<Binding>.Run(ref this);
+        if (owns) Work<Binding>.Run(caller, ref this);
         else this = default;
     }
 }

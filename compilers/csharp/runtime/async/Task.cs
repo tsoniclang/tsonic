@@ -6,10 +6,11 @@ namespace Tsonic.Runtime;
 
 // A job owns one observation right. The waiting body, a root,
 // or the releasing thread takes the only observation right.
-internal partial struct Job<T> : IStored<Job<T>>
+internal partial struct Job<T> : IStored<Job<T>>, ITask<Job<T>>
 {
     // A task keeps the caller of its result from its start, so its end needs no caller.
-    Job<T> IStored<Job<T>>.Copy(in Job<T> value) => throw new System.InvalidOperationException("Copy of a value that only moves");
+    Job<T> IStored<Job<T>>.Copy(in Job<T> value) => Ask.Moved<Job<T>>();
+    void ITask<Job<T>>.Background(ref Job<T> value, Action<Root, bool> admit) => value.Background(admit);
     void IStored<Job<T>>.Release(ref Job<T> value, object? caller) => value.End();
 
     private Execution<T>? execution;

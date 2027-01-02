@@ -12,6 +12,16 @@ internal interface Extent<T,S> where S : struct, Extent<T,S>
     static abstract ReadOnlySpan<T> Read(in S source);
 }
 
+// The storage of a list whose length a generic body does not know: struct Grid<T, TRows>.
+internal interface IRows<TRows, T> where TRows : struct, IRows<TRows, T>
+{
+    static abstract TRows Create(scoped ReadOnlySpan<T> items);
+    static abstract TRows Zero(uint size);
+    static abstract Span<T> Part(ref TRows rows);
+    static abstract ReadOnlySpan<T> ReadPart(in TRows rows);
+    static abstract T TakeAt(ref TRows rows, uint index);
+}
+
 internal struct V0<T> : Extent<T,V0<T>>
 {
     public static uint Length => 0;
@@ -20,7 +30,7 @@ internal struct V0<T> : Extent<T,V0<T>>
     internal readonly ref T this[int index] => throw new IndexOutOfRangeException();
 }
 
-internal struct Fixed<T,S> : IStored<Fixed<T,S>>
+internal struct Fixed<T,S> : IStored<Fixed<T,S>>, IRows<Fixed<T,S>, T>
     where S : struct, Extent<T,S>
 {
     internal S Data;
@@ -67,9 +77,14 @@ internal struct Fixed<T,S> : IStored<Fixed<T,S>>
     internal void FinishUnpack() => this = default;
     internal readonly void EndRange(uint first, uint end) { }
     internal readonly Fixed<T,S> Copy() => this;
+    static Fixed<T,S> IRows<Fixed<T,S>, T>.Create(scoped ReadOnlySpan<T> items) => Create(items);
+    static Fixed<T,S> IRows<Fixed<T,S>, T>.Zero(uint size) => Create(size);
+    static Span<T> IRows<Fixed<T,S>, T>.Part(ref Fixed<T,S> rows) => S.Write(ref rows.Data);
+    static ReadOnlySpan<T> IRows<Fixed<T,S>, T>.ReadPart(in Fixed<T,S> rows) => S.Read(in rows.Data);
+    static T IRows<Fixed<T,S>, T>.TakeAt(ref Fixed<T,S> rows, uint index) => rows.TakeAt(index);
     void IStored<Fixed<T,S>>.Release(ref Fixed<T,S> value, object? caller) => value = default;
     Fixed<T,S> IStored<Fixed<T,S>>.Copy(in Fixed<T,S> value) => value;
-    internal void End() => this = default;
+    internal void End(object? caller = null) => this = default;
     internal Fixed<T,S> Take()
     {
         var result = this;
@@ -91,7 +106,7 @@ internal struct Fixed<T,S> : IStored<Fixed<T,S>>
 }
 
 // The live prefix excludes both unfinished copies and detached elements.
-internal struct OwnedFixed<T,S> : IStored<OwnedFixed<T,S>>
+internal struct OwnedFixed<T,S> : IStored<OwnedFixed<T,S>>, IRows<OwnedFixed<T,S>, T>
     where S : struct, Extent<T,S>
 {
     internal S Data;
@@ -175,6 +190,16 @@ internal struct OwnedFixed<T,S> : IStored<OwnedFixed<T,S>>
     }
 
     internal readonly OwnedFixed<T,S> Copy() => Duplicate();
+    static OwnedFixed<T,S> IRows<OwnedFixed<T,S>, T>.Create(scoped ReadOnlySpan<T> items)
+    {
+        var result = Create((uint)items.Length);
+        items.CopyTo(S.Write(ref result.Data));
+        return result;
+    }
+    static OwnedFixed<T,S> IRows<OwnedFixed<T,S>, T>.Zero(uint size) => Create(size);
+    static Span<T> IRows<OwnedFixed<T,S>, T>.Part(ref OwnedFixed<T,S> rows) => rows.Part();
+    static ReadOnlySpan<T> IRows<OwnedFixed<T,S>, T>.ReadPart(in OwnedFixed<T,S> rows) => rows.ReadPart();
+    static T IRows<OwnedFixed<T,S>, T>.TakeAt(ref OwnedFixed<T,S> rows, uint index) => rows.TakeAt(index);
     void IStored<OwnedFixed<T,S>>.Release(ref OwnedFixed<T,S> value, object? caller) => value.End(caller);
     OwnedFixed<T,S> IStored<OwnedFixed<T,S>>.Copy(in OwnedFixed<T,S> value) => value.Duplicate();
     internal readonly OwnedFixed<T,S> Duplicate()

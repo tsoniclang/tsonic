@@ -14,13 +14,22 @@ internal interface Number<T>
 internal interface IStored<T>
 {
     void Release(ref T value, object? caller);
-    // The checker admits no copy of a value that only moves. Such a type throws here.
+    // A type that only moves answers with Ask.Moved.
     T Copy(in T value);
+}
+
+// A task that nobody waits for goes on in the background.
+internal interface ITask<T>
+{
+    void Background(ref T value, System.Action<Root, bool> admit);
 }
 
 internal static class Ask
 {
     private const MethodImplOptions inline = MethodImplOptions.AggressiveInlining;
+
+    // The checker admits no copy of a value that only moves.
+    internal static T Moved<T>() => throw new System.InvalidOperationException("Copy of a value that only moves");
 
     [MethodImpl(inline)]
     internal static bool Stored<T>() => default(T) is IStored<T>;

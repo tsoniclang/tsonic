@@ -31,12 +31,9 @@ internal static class Work<Action> where Action : struct, PendingAction
         value = default!;
     }
 
-    internal static void Run<T>(ref T value) => Drive(new Pending(), ref value);
-
-    internal static void Run<T>(object caller, ref T value) => Drive(Pending.On(caller), ref value);
-
-    private static void Drive<T>(Pending pending, ref T value)
+    internal static void Run<T>(object? caller, ref T value)
     {
+        var pending = Pending.On(caller);
         Push(ref pending, ref value);
         pending.Run();
     }
@@ -48,7 +45,6 @@ internal struct Pending
     private readonly Stack<Frame> frames;
     // The executor of the body that ends something. Only an end that needs it has one.
     private readonly object? caller;
-    public Pending() : this(null) {}
     private Pending(object? caller)
     {
         frames = new();

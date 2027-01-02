@@ -6,8 +6,11 @@ namespace Tsonic.Runtime;
 
 // A supplier owns its immutable borrowed text snapshots until detachment.
 // Reentrant disposal cannot observe a second live owner.
-internal struct Foreign
+internal struct Foreign : IStored<Foreign>
 {
+    void IStored<Foreign>.Release(ref Foreign value, object? caller) => value.End();
+    Foreign IStored<Foreign>.Copy(in Foreign value) => Ask.Moved<Foreign>();
+
     private sealed class Resource(IDisposable item)
     {
         internal readonly IDisposable Item = item;

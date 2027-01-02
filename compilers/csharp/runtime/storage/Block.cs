@@ -58,12 +58,10 @@ internal sealed class Block<T>
         return old;
     }
 
-    internal delegate void Release(ref T item);
-
-    internal void End(uint index, Release release)
+    internal void End(uint index, object? caller = null)
     {
         T item = Take(index);
-        release(ref item);
+        Ask.End(ref item, caller);
     }
 
     internal void Transfer(uint to, Block<T> source, uint from, uint length)

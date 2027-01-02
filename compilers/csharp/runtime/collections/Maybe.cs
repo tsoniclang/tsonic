@@ -43,6 +43,8 @@ internal static class Maybe
 {
     internal static Maybe<T> From<T>(T? value) where T : struct => value is { } item ? new(item) : default;
     internal static Maybe<T> From<T>(T? value) where T : class => value is null ? default : new(value);
+    // The value behind a read loan that can be absent.
+    internal static Maybe<T> Read<T>(in T lent) => Absent.Is(in lent) ? default : new(lent);
     internal static T? Nullable<T>(this in Maybe<T> value) where T : struct => value.HasValue ? value.Item : null;
     internal static T? Reference<T>(this in Maybe<T> value) where T : class => value.HasValue ? value.Item : null;
 

@@ -8,7 +8,8 @@ internal static class ReferenceHandles
     private static readonly ConditionalWeakTable<object, object> owners = new();
     internal static object Gate => owners;
 
-    internal static T Receive<T>(Owner value, Func<T> create, Func<T, HandleCell<Owner>> cell) where T : class
+    internal static T Receive<T, C>(Owner<C> value, Func<T> create, Func<T, HandleCell<Owner<C>>> cell)
+        where T : class where C : class, IShared<C>
     {
         lock (owners)
         {

@@ -6,11 +6,10 @@ namespace Tsonic.Runtime;
 internal struct Interior<T>(T initial)
 {
     internal T Value = initial;
-    internal delegate void Release(ref T item);
-    internal void Retire(Release release)
+    internal void Retire(object? caller = null)
     {
         T previous = Value;
         Value = default!;
-        release(ref previous);
+        Ask.End(ref previous, caller);
     }
 }

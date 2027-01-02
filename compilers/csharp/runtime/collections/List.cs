@@ -4,7 +4,7 @@ using System;
 namespace Tsonic.Runtime;
 
 // The caller owns copying and release. Growth moves the existing element claims.
-internal struct ListBlock<T> : IStored<ListBlock<T>>
+internal struct ListBlock<T> : IStored<ListBlock<T>>, IRows<ListBlock<T>, T>
 {
     private T[]? data;
     private uint count;
@@ -71,6 +71,11 @@ internal struct ListBlock<T> : IStored<ListBlock<T>>
         return result;
     }
 
+    static ListBlock<T> IRows<ListBlock<T>, T>.Create(scoped ReadOnlySpan<T> items) => Adopt(items.ToArray());
+    static ListBlock<T> IRows<ListBlock<T>, T>.Zero(uint size) => Create(size);
+    static Span<T> IRows<ListBlock<T>, T>.Part(ref ListBlock<T> rows) => rows.data.AsSpan(0, (int)rows.count);
+    static ReadOnlySpan<T> IRows<ListBlock<T>, T>.ReadPart(in ListBlock<T> rows) => rows.data.AsSpan(0, (int)rows.count);
+    static T IRows<ListBlock<T>, T>.TakeAt(ref ListBlock<T> rows, uint index) => rows.TakeAt(index);
     void IStored<ListBlock<T>>.Release(ref ListBlock<T> value, object? caller) => value.End(caller);
     ListBlock<T> IStored<ListBlock<T>>.Copy(in ListBlock<T> value) => value.Duplicate();
 
