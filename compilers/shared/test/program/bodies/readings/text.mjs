@@ -148,6 +148,7 @@ const schema = {
         observe: "Point",
         convert: "Point",
         save: "BindingRef",
+        dropped: "BindingRef",
         selectors: "BindingRef",
         support: "Support",
         separated: "Separation",

@@ -54,7 +54,7 @@ import {
 } from "../control/events.js";
 import { jointActivation, separated, unchangedElements, unchangedSource, wholeBacking } from "../control/storage.js";
 import { type Observations, translated } from "./observations.js";
-import { savedIn } from "./saving.js";
+import { producedHome, savedIn } from "./saving.js";
 import { choiceSource } from "../selection/sources.js";
 import { type PassingMode, readPassing } from "../../../types/rows/type-rows.js";
 
@@ -453,6 +453,7 @@ function operand(view: Observations, child: Child, later: boolean, waits: boolea
         last = true;
     }
     const dropped = discarded(view, ref);
+    const unclaimed = dropped && home === null ? producedHome(view, ref, true) : null;
     const test = child.decision;
     const times = new UsePoints(
         view.point(observation(view, ref, slot, dropped)),
@@ -466,6 +467,7 @@ function operand(view: Observations, child: Child, later: boolean, waits: boolea
         move(support),
         cut === null ? null : new Separation(view.point(cut.point), cut.index),
         backing === null ? null : view.location(backing),
+        unclaimed === null ? null : view.binding(unclaimed),
     );
     const input = new Operand(view.local(ref), action, mode, last, dropped);
     return new Use(input, times, move(locations), move(activation), literalEscapes(view, ref, action));

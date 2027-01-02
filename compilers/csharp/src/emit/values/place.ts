@@ -9,7 +9,7 @@ import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import { armType } from "../../layout/typing.js";
-import { discard, loaded, ordinaryLoan } from "../frame/frame.js";
+import { discard, loaded, ordinaryLoan, stableHome } from "../frame/frame.js";
 import { absence, storedTag } from "../../layout/union.js";
 import {
     type Expression,
@@ -94,6 +94,24 @@ export function fieldOf(frame: mut<Frame>, receiver: uint32, position: uint32): 
     return frame.add(new FieldAccess(base, owner.struct(), position));
 }
 
+// Value is the place to write, and C# copies the whole Maybe<T> before it gives that of a read-only one.
+function readOnly(frame: Frame, value: uint32): boolean {
+    let at = value;
+    while (true) {
+        const row: borrow<Expression> = frame.routine.expressions[at];
+        if (is<Reference>(row)) {
+            return !row.constant && frame.routine.variables[row.slot].mode === "in ";
+        }
+        if (is<FieldAccess>(row)) {
+            at = row.receiver;
+        } else if (is<Syntax>(row) && row.projection && row.children.len() !== 0) {
+            at = row.children[0];
+        } else {
+            return false;
+        }
+    }
+}
+
 export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: TypeId): uint32 {
     const owner = frame.routine.expressionTypes[receiver];
     const closed = owner.closed;
@@ -116,7 +134,7 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
         return frame.add(placeStep(["", ""], [receiver]));
     }
     if (owner.optional) {
-        return frame.add(placeStep(["", ".Value"], [receiver]));
+        return frame.add(placeStep(["", readOnly(frame, receiver) ? ".Item" : ".Value"], [receiver]));
     }
     if (owner.unionLoan) {
         const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
@@ -206,12 +224,20 @@ function retainProjection(frame: mut<Frame>, slot: uint32): void {
     if (home.mode.isEmpty() || !home.backing.isEmpty() || home.type.address || home.captured) {
         return;
     }
-    const source = home.rebound ? null : home.initial;
-    if (source === null) {
+    const initial = home.rebound ? null : home.initial;
+    if (initial === null) {
         return;
     }
+    const source = withoutSteps(frame, initial);
     const start: borrow<Expression> = frame.routine.expressions[source];
-    if (!(is<Syntax>(start) && start.projection) && !is<FieldAccess>(start) && !blockElement(start)) {
+    if (is<Reference>(start)) {
+        // The whole value of another local, which then lives in a cell.
+        if (start.constant || start.fields.len() !== 0) {
+            return;
+        }
+        const owner: uint32 = start.slot;
+        stableHome(frame, owner);
+    } else if (!(is<Syntax>(start) && start.projection) && !is<FieldAccess>(start) && !blockElement(start)) {
         return;
     }
     const outer = frame.type;

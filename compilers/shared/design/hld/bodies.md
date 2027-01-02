@@ -253,6 +253,8 @@ A steady value never waits in a synchronous body: a literal, a module constant o
 | `present("a")`, and the input is `string \| null` | none, the value becomes optional at the call and the reader takes it at once |
 | `start(5)` whose task keeps the loan | a home for the constant |
 
+A result that nobody takes and whose end the program cannot observe needs no home either: `make();` for a class that holds only a text. Most targets end it by themselves. `Use.dropped` names its temporary, which is the binding that the release plan ends if a target lists it. Such a target declares the temporary at the call.
+
 A target adds a home only where its own language cannot write the value at the use. It never removes one and never asks again whether the order permits a later evaluation.
 
 Compute demand backwards on the verified continuations. At a join keep every requirement from any successor. Include loop back edges, catches, finalizers, release, return, suspension, resume and close. Only a definite complete installation kills demand for the previous occupant. A failing replacement still needs the old occupant on any departure that observes it. A loop that installs a fresh value before its next read has no demand on the earlier value from that read.

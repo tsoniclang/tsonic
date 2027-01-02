@@ -30,7 +30,7 @@ import {
 } from "../../layout/loan.js";
 import type { Shapes } from "../../layout/size.js";
 import type { Scopes } from "../../layout/scopes.js";
-import { bindingType } from "../types/declared.js";
+import { bindingType, hasEnd } from "../types/declared.js";
 import { kindList, kindNever } from "@types/domains/domains";
 import { type List, createList, rowCount, rowAt, appendRow } from "@platform/list";
 import type { Refusal } from "@program/targets/refusal";
@@ -222,7 +222,12 @@ export class Homes {
             }
             const type = routine.variables[slot].type;
             layout.requests.runtime.type(type);
-            if (row.mode.owned() && type.storage() && !type.plainCollection()) {
+            if (
+                row.mode.owned() &&
+                type.storage() &&
+                !type.plainCollection() &&
+                hasEnd(layout.shapes, body, row.type, row.declared)
+            ) {
                 appendRow(this.releases, id);
             }
             if (row.storage.sharedCell && row.mode.owned() && row.declaration !== null) {

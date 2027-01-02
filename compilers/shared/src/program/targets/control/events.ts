@@ -188,16 +188,19 @@ export class Backing {
     support: List<Support>;
     separated: Separation | null;
     wholeBacking: Location | null;
+    dropped: BindingRef | null;
     constructor(
         selectors: owned<List<BindingRef>>,
         support: owned<List<Support>>,
         separated: Separation | null,
         wholeBacking: owned<Location | null>,
+        dropped: BindingRef | null,
     ) {
         this.selectors = move(selectors);
         this.support = move(support);
         this.separated = separated;
         this.wholeBacking = move(wholeBacking);
+        this.dropped = dropped;
     }
 }
 
@@ -215,6 +218,7 @@ export class Use {
     readonly activation: Activation | null;
     readonly literalLoanEscapes: boolean;
     readonly discarded: boolean;
+    readonly dropped: BindingRef | null;
     readonly last: boolean;
     readonly handoff: Point;
     readonly decision: Point | null;
@@ -247,6 +251,7 @@ export class Use {
         this.literalLoanEscapes = literalLoanEscapes;
         this.last = operand.last;
         this.discarded = operand.discarded;
+        this.dropped = backing.dropped;
         this.handoff = points.handoff;
         this.decision = points.decision;
         this.convert = points.convert;

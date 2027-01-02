@@ -3,7 +3,7 @@ import type { Facts } from "@program/targets/selection/facts";
 import { Host, Task } from "@program/targets/control/bodies";
 import { replace } from "lang:storage";
 import { optionalPayload } from "@program/types/type-contents";
-import { scalarInput, storedInput, copiedInput, selectedResult } from "../../layout/loan.js";
+import { scalarInput, storedInput, copiedInput, selectedResult, wholeUnion } from "../../layout/loan.js";
 import type { TypeContents } from "@program/types/type-contents";
 import { needsHandle } from "./ownership.js";
 import { textOfType } from "@program/types/type-text";
@@ -152,7 +152,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
             shapes.table.routines.groups,
             result.type,
             body.signature.result,
-            shapes.selected.unions.result(body.number),
+            wholeUnion(shapes.selected.unions.result(body.number)),
         );
         row.descriptorResult = carrier.address && carrier.refReturn.isEmpty();
     }

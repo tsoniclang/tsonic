@@ -97,6 +97,8 @@ export class Type implements ImplicitlyCopyable {
     nestedTask: boolean;
     nestedSequence: boolean;
     nestedBinding: boolean;
+    // It contains a Maybe<T>.
+    nestedMaybe: boolean;
     policy: uint32 | null;
     retainedElement: boolean;
     ownsElements(): boolean {
@@ -123,9 +125,12 @@ export class Type implements ImplicitlyCopyable {
     }
     // A struct with an end stays inline. A class with an end stands behind Foreign.
     foreignValue: boolean;
+    foreignObject: boolean;
     foreign(): boolean {
-        return this.foreignValue || this.keyword === "global::Tsonic.Runtime.Foreign";
+        return this.foreignValue || this.foreignObject;
     }
+    // The type of a caught failure, ErrorValue.
+    failure: boolean;
     indirect: boolean;
     separate: boolean;
     cell: boolean;
@@ -135,7 +140,11 @@ export class Type implements ImplicitlyCopyable {
         return this.keyword === "global::System.Int128" || this.keyword === "global::System.UInt128";
     }
     small(): boolean {
-        return this.keyword === "global::Tsonic.Runtime.BFloat" || this.keyword === "global::System.Half";
+        return this.brain() || this.keyword === "global::System.Half";
+    }
+    // The number type that .NET lacks.
+    brain(): boolean {
+        return this.keyword === "global::Tsonic.Runtime.BFloat";
     }
     // Carry the dependencies of the entire argument even when the only
     // occurrence is in a field of another closed type.
@@ -144,6 +153,7 @@ export class Type implements ImplicitlyCopyable {
         this.nestedTask = this.nestedTask || part.nestedTask || part.runner !== "";
         this.nestedSequence = this.nestedSequence || part.nestedSequence || part.item !== "";
         this.nestedBinding = this.nestedBinding || part.nestedBinding || part.binding;
+        this.nestedMaybe = this.nestedMaybe || part.nestedMaybe || part.optional || part.lentOptional;
         this.smallElement = this.smallElement || part.smallElement || part.small();
     }
 
@@ -211,6 +221,9 @@ export class Type implements ImplicitlyCopyable {
         this.retainedElement = false;
         this.smallElement = false;
         this.foreignValue = false;
+        this.foreignObject = false;
+        this.failure = false;
+        this.nestedMaybe = false;
         this.indirect = false;
         this.separate = false;
         this.cell = false;

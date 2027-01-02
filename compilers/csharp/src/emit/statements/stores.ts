@@ -268,13 +268,14 @@ export function oldValue(frame: mut<Frame>, source: Source, place: Use, target: 
 export function storePlace(frame: mut<Frame>, source: Source, use: Use): uint32 {
     const written = writeTarget(frame, source, use, use.mode.mutable(), null);
     const step: borrow<Expression> = frame.routine.expressions[written];
+    if (!is<Syntax>(step) || step.children.len() !== 1) {
+        return written;
+    }
     // A narrowed payload read is a value. Preserve the nullable home for the store.
-    return is<Syntax>(step) &&
-        step.projection &&
-        step.children.len() === 1 &&
-        frame.routine.expressionTypes[step.children[0]].nullable()
-        ? step.children[0]
-        : written;
+    const home: uint32 = step.children[0];
+    const type = frame.routine.expressionTypes[home];
+    const converted = type.optional && !frame.routine.expressionTypes[written].optional;
+    return (step.projection && type.nullable()) || (!step.projection && converted) ? home : written;
 }
 
 // Whether the place is an element that a call with a check reaches, or a field of one.

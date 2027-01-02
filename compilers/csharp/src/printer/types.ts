@@ -504,15 +504,18 @@ export class Symbols {
         this.imports = move(files);
     }
 
+    // A function of this file with the name of the type hides it in front of a point.
     qualifier(type: string): string {
         const name = this.spelling(type);
         const active = this.active;
-        const owner = this.modules.products.get(type);
+        const plain = type.split("<")[0];
+        const owner = this.modules.products.get(type) ?? (type.contains("<") ? this.modules.families.get(plain) : null);
+        const stem = name.split("<")[0];
         if (
             active !== null &&
             owner !== null &&
-            name === (this.modules.declared.get(type) ?? type) &&
-            (this.scope.contains(identifierKey(name)) || this.imports[active].bindings.containsKey(name))
+            stem === (this.modules.declared.get(plain) ?? plain) &&
+            (this.scope.contains(identifierKey(stem)) || this.imports[active].bindings.containsKey(stem))
         ) {
             return "global::" + owner + "." + name;
         }

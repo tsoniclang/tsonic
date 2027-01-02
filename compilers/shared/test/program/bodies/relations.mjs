@@ -150,6 +150,11 @@ class Relations {
             this.expect(fits, "a home has the type of its value", place);
             this.expect(!use.sourceUnchanged, "a saved value does not count as unchanged", place);
         }
+        if (use.dropped !== null) {
+            this.expect(use.discarded && use.save === null, "only a dropped result without a home names one", place);
+            const home = this.binding(plain(use.dropped), place);
+            this.expect(home === undefined || home.temporary, "a dropped result lies in a temporary", place);
+        }
         for (const selector of use.selectors) {
             this.binding(plain(selector), place);
         }

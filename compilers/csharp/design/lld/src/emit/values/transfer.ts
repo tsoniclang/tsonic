@@ -10,6 +10,10 @@ export function comparedValue(frame: Frame, value: uint32): uint32 {
     design();
 }
 
+export function fresh(frame: Frame, value: uint32): boolean {
+    design();
+}
+
 /** [lld]
  * The three operations of a stored value. A closed storage type has methods of its own: place.Take(),
  * place.Copy(), place.End(). A value of a parameter type goes through Transfer.Take(ref place),

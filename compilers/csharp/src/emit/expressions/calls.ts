@@ -1,6 +1,6 @@
 import { externalExecutor } from "../../selection/runtime/executor.js";
 import type { PassingMode } from "@types/rows/type-rows";
-import { itemSlot } from "../types/declared.js";
+import { itemSlot, lendsParameter } from "../types/declared.js";
 import { chosenCall, operationSlot, requiredCall, Passed, calledOn } from "../types/signature.js";
 import type { Representatives } from "@program/targets/definitions";
 import { dispatchKey } from "../../layout/view.js";
@@ -60,6 +60,7 @@ import {
     BoundFailure,
     CheckedElement,
     TaskStart,
+    placeStep,
 } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
@@ -67,14 +68,14 @@ import { mode } from "../frame/bindings.js";
 import { rowCount, rowAt } from "@platform/list";
 import { CallSignature } from "@core/storage/signature";
 import { storedArgument } from "../../selection/generic.js";
-import { retainedLoan, selectedResult, resultType, bindingLoan } from "../../layout/loan.js";
+import { retainedLoan, selectedResult, resultType, bindingLoan, wholeUnion } from "../../layout/loan.js";
 import { Arrive, sameResidual } from "@program/targets/control/cleanup";
 import { ContentCall } from "../cleanup/general.js";
 import { Evaluate, Raise, Declare, Assign, Try, If } from "../../tree/statement.js";
 import { closePaused } from "../suspension/close.js";
 import { BindingRef, Observe, samePoint, type ExpressionRef, type Point } from "@core/bodies/structure";
 import type { Selection } from "@program/targets/publication/select";
-import { observe, save } from "./places.js";
+import { droppedHome, observe, ownedCall, save } from "./places.js";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: mut<uint32[]>): void {
     const bounds = call.bounds;
@@ -144,11 +145,12 @@ export function invoke(
 function invocationResult(source: Source, target: Target, type: Type, method: uint32): Type {
     const groups: borrow<Representatives> = source.layout.shapes.table.routines.groups;
     if (is<Callable | DispatchSlot>(target)) {
-        return selectedResult(groups, type, target.result, null);
+        return selectedResult(groups, type, target.result, false);
     }
     const selected: borrow<Selection> = source.layout.shapes.selected;
-    const result = source.layout.shapes.body(method).signature.result;
-    return selectedResult(groups, type, result, selected.unions.result(method));
+    const body = source.layout.shapes.body(method);
+    const whole = lendsParameter(source.layout.shapes, body) || wholeUnion(selected.unions.result(method));
+    return selectedResult(groups, type, body.signature.result, whole);
 }
 
 function writeInvocation(
@@ -172,12 +174,7 @@ function writeInvocation(
     }
     const executor =
         is<Id<ExternalKey>>(target) && source.program.external(target).rules.effects.runtime === null
-            ? externalExecutor(
-                  source.program,
-                  source.layout.shapes.selected,
-                  source.layout.shapes.table.routines,
-                  target,
-              )
+            ? externalExecutor(source.program, source.layout.shapes.selected, target)
             : invocation.requiresExecutor;
     let code = new Invoke(0, executor);
     let first: uint32 = 0;
@@ -249,11 +246,12 @@ function writeInvocation(
         if (!direct) {
             frame.type = output;
         }
-    } else if (!is<Id<ExternalKey>>(target) && code.policy.isEmpty()) {
+    } else if (!is<Id<ExternalKey>>(target)) {
         const output = invocationResult(source, target, frame.type, code.method);
-        if (output.refReturn.isEmpty()) {
+        // The answers to one member of a policy keep the loan that they return, or none of them does.
+        if (output.refReturn.isEmpty() && (output.address || code.policy.isEmpty())) {
             frame.type = output;
-        } else if (output.lentOptional) {
+        } else if (output.lentOptional && code.policy.isEmpty()) {
             frame.type = output;
             frame.type.address = false;
             frame.type.refReturn = "";
@@ -311,6 +309,36 @@ function replaceContents(frame: mut<Frame>, source: Source, event: Event, call: 
         frame.routine.leave();
         emitGroup(frame, event, group, rowCount(groups), arm);
     }
+}
+
+// What a ref local names until the protected call gives its place. A reference to nothing can name every later place. A
+// reference to a local of this block could not leave the block.
+function emptyPlace(frame: mut<Frame>, type: Type, reference: string): uint32 {
+    if (reference === "in " && !type.stackOnly && !type.view) {
+        return frame.add(placeStep([`global::Tsonic.Runtime.Absent.Of<${type.keyword}>()`], []));
+    }
+    const reserve = frame.temporary(type, resultRole.names(frame.names));
+    const initial = frame.add(new DefaultValue());
+    frame.emit(new Declare(reserve, initial, false));
+    return frame.add(new Reference(reserve));
+}
+
+// The local that gets the reference of a protected call. In one side of a choice it stands in front of the choice.
+function emptyHome(frame: mut<Frame>, type: Type, reference: string): uint32 {
+    const current = frame.routine.current;
+    const lead = frame.lead;
+    if (lead !== null) {
+        frame.routine.enter(lead);
+    }
+    const empty = emptyPlace(frame, type, reference);
+    const result = frame.hold(empty, reference, frame.names);
+    frame.routine.enter(current);
+    const held: borrow<Expression> = frame.routine.expressions[result];
+    const slot: uint32 | null = is<Reference>(held) && !held.constant ? held.slot : null;
+    if (slot !== null) {
+        frame.routine.confine(slot);
+    }
+    return result;
 }
 
 export function protectedValue(
@@ -373,11 +401,7 @@ export function protectedValue(
         frame.emit(new Evaluate(call));
         frame.performed = call;
     } else if (!reference.isEmpty()) {
-        const reserve = frame.temporary(type, resultRole.names(frame.names));
-        const initial = frame.add(new DefaultValue());
-        frame.emit(new Declare(reserve, initial, false));
-        const slot = frame.add(new Reference(reserve));
-        result = frame.hold(slot, reference, frame.names);
+        result = emptyHome(frame, type, reference);
         frame.routine.enter(body);
         frame.emit(new Assign(result, call, "= ref"));
     } else {
@@ -571,7 +595,8 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
         frame.routine.expressionTypes[observed].keyword === "void" ? observed : save(frame, source, use, observed);
     const producer: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
     const atCall = is<Call<Use, Invocation>>(producer) && samePoint(use.observe, producer.invoke);
-    if (use.discarded && saved !== null) {
+    const dropped = droppedHome(frame, use) !== null;
+    if (use.discarded && (saved !== null || dropped)) {
         frame.performed = result;
     }
     const whole = !stored && !is<SelectOnly>(use.access) ? loaded(frame, result) : result;
@@ -583,7 +608,12 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
         completeAt(frame, source, use.observe);
         frame.routine.leave();
         if (frame.routine.blocks[prefix].nodes.len() !== 0) {
-            if (use.save === null && use.mode.owned() && frame.routine.expressionTypes[whole].keyword !== "void") {
+            if (
+                use.save === null &&
+                !dropped &&
+                use.mode.owned() &&
+                frame.routine.expressionTypes[whole].keyword !== "void"
+            ) {
                 observedValue = frame.hold(whole, "", source.body.expression(use.expression).names);
             }
             frame.routine.appendPrefix(prefix);
@@ -887,13 +917,6 @@ export function finishValue(
     }
     frame.routine.appendPrefix(block);
     return held;
-}
-
-// A call that returns a value gives no place to refer to.
-function ownedCall(source: Source, use: Use): boolean {
-    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
-    const signature = is<Call<Use, Invocation>>(node) ? node.target.signature : null;
-    return signature !== null && is<CallSignature>(signature) && signature.content.owned();
 }
 
 function receiverMode(source: Source, receiver: Use, type: Type, dispatch: boolean): string {

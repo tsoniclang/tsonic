@@ -4,10 +4,13 @@ import type { Facts } from "@program/targets/selection/facts";
 import { rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import type { DeliveryKey, InstanceKey } from "@core/storage/key";
+import type { TypeRow } from "@types/rows/type-rows";
 import type { CSharpOptions } from "../selection/options.js";
 import { Alternatives, dispatchKey } from "../layout/view.js";
 import { armType } from "../layout/typing.js";
 import { Scopes } from "../layout/scopes.js";
+import type { Policies } from "../layout/generic/policies.js";
+import type { Routines } from "../layout/generic/routines.js";
 import { application } from "./types/signature.js";
 import { storedInput } from "../layout/loan.js";
 import { Host } from "@program/targets/control/bodies";
@@ -110,6 +113,7 @@ function entries(program: Program, choices: Alternatives, layout: mut<Layout>, m
     for (let i: uint32 = 0; i < rowCount(facts.entries); i += 1) {
         layout.detached.insert(facts.bodies.instance(rowAt(facts.entries, i).instance));
     }
+    keptReceivers(program, layout);
     for (const family of choices.functions) {
         for (const supplier of family.value) {
             arm(layout, dispatchKey(family.key, null), layout.shapes.table.routines.first(supplier));
@@ -123,6 +127,42 @@ function entries(program: Program, choices: Alternatives, layout: mut<Layout>, m
             }
         }
     }
+}
+
+// The same for the functions behind a policy: RItems.Leave(rule, …) gives the loan that one of the answers keeps.
+function keptReceivers(program: Program, layout: mut<Layout>): void {
+    const policies: borrow<Policies> = layout.shapes.table.generics.policies;
+    const routines: borrow<Routines> = layout.shapes.table.routines;
+    let found: uint32[] = [];
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        for (const member of policies.extra(i)) {
+            const sample = member === 0 ? null : routines.sample(member);
+            const method = sample === null ? null : routines.answer(new Id<TypeRow>(i), member);
+            if (method !== null && keepsReceiver(layout, method)) {
+                found.push(member);
+            }
+        }
+    }
+    for (const member of policies.members) {
+        if (member === 0 || routines.sample(member) === null) {
+            continue;
+        }
+        const place = routines.answering(member);
+        for (const row of routines.policies().answers) {
+            if (row.member === place && keepsReceiver(layout, row.method.position)) {
+                found.push(member);
+            }
+        }
+    }
+    for (const member of found) {
+        layout.keptReceivers.insert(member);
+    }
+}
+
+function keepsReceiver(layout: Layout, method: uint32): boolean {
+    const body = layout.shapes.body(layout.shapes.table.routines.first(method));
+    const id = body.signature.receiver;
+    return id !== null && storedInput(layout.shapes, body, id, armType(layout.shapes, body.binding(id).type));
 }
 
 // A caller supplies one location when at least one selected arm retains it.

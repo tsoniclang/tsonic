@@ -1,3 +1,4 @@
+import { hasEnd } from "../types/declared.js";
 import { presence } from "../values/union.js";
 import { copied, ended, taken } from "../values/transfer.js";
 import { indexRole } from "@program/targets/selection/suggestions";
@@ -31,7 +32,7 @@ import { writeUse } from "../expressions/expression.js";
 import { protectedValue, finishValue } from "../expressions/calls.js";
 import { suspend } from "../suspension/resume.js";
 import { Type } from "../../tree/type.js";
-import { Assign, Declare, Evaluate, For, Break, If, type Statement } from "../../tree/statement.js";
+import { Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
 import { Child, Negated, Syntax, loanPlace, runtimeCall, Reference } from "../../tree/expression.js";
 import { completeAt } from "../cleanup/entries.js";
 import { type List, rowCount, rowAt } from "@platform/list";
@@ -340,7 +341,9 @@ export function cursorItem(
     let value = payload;
     if (type.storage()) {
         if (is<MoveValue>(access)) {
-            value = taken(frame, type, payload);
+            value = hasEnd(source.layout.shapes, source.body, item.type, item.declared)
+                ? taken(frame, type, payload)
+                : payload;
         } else if (is<CopyValue>(access) && type.copyMethod()) {
             value = copied(frame, type, payload);
         }
@@ -414,8 +417,7 @@ export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop:
 // The number that the loop declares and its step assigns can stand in the header.
 // A statement that C# admits between the semicolons of a for loop, without a comment of its own.
 export function headerPart(frame: Frame, position: uint32): boolean {
-    const row: borrow<Statement> = frame.routine.statements[position];
-    return is<Declare | Evaluate | Assign>(row) && !frame.routine.statementNotes.containsKey(position);
+    return frame.routine.components.contains(position) && !frame.routine.statementNotes.containsKey(position);
 }
 
 export function headerLocal(frame: Frame, source: Source, node: Loop<Use>): uint32 | null {

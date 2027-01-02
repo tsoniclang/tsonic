@@ -3,7 +3,6 @@ import type { ExternalKey } from "@core/storage/key";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { ExternalRules } from "@source/external";
 import type { Program } from "@program/rows/program";
-import type { Routines } from "../../layout/generic/routines.js";
 import type { Shapes } from "../../layout/size.js";
 import type { Selection } from "@program/targets/publication/select";
 import type { Publication } from "../../tree/publication.js";
@@ -24,17 +23,9 @@ export function executorInputs(
     }
 }
 
-// A native call that only keeps its inputs, such as that of Allocation<H, T>, ends none of them.
-export function externalExecutor(
-    program: Program,
-    selected: Selection,
-    routines: Routines,
-    key: Id<ExternalKey>,
-): boolean {
+export function externalExecutor(program: Program, selected: Selection, key: Id<ExternalKey>): boolean {
     const effects = program.external(key).rules.effects;
-    return effects.runtime === null && routines.operation(key) === null
-        ? selected.facts.needsExecutorExternal(key)
-        : effects.needsExecutor;
+    return effects.runtime === null ? selected.facts.needsExecutorExternal(key) : effects.needsExecutor;
 }
 
 export function adapterInputs(shapes: Shapes, type: string, row: mut<Adapter>): void {
@@ -42,7 +33,7 @@ export function adapterInputs(shapes: Shapes, type: string, row: mut<Adapter>): 
     const key = new Id<ExternalKey>(row.id);
     const rules: borrow<ExternalRules> = program.external(key).rules;
     row.nativeCaller = rules.effects.needsExecutor;
-    const needed = externalExecutor(program, shapes.selected, shapes.table.routines, key);
+    const needed = externalExecutor(program, shapes.selected, key);
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const callback = row.inputs[i].callback;
         if (callback === null || row.access === "runtime") {

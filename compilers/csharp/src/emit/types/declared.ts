@@ -6,7 +6,7 @@ import type { InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 import type { Definitions } from "@program/targets/definitions";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { openArm, openField } from "../../layout/application.js";
 import { fieldRun } from "../../layout/class.js";
 import { optionalLoan, unionLoan, wholeUnion, lendsOptional, bindingLoan } from "../../layout/loan.js";
@@ -33,6 +33,21 @@ export function bindingType(shapes: Shapes, scopes: Scopes, body: SelectedBody, 
     return slotType(shapes, scopes, new Written(declared, row.type, 0));
 }
 
+// .NET alone reclaims a value without an end: a class that holds only numbers, texts and such classes. Where the
+// declaration names a parameter, another application of the same body can have an end to run.
+export function hasEnd(shapes: Shapes, body: SelectedBody, type: TypeId, declared: TypeId | null): boolean {
+    if (shapes.table.released.at(type.position) !== 0) {
+        return true;
+    }
+    return declared !== null && shapes.program.types.open(declared) && openBody(shapes, body) !== null;
+}
+
+export function expressionEnds(shapes: Shapes, body: SelectedBody, ref: ExpressionRef): boolean {
+    const id = openBody(shapes, body);
+    const declared = id === null ? null : shapes.table.definitions.expression(id, ref);
+    return hasEnd(shapes, body, body.expression(ref).type, declared);
+}
+
 // The same value where a container or a task holds it. It has no T? of C# there: Maybe<string>.
 export function expressionItem(shapes: Shapes, scopes: Scopes, body: SelectedBody, ref: ExpressionRef): Type {
     const id = openBody(shapes, body);
@@ -44,6 +59,14 @@ export function resultOf(shapes: Shapes, scopes: Scopes, body: SelectedBody): Ty
     const id = openBody(shapes, body);
     const declared = id === null ? null : shapes.table.definitions.result(id);
     return slotType(shapes, scopes, new Written(declared, body.signature.result.type, 0));
+}
+
+// One body returns the parameter of its declaration for every argument, so it lends a union as it lends any other value.
+export function lendsParameter(shapes: Shapes, body: SelectedBody): boolean {
+    const id = openBody(shapes, body);
+    const program: borrow<Program> = shapes.program;
+    const declared = id === null ? null : shapes.table.definitions.result(id);
+    return declared !== null && is<Variable>(program.types.at(declared).shape);
 }
 
 // The declaration behind a type that is already spelled.

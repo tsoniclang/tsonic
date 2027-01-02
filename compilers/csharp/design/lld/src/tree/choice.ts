@@ -35,6 +35,7 @@ export class Choice {
     readonly inputs: ChoiceInput[];
     sample: uint32 | null;
     receiver: string;
+    stored: boolean;
     signature: MemberSignature | null;
 
     constructor(name: string, result: Type, inputs: owned<ChoiceInput[]>) {

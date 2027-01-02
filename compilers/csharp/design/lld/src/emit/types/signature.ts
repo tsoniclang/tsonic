@@ -6,7 +6,7 @@ import { Applied } from "../../tree/applied.js";
 import { Id } from "@base/identity/id";
 import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import { type InstanceKey, type ExternalKey } from "@core/storage/key";
-import { type SelectedBody, type Invocation } from "@program/targets/control/bodies";
+import { type SelectedBody, type Invocation, type Target } from "@program/targets/control/bodies";
 import { type Scopes } from "../../layout/scopes.js";
 import type { Shapes } from "../../layout/size.js";
 import type { Invoke } from "../../tree/expression.js";
@@ -79,6 +79,11 @@ export function requiredCall(
     id: ExpressionRef,
     target: Id<InstanceKey>,
 ): ChosenCall | null {
+    design();
+}
+
+/** [lld] Consult the selected method's receiver binding before evaluating the actual, or the member of the policy in a body with parameters: all its answers take the receiver in one form. Dispatch and external receivers follow their own contracts. */
+export function keptReceiver(source: Source, id: ExpressionRef, target: Target): boolean {
     design();
 }
 

@@ -155,11 +155,20 @@ A body keeps its closed types under the reason of a named limit in these cases: 
 
 So `both` has one body, which calls `Run<K, uint, Wrap<K, R, RItems>, ItemsWrap<K, R, RItems>>`. The parameters of the interface are read from the function of the class that answers. The class keeps one policy for each closed type if that function needs closed types itself, or if its signature gives a composed type for a parameter of the interface. Then a body that gives `Wrap<K, R>` to such a parameter also keeps its closed types. `layout/generic/applied.ts` collects these classes, and `layout/generic/asking.ts` the parameters whose policies have such a member. A function chosen for each closed type, such as `hash`, has no generic form: its callers keep closed types when they give it a composed type.
 
-**Arrows.** An arrow in which no type, call or requirement names a parameter is written once for all applications of the function around it. The environment, the dispatch and the calls then name the arrow of the body that is written (`layout/generic/arrows.ts`). An arrow that names a parameter keeps the function around it closed.
+**Arrows.** An arrow in which no type, type identity, compile-time choice, call or requirement names a parameter is written once for all applications of the function around it. The environment, the dispatch and the calls then name the arrow of the body that is written (`layout/generic/arrows.ts`). The same holds for the arrows inside it. An arrow that names a parameter keeps the function around it closed: `(): uint32 => typeid<T>()` has one body for each `T`.
 
-**Native operations that only keep their inputs.** The constructor of `Allocation<H, T>` keeps its values and ends none of them, so its call has no executor. The target states this with `ExternalForms.settle`, and the need of an argument for the executor does not separate the callers.
+**Native operations that only keep their inputs.** The constructor of `Allocation<H, T>` keeps its values and ends none of them, so its call has no executor. Its declaration says so: `keeps: true` for the inputs and `reenters: false` for the operation. Shared reads both for each operation (`needsExecutorExternal`). An operation that ends a value of the program before it returns, such as one that replaces a stored value, must not state `reenters: false`. If the value of one application then ends with the executor, that application has a call of its own.
 
 **Closed bodies.** A body with closed types asks for no policy of a parameter.
+
+**A receiver that an answer keeps.** One class can keep a loan of itself where another one only uses it. All answers of a member take the receiver in one form. If at least one of them keeps it, the member takes a `Loan<R>`, and every caller supplies that loan:
+
+    internal interface LeaveItems<R, K, V> { static abstract bool Leave(Loan<R> self, ref Facts<K, V> held, in Id scope); }
+    public static bool Leave(Loan<Scan> self, ref Facts<Id, Mark> held, in Id scope) => ScanFunctions.Leave(ref self.Value, ref held, in scope);
+
+If a caller keeps the result of a member, the member returns a `Loan<Body>`. All answers then do so, and a caller that only reads the result writes `.Value`.
+
+`keptReceivers` in `emit/module.ts` collects these members before the first body is written. `keptReceiver` in `emit/types/signature.ts` answers for the call.
 
 A C# signature has no failure mode. A selected failure keeps its local cleanup and handler. Where the written body has a continuation for an end that is total in one application, the same handler stands there and never runs.
 
@@ -240,6 +249,8 @@ The plain form keeps the name of the source. The name of the other one ends in `
 
 A cleanup hook has one caller, the `End` of its struct. If the hook has two physical forms, the class gets the parameter `TEnd`, as in "The end of a generic struct".
 
+A function that returns its parameter as a loan, `at(i): borrow<T>`, lends the whole value for every argument. Its result is `ref readonly T` also where `T` is a union, and the caller makes a loan of an alternative itself if it needs one.
+
 Each additional body counts under reason 5 of rule 62 with the name "stored reference". Without this split one stored use would turn every `Deref` into a `Loan<T>`, and a cleanup would need its receiver in a managed cell. Shared has no such split: Rust and Mojo write both uses with one lifetime parameter.
 
 ## Lists and native operations in generic definitions
@@ -255,6 +266,12 @@ A function that only reads its list takes a `Slice`, whatever the elements are: 
 ## No protection without need
 
 A `try` statement with a `finally` is written only if both parts hold a statement. `Frame.protect` decides this after both are written. With an empty `finally` the statements of the block become part of the surrounding block. With an empty block only the ends are left, and they follow without a `try`.
+
+A value has an end only if something happens there: a hook of the program runs, a native resource closes, or a part of it has such an end. A class that holds numbers, texts, lists and other such classes has none, because .NET reclaims it. `ShapeTable.released` holds this for each closed type, and `hasEnd` in `emit/types/declared.ts` answers for a value. Without an end there is no release in the cleanup, no `try` for it, and a move is a plain assignment:
+
+    return new Plain(PartOf(a), new Use(PartOf(b), Point(b)));
+
+In a body with parameters a value whose declared type names a parameter keeps its end, because another application can have something to do there.
 
 ## A generic class with one shared object
 
@@ -293,9 +310,9 @@ A shared body cannot write `==` between two values of a parameter, and it cannot
 
 `EqualItems<T>` has `Same` and is part of the runtime. Each function that shared calls `chosen` has one interface of its own with one member. The name of a member is unique in the program, so two functions with the same signature stay two members. A parameter has an interface if a written body uses its member, or if it goes to a parameter that has it.
 
-A closed type at such a parameter has one policy in the whole program, `CompilerServices.ItemsUint32`. It implements every interface asked of this type, and each member calls the function that the program selected for it. Every other container of the type names the same policy, so `List<uint>` stays one type. Copy and end come from the policy that the type has without these members.
+A closed type at such a parameter has one policy in the whole program, `CompilerServices.ItemsUint32`. It implements every interface asked of this type, and each member calls the function that the program selected for it. Every other container of the type names the same policy, so `List<uint>` stays one type. Copy and end come from the policy that the type has without these members. A type that only moves has no `Copy` there, and `Items<T>` answers for it.
 
-A body stays closed if it compares a parameter by order, computes with it, or passes a type that contains a parameter where a member is asked.
+A body stays closed if it compares a parameter by order, computes with it, converts a number to it or from it, or passes a type that contains a parameter where a member is asked.
 
 ## Physical dependencies and loading cycles
 

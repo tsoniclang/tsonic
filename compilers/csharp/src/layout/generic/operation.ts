@@ -36,13 +36,7 @@ export class Operations {
                 proposed.insert(i, 0, first - 1);
             }
         }
-        let forms = new ExternalForms(program, proposed);
-        for (let i: uint32 = 0; i < this.firsts.count(); i += 1) {
-            if (this.firsts.at(i) !== 0) {
-                forms.settle(new Id<ExternalKey>(i));
-            }
-        }
-        return move(forms);
+        return new ExternalForms(program, proposed);
     }
 
     first(id: Id<ExternalKey>): uint32 | null {

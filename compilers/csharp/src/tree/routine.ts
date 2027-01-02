@@ -1,5 +1,15 @@
 import { Notes } from "./notes.js";
-import { CheckedElement, Invoke, Reference, Syntax, type Expression } from "./expression.js";
+import {
+    CheckedElement,
+    Child,
+    Conditional,
+    FieldAccess,
+    Invoke,
+    Reference,
+    Syntax,
+    type Expression,
+    type Operand,
+} from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
 import {
@@ -130,11 +140,18 @@ export class Routine {
     taken: Set<string>;
     labels: Set<string>;
     statements: Statement[];
+    // The statements that C# admits between the semicolons of a for loop.
+    components: Set<uint32>;
     sites: Line[];
     blocks: Block[];
     current: uint32;
     // The values of return ref, unless the function also returns another way.
     references: uint32[];
+    // The locals whose reference stays within the function as long as none of them is returned.
+    private confined: Set<uint32>;
+    // A local and the reference that a later statement gives it.
+    private targets: uint32[];
+    private sources: uint32[];
     returnsValue: boolean;
     // The local functions that this one declares.
     nested: uint32[];
@@ -143,6 +160,9 @@ export class Routine {
         const index = this.statements.len();
         if (is<Declare>(item)) {
             this.declared(item);
+        }
+        if (is<Declare | Evaluate | Assign>(item)) {
+            this.components.insert(index);
         }
         this.statements.push(move(item));
         this.sites.push(site);
@@ -168,13 +188,70 @@ export class Routine {
             const value = item.value;
             if (item.byRef && value !== null) {
                 this.references.push(value);
+                this.free(value);
             } else {
                 this.returnsValue = true;
             }
-        } else if (is<Assign>(item) && item.operator === "= ref") {
+        } else if (is<Assign>(item)) {
             const target: borrow<Expression> = this.expressions[item.target];
-            if (is<Reference>(target) && !target.constant) {
-                this.variables[target.slot].rebound = true;
+            const renewed = item.operator === "= ref";
+            if (is<Reference>(target) && !target.constant && (renewed || this.variables[target.slot].type.stackOnly)) {
+                this.variables[target.slot].rebound = this.variables[target.slot].rebound || renewed;
+                this.targets.push(target.slot);
+                this.sources.push(item.value);
+                if (!this.confined.contains(target.slot)) {
+                    this.free(item.value);
+                }
+            }
+        }
+    }
+
+    // C# gives a ref local the lifetime of its first reference. One that starts at a static place could then not refer to
+    // a local of the function. `scoped` gives it the lifetime of its block.
+    confine(this: mut<Routine>, slot: uint32): void {
+        this.variables[slot].scoped = true;
+        this.confined.insert(slot);
+    }
+
+    // The function returns this reference, so what it comes from can leave the function too.
+    private free(this: mut<Routine>, id: uint32): void {
+        let pending: uint32[] = [id];
+        while (true) {
+            const next = pending.pop();
+            if (next === null) {
+                return;
+            }
+            const item: borrow<Expression> = this.expressions[next];
+            if (is<Reference>(item) && !item.constant) {
+                const slot: uint32 = item.slot;
+                const initial = this.variables[slot].initial;
+                if (initial !== null && initial < next) {
+                    pending.push(initial);
+                }
+                if (this.confined.remove(slot)) {
+                    this.variables[slot].scoped = false;
+                    for (let i: uint32 = 0; i < this.targets.len(); i += 1) {
+                        if (this.targets[i] === slot) {
+                            pending.push(this.sources[i]);
+                        }
+                    }
+                }
+            } else if (is<FieldAccess | CheckedElement>(item)) {
+                pending.push(item.receiver);
+            } else if (is<Conditional>(item)) {
+                pending.push(item.yes);
+                pending.push(item.no);
+            } else if (is<Syntax>(item)) {
+                for (const child of item.children) {
+                    pending.push(child);
+                }
+            } else if (is<Invoke>(item)) {
+                for (let i: uint32 = 0; i < item.arguments.len(); i += 1) {
+                    const argument: borrow<Operand> = item.arguments[i];
+                    if (is<Child>(argument) && !item.modes[i].isEmpty()) {
+                        pending.push(argument.index);
+                    }
+                }
             }
         }
     }
@@ -367,6 +444,9 @@ export class Routine {
         this.gated = false;
         this.yields = false;
         this.references = [];
+        this.confined = new Set<uint32>();
+        this.targets = [];
+        this.sources = [];
         this.returnsValue = false;
         this.nested = [];
         this.attributes = [];
@@ -377,6 +457,7 @@ export class Routine {
         this.expressionSites = [];
         this.expressionTypes = [];
         this.statements = [];
+        this.components = new Set<uint32>();
         this.sites = [];
         this.blocks = [new Block(0)];
         this.current = 0;

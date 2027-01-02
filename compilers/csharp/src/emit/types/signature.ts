@@ -10,7 +10,7 @@ import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import { type InstanceKey, type ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { rowAt, rowCount } from "@platform/list";
-import { Host, type SelectedBody, type Invocation } from "@program/targets/control/bodies";
+import { Host, type SelectedBody, type Invocation, type Target } from "@program/targets/control/bodies";
 import { type Subject, routineSubject } from "@program/targets/parameters/subject";
 import { constraints, formConstraints } from "../../layout/generic/bounds.js";
 import type { GenericForm } from "../../layout/generic/classes.js";
@@ -21,6 +21,7 @@ import type { Invoke } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Type } from "../../tree/type.js";
 import type { TypeId } from "@types/rows/type-rows";
+import { storedInput } from "../../layout/loan.js";
 import { tagged } from "../../layout/union.js";
 import type { Source } from "../frame/source.js";
 import { openBody, expressionType, itemSlot } from "./declared.js";
@@ -195,6 +196,25 @@ export function requiredCall(
         `${type.itemRelease}.${table.generics.member(table.routines.member(shapes.program, key))}`,
         type,
     );
+}
+
+// Whether the called function keeps a loan of its receiver. All answers of a policy take the receiver in one form.
+export function keptReceiver(source: Source, id: ExpressionRef, target: Target): boolean {
+    if (!is<Id<InstanceKey>>(target)) {
+        return false;
+    }
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const caller = openBody(shapes, source.body);
+    const key =
+        caller === null
+            ? null
+            : shapes.table.routines.requirement(shapes.program, shapes.table.definitions, caller, id);
+    if (key !== null) {
+        return source.layout.keptReceivers.contains(shapes.table.routines.member(shapes.program, key));
+    }
+    const body = shapes.body(shapes.selected.facts.bodies.instance(target));
+    const receiver = body.signature.receiver;
+    return receiver !== null && storedInput(shapes, body, receiver, armType(shapes, body.binding(receiver).type));
 }
 
 // The type of an input or of the result as the bound of the caller names it: Facts<K, V> for R extends Rule<K, V>.

@@ -107,7 +107,14 @@ export class Type implements ImplicitlyCopyable {
         design();
     }
 
+    failure: boolean;
+    nestedMaybe: boolean;
+    foreignObject: boolean;
     constructor(keyword: string) {
+        design();
+    }
+
+    brain(): boolean {
         design();
     }
 }

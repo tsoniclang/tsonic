@@ -1,6 +1,5 @@
 import { view } from "../values/view.js";
 import { conversion } from "../values/number.js";
-import { storedInput } from "../../layout/loan.js";
 import { invoke } from "./calls.js";
 import { handoff } from "./calls.js";
 import { protectedValue } from "./calls.js";
@@ -208,11 +207,6 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
 
 /** [lld] Write one reachable result in its required loan or value form. Finish its installation only once it is produced. A null target requests the enclosing stored form, either a whole location or the common arm view. Preserve the address. Otherwise convert to the specified type before the installation, even for an arm without a result slot. */
 function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | null, target: TypeId | null): uint32 {
-    design();
-}
-
-/** [lld] Consult the selected method's receiver binding before evaluating the actual. Pass a managed location only for storedInput. Dispatch and external receivers follow their own contracts. */
-function callReceiver(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, use: Use): uint32 {
     design();
 }
 

@@ -121,6 +121,7 @@ export class Routine {
     /** [lld] Names of actual loop destinations in this routine, disjoint from generated jumps. */
     labels: Set<string>;
     statements: Statement[];
+    components: Set<uint32>;
     sites: Line[];
     blocks: Block[];
     current: uint32;
@@ -135,6 +136,11 @@ export class Routine {
     }
 
     arrayReturns(this: Routine): uint32[] | null {
+        design();
+    }
+
+    /** [lld] Declare this reference local as scoped. A later return of the reference takes the scope away again, and that of every local whose reference it can hold. */
+    confine(this: mut<Routine>, slot: uint32): void {
         design();
     }
 

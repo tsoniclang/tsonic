@@ -8,6 +8,7 @@ import {
     Passed,
     calledOn,
     elementSlot,
+    keptReceiver,
 } from "../types/signature.js";
 import { adapt, lentChoice, optionalForm, presentLoan, Conversion } from "../values/optional.js";
 import {
@@ -71,7 +72,14 @@ import {
     Initializer,
 } from "@core/bodies/expressions";
 import { type Use, type Suspension, Lend, SelectOnly } from "@program/targets/control/events";
-import { type Invocation, Forward, type Submissions, type Target } from "@program/targets/control/bodies";
+import {
+    type Invocation,
+    Forward,
+    type Submissions,
+    type Target,
+    Callable,
+    DispatchSlot,
+} from "@program/targets/control/bodies";
 import { completeAt } from "../cleanup/entries.js";
 import {
     finishValue,
@@ -101,12 +109,14 @@ import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
 import { If, Declare, Assign, Return } from "../../tree/statement.js";
 import {
+    droppedHome,
     readPlace,
     addressable,
     sameLayout,
     requireLocation,
     storedLocation,
     inputPlace,
+    lentPlace,
     projected,
 } from "./places.js";
 import {
@@ -127,7 +137,6 @@ import type { TypeId } from "@types/rows/type-rows";
 import { MachineTarget } from "@core/operations/machine";
 import { CallSignature } from "@core/storage/signature";
 import type { Representatives } from "@program/targets/definitions";
-import type { Selection } from "@program/targets/publication/select";
 import { listHome, bindingSlot } from "../frame/bindings.js";
 import { Id } from "@base/identity/id";
 import { type InstanceKey, type ExternalKey } from "@core/storage/key";
@@ -244,7 +253,7 @@ export function writeTarget(
     }
     const prior = frame.storedResult;
     const previous = frame.resultHome;
-    const saved = use.save;
+    const saved = use.save ?? droppedHome(frame, use);
     frame.storedResult = stored;
     const groups: borrow<Representatives> = source.layout.shapes.table.routines.groups;
     if (saved !== null && retainedLoan(groups, source.body.binding(saved).storage)) {
@@ -331,7 +340,7 @@ export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         !expressionType(source.layout.shapes, frame.scopes, source.body, node.value.expression).view;
     const value = loan ? writeStoredLoan(frame, source, node.value) : writeUse(frame, source, node.value);
     // `T` as `T | null`: a value that is only read stays in its place.
-    if (lendsOptional(frame.type) && node.value.mode.read() && source.body.place(node.value) !== null) {
+    if (lendsOptional(frame.type) && node.value.mode.read() && lentPlace(source, node.value)) {
         frame.type = optionalLoan(frame.type);
     }
     let result: uint32;
@@ -417,6 +426,9 @@ export function writeConditional(
             ? armResult(frame, source, node.no, node.installs.no, target)
             : armResult(frame, source, node.yes, node.installs.yes, target);
     }
+    const around = frame.lead;
+    const lead = frame.routine.child();
+    frame.lead = !stored && (writable || (node.yes.mode.read() && node.no.mode.read())) ? lead : null;
     const yes = frame.routine.child();
     frame.routine.enter(yes);
     const first = armResult(frame, source, node.yes, node.installs.yes, target);
@@ -431,6 +443,7 @@ export function writeConditional(
         discard(frame, second);
     }
     frame.routine.leave();
+    frame.joined(around, lead);
     if (statement) {
         frame.emit(new If(condition, yes, no));
         const done = frame.add(new DefaultValue());
@@ -672,7 +685,9 @@ export function writeCall(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         }
     }
     if (receiver !== null) {
-        const value = callReceiver(frame, source, node, receiver);
+        const value = keptReceiver(source, id, node.target.target)
+            ? writeStoredLoan(frame, source, receiver)
+            : writeUse(frame, source, receiver);
         if (!eventAt(source.body, receiver.observe).reachable) {
             return value;
         }
@@ -812,6 +827,11 @@ export function writeArgument(
         }
     } else if (!use.mode.owned() && dispatchLocation(source, node, index)) {
         return writeStoredLoan(frame, source, use);
+    } else if (use.mode.read() && is<DispatchSlot | Callable>(target)) {
+        const formal = armType(source.layout.shapes, type);
+        if (lendsOptional(formal)) {
+            return writeInto(frame, source, use, type, optionalLoan(formal));
+        }
     }
     if (use.mode.owned() || (use.mode.read() && nullablePayload(source.program, type) !== null)) {
         const wanted = is<Id<ExternalKey>>(target)
@@ -833,22 +853,6 @@ function storedLoan(frame: mut<Frame>, source: Source, use: Use, whole: boolean)
     const value = writeReceiver(frame, source, use, use.mode.mutable(), new StoredResult(false));
     const loan = storedLocation(frame, source, use, value);
     return whole || !use.mode.read() ? loan : presentLoan(frame, loan);
-}
-
-function callReceiver(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, use: Use): uint32 {
-    const target: borrow<Target> = node.target.target;
-    if (is<Id<InstanceKey>>(target)) {
-        const selection: borrow<Selection> = source.layout.shapes.selected;
-        const body = source.layout.shapes.body(selection.facts.bodies.instance(target));
-        const receiver = body.signature.receiver;
-        if (receiver !== null) {
-            const input = body.binding(receiver);
-            if (storedInput(source.layout.shapes, body, receiver, armType(source.layout.shapes, input.type))) {
-                return writeStoredLoan(frame, source, use);
-            }
-        }
-    }
-    return writeUse(frame, source, use);
 }
 
 export function installGroup(

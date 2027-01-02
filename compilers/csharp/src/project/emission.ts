@@ -718,6 +718,11 @@ function declarationScopes(
         declareIn(scopes, product.value, name);
         declareIn(exports, product.value, name);
     }
+    for (const family of symbols.modules.families) {
+        const name = symbols.modules.declared.get(family.key) ?? family.key;
+        declareIn(scopes, family.value, name);
+        declareIn(exports, family.value, name);
+    }
     for (const file of symbols.modules.owners) {
         const space = symbols.modules.spaces[file.key];
         declareIn(scopes, space, file.value);

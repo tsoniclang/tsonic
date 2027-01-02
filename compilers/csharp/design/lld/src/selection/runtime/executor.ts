@@ -2,7 +2,6 @@ import { design } from "../../design.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import type { Routines } from "../../layout/generic/routines.js";
 import type { Shapes } from "../../layout/size.js";
 import type { Selection } from "@program/targets/publication/select";
 import type { Publication } from "../../tree/publication.js";
@@ -19,12 +18,7 @@ export function executorInputs(
     design();
 }
 
-export function externalExecutor(
-    program: Program,
-    selected: Selection,
-    routines: Routines,
-    key: Id<ExternalKey>,
-): boolean {
+export function externalExecutor(program: Program, selected: Selection, key: Id<ExternalKey>): boolean {
     design();
 }
 

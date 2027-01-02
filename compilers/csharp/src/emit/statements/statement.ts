@@ -89,7 +89,7 @@ import {
 import type { Fault } from "@types/domains/operators";
 import { checkBound } from "../expressions/calls.js";
 import { deliverValue, presence, unionRead } from "../values/union.js";
-import { writtenOf } from "../types/declared.js";
+import { hasEnd, writtenOf } from "../types/declared.js";
 import { sliceOf, extentOf, enumerate } from "../values/array.js";
 import { writeTest, labels, testArm, appendArm } from "./choices.js";
 import { armType, itemType } from "../../layout/typing.js";
@@ -377,8 +377,12 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
         const previous = frame.type;
         frame.type = type;
         const origin = frame.add(new Reference(staged));
+        const held = source.body.binding(delivery.staged);
+        const moved = type.storage() && held.mode.owned();
         const value =
-            type.storage() && source.body.binding(delivery.staged).mode.owned() ? taken(frame, type, origin) : origin;
+            moved && hasEnd(source.layout.shapes, source.body, held.type, held.declared)
+                ? taken(frame, type, origin)
+                : origin;
         const stored = source.body.binding(delivery.staged).type;
         const target = source.body.binding(delivery.binding).type;
         const result = deliverValue(

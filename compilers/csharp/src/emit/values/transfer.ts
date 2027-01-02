@@ -1,6 +1,14 @@
 // Taking, copying and ending a value. A parameter and Maybe<T> do it through the policy of the parameter.
 import type { Frame } from "../frame/frame.js";
-import { type Expression, Conditional, Syntax } from "../../tree/expression.js";
+import {
+    Aggregate,
+    Conditional,
+    type Expression,
+    FieldAccess,
+    Invoke,
+    Syntax,
+    Widening,
+} from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
 
 // The operation around the place that it works on.
@@ -22,10 +30,20 @@ export function comparedValue(frame: Frame, value: uint32): uint32 {
     return frame.copies.get(value) ?? value;
 }
 
-// The place keeps the empty value. A choice between two values is no place, and its arms have taken what they give.
-export function taken(frame: mut<Frame>, type: Type, value: uint32): uint32 {
+// A value that an operator makes, or a part of the result of a call, has no place.
+export function fresh(frame: Frame, value: uint32): boolean {
     const row: borrow<Expression> = frame.routine.expressions[value];
-    if (is<Conditional>(row) && !row.byRef) {
+    if (is<FieldAccess>(row)) {
+        const owner: borrow<Expression> = frame.routine.expressions[row.receiver];
+        const type = frame.routine.expressionTypes[row.receiver];
+        return is<Invoke>(owner) ? type.refReturn.isEmpty() && !type.address : fresh(frame, row.receiver);
+    }
+    return is<Widening | Aggregate>(row) || (is<Conditional>(row) && !row.byRef);
+}
+
+// The place keeps the empty value. What has no place has taken its parts already.
+export function taken(frame: mut<Frame>, type: Type, value: uint32): uint32 {
+    if (fresh(frame, value)) {
         return value;
     }
     return around(frame, type.takeOf("@"), value);

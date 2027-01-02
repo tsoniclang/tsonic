@@ -16,7 +16,7 @@ import { kindVoid, kindNever } from "@types/domains/domains";
 import { ConstructorBody, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { internal } from "../selection/diagnostic.js";
 import { valueName, title } from "../layout/platform.js";
-import { selectedResult } from "../layout/loan.js";
+import { selectedResult, wholeUnion } from "../layout/loan.js";
 import { Type } from "../tree/type.js";
 import { Homes, reserveMember } from "./frame/bindings.js";
 import { Frame, loaded } from "./frame/frame.js";
@@ -31,7 +31,7 @@ import type { Program } from "@program/rows/program";
 import type { Alternatives } from "../layout/view.js";
 import { Scopes, Written } from "../layout/scopes.js";
 import { itemType } from "../layout/typing.js";
-import { resultOf } from "./types/declared.js";
+import { lendsParameter, resultOf } from "./types/declared.js";
 import { openParameters } from "./types/signature.js";
 import { environmentEnd } from "./cleanup/stepped.js";
 import type { CSharpOptions } from "../selection/options.js";
@@ -59,8 +59,8 @@ export function writeBody(
     if (layout.select(program, signature.result.type) === null) {
         return internal("selected return type", body.definition.site);
     }
-    const supply = selected.unions.result(number);
-    const output = selectedResult(layout.shapes.table.routines.groups, result, signature.result, supply);
+    const whole = lendsParameter(layout.shapes, body) || wholeUnion(selected.unions.result(number));
+    const output = selectedResult(layout.shapes.table.routines.groups, result, signature.result, whole);
     routine.result = output;
     routine.styleNames = options.styleNames;
     nameRoutine(layout, body, number, routine);

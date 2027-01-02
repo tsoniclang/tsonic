@@ -33,7 +33,7 @@ export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): 
 }
 
 /** [lld] Use the selected result suppliers for direct bodies. Keep an exact whole read as a reference, using Loan<U> for selected result storage or interface delivery. When only the original supplier outlives the call, a direct ref readonly return preserves the loan. Function and interface calls without an exact answer use the common descriptor. Preserve the existing convention for other types. */
-export function selectedResult(groups: Representatives, type: Type, result: Result, supply: UnionSupply | null): Type {
+export function selectedResult(groups: Representatives, type: Type, result: Result, whole: boolean): Type {
     design();
 }
 

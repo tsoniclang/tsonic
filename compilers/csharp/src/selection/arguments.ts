@@ -21,7 +21,7 @@ export function transport(program: Program, id: TypeId): Type | null {
         return null;
     }
     const type = plainType(kind);
-    if (type === null || kind.same(kindError) || type.keyword === "global::Tsonic.Runtime.BFloat") {
+    if (type === null || kind.same(kindError) || type.brain()) {
         return null;
     }
     return type.storage() && type.keyword !== "string" ? null : type;

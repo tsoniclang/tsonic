@@ -17,8 +17,7 @@ export function main(): void {
 });
 
 test("a loan goes to a union that has one alternative more, or two of one class", () => {
-    const code =
-        run(`// The alternatives of generic unions: a parameter itself, a list of it, two applications of one class, and lent widening.
+    run(`// The alternatives of generic unions: a parameter itself, a list of it, two applications of one class, and lent widening.
 class One<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }
 class Bad { code: uint32; constructor(code: uint32) { this.code = code; } }
 class Worse { constructor() {} }
@@ -53,5 +52,49 @@ export function main(): void {
     if (box.seen() !== 50 || other.seen() !== 2) { throw new Error("take"); }
 }
 `);
+});
+
+test("an alternative gets the number of the other union where the two differ", () => {
+    const code =
+        run(`// Large has an application that Small does not have, so One has another number in each of them. Both directions.
+class One<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }
+class Bad { code: uint32; constructor(code: uint32) { this.code = code; } }
+class Worse { constructor() {} }
+type Small<T> = One<T> | Bad;
+type Large<T> = One<T> | Bad | Worse;
+function large<T>(x: Large<T>): uint32 { if (is<Worse>(x)) { return 100; } return is<Bad>(x) ? x.code : 50; }
+function small<T>(x: Small<T>): uint32 { return is<Bad>(x) ? x.code : 60; }
+function widen<T>(x: Small<T>): uint32 { return large<T>(x); }
+function narrow<T>(x: Large<T>): uint32 { if (is<Worse>(x)) { return 101; } return small<T>(x); }
+export function main(): void {
+    const first = new One<boolean>(true);
+    if (large<boolean>(first) !== 50 || narrow<string>(new Worse()) !== 101) { throw new Error("large"); }
+    if (widen<int32>(new One<int32>(1)) !== 50 || widen<string>(new One<string>("t")) !== 50 || widen<string>(new Bad(6)) !== 6) { throw new Error("widen"); }
+    if (narrow<int32>(new One<int32>(1)) !== 60 || narrow<string>(new One<string>("t")) !== 60 || narrow<int32>(new Bad(7)) !== 7) { throw new Error("narrow"); }
+}
+`);
     assert.match(code, /\.Renumber\(/);
+});
+
+test("a generic class that lends a number first and a union later has one body", () => {
+    const code = run(`// The generic class lends numbers first and a union afterwards. Both applications have one body.
+class A { readonly n: uint32; constructor(n: uint32) { this.n = n; } }
+class B { readonly s: string; constructor(s: owned<string>) { this.s = move(s); } }
+type U = A | B;
+class Arena<Row> { private readonly rows: Row[]; constructor(rows: owned<Row[]>) { this.rows = move(rows); } at(i: uint32): borrow<Row> { return this.rows[i]; } count(): uint32 { return this.rows.len(); } }
+function rowAt<V>(rows: V[], i: uint32): borrow<V, rows> { return rows[i]; }
+function numbers(): uint32 { const rows = new Arena<A>([new A(1), new A(2)]); const list: A[] = [new A(3)]; return rows.at(1).n + rowAt(list, 0).n; }
+function size(u: U): uint32 { return is<A>(u) ? u.n : 100; }
+class Holder { private readonly objects: Arena<U>; constructor(objects: owned<Arena<U>>) { this.objects = move(objects); }
+    count(i: uint32): uint32 { const row = this.objects.at(i); if (is<B>(row)) { return 7; } return row.n; }
+    loop(): uint32 { let n: uint32 = 0; for (let i: uint32 = 0; i < this.objects.count(); i += 1) { const row = this.objects.at(i); if (is<A>(row) && row.n > 0) { n += row.n; continue; } n += size(row); } return n; } }
+export function main(): void {
+    if (numbers() !== 5) { throw new Error("numbers"); }
+    const rows = new Arena<U>([new A(5), new B("b")]); const list: U[] = [new A(2), new B("c")];
+    if (size(rowAt(list, 0)) + size(rows.at(1)) !== 102) { throw new Error("list"); }
+    const h = new Holder(move(rows));
+    if (h.count(0) !== 5 || h.count(1) !== 7 || h.loop() !== 105) { throw new Error("holder"); }
+}
+`);
+    assert.equal(code.match(/ Row At\(uint/g).length, 1);
 });

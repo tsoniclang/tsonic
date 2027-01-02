@@ -96,10 +96,10 @@ export class Runtime {
         this.blocks = this.blocks || type.memoryBlock;
         this.interiors = this.interiors || type.cellPlace;
         this.words = this.words || type.atomicWord;
-        if (type.optional || type.lentOptional || type.keyword.contains("global::Tsonic.Runtime.Maybe<")) {
+        if (type.optional || type.lentOptional || type.nestedMaybe) {
             this.policies = true;
         }
-        if (type.keyword === "global::Tsonic.Runtime.ErrorValue") {
+        if (type.failure) {
             this.message = true;
         }
         if (type.keyword === "object" || type.keyword === "object?") {

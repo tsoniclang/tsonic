@@ -44,6 +44,8 @@ export class Layout {
     locals: Map<uint32, string[]>;
     executor: string;
     locations: Map<string, Set<uint32>>;
+    // The members of policies with an answer that keeps a loan of its receiver. Every caller supplies that loan.
+    keptReceivers: Set<uint32>;
     detached: Set<uint32>;
     members: Map<string, uint32>;
     symbols: Set<string>;
@@ -79,6 +81,7 @@ export class Layout {
         this.locals = new Map<uint32, string[]>();
         this.executor = "";
         this.locations = new Map<string, Set<uint32>>();
+        this.keptReceivers = new Set<uint32>();
         this.detached = new Set<uint32>();
         this.members = new Map<string, uint32>();
         this.symbols = new Set<string>();

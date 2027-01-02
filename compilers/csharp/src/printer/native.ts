@@ -56,7 +56,7 @@ export function converted(symbols: Symbols, input: Transport, name: string): str
     if (input.conversion === "Enumerator") {
         return `${name}.Publish()`;
     }
-    if (input.type.keyword === "global::Tsonic.Runtime.BFloat") {
+    if (input.type.brain()) {
         return `(float)(double)${name}`;
     }
     const keyword = input.scalar.keyword;
@@ -129,7 +129,7 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
     if (output.conversion === "Enumerator") {
         return `${symbols.spelling(output.type.keyword)}.Import(${call})`;
     }
-    if (output.type.keyword === "global::Tsonic.Runtime.BFloat") {
+    if (output.type.brain()) {
         return `${symbols.support("SmallFloat")}.ToBFloat((double)${call})`;
     }
     if (output.conversion === "Range") {

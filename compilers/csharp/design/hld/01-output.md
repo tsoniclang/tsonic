@@ -115,13 +115,20 @@ Check the remaining files against this list in both directions.
         entry.test.mjs
         generics/
           absence.test.mjs
+          answers.test.mjs
+          arrows.test.mjs
           bounds.test.mjs
           ends.test.mjs
           forms.test.mjs
           products.test.mjs
+          results.test.mjs
           shared-bodies.test.mjs
           tasks.test.mjs
           unions.test.mjs
+        lending/
+          absent.test.mjs
+          parts.test.mjs
+          places.test.mjs
         one-definition.test.mjs
         nominal-members.test.mjs
         keywords.test.mjs
@@ -247,14 +254,25 @@ No pass corrects statements or expressions that are already in the tree. What a 
 | Where does the result of a protected call go? | The writer of a use knows the home of its result: the home that shared selected, or the local that this call initializes. If the home has exactly the type of the call, the protected block assigns it: `uint n; try { n = Read(); }`. There is no second local. Otherwise the result gets its own local, and the conversion follows. |
 | Do two protected calls share one `try`? | The block remembers its last protected call with the cleanup that its failure enters. The next call joins it when shared reports the same cleanup (`sameResidual`). Any other statement, a comment or a blank line of the source, and the label for `continue` end this. A declaration without a value only moves in front. |
 | Does the body of an arm need braces? | The block records whether it holds a declaration or a nested statement. |
-| Does a loop become `for (…; …; …)`? | The selected loop says so: its first statement declares one number, its step only assigns that number, each is one statement in C#, and the number is not captured. |
+| Does a loop become `for (…; …; …)`? | The selected loop says so: its first statement declares one number, its step only assigns that number, each is one statement in C#, and the number is not captured. The routine records which statements C# admits between the semicolons: a declaration, a call or an assignment. A comment on one of them keeps the `while`. |
 | Is a conditional home declared? | The local records its first read or write. |
 | Which guards exist? | Shared gives only those that a cleanup of this body tests. |
 | Is an update written in one step? | Yes, when nothing is written for its right side, no old value is saved, the operator is a plain one without wrapping, and neither the sum nor the store has another way out: `rows.At(i) += n`, `this._at++`. C# reaches the place once. Otherwise the place is kept as `ref`, unless it is a chain of struct fields on a local or on `this`. |
 | Does a store into an element need a `ref`? | Only if something is written for the value, or if the store ends the old value. Otherwise it is `rows.At(i) = n`. C# evaluates the place before the value, as the source does. |
 | Does a list call need a local for its list? | Only if the printed call names the list twice and reaching it is work, or if it needs a place and the value has none. Otherwise it names the list: `this._heads.Count()`. |
 | Does an argument need a local? | Only if shared asks for it, or if C# passes a copied place by reference. |
-| A place is read as `ref` and is needed as a loan later | The local keeps the expression of its place. The printer declares the loan under the name of the local when one was taken. |
+| A place is read as `ref` and is needed as a loan later | The local keeps the expression of its place. The printer declares the loan under the name of the local when one was taken. That also holds if the place is the whole value of another local, which then lives in a cell. |
+| Which place does an input by value have for a loan that is kept? | None, since a lambda cannot return it by reference. Nothing can write to it while the loan lives, so the loan takes a copy: `Loan.Snapshot(facts)`. |
+| What does a `ref` name before the protected call that supplies it? | `ref Absent.Of<T>()` if it is only read. A `ref` to a local of the same block could not leave the block. |
+| How long may such a `ref` live? | It is `scoped ref`, so the call may also lend from a local of this function. C# would otherwise take the lifetime of `ref Absent.Of<T>()` and refuse that. If the function returns the reference, neither this local nor any `ref` that it comes from is `scoped`. |
+| Where does such a `ref` stand if one side of a choice needs it? | In front of the choice: `scoped ref readonly Row r = ref Absent.Of<Row>(); if (at != 0U) { try { r = ref s.Row(at); } … }`. A reference declared inside the side would end with it. |
+| Which local has a dropped result that only C# ends? | The one that the release plan names. Shared selects no home for a value whose end the program cannot observe. It names the temporary in `Use.dropped`, and the writer declares it if the plan ends it: `Maybe<T> old = Exchange(…); Transfer.End(ref old);`. |
+| Where is a value declared that one branch makes and lends? | At the start of the function if the reference outlives the branch. The branch assigns it. |
+| How is the present value of a `Maybe<T>` read? | `Item` behind a read-only place and `Value` behind a place to write. C# would copy the whole `Maybe<T>` for `Value` of a read-only one. |
+| What is null for a loan that is kept? | `default`, the empty `Loan<T>` of the destination. The same holds for a place whose type is only `null`. |
+| Which loan does a kept result of a call give, if nothing happens at its end? | No local was declared for it, so the loan holds it: `Loan.Of(new Cell<Headers>(tasks.View()))`. |
+| How is an interface value or null lent? | By value, as `Maybe<Binding>`, also if the loan is kept. A `Binding` is a loan itself. |
+| In which form does a store write a nullable place? | In the form of the place. Behind a `MutexGuard<string \| null>` that is `Maybe<string>`, so the store writes a `Maybe<string>` and the old value of an exchange has that form too. |
 
 A function enters the tree when its signature is final. This needs all bodies for two questions. A function that returns a reference can stay a member, and its inputs can be `scoped`, when every returned reference lies in an array. Each body records its returned references; a call counts when the called function has the same property. A member belongs to the file of its struct, and a local function to the file of the function around it.
 

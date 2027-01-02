@@ -118,6 +118,8 @@ export class Frame {
     returnPlace: uint32 | null;
     storedResult: StoredResult | null;
     resultHome: ResultHome | null;
+    /** [lld] The block in front of the choice between two places that is written now. Null elsewhere, also in the sides of a choice between values. */
+    lead: uint32 | null;
     initializing: Initializing | null;
     received: uint32 | null;
 
@@ -128,6 +130,16 @@ export class Frame {
     /** [lld] Append to the current block with the selected range. */
     /** [lld] Consume a private protected result only in an immediately adjacent declaration of the same value representation. Retarget the declaration and the single assignment together. Keep both source sites and every cleanup path. */
     emit(this: mut<Frame>, item: owned<Statement>): void {
+        design();
+    }
+
+    /** [lld] Write a declaration into the lead of the current choice, or here if there is none. The current block stays current. */
+    before(this: mut<Frame>, item: owned<Statement>): void {
+        design();
+    }
+
+    /** [lld] Both sides of a choice are written. Put its lead in front of it, or into the lead of the choice around it. */
+    joined(this: mut<Frame>, around: uint32 | null, lead: uint32): void {
         design();
     }
 
@@ -261,6 +273,11 @@ export function ordinaryLoan(frame: mut<Frame>, value: uint32): uint32 {
 
 /** [lld] The value behind a stored loan. Any other value, a returned reference and a performed call stay as they are. */
 export function loaded(frame: mut<Frame>, value: uint32): uint32 {
+    design();
+}
+
+/** [lld] Whether the local is an input of this function. Its value cannot be given by reference from a lambda. */
+export function formalInput(frame: Frame, slot: uint32): boolean {
     design();
 }
 

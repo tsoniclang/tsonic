@@ -22,6 +22,7 @@ import {
 } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
 import { discard, type Frame } from "../frame/frame.js";
+import { fresh } from "./transfer.js";
 
 const readPlace = "global::Tsonic.Runtime.Maybe.Place(in ";
 const absentPlace = "global::Tsonic.Runtime.Absent.Place(";
@@ -64,19 +65,25 @@ export function adapt(frame: mut<Frame>, value: uint32, wanted: Type): uint32 {
     if (wanted.optional === actual.optional && wanted.lentOptional === actual.lentOptional) {
         return value;
     }
+    if (wanted.lentOptional) {
+        const lent = lentPart(frame, value);
+        if (lent !== null) {
+            return lent;
+        }
+    }
     const outer = frame.type;
     frame.type = wanted;
     frame.type.address = false;
     frame.type.refReturn = "";
     let source = value;
+    if ((wanted.optional || wanted.lentOptional) && is<DefaultValue>(frame.routine.expressions[value])) {
+        const none = absent(frame, wanted);
+        frame.type = outer;
+        return none;
+    }
     if (wanted.lentOptional || actual.lentOptional) {
         const row: borrow<Expression> = frame.routine.expressions[value];
-        if (wanted.lentOptional && is<DefaultValue>(row)) {
-            const none = absent(frame, wanted);
-            frame.type = outer;
-            return none;
-        }
-        if (is<Aggregate | DefaultValue | Literal>(row)) {
+        if (is<DefaultValue | Literal>(row) || (wanted.lentOptional && fresh(frame, value))) {
             source = frame.keep(value);
         }
     }
@@ -98,6 +105,16 @@ export function adapt(frame: mut<Frame>, value: uint32, wanted: Type): uint32 {
     }
     frame.type = outer;
     return result;
+}
+
+// The reference behind a value that was read from one: Maybe<T> from `in T`, and then `in T` again.
+function lentPart(frame: Frame, value: uint32): uint32 | null {
+    const row: borrow<Expression> = frame.routine.expressions[value];
+    if (!is<Syntax>(row) || row.projection || row.children.len() !== 1) {
+        return null;
+    }
+    const source: uint32 = row.children[0];
+    return frame.routine.expressionTypes[source].lentOptional ? source : null;
 }
 
 export function absent(frame: mut<Frame>, wanted: Type): uint32 {

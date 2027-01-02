@@ -29,7 +29,8 @@ function answerHead(
         throw new Error("A function of an interface without a receiver");
     }
     const mine = typeName(row.variables[receiver].type);
-    let inputs: string[] = [`${choice.receiver}${own} ${selfName(row)}`];
+    const taken = choice.stored ? `${symbols.support("Loan")}<${own}>` : choice.receiver + own;
+    let inputs: string[] = [`${taken} ${selfName(row)}`];
     let at: uint32 = 0;
     for (const id of row.inputs) {
         if (id !== receiver) {
@@ -97,11 +98,16 @@ function answerBody(symbols: Symbols, row: Routine, choice: Choice, answer: Answ
         }
     }
     const reference = row.result.refReturn.isEmpty() ? "" : "ref ";
-    const self = selfName(row);
+    const loan = selfName(row);
+    const kept = symbols.storedReceivers.contains(row.method);
+    if (kept && !choice.stored) {
+        throw new Error("An answer keeps a receiver that its interface only lends");
+    }
+    const self = choice.stored && !kept ? loan + ".Value" : loan;
     if (symbols.members.contains(row.method)) {
         return `${reference}${self}.${symbols.method(row.method)}(${inputs.join(", ")})`;
     }
-    inputs.insert(0, choice.receiver + self);
+    inputs.insert(0, kept ? self : choice.receiver + self);
     return `${reference}${answer.name(symbols, row.method)}(${inputs.join(", ")})`;
 }
 
@@ -152,9 +158,14 @@ export function itemPolicy(symbols: Symbols, row: ItemPolicy, tree: Tree): strin
         `    internal ${row.called ? "" : "readonly "}struct Items${row.name}${own} : ${contracts}${constraints}`,
         "    {",
         `        public static bool Releases => ${storage}.Releases;`,
-        `        public static ${type} Copy(${type} value) => ${storage}.Copy(value);`,
-        `        public void Release(ref ${type} value) => ${row.called ? "policy" : `default(${storage})`}.Release(ref value);`,
     ];
+    // Items<T> has the answer for a value that only moves.
+    if (row.type.copyMethod()) {
+        lines.push(`        public static ${type} Copy(${type} value) => ${storage}.Copy(value);`);
+    }
+    lines.push(
+        `        public void Release(ref ${type} value) => ${row.called ? "policy" : `default(${storage})`}.Release(ref value);`,
+    );
     if (row.called) {
         lines.push(`        private ${storage} policy;`);
         lines.push(`        public static bool Called => ${storage}.Called;`);

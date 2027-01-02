@@ -75,7 +75,9 @@ export function plainType(kind: Kind): Type | null {
 }
 
 export function errorType(): Type {
-    return new Type("global::Tsonic.Runtime.ErrorValue");
+    let type = new Type("global::Tsonic.Runtime.ErrorValue");
+    type.failure = true;
+    return type;
 }
 
 export function managedType(): Type {
@@ -250,6 +252,7 @@ function handleWritten(shapes: Shapes, scopes: Scopes | null, written: Written):
             name = `${home}.${className(row.name)}`;
         }
         let args: string[] = [];
+        let parts: Type[] = [];
         for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
             const item = element(shapes, scopes, part(program, written, i));
             if (
@@ -261,8 +264,13 @@ function handleWritten(shapes: Shapes, scopes: Scopes | null, written: Written):
                 return null;
             }
             args.push(slotName(item));
+            parts.push(item);
         }
-        return new Type(args.len() === 0 ? name : name + "<" + args.join(", ") + ">");
+        let result = new Type(args.len() === 0 ? name : name + "<" + args.join(", ") + ">");
+        for (const item of parts) {
+            result.include(item);
+        }
+        return result;
     }
     const count = inlineCount(program, id);
     if (count === null && (!nativeHandle(program, id) || program.types.argumentCount(id) !== 1)) {
@@ -340,6 +348,7 @@ function foreignWritten(shapes: Shapes, scopes: Scopes | null, written: Written)
             : "global::Tsonic.Runtime.Foreign",
     );
     type.foreignValue = inline;
+    type.foreignObject = !inline;
     type.moveOnly = true;
     type.retained = true;
     return type;

@@ -12,6 +12,7 @@ import { Type } from "../../tree/type.js";
 import { distinct, identifierKey } from "../../tree/item.js";
 import {
     type Expression,
+    FieldAccess,
     Invoke,
     Literal,
     Reference,
@@ -126,6 +127,9 @@ export class Frame {
     returnPlace: uint32 | null;
     storedResult: StoredResult | null;
     resultHome: ResultHome | null;
+    // The block in front of a choice between two places. A local that holds a reference of one side is declared there, so
+    // that the reference lives as long as the choice.
+    lead: uint32 | null;
     // The initializer of a local, until its use is written.
     initializing: Initializing | null;
     // The home that already holds the value of the use that is written now.
@@ -157,6 +161,28 @@ export class Frame {
         }
         this.requests.runtime.statement(item);
         this.routine.add(move(item), this.line);
+    }
+
+    // A declaration in front of the choice that is written now, or here if there is none.
+    before(this: mut<Frame>, item: owned<Statement>): void {
+        const current = this.routine.current;
+        const lead = this.lead;
+        if (lead !== null) {
+            this.routine.enter(lead);
+        }
+        this.emit(move(item));
+        this.routine.enter(current);
+    }
+
+    // Both sides are written. Their shared declarations stand in front of this choice, or of the one around it.
+    joined(this: mut<Frame>, around: uint32 | null, lead: uint32): void {
+        const current = this.routine.current;
+        this.lead = around;
+        if (around !== null) {
+            this.routine.enter(around);
+        }
+        this.routine.appendPrefix(lead);
+        this.routine.enter(current);
     }
 
     temporary(this: mut<Frame>, type: Type, names: Suggestion): uint32 {
@@ -213,6 +239,7 @@ export class Frame {
         this.returnPlace = null;
         this.storedResult = null;
         this.resultHome = null;
+        this.lead = null;
         this.initializing = null;
         this.received = null;
     }
@@ -471,6 +498,15 @@ export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     return result;
 }
 
+export function formalInput(frame: Frame, slot: uint32): boolean {
+    for (const input of frame.routine.inputs) {
+        if (input === slot) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function stableHome(frame: mut<Frame>, slot: uint32): void {
     const local = frame.routine.variables[slot];
     if (
@@ -484,13 +520,7 @@ export function stableHome(frame: mut<Frame>, slot: uint32): void {
         return;
     }
     const receiver = frame.routine.receiver;
-    let formal = receiver !== null && receiver === slot;
-    for (const input of frame.routine.inputs) {
-        if (input === slot) {
-            formal = true;
-            break;
-        }
-    }
+    const formal = (receiver !== null && receiver === slot) || formalInput(frame, slot);
     const backing = formal ? distinct(identifierKey(local.name) + "Cell", frame.routine.taken) : local.name;
     frame.routine.variables[slot].backing = backing;
 }
@@ -548,6 +578,25 @@ export function chosen(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32
     return result;
 }
 
+// A value that one side makes and lends lives as long as the reference: the function declares its local.
+function outlive(frame: mut<Frame>, side: uint32, value: uint32): void {
+    const row: borrow<Expression> = frame.routine.expressions[value];
+    if (is<Reference>(row)) {
+        const slot: uint32 = row.slot;
+        const local = frame.routine.variables[slot];
+        if (!row.constant && local.scope >= side && local.mode.isEmpty() && !local.type.address) {
+            frame.routine.variables[slot].conditional = true;
+            frame.routine.variables[slot].needed = true;
+        }
+    } else if (is<FieldAccess>(row)) {
+        const receiver: uint32 = row.receiver;
+        outlive(frame, side, receiver);
+    } else if (is<Syntax>(row) && row.projection && row.children.len() !== 0) {
+        const base: uint32 = row.children[0];
+        outlive(frame, side, base);
+    }
+}
+
 // Both sides give their place to one local that holds a reference for reading.
 export function joinReads(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32, second: uint32): uint32 {
     const type = frame.type;
@@ -556,8 +605,10 @@ export function joinReads(frame: mut<Frame>, yes: uint32, first: uint32, no: uin
     frame.type.stackOnly = true;
     frame.requests.runtime.readJoin = true;
     const slot = frame.temporary(frame.type, frame.names ?? branchRole.names(null));
-    frame.routine.variables[slot].scoped = true;
-    frame.emit(new Declare(slot, null, false));
+    frame.routine.confine(slot);
+    outlive(frame, yes, first);
+    outlive(frame, no, second);
+    frame.before(new Declare(slot, null, false));
     const local = frame.add(new Reference(slot));
     frame.routine.enter(yes);
     const a = frame.add(new Syntax(["new(in ", ")"], [first]));

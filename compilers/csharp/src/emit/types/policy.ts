@@ -30,6 +30,7 @@ export function itemPolicies(program: Program, layout: mut<Layout>, tree: mut<Tr
                 sample === null
                     ? choice(layout, member - 1, generics.member(member))
                     : answer(layout, sample.position, generics.member(member));
+            row.stored = layout.keptReceivers.contains(member);
             row.signature = openMember(layout, member);
             tree.choices.push(move(row));
         }

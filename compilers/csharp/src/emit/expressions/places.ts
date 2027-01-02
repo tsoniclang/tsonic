@@ -4,6 +4,7 @@ import {
     callOnly,
     discard,
     factoryHome,
+    formalInput,
     loaded,
     ordinaryLoan,
     stableHome,
@@ -11,6 +12,7 @@ import {
     settle,
 } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
+import { retained } from "../frame/bindings.js";
 import {
     type Location,
     type Use,
@@ -24,13 +26,15 @@ import {
 import { BindingRef } from "@core/bodies/structure";
 import { copied, taken } from "../values/transfer.js";
 import { adapt, optionalForm, Conversion } from "../values/optional.js";
-import { expressionType } from "../types/declared.js";
+import { expressionEnds, expressionType } from "../types/declared.js";
 import { rowCount, rowAt } from "@platform/list";
 import { projection, armOf, partLoan } from "../values/place.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { tagged } from "../../layout/union.js";
+import { absence, tagged } from "../../layout/union.js";
 import {
     Conditional as NativeConditional,
+    DefaultValue,
+    Literal as LiteralValue,
     Syntax,
     runtimeCall,
     readUnion,
@@ -56,7 +60,7 @@ import {
     Literal,
     FunctionValue,
 } from "@core/bodies/expressions";
-import type { Invocation, Target } from "@program/targets/control/bodies";
+import type { Binding, Invocation, Target } from "@program/targets/control/bodies";
 import { CallSignature } from "@core/storage/signature";
 import { MachineTarget, projection as lentPart } from "@core/operations/machine";
 import { Variable } from "../../tree/routine.js";
@@ -147,13 +151,29 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
         return copied(frame, type, item);
     }
     if (type.storage() && is<MoveValue>(use.access) && source.body.place(use) !== null) {
-        return taken(frame, type, item);
+        return expressionEnds(source.layout.shapes, source.body, use.expression) ? taken(frame, type, item) : item;
     }
     return item;
 }
 
+// The local of a result that nobody takes and that only C# has to end: exchange(rows, at, x); with an old element of type T.
+// Shared selects no home for it, because its end does nothing that the program can observe.
+export function droppedHome(frame: Frame, use: Use): BindingRef | null {
+    const dropped = use.dropped;
+    if (dropped === null) {
+        return null;
+    }
+    const releases = retained(frame.homes);
+    for (let i: uint32 = 0; i < rowCount(releases); i += 1) {
+        if (rowAt(releases, i).position === dropped.position) {
+            return dropped;
+        }
+    }
+    return null;
+}
+
 function selectedSave(source: Source, frame: Frame, use: Use, value: uint32): BindingRef | null {
-    let saved = use.save;
+    let saved = use.save ?? droppedHome(frame, use);
     if (saved === null && is<Lend>(use.access)) {
         const place: borrow<Location | null> = source.body.place(use);
         const expression = source.body.expression(use.expression);
@@ -227,6 +247,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         descriptor.localStorage = false;
         frame.routine.variables[index] = descriptor;
     }
+    writtenForm(frame, destination, index, value);
     const target = frame.routine.variables[index].type;
     if (target.unionLoan) {
         initial = unionRead(frame, source, use, value, target);
@@ -281,6 +302,21 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     }
     frame.type = frame.routine.variables[index].type;
     return frame.add(new Reference(index));
+}
+
+// A place to write keeps the form in which its owner holds the value: ref Maybe<object> from a Mutex<Endpoint | null>.
+function writtenForm(frame: mut<Frame>, destination: Binding, index: uint32, value: uint32): void {
+    let supplied = frame.routine.expressionTypes[value];
+    const wanted = frame.routine.variables[index].type;
+    if (
+        destination.mode.mutable() &&
+        optionalForm(supplied) &&
+        optionalForm(wanted) &&
+        supplied.optional !== wanted.optional
+    ) {
+        supplied.refReturn = "";
+        frame.routine.variables[index].type = supplied;
+    }
 }
 
 // C# has no lambda over a member of a struct, or over an input that is a reference. A loan that is stored
@@ -338,7 +374,8 @@ function builtHome(frame: mut<Frame>, place: Location, value: uint32): uint32 | 
     return frame.add(new Syntax([backing], []));
 }
 
-// A lambda cannot name an input that is a reference, or the receiver of a struct.
+// A lambda cannot name an input that is a reference, or the receiver of a struct. It cannot give the place of an input
+// that is a value either.
 function unnamedHolder(frame: Frame, place: Location): boolean {
     const root = place.root;
     if (!is<BindingRef>(root)) {
@@ -348,7 +385,10 @@ function unnamedHolder(frame: Frame, place: Location): boolean {
     const holder = frame.routine.variables[index];
     const member = frame.routine.receiver !== null && frame.routine.receiver === index && holder.type.storage();
     return (
-        !holder.type.address && !holder.localStorage && holder.backing.isEmpty() && (holder.mode === "in " || member)
+        !holder.type.address &&
+        !holder.localStorage &&
+        holder.backing.isEmpty() &&
+        (holder.mode === "in " || member || (holder.mode.isEmpty() && formalInput(frame, index)))
     );
 }
 
@@ -456,10 +496,46 @@ function constantLoan(frame: mut<Frame>, slot: uint32): uint32 {
     return frame.add(move(lent));
 }
 
+// null where a loan is stored. The destination gives the type of the empty loan.
+function noLoan(source: Source, use: Use): boolean {
+    return absence(source.program, source.body.expression(use.expression).type);
+}
+
+// The loan of a place that no cell and no owner supplies.
+function holderLoan(frame: mut<Frame>, source: Source, base: Location | null, place: uint32, read: boolean): uint32 {
+    let selected = place;
+    let fixed = false;
+    if (base !== null) {
+        const outside = outsideHolder(frame, source, base, selected);
+        fixed = outside === selected && read && unnamedHolder(frame, base);
+        if (outside === selected && !fixed) {
+            const built = builtHome(frame, base, selected);
+            if (built !== null) {
+                return built;
+            }
+        }
+        selected = outside;
+    }
+    // Nothing can write behind this read loan while it lives, so a copy of the value is the same loan.
+    const form = fixed ? "Snapshot(" : "Of(() => ref ";
+    return frame.add(runtimeCall("Loan", ["." + form, ")"], [selected]));
+}
+
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const native = frame.routine.expressionTypes[value];
     if (native.address) {
         return ordinaryLoan(frame, value);
+    }
+    if (noLoan(source, use)) {
+        if (!is<LiteralValue | DefaultValue | Reference | FieldAccess>(frame.routine.expressions[value])) {
+            discard(frame, value);
+        }
+        const around = frame.type;
+        frame.type = native;
+        frame.type.address = true;
+        const empty = frame.add(new DefaultValue());
+        frame.type = around;
+        return empty;
     }
     requireLocation(frame, source, use);
     const outer = frame.type;
@@ -468,8 +544,10 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     frame.requests.runtime.addresses = true;
     const row: borrow<Expression> = frame.routine.expressions[value];
     const named = is<Reference>(row);
-    const whole: borrow<Location | null> = use.wholeBacking;
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    // A call makes this value, and no local holds it, because nothing happens at its end. The loan holds it.
+    const made = !named && ownedCall(source, use);
+    const whole: borrow<Location | null> = made ? null : use.wholeBacking;
     let temporary = is<Construct<Use> | Fill | Literal | FunctionValue<Use>>(kind);
     // The access to a cell or a block gives a reference. The value behind it stays where it is.
     let referred = false;
@@ -477,7 +555,8 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         const target: borrow<Target> = kind.target.target;
         referred = is<MachineTarget>(target) && lentPart(target) !== null;
         const signature = kind.target.signature;
-        temporary = source.body.place(use) === null && is<CallSignature>(signature) && signature.content.owned();
+        temporary =
+            made || (source.body.place(use) === null && is<CallSignature>(signature) && signature.content.owned());
     }
     // A local that holds its value through a location already has the answer.
     const saved = use.save;
@@ -550,23 +629,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         frame.type = outer;
         return part;
     }
-    const base: borrow<Location | null> = whole !== null ? whole : place;
-    let fixed = false;
-    if (base !== null) {
-        const outside = outsideHolder(frame, source, base, selected);
-        fixed = outside === selected && use.mode.read() && unnamedHolder(frame, base);
-        if (outside === selected && !fixed) {
-            const built = builtHome(frame, base, selected);
-            if (built !== null) {
-                frame.type = outer;
-                return built;
-            }
-        }
-        selected = outside;
-    }
-    // Nothing can write behind this read loan while it lives, so a copy of the value is the same loan.
-    const form = fixed ? "Snapshot(" : "Of(() => ref ";
-    const result = frame.add(runtimeCall("Loan", ["." + form, ")"], [selected]));
+    const result = holderLoan(frame, source, whole !== null ? whole : place, selected, use.mode.read());
     frame.type = outer;
     return result;
 }
@@ -597,4 +660,17 @@ export function projected(frame: Frame, value: uint32): boolean {
         }
         at = row.receiver;
     }
+}
+
+// A call whose result belongs to the caller.
+export function ownedCall(source: Source, use: Use): boolean {
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    const signature = is<Call<Use, Invocation>>(node) ? node.target.signature : null;
+    return signature !== null && is<CallSignature>(signature) && signature.content.owned();
+}
+
+// A place, or the call that returns a reference to one.
+export function lentPlace(source: Source, use: Use): boolean {
+    const call = is<Call<Use, Invocation>>(source.body.expression(use.expression).kind);
+    return source.body.place(use) !== null || (call && is<Lend>(use.access) && !ownedCall(source, use));
 }

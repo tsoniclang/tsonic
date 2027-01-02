@@ -489,7 +489,7 @@ function shared(
         if (
             !spellable(program, source, limits, new Written(source.expression(id, ref), row.type, 0)) ||
             !answered(program, source, forms.required, id, ref) ||
-            computes(program, source, body, id, row.kind) ||
+            computes(program, source, caller, ref) ||
             !callable(program, source, caller, ref, forms.natives) ||
             composes(program, source, limits, caller, ref)
         ) {
@@ -519,13 +519,10 @@ function answered(
 }
 
 // A policy has one member for the equality of its type. Every other operation on a parameter needs the closed type.
-function computes(
-    program: Program,
-    source: Definitions,
-    body: SelectedBody,
-    id: Id<InstanceKey>,
-    kind: ExpressionKind<Use, Invocation, Suspension>,
-): boolean {
+function computes(program: Program, source: Definitions, caller: Caller, ref: ExpressionRef): boolean {
+    const id = caller.id;
+    const body: borrow<SelectedBody> = caller.body;
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(ref).kind;
     if (is<Compare<Use>>(kind)) {
         const left = bare(program, source, id, kind.left.expression);
         const right = bare(program, source, id, kind.right.expression);
@@ -546,7 +543,11 @@ function computes(
         return bare(program, source, id, kind.value.expression);
     }
     if (is<Cast<Use>>(kind)) {
-        return kind.numeric !== null && bare(program, source, id, kind.value.expression);
+        // I(code - 48) needs the closed type too.
+        return (
+            kind.numeric !== null &&
+            (bare(program, source, id, kind.value.expression) || bare(program, source, id, ref))
+        );
     }
     if (is<Interpolate<Use>>(kind)) {
         for (let i: uint32 = 0; i < rowCount(kind.parts); i += 1) {

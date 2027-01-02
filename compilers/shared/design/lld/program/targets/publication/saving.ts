@@ -6,9 +6,19 @@
 
 import { design } from "../../../design.js";
 import type { Child } from "../../../core/bodies/links.js";
+import type { ExpressionRef } from "../../../core/bodies/structure.js";
 import type { SlotId } from "../../../core/storage/slot.js";
 import type { StableInput } from "../control/events.js";
 import type { Observations } from "./observations.js";
+
+/** [lld]
+ * The temporary into which this expression puts its own result. Only one that an observable end or a later use needs
+ * counts, and two of them give null. For a dropped result every temporary counts. The value can move from one to the
+ * next, so the last one holds it.
+ */
+export function producedHome(view: Observations, ref: ExpressionRef, dropped: boolean): SlotId | null {
+    design();
+}
 
 /** [lld]
  * The first role that applies names the slot.

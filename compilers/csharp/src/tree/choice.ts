@@ -47,6 +47,8 @@ export class Choice {
     sample: uint32 | null;
     // How it takes the value: `ref ` or `in `.
     receiver: string;
+    // An answer keeps a loan of the value, so every answer takes a Loan<T>.
+    stored: boolean;
     // Null if the interface has only the own type.
     signature: MemberSignature | null;
 
@@ -56,6 +58,7 @@ export class Choice {
         this.inputs = move(inputs);
         this.sample = null;
         this.receiver = "";
+        this.stored = false;
         this.signature = null;
     }
 }

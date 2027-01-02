@@ -219,9 +219,10 @@ function customAlignment(shapes: Shapes, id: TypeId): boolean {
     return false;
 }
 
-export function selectedResult(groups: Representatives, type: Type, result: Result, supply: UnionSupply | null): Type {
+// `whole` tells that the body lends the union itself, not a loan of one alternative.
+export function selectedResult(groups: Representatives, type: Type, result: Result, whole: boolean): Type {
     const stored = groups.storedLoan(result) || groups.interfaceLoan(result);
-    if (type.union && result.mode.read() && wholeUnion(supply)) {
+    if (type.union && result.mode.read() && whole) {
         let value = type;
         value.address = true;
         if (!stored) {
@@ -320,6 +321,7 @@ export function storedInput(shapes: Shapes, body: SelectedBody, id: BindingRef, 
                 type.nullable() ||
                 type.borrowed ||
                 type.binding ||
+                type.optionalBinding ||
                 type.unionLoan)
         )
     );

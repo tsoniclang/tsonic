@@ -2,6 +2,7 @@ import { design } from "../../design.js";
 import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type Location, type Use } from "@program/targets/control/events";
+import type { BindingRef } from "@core/bodies/structure";
 import type { TypeId } from "@types/rows/type-rows";
 import { Read } from "@core/bodies/expressions";
 
@@ -80,5 +81,20 @@ function stabilizeRoot(frame: mut<Frame>, source: Source, use: Use): void {
 
 /** [lld] A constructor of a struct that lends the value it builds gets factoryHome. Return the loan of the whole value if the operand is the receiver itself, otherwise null. A constructor that is a factory for another reason keeps its ordinary local. */
 function builtHome(frame: mut<Frame>, place: Location, value: uint32): uint32 | null {
+    design();
+}
+
+/** [lld] Use.dropped if the release plan of this body names it. Otherwise the result ends by itself and needs no local. */
+export function droppedHome(frame: Frame, use: Use): BindingRef | null {
+    design();
+}
+
+/** [lld] A call whose result belongs to the caller. */
+export function ownedCall(source: Source, use: Use): boolean {
+    design();
+}
+
+/** [lld] A selected place, or the call that returns a reference to one. Widening it to an optional keeps the reference. */
+export function lentPlace(source: Source, use: Use): boolean {
     design();
 }

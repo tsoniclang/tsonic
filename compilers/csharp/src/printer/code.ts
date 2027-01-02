@@ -578,7 +578,7 @@ function numericCall(symbols: Symbols, row: Routine, call: NumericCall, site: st
 }
 
 function rounded(symbols: Symbols, type: Type, input: string): string {
-    const name = type.keyword === "global::Tsonic.Runtime.BFloat" ? "ToBFloat" : "ToHalf";
+    const name = type.brain() ? "ToBFloat" : "ToHalf";
     return `${symbols.support("SmallFloat")}.${name}(${input})`;
 }
 

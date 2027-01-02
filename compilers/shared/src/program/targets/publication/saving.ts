@@ -272,7 +272,8 @@ function lentHome(view: Observations, child: Child, use: Use): SlotId | null {
 }
 
 // A later end names the value that this expression produced. Two different results leave the choice to the use.
-function endedHome(view: Observations, ref: ExpressionRef): SlotId | null {
+// A dropped result can move from one temporary to the next. The last one holds it.
+export function producedHome(view: Observations, ref: ExpressionRef, dropped: boolean): SlotId | null {
     let result: SlotId | null = null;
     const row = rowAt(view.code.body.structure().expressions, ref.position);
     for (let i: uint32 = 0; i < rowCount(row.site.phases); i += 1) {
@@ -282,14 +283,14 @@ function endedHome(view: Observations, ref: ExpressionRef): SlotId | null {
             const slot = filled(view.code.body, view.code.body.row(id).operation);
             if (
                 slot === null ||
-                !view.homes.required(slot.position) ||
+                (!dropped && !view.homes.required(slot.position)) ||
                 !view.code.reached(id) ||
                 !view.code.body.slot(slot).type.same(row.type) ||
                 !isTemporary(view.code.body.slot(slot))
             ) {
                 continue;
             }
-            if (result !== null && !result.same(slot)) {
+            if (!dropped && result !== null && !result.same(slot)) {
                 return null;
             }
             result = slot;
@@ -378,7 +379,7 @@ export function savedIn(view: Observations, child: Child, direct: boolean): Slot
         ((use !== null && lends && index === null && standsInCall(view, child, use, kept)) ||
             (kept !== null && index === null && finishesHere(view, ref, kept)))
     ) {
-        return endedHome(view, ref);
+        return producedHome(view, ref, false);
     }
     const taken =
         kept !== null || use === null ? kept : takenHome(view, child, use, lends ? lentHome(view, child, use) : null);
@@ -387,5 +388,7 @@ export function savedIn(view: Observations, child: Child, direct: boolean): Slot
     if (waiting !== null && view.homes.required(waiting.position)) {
         return waiting;
     }
-    return endedHome(view, ref) ?? waiting ?? (is<StableInput>(taken) && is<CopyValue>(action) ? taken : null);
+    return (
+        producedHome(view, ref, false) ?? waiting ?? (is<StableInput>(taken) && is<CopyValue>(action) ? taken : null)
+    );
 }
