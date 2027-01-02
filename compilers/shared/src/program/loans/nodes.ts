@@ -1,10 +1,11 @@
 import { Id } from "../../base/identity/id.js";
+import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { DeliveryKey, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Cleanup, Field } from "../../core/storage/layout.js";
 import type { SlotId } from "../../core/storage/slot.js";
-import { Error, type mut, type uint32 } from "../../platform/core.js";
+import { Error, move, type mut, type uint32 } from "../../platform/core.js";
 import { kindCallable } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { type BodyList, SlotSpace } from "../rows/body-list.js";
@@ -22,7 +23,7 @@ export class LoanNodes {
     private functions: Uint32Vector;
     private views: Uint32Vector;
     private releases: Uint32Vector;
-    private releaseTypes: PairIndex;
+    private readonly firstCall: uint32;
     private members: PairIndex;
     private total: uint32;
 
@@ -32,14 +33,28 @@ export class LoanNodes {
         this.outside = this.slots.count;
         this.constants = this.outside + 1;
         this.fields = this.constants + program.rows.moduleConstants.count();
-        this.total = this.fields + program.rows.fields.count();
+        // Nonlocal storage is one contiguous range. Allocate a view once per
+        // interface and use its first delivery for the signature widths.
+        let next = this.fields + program.rows.fields.count();
+        let views = zeros(types);
+        let deliveries = new IdList<DeliveryKey>();
+        for (let position: uint32 = 0; position < program.rows.deliveries.count(); position += 1) {
+            const id = new Id<DeliveryKey>(position);
+            const seen = program.rows.deliveries.at(id).seen.position;
+            if (views.at(seen) === 0) {
+                next += 1;
+                views.replace(seen, next);
+                deliveries.append(id);
+            }
+        }
+        this.views = move(views);
+        this.firstCall = next;
+        this.total = next;
         this.functions = zeros(types);
-        this.views = zeros(types);
         this.releases = zeros(types);
-        this.releaseTypes = new PairIndex();
         this.members = new PairIndex();
         this.addTypes(program);
-        this.addInterfaces(program);
+        this.addInterfaces(program, deliveries);
     }
 
     private reserve(this: mut<LoanNodes>, count: uint32): uint32 {
@@ -64,20 +79,13 @@ export class LoanNodes {
             const type = program.rows.cleanups.at(new Id<Cleanup>(position)).type;
             const release = this.reserve(1);
             this.releases.replace(type.position, release + 1);
-            this.releaseTypes.insert(release, 0, type.position);
         }
     }
 
-    // The value that an interface shows, and for each of its functions the inputs and the result.
-    private addInterfaces(this: mut<LoanNodes>, program: Program): void {
-        for (let position: uint32 = 0; position < program.rows.deliveries.count(); position += 1) {
-            const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(position));
+    private addInterfaces(this: mut<LoanNodes>, program: Program, deliveries: IdList<DeliveryKey>): void {
+        for (let position: uint32 = 0; position < deliveries.count(); position += 1) {
+            const delivery = program.rows.deliveries.at(deliveries.at(position));
             const seen = delivery.seen.position;
-            if (this.views.at(seen) !== 0) {
-                continue;
-            }
-            const view = this.reserve(1);
-            this.views.replace(seen, view + 1);
             for (let member: uint32 = 0; member < delivery.functions.count; member += 1) {
                 const width = inputCount(program, program.rows.pool.at(delivery.functions, member)) + 1;
                 const first = this.reserve(width);
@@ -123,9 +131,8 @@ export class LoanNodes {
     view(seen: TypeId): uint32 | null {
         return known(this.views, seen);
     }
-    // Recognize a destination registered for cleanup without assumptions about the numbering of nodes.
-    isRelease(node: uint32): boolean {
-        return this.releaseTypes.lookup(node, 0) !== null;
+    retains(node: uint32): boolean {
+        return node >= this.outside && node < this.firstCall;
     }
     // A value of the type while it is released.
     released(type: TypeId): uint32 | null {

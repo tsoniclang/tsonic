@@ -102,6 +102,7 @@ import {
     suspendedLoans,
     lentLiterals,
     interfaceLoans,
+    indirectBacking,
     indirectResults,
     localLoans,
     resultLoans,
@@ -272,6 +273,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("keep constant loans alive in task and generator frames", () => suspendedLoans(api));
     await context.test("distinguish lent literal lifetimes by occurrence", () => lentLiterals(api));
     await context.test("retain the backing through each slice that supplies a surviving view", () => sliceBacking(api));
+    await context.test("follow backing through indirect calls to their consumers", () => indirectBacking(api));
     await context.test("share borrowed result demands between indirect calls and all suppliers", () =>
         indirectResults(api),
     );

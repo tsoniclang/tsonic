@@ -616,6 +616,41 @@ export async function resultLoans(api) {
     check(api.textBody(sent, "send", null), false, false);
 }
 
+export function indirectBacking(api) {
+    // At an open T the callback receives a loan from the array. With the
+    // concrete string the input is an independent copy before the call.
+    for (const generic of [true, false]) {
+        for (const dispatch of [false, true]) {
+            const signature = type => (dispatch ? `See<${type}>` : `(item: ${type}) => uint32`);
+            const call = dispatch ? "see.read(row)" : "see(row)";
+            const local = dispatch ? "new Count()" : '(item) => item === "ab" ? 2 : 3';
+            const item = generic ? "T" : "string";
+            for (const outside of [false, true]) {
+                const source = `
+                    interface See<E> { read(item: E): uint32; }
+                    class Count implements See<string> {
+                        read(item: string): uint32 { return item === "ab" ? 2 : 3; }
+                    }
+                    function each<${generic ? "T, " : ""}N extends comptime<uint32>>(
+                        rows: ${item}[N], see: ${signature(item)}
+                    ): uint32 {
+                        let all: uint32 = 0;
+                        for (const row of rows) { all += ${call}; }
+                        return all;
+                    }
+                    export function run(${outside ? "visit: " + signature("string") : ""}): uint32 {
+                        const words: string[2] = ["ab", "cde"];
+                        return each<${generic ? "string, " : ""}2>(words, ${outside ? "visit" : local});
+                    }`;
+                const chosen = example(api, source);
+                const expected = outside && generic;
+                assert.equal(fieldOf(api.textBody(chosen, "each", null), "rows").requiresBacking, expected, source);
+                assert.equal(fieldOf(api.textBody(chosen, "run", null), "words").requiresBacking, expected, source);
+            }
+        }
+    }
+}
+
 export async function indirectResults(api) {
     const source = await readFile(
         "test/cases/corpus/loans/origins/loan-lifetimes/view-of-part-of-returned-loan.ts",
