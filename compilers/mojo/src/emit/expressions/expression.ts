@@ -132,7 +132,7 @@ import { emptyList, listStorage, constructed, constructedType } from "../values/
 import { relation, operands } from "../values/number.js";
 import { insideArray } from "../values/packed.js";
 import { readParts, showPart, join } from "../values/text.js";
-import { typedInput, test, presentTest } from "../values/union.js";
+import { InputType, typedInput, test, presentTest } from "../values/union.js";
 import { identity, nativeHandle } from "../../layout/class.js";
 import { loanForm } from "../../layout/loan.js";
 import { onlyArm } from "../../layout/union.js";
@@ -697,7 +697,7 @@ export function captureValues(reading: Reading, frame: mut<Frame>, node: Functio
             const lent = !slot.content.owned() && !slot.content.mutable();
             const operand = lent ? readInput(reading, frame, capture, value) : value;
             const source = deliveredType(reading, capture);
-            values.append(typedInput(frame, source, slot.type, slot.content.owned(), operand));
+            values.append(typedInput(frame, source, new InputType(slot.type, null), slot.content.owned(), operand));
         }
         complete(reading, frame, capture.handoff);
     }
@@ -953,7 +953,7 @@ function extendPlace(
                 complete(reading, frame, part.install);
             } else {
                 const source = deliveredType(reading, part.value);
-                const item = typedInput(frame, source, element, true, value);
+                const item = typedInput(frame, source, new InputType(element, null), true, value);
                 // Even the last operand may fail or read the original list.
                 const held = heldPart(frame, item);
                 items.append(frame.link.tree.form(held).literal ? held : movedOut(frame.link, element, held));

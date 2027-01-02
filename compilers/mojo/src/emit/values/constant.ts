@@ -410,7 +410,7 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
         if (arm === null) {
             throw new Error("Expected a checked union constant");
         }
-        return widenValue(link, arm, constant.type, value);
+        return widenValue(link, arm, constant.type, value, null);
     }
     if (kind.same(kindList) && constant.components.count >= tableThreshold) {
         const element = program.types.argument(constant.type, 0);

@@ -43,7 +43,7 @@ import { AbsentLiteral } from "../../tree/literal.js";
 import { originChange, originRead } from "../../tree/type.js";
 import { intrinsicPointer, intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import { maybeValue } from "../values/arm.js";
-import { typedInput } from "../values/union.js";
+import { InputType, typedInput } from "../values/union.js";
 import { fieldAt, ownStruct, openField } from "../../layout/class.js";
 import { onlyArm } from "../../layout/union.js";
 import { plainType } from "../../layout/shape.js";
@@ -313,12 +313,12 @@ export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>
     const source = deliveredType(reading, node.value);
     const loan = !node.value.mode.owned() && !node.value.mode.mutable();
     const operand = loan ? readInput(reading, frame, node.value, value) : value;
-    const given = typedInput(frame, source, target, node.value.mode.owned(), operand);
+    const declared = declaredAt(frame, node.place.expression);
+    const given = typedInput(frame, source, new InputType(target, declared), node.value.mode.owned(), operand);
     const field = builtField(reading, reading.body.place(node.place));
     if (field !== null) {
         return storedLoan(reading, frame, node.value, field, given);
     }
-    const declared = declaredAt(frame, node.place.expression);
     const held = heldOf(frame.link, declared, target, node.value.mode);
     return holding(frame.link, given, held);
 }

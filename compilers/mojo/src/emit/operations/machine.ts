@@ -1,4 +1,4 @@
-import { stepBinding } from "../releases/input.js";
+import { stepCall } from "../releases/input.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Call } from "@core/bodies/expressions";
 import { Use } from "@program/targets/control/events";
@@ -36,7 +36,7 @@ import type { mut } from "@platform/core";
 import type { SourceSite } from "@program/rows/program";
 import type { Invocation } from "@program/targets/control/bodies";
 import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
-import { binary, integer, invoke1, load, reference, typeValue } from "../frame/expression.js";
+import { binary, integer, invoke1, load, typeValue } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { plainCall } from "./list.js";
@@ -159,10 +159,9 @@ export function storage(
     if (!row.action.same(storageEnd)) {
         return result;
     }
-    const step = stepBinding(frame.link, element, carrier.element);
+    const step = stepCall(frame.link, element, carrier.element, result, frame.loop);
     if (step !== null) {
-        const callee = reference(frame.link.tree, step);
-        return invoke1(frame.link.tree, callee, result);
+        return step;
     }
     if (boundEnd(frame.link, element, carrier.element)) {
         return openRelease(frame.link, carrier.element, result);

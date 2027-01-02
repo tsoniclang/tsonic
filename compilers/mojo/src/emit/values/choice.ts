@@ -320,7 +320,7 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
             const make = typeValue(link.tree, form);
             one = invoke1(link.tree, make, item);
         } else {
-            one = typed ? insertField(link, to, arm, item) : makeChoice(link, to, arm, item);
+            one = typed ? insertField(link, to, arm, item, null) : makeChoice(link, to, arm, item);
         }
         if (optional && absence(link.program, arm)) {
             const missing = link.tree.addExpression(new Unary(operatorNot, value));

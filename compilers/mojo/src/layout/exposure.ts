@@ -1,11 +1,12 @@
+import { independent } from "@program/targets/arrows";
 import type { StepInputs } from "./step-input.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { Call, type ExpressionKind } from "@core/bodies/expressions";
+import { Call, FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
 import { type ExpressionRef } from "@core/bodies/structure";
 import { MachineTarget, projection } from "@core/operations/machine";
-import type { InstanceId, InstanceKey } from "@core/storage/key";
+import type { ClosureKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -77,7 +78,7 @@ export function dependence(
         let closed =
             body.canSuspend || (receiver !== null && parted(body.binding(receiver)) && !is<ConstructorBody>(body.form));
         const result = source.result(id);
-        closed = closed || !generics.written(program, layout, result, body.signature.result.type, null);
+        closed = closed || !generics.written(program, layout, result, body.signature.result.type);
         if (result !== null && (!body.signature.result.mode.owned() || recorded(program, result))) {
             shown(program, subject, result, body.signature.result.type, positions.forms);
         }
@@ -201,7 +202,7 @@ function slots(scope: Scope, body: SelectedBody, subject: Subject, marks: mut<Ui
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const row = rowAt(body.bindings, i);
         const declared = row.declared;
-        if (!scope.generics.written(program, layout, declared, row.type, null)) {
+        if (!scope.generics.written(program, layout, declared, row.type)) {
             return true;
         }
         if (declared === null || (row.mode.owned() && !recorded(program, declared))) {
@@ -241,13 +242,20 @@ function values(
         const ref = body.expressionRef(i);
         const row = body.expression(ref);
         if (row.reachable) {
+            const expression: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+            if (is<FunctionValue<Use>>(expression)) {
+                const target = expression.functionId;
+                if (is<Id<ClosureKey>>(target) && !independent(program, target)) {
+                    return true;
+                }
+            }
             required(scope, subject, body, ref, positions.forms);
         }
         const declared = row.reachable ? source.expression(id, ref) : null;
         if (declared === null || !program.types.at(declared).open) {
             continue;
         }
-        if (!scope.generics.written(program, layout, declared, row.type, null)) {
+        if (!scope.generics.written(program, layout, declared, row.type)) {
             return true;
         }
         // An operation such as value.clone() can select a method of the closed T.

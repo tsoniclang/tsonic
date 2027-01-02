@@ -1,31 +1,30 @@
+import type { Definitions } from "@program/targets/definitions";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 /** [lld] The native parameters of a generic class. One struct stands for all its applications, so every question here is about the declaration. A field whose stored type the parameters cannot write adds one parameter. */
 import type { Kind } from "@types/domains/domains";
 import { design } from "../../design.js";
-import { Uint32Vector } from "@base/identity/uint32-vector";
 import { type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Definitions } from "@program/targets/definitions";
 import { type TypeId } from "@types/rows/type-rows";
 import type { Layout } from "./layout.js";
 
+/** [lld] Supply whole arms only when the source union lacks a recoverable parameter list in one or more applications. Index by source group to keep one binder order. */
+export function payloadBinders(program: Program, source: Definitions): Uint32Vector {
+    design();
+}
+
 /** [lld] One struct stands for all applications of a class. Its parameters are those of the class, and one more for each field whose type cannot be written with them, such as `T | null` where T can contain null. */
 export class Generics {
-    constructor(program: Program, layout: Layout, source: Definitions) {
+    constructor(program: Program, layout: Layout) {
         design();
     }
-    /** [lld] The record gets a struct without parameters, which a body with parameters cannot name. */
+    /** [lld] The record or union gets a struct without parameters, which a body with parameters cannot name. */
     close(this: mut<Generics>, type: TypeId): boolean {
         design();
     }
 
-    /** [lld] Whether the type with the parameters of the declaration names the same native type for every application. */
-    written(
-        program: Program,
-        layout: Layout,
-        declared: TypeId | null,
-        type: TypeId,
-        source: Definitions | null,
-    ): boolean {
+    /** [lld] Whether the type with the parameters of the declaration names the same native type for every application. Resolve union arguments from the shared pattern for fields, bindings, expressions and results alike. */
+    written(program: Program, layout: Layout, declared: TypeId | null, type: TypeId): boolean {
         design();
     }
 

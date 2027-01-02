@@ -29,7 +29,7 @@ import { leaveParts, ownedParts } from "../slots/parts.js";
 import { fieldInput } from "../values/packed.js";
 import { grant } from "./origins.js";
 import { intrinsicRead } from "../../tree/intrinsic.js";
-import { typedInput } from "../values/union.js";
+import { InputType, typedInput } from "../values/union.js";
 import { fieldAt } from "../../layout/class.js";
 import { runtimeAppendarray, runtimeAppendlist, runtimeAppendcopied } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
@@ -46,7 +46,7 @@ export function installField(
     const base = frame.local(receiver);
     const source = deliveredType(reading, field.value);
     const element = frame.link.program.types.argument(type, 0);
-    const item = typedInput(frame, source, element, true, value);
+    const item = typedInput(frame, source, new InputType(element, null), true, value);
     if (frame.link.program.types.kind(type).same(kindList)) {
         const added = method1(frame.link.tree, base, "append", item);
         frame.statement(new Evaluate(added, true));
@@ -187,7 +187,7 @@ export function arrayOperand(
     value: ExpressionId,
 ): ExpressionId {
     const source = deliveredType(reading, use);
-    const item = typedInput(frame, source, element, true, value);
+    const item = typedInput(frame, source, new InputType(element, null), true, value);
     const row = frame.link.tree.expressions.at(item);
     if (is<Take>(row) && temporaryName(frame.link.tree, row.place)) {
         return item;

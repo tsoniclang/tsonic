@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 /** [lld] A saved loan of a record supplies the change slots of its active arm through its pointer type. Preserve those slots when shortening the read origin. */
 /** [lld] A bare absent argument supplies a typed empty optional with no reference. A present one retains the injected origin. */
 /** [lld] Name the source of an arm conversion once. Project common origins in target declaration order for all branches. A scalar or absent injection carries no loan. */
@@ -32,22 +33,32 @@ export function test(
     design();
 }
 
+/** [lld] The selected destination and its spelling in the calling declaration. An input with a fixed type has no open spelling. */
+export class InputType implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly declared: TypeId | null;
+
+    constructor(type: TypeId, declared: TypeId | null) {
+        design();
+    }
+}
+
 /** [lld] Repackage a selected alternative with the originating loan or transferred ownership. A read conversion of a placed arm lends directly from that place. Never initialize an owned temporary with a loan. */
 export function widen(
     frame: mut<Frame>,
     from: TypeId,
-    result: TypeId,
+    input: InputType,
     owned: boolean,
     value: ExpressionId,
 ): ExpressionId {
     design();
 }
 
-/** [lld] At a typed boundary read the actual expression type and the selected formal or element type. For different function types or different interface types use convertView once on the delivered descriptor. When they differ and the destination is a sum, use the same native repacking as an explicit widening. Apply the selected destination mode. Lend an address-bearing arm from the evaluated place directly. A subscript or dereference remains a place even though Mojo cannot track a destructive move there. No stack copy may become a loan backing. When widening a fresh arm to a read pointer, give an addressless expression one local before lending it. A projection rooted at a returned value can be addressless too. Keep a stored projection or an existing loan in place. The same rule applies at a cast, declaration, call and return. No overload or arm selection by names. Bind a computed view once with its declared origins before testing the alternatives. Select only a common arm with isa and its typed subscript. Narrow to one optional by testing for its present arm and constructing either that loan or an empty optional. Resolve an arm origin before implicit construction of the Variant. */
+/** [lld] At a typed boundary read the actual expression type and the selected formal or element type. Construct a tagged union using the declaration of the destination, including a branch that contributes a constant arm. For different function types or different interface types use convertView once on the delivered descriptor. When they differ and the destination is a sum, use the same native repacking as an explicit widening. Apply the selected destination mode. Lend an address-bearing arm from the evaluated place directly. A subscript or dereference remains a place even though Mojo cannot track a destructive move there. No stack copy may become a loan backing. When widening a fresh arm to a read pointer, give an addressless expression one local before lending it. A projection rooted at a returned value can be addressless too. Keep a stored projection or an existing loan in place. The same rule applies at a cast, declaration, call and return. No overload or arm selection by names. Bind a computed view once with its declared origins before testing the alternatives. Select only a common arm with isa and its typed subscript. Narrow to one optional by testing for its present arm and constructing either that loan or an empty optional. Resolve an arm origin before implicit construction of the Variant. */
 export function typedInput(
     frame: mut<Frame>,
     source: TypeId,
-    target: TypeId,
+    input: InputType,
     owned: boolean,
     value: ExpressionId,
 ): ExpressionId {

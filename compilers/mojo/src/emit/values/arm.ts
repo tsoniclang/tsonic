@@ -157,12 +157,20 @@ export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: Expre
 }
 
 // An owned value of one arm, or of another union, as a value of the union.
-export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+export function widenValue(
+    link: mut<Link>,
+    from: TypeId,
+    to: TypeId,
+    value: ExpressionId,
+    declared: TypeId | null,
+): ExpressionId {
     if (fieldChoice(link, to)) {
         if (fieldChoice(link, from) || nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
             return presentChoice(link, from, to, value);
         }
-        return recordChoice(link, to) ? makeChoice(link, to, from, value) : insertField(link, to, from, value);
+        return recordChoice(link, to)
+            ? makeChoice(link, to, from, value)
+            : insertField(link, to, from, value, declared);
     }
     if (nativeChoice(link, to)) {
         if (fieldChoice(link, from) || nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
@@ -227,7 +235,7 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
 
 // A value as the union with `null` that has it.
 export function someValue(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
-    const given = from.same(to) ? value : widenValue(link, from, to, value);
+    const given = from.same(to) ? value : widenValue(link, from, to, value, null);
     return onlyArm(link.program, to) !== null && !from.same(to) && !spanArm(link, from)
         ? inUnion(link, to, given)
         : given;
@@ -240,7 +248,7 @@ export function missingValue(link: mut<Link>, to: TypeId): ExpressionId {
             const arm = link.program.types.member(to, i);
             if (absence(link.program, arm)) {
                 const empty = link.tree.addExpression(absent);
-                return widenValue(link, arm, to, empty);
+                return widenValue(link, arm, to, empty, null);
             }
         }
         throw new Error("Missing absence in a nullable union");

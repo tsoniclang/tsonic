@@ -23,20 +23,11 @@ import { fieldRun, genericClass, openField } from "./class.js";
 import { Bounds, BoundInputs, memberBody, openBody, powers, recordOwns } from "./bounds.js";
 import { type Dependence, instanceTarget } from "@program/targets/parameters/dependence";
 import { dependence, genericOwner } from "./exposure.js";
-import { Generics } from "./generic.js";
+import { Generics, payloadBinders } from "./generic.js";
 import type { Layout } from "./layout.js";
 import { loanForm, loanPointer, loanValue, loanMaybe } from "./loan.js";
 import { routineSubject, type Subject } from "@program/targets/parameters/subject";
 
-function layoutCounts(groups: Representatives, count: uint32): Uint32Vector {
-    let sizes = zeros(count);
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const first = groups.layout(new Id<TypeRow>(i)).position;
-        const size = sizes.at(first);
-        sizes.replace(first, size + 1);
-    }
-    return move(sizes);
-}
 function routineCounts(groups: Representatives, count: uint32): Uint32Vector {
     let sizes = zeros(count);
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -114,33 +105,6 @@ class Paths {
     }
 }
 
-// Keep the binder of the selected open union. If its formal arguments cannot
-// all be recovered, only complete arms can be parameters for this family.
-function payloadBinders(program: Program, source: Definitions, sizes: Uint32Vector): Uint32Vector {
-    let arms = zeros(program.types.count());
-    for (let i: uint32 = 0; i < arms.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
-        const first = source.groups.layout(type).position;
-        if (sizes.at(first) < 2 || arms.at(first) !== 0 || !tagged(program, type)) {
-            continue;
-        }
-        const family = source.union(type);
-        if (family === null) {
-            continue;
-        }
-        if (rowCount(family.parameters) === 0) {
-            arms.replace(first, 1);
-        }
-        for (let j: uint32 = 0; j < rowCount(family.parameters); j += 1) {
-            if (family.argument(type, j) === null) {
-                arms.replace(first, 1);
-                break;
-            }
-        }
-    }
-    return move(arms);
-}
-
 function shapeOf(source: Definitions, type: TypeId): origins<SharedShape | null, source> {
     return source.union(type) ?? source.record(type);
 }
@@ -149,9 +113,9 @@ class Payloads {
     readonly program: borrow<Program, program>;
     private readonly arms: Uint32Vector;
 
-    constructor(program: Program, source: Definitions, sizes: Uint32Vector) {
+    constructor(program: Program, source: Definitions) {
         this.program = program;
-        this.arms = payloadBinders(program, source, sizes);
+        this.arms = payloadBinders(program, source);
     }
 
     byArm(source: Definitions, type: TypeId): boolean {
@@ -202,11 +166,16 @@ class Payloads {
             if (absence(program, arm)) {
                 continue;
             }
-            if (!this.byArm(source, type) && !generics.written(program, layout, member, arm, source)) {
+            if (!this.byArm(source, type) && !generics.written(program, layout, member, arm)) {
                 return 0;
             }
             key = paths.step(key, program.implicit(arm) ? 1 : 2);
             key = paths.step(key, loanForm(program, arm, false).whole ? 1 : 2);
+        }
+        // A parameter nested in One[T] does not determine how the union lends One[T].
+        // Only an entire arm supplied as an argument needs its own passing convention.
+        if (!this.byArm(source, type)) {
+            return key;
         }
         const count = this.count(source, type);
         for (let i: uint32 = 0; i < count; i += 1) {
@@ -261,7 +230,7 @@ function layoutKey(forms: Forms, generics: Generics, paths: mut<Paths>, type: Ty
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = program.field(program.at(fields, i));
         const declared = openField(program, source, type, i);
-        if (!generics.written(program, layout, declared, field.type, source)) {
+        if (!generics.written(program, layout, declared, field.type)) {
             return 0;
         }
     }
@@ -298,13 +267,13 @@ function routineKey(
     if (exposures.refused(id)) {
         return 0;
     }
-    if (!generics.written(program, layout, source.result(id), body.signature.result.type, null)) {
+    if (!generics.written(program, layout, source.result(id), body.signature.result.type)) {
         return 0;
     }
     for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
         const ref = body.expressionRef(i);
         const row = body.expression(ref);
-        if (row.reachable && !generics.written(program, layout, source.expression(id, ref), row.type, null)) {
+        if (row.reachable && !generics.written(program, layout, source.expression(id, ref), row.type)) {
             return 0;
         }
     }
@@ -327,6 +296,7 @@ function routineKey(
     const input = forms.inputs.at(id);
     key = paths.step(key, input === null ? 0 : input.declared.position + 1);
     if (input !== null) {
+        key = paths.step(key, layout.releaseLooped(input.type) ? 1 : 2);
         const raises = layout.releasing.throws(input.type);
         key = paths.step(key, body.signature.fails === raises ? 1 : raises ? 2 : 3);
     } else if (!exposures.none(program, id)) {
@@ -335,7 +305,7 @@ function routineKey(
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const row = rowAt(body.bindings, i);
         const declared = row.declared;
-        if (!generics.written(program, layout, declared, row.type, null)) {
+        if (!generics.written(program, layout, declared, row.type)) {
             return 0;
         }
         if (declared === null || !program.types.at(declared).open || row.mode.owned()) {
@@ -517,11 +487,13 @@ function openLayouts(
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const id = new Id<TypeRow>(i);
         const first = groups.layout(id);
-        if (program.types.kind(id).same(kindRecord)) {
-            // A record keeps the parameters of its declaration, also with a single application.
-            const family = first.same(id) && layouts.at(i) > program.types.count() ? source.record(id) : null;
-            for (let j: uint32 = 0; family !== null && j < rowCount(family.parameters); j += 1) {
-                result.insert(i, j, 1);
+        if (shaped(program, id) && !payloads.byArm(source, id)) {
+            // An enclosing declaration can supply its own variables even to the only application.
+            if (first.same(id) && layouts.at(i) > program.types.count()) {
+                const count = payloads.count(source, id);
+                for (let j: uint32 = 0; j < count; j += 1) {
+                    result.insert(i, j, 1);
+                }
             }
             continue;
         }
@@ -640,6 +612,55 @@ export class FamilySelection {
     }
 }
 
+function structuralKeys(
+    forms: Forms,
+    selected: FamilySelection,
+    payloads: Payloads,
+    generics: mut<Generics>,
+    paths: mut<Paths>,
+): Uint32Vector {
+    const program: borrow<Program> = forms.program;
+    const source: borrow<Definitions> = forms.source;
+    const layout: borrow<Layout> = forms.layout;
+    const types = program.types.count();
+    let layouts = zeros(types);
+    // A record or union can contain another. Repeat until no nested layout loses its parameters.
+    let moved = true;
+    while (moved) {
+        moved = false;
+        let common = zeros(types);
+        for (let i: uint32 = 0; i < types; i += 1) {
+            const type = new Id<TypeRow>(i);
+            const record = program.types.kind(type).same(kindRecord);
+            const union = tagged(program, type);
+            if (!record && !union) {
+                continue;
+            }
+            let key: uint32 = 0;
+            if (selected.defined.at(i) !== 0 && selected.visible.at(i) === 0) {
+                key = union
+                    ? payloads.key(layout, generics, paths, type, source)
+                    : layoutKey(forms, generics, paths, type);
+            }
+            layouts.replace(i, key === 0 ? i + 1 : types + key);
+            if (key === 0 || (union && payloads.byArm(source, type))) {
+                moved = generics.close(type) || moved;
+            } else {
+                const first = source.groups.layout(type).position;
+                const prior = common.at(first);
+                common.replace(first, prior === 0 || prior === key ? key : 0xffff_ffff);
+            }
+        }
+        for (let i: uint32 = 0; i < types; i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (common.at(source.groups.layout(type).position) === 0xffff_ffff) {
+                moved = generics.close(type) || moved;
+            }
+        }
+    }
+    return move(layouts);
+}
+
 export class Families {
     readonly stepInputs: StepInputs;
     readonly contracts: Contracts;
@@ -648,7 +669,6 @@ export class Families {
     private readonly routinesOpen: PairIndex;
     readonly source: borrow<Definitions, layout>;
     readonly groups: Representatives;
-    private readonly shapes: Uint32Vector;
     private readonly opened: Uint32Vector;
     // The next application of the same routine, plus one. The representative comes first.
     private readonly following: Uint32Vector;
@@ -666,36 +686,14 @@ export class Families {
         const source: borrow<Definitions> = layout.source;
         const types = program.types.count();
         const bodies = program.instances();
-        const shapes = layoutCounts(source.groups, types);
         const calls = routineCounts(source.groups, bodies);
-        const payloads = new Payloads(program, source, shapes);
-        let generics = new Generics(program, layout, source);
-        let layouts = zeros(types);
+        const payloads = new Payloads(program, source);
+        let generics = new Generics(program, layout);
         let routines = zeros(bodies);
         let paths = new Paths();
         const inputs = new StepInputs(program, layout);
         const forms = new Forms(program, layout, source, inputs);
-        // A record inside a record follows the struct of the inner one, so repeat until no record loses its parameters.
-        let moved = true;
-        while (moved) {
-            moved = false;
-            for (let i: uint32 = 0; i < types; i += 1) {
-                const type = new Id<TypeRow>(i);
-                const record = program.types.kind(type).same(kindRecord);
-                const union = program.types.kind(type).same(kindUnion);
-                if (!record && (!union || shapes.at(source.groups.layout(type).position) < 2)) {
-                    continue;
-                }
-                let key: uint32 = 0;
-                if (selected.defined.at(i) !== 0 && selected.visible.at(i) === 0) {
-                    key = tagged(program, type)
-                        ? payloads.key(layout, generics, paths, type, source)
-                        : layoutKey(forms, generics, paths, type);
-                }
-                layouts.replace(i, key === 0 ? i + 1 : types + key);
-                moved = (record && key === 0 && generics.close(type)) || moved;
-            }
-        }
+        const layouts = structuralKeys(forms, selected, payloads, generics, paths);
         const exposures = dependence(program, layout, generics, inputs, paths.exact);
         for (let i: uint32 = 0; i < bodies; i += 1) {
             const id = new Id<InstanceKey>(i);
@@ -728,7 +726,6 @@ export class Families {
             positions = openRoutines(program, layout, exposures, groups, routines);
             contracts = new Contracts(program, layout, source, groups, positions);
         }
-        this.shapes = layoutCounts(groups, types);
         const sizes = routineCounts(groups, bodies);
         const open = openLayouts(program, groups, layouts, source, payloads);
         let bounds = new Bounds(program, layout, selected.defined, generics, source);
@@ -946,7 +943,7 @@ export class Families {
             return this.bounds.floor(program, this.source, type, position);
         }
         const first = this.groups.layout(type);
-        let held: uint32 = 3;
+        let held: uint32 = program.implicit(type) || this.payloads.byArm(this.source, type) ? 3 : 1;
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const id = new Id<TypeRow>(i);
             if (this.groups.layout(id).same(first)) {
@@ -1035,8 +1032,16 @@ export class Families {
             return this.generics.count(program, type) + this.generics.extraCount(program, type) !== 0;
         }
         const first = this.groups.layout(type);
-        return program.types.kind(type).same(kindRecord)
-            ? this.layoutsOpen.lookup(first.position, 0) !== null
-            : this.shapes.at(first.position) > 1;
+        if (this.layoutsOpen.lookup(first.position, 0) !== null) {
+            return true;
+        }
+        if (tagged(program, type) && this.payloads.byArm(this.source, type)) {
+            for (let i: uint32 = 1; i < program.types.memberCount(type); i += 1) {
+                if (this.layoutsOpen.lookup(first.position, i) !== null) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

@@ -85,6 +85,63 @@ test("a suspended executor and a string map keep the exit at the call that hashe
     await runInstalled(output);
 });
 
+test("a failed row cancellation preserves the failure and ends the remaining rows in reverse order", async () => {
+    const source = `
+        import { delay } from "common:network/turns";
+        import { Map } from "common:collections";
+        import { drop } from "lang:classes";
+        import { Arc } from "common:arc";
+        import { Atomic } from "common:atomic";
+
+        class Count {
+            log: Arc<Atomic<int32>>;
+            constructor(log: Arc<Atomic<int32>>) { this.log = log.clone(); }
+            @drop end(this: mut<Count>): void { this.log.value.store(this.log.value.load() + 1); }
+        }
+        async function job(n: int32): Task<void> {
+            try { await delay(30000); } finally { if (n === 2) throw new Error("second"); }
+        }
+        class Reject {
+            work: Task<void>;
+            log: Arc<Atomic<int32>>;
+            n: int32;
+            constructor(log: Arc<Atomic<int32>>, n: int32) { this.log = log.clone(); this.n = n; this.work = job(n); }
+            @drop end(this: mut<Reject>): void {
+                this.log.value.store(this.log.value.load() * 10 + this.n);
+            }
+        }
+        function clear<T>(items: mut<Map<string, T>>): void { items.clear(); }
+        export async function main(): Task<void> {
+            const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+            let ok = new Map<string, Count>();
+            ok.set("a", new Count(log));
+            ok.set("b", new Count(log));
+            clear<Count>(ok);
+            if (ok.len() !== 0 || log.value.load() !== 2) throw new Error("count");
+            log.value.store(0);
+            let bad = new Map<string, Reject>();
+            bad.set("x", new Reject(log, 1));
+            bad.set("y", new Reject(log, 2));
+            bad.set("z", new Reject(log, 3));
+            let caught = false;
+            try { clear<Reject>(bad); } catch (error) { caught = error.message === "second"; }
+            if (log.value.load() !== 321) throw new Error("release order");
+            if (!caught) throw new Error("uncaught");
+        }
+    `;
+    const output = await emitInstalled("row-cancellation", { "main.ts": source }, undefined, ["lang:all"]);
+    const rows = generated(output, "tsonic_program/tsonic/common/collections/rows");
+    for (const name of ["last", "rest", "clear", "close"]) {
+        const definitions = rows.split("\n").filter(line => line.startsWith("def " + name) && /\bRows\[/.test(line));
+        assert.ok(definitions.length <= 2, definitions.join("\n"));
+        assert.ok(
+            definitions.some(line => line.includes("step: def(var Row[") && line.includes("Executor")),
+            definitions.join("\n"),
+        );
+    }
+    await runInstalled(output);
+});
+
 test("generic optional moves and planned pop homes survive a suspended main", async () => {
     const source = `
         import { drop } from "lang:classes";
@@ -692,4 +749,33 @@ test("a change through an element leaves its index variable in place, and an ass
     assert.match(code, /checkindex\(i, [^)]*\)\n    ref p = xs\[i\]/);
     assert.match(code, /checkindex\(x_index, [^)]*\)\n    ref p = xs\[x_index\]/);
     assert.equal(runOutput(files, "changed-element"), "");
+});
+
+test("an open result constructs its union with the parameters of the destination", async () => {
+    const source = `
+class One<T> { value: origins<T, x>; constructor(x: owned<T>) { this.value = move(x); } }
+class Two<T> { value: origins<T, x>; constructor(x: owned<T>) { this.value = move(x); } }
+class Bad {}
+type Kind<T> = One<T> | Two<T>;
+type Result<T> = One<T> | Bad;
+function which<T>(x: Kind<T>): int32 { return is<One<T>>(x) ? 1 : 2; }
+function choose<T>(x: owned<T>, first: boolean): Kind<T> {
+    if (first) { return new One<T>(move(x)); }
+    return new Two<T>(move(x));
+}
+function maybe<T>(x: owned<T>, ok: boolean): Result<T> {
+    const result: Result<T> = ok ? new One<T>(move(x)) : new Bad();
+    return move(result);
+}
+function success<T>(x: Result<T>): boolean { return is<One<T>>(x); }
+export function main(): void {
+    const left = choose<int32>(42, true);
+    const right = choose<string>("a", false);
+    if (which<int32>(left) !== 1 || which<string>(right) !== 2) throw new Error("alternatives");
+    if (which<string>(choose<string>("b", true)) !== 1 || which<int32>(choose<int32>(7, false)) !== 2) throw new Error("reversed");
+    if (!success<string>(maybe<string>("x", true)) || success<int32>(maybe<int32>(3, false))) throw new Error("constant");
+}
+`;
+    const output = await emitInstalled("open-result", { "main.ts": source }, undefined, ["lang:all"]);
+    await runInstalled(output);
 });

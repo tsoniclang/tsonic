@@ -1,6 +1,6 @@
 /** [lld]
  * Owns: The compile-time input for a selected release and the corresponding arguments at calls.
- * The step consumes exactly the declared value and has the selected error. A family using both
+ * The step consumes the declared value, borrows the executor if its release needs it and has the selected error. A family using both
  * signatures receives the error type first. A direct generic caller passes its own parameters
  * when the declared input matches. Otherwise select the exact release and its actual error. A native end supplies end[T=Value, E=Never] with the inferred type fully applied.
  * Excludes: Release planning, a runtime function pointer or a new type for each step.
@@ -11,7 +11,7 @@ import type { Id } from "@base/identity/id";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import type { mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
-import type { Binding } from "../../tree/binding.js";
+import type { ExpressionId } from "../frame/expression.js";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "../frame/link.js";
 
@@ -26,7 +26,13 @@ export function bindStep(link: mut<Link>, id: InstanceId): void {
 }
 
 /** [lld] Use the formal step only for its own declared end and its corresponding application. */
-export function stepBinding(link: Link, source: TypeId | null, type: TypeId): Id<Binding> | null {
+export function stepCall(
+    link: mut<Link>,
+    source: TypeId | null,
+    type: TypeId,
+    value: ExpressionId,
+    loop: ExpressionId | null,
+): ExpressionId | null {
     design();
 }
 

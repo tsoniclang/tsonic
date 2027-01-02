@@ -29,7 +29,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { movedOut, onward } from "../slots/moved.js";
-import { typedInput } from "../values/union.js";
+import { InputType, typedInput } from "../values/union.js";
 import { scalar } from "../../layout/union.js";
 
 export const deliverOperand: uint32 = 0;
@@ -101,7 +101,9 @@ export function received(
                     ? copiedRead(reading, frame, node.type, observed, view)
                     : onward(frame.link, node.type, observed);
         }
-        const received = widens ? typedInput(frame, node.type, storage.type, true, payload) : observed;
+        const received = widens
+            ? typedInput(frame, node.type, new InputType(storage.type, storage.declared), true, payload)
+            : observed;
         result = savedOperand(reading, frame, use, saved, received);
         if (is<Call<Use, Invocation>>(kind) && !samePoint(kind.invoke, use.observe)) {
             complete(reading, frame, kind.invoke);

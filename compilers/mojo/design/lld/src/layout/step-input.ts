@@ -2,7 +2,8 @@
  * Owns: Find the open declaration and selected input of a typed release in a generic routine.
  * Read the selected ends of ordinary, nonsuspending routines. A storage range uses the element of its explicit call once. Only a family with a numbered step needs the fully applied runtime end for its native siblings. Forward the input through the corresponding
  * argument of each ordinary generic call until no caller acquires another parameter. Keep exact
- * positions where the caller must supply the closed function, including an executor or loan.
+ * positions where the caller must supply the closed function, including a loan or an executor end without a numbered step.
+ * A numbered step carries the executor loan exactly where its release does.
  * Excludes: Selecting release order, changing the shared cleanup or creating runtime dispatch.
  */
 import { design } from "../../design.js";

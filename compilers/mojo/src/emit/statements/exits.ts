@@ -57,7 +57,7 @@ import {
     readFrom,
     wildcard,
 } from "../types/typing.js";
-import { typedInput } from "../values/union.js";
+import { InputType, typedInput } from "../values/union.js";
 import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
 import { temporary } from "../../tree/binding.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
@@ -462,7 +462,9 @@ export function callResult(
         return null;
     }
     const given = exposed(frame.link, result, held);
-    return type.same(expression.type) ? given : typedInput(frame, type, expression.type, mode.owned(), given);
+    return type.same(expression.type)
+        ? given
+        : typedInput(frame, type, new InputType(expression.type, declared), mode.owned(), given);
 }
 
 export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base: ExpressionId): ExpressionId | null {

@@ -5,7 +5,7 @@ import type { Id } from "@base/identity/id";
 import type { Type } from "../../tree/type.js";
 import { Declare } from "@core/bodies/statements";
 import { runtimeEmptyChange, runtimeKeep } from "../../runtime/catalog.js";
-import { copiedParameter, readHeld } from "./declared.js";
+import { copiedParameter, declaredAt, readHeld } from "./declared.js";
 import { intrinsicStaticOrigin, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import type { Link } from "../frame/link.js";
 import { hasStorage } from "../adapters/apply.js";
@@ -80,7 +80,7 @@ import { copyLoan, copyValue, readLoan } from "../values/arm.js";
 import { constantOperand, declaredPlace } from "../values/constant.js";
 import { relation } from "../values/number.js";
 import { insideArray, packedLoan } from "../values/packed.js";
-import { typedInput } from "../values/union.js";
+import { InputType, typedInput } from "../values/union.js";
 import { UnionBase, sharedPlace, armPlace } from "../values/unions.js";
 import { fieldAt } from "../../layout/class.js";
 import { loanForm, loanMaybe, loanView, loanValue } from "../../layout/loan.js";
@@ -173,16 +173,19 @@ export function originalRead(
 ): ExpressionId {
     const type = reading.body.expression(use.expression).type;
     const owner = backingOwner(reading, use);
-    const target = owner === null ? type : reading.body.binding(owner).type;
+    const target =
+        owner === null
+            ? new InputType(type, null)
+            : new InputType(reading.body.binding(owner).type, reading.body.binding(owner).declared);
     if (whole) {
         const view = reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, frame, use);
-        if (type.same(target) && !view) {
+        if (type.same(target.type) && !view) {
             return value;
         }
         const payload = copiedRead(reading, frame, type, value, view);
         return typedInput(frame, type, target, true, payload);
     }
-    if (type.same(target)) {
+    if (type.same(target.type)) {
         return value;
     }
     let place = value;
@@ -763,7 +766,7 @@ export function savedOperand(
             const form = loanForm(reading.program, source, false);
             place = readLoan(frame, source, form, place);
         }
-        place = typedInput(frame, source, binding.type, false, place);
+        place = typedInput(frame, source, new InputType(binding.type, binding.declared), false, place);
     }
     return saveOperand(reading, frame, use, id, place);
 }
@@ -821,8 +824,9 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
         return use.save === null && !address ? value : frame.temporary(value, false);
     }
     const type = reading.body.expression(use.expression).type;
-    const target = reading.body.binding(owner).type;
-    const place = typedInput(frame, type, target, true, value);
+    const slot = reading.body.binding(owner);
+    const target = slot.type;
+    const place = typedInput(frame, type, new InputType(target, slot.declared), true, value);
     // An addressless value still needs its backing when the reader takes a pointer.
     if (
         use.save === null &&
@@ -869,8 +873,9 @@ export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: 
     if (root !== null && frame.kept(root)) {
         const home = frame.home(root);
         const whole = method0(frame.link.tree, home, "take");
+        const destination = new InputType(node.type, declaredAt(frame, use.expression));
         // The home holds the type of its declaration, also where a test has excluded arms of it.
-        return typedInput(frame, reading.body.binding(root).type, node.type, true, whole);
+        return typedInput(frame, reading.body.binding(root).type, destination, true, whole);
     }
     if (
         place !== null &&

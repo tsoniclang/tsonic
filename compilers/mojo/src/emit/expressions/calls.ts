@@ -11,7 +11,7 @@ import { loanForm } from "../../layout/loan.js";
 import { received, sameTag, inspectOperand, deliverOperand, wholeOperand } from "./use.js";
 import { fieldChoice } from "../values/fields.js";
 import { copiedRead, deliveredType, earlier, readInput, readsOriginal, splitRead } from "./places.js";
-import { typedInput, convertRead } from "../values/union.js";
+import { InputType, typedInput, convertRead } from "../values/union.js";
 import { movedOut, followed } from "../slots/moved.js";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
@@ -282,10 +282,10 @@ export function argumentValue(
             !actual.same(formal.type) && readsOriginal(reading, frame, input)
                 ? copiedRead(reading, frame, actual, value, false)
                 : value;
-        return typedInput(frame, actual, formal.type, true, payload);
+        return typedInput(frame, actual, new InputType(formal.type, null), true, payload);
     }
     const operand = formal.lent ? readInput(reading, frame, input, value) : value;
-    const delivered = typedInput(frame, actual, formal.type, formal.owned, operand);
+    const delivered = typedInput(frame, actual, new InputType(formal.type, null), formal.owned, operand);
     return actual.same(formal.type) ? callInput(reading, frame, call, input, delivered) : delivered;
 }
 

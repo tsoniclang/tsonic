@@ -69,7 +69,7 @@ export function forwarded(
     return declared;
 }
 
-// Carry a typed release along direct generic calls. A step with an executor or a borrowed input
+// Carry a typed release along direct generic calls. A step with a borrowed payload or an unnumbered executor end
 // retains its exact signature, including the origins. A native sibling passes the runtime end.
 export class StepInputs {
     private declared: Uint32Vector;
@@ -161,7 +161,7 @@ export class StepInputs {
             (layout.steps.at(type) === null &&
                 layout.releasing.requiresPlan(type) &&
                 !layout.standaloneEnd(program, type)) ||
-            layout.releaseLooped(type) ||
+            (layout.releaseLooped(type) && layout.steps.at(type) === null) ||
             layout.reads(type) ||
             layout.changes(type) ||
             other !== null

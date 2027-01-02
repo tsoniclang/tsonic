@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import { runtimeEmptyChange } from "../../runtime/catalog.js";
 import { objectOrigins } from "../frame/origins.js";
 import { Id } from "@base/identity/id";
@@ -147,20 +148,31 @@ export function test(
     return answer;
 }
 
+export class InputType implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly declared: TypeId | null;
+
+    constructor(type: TypeId, declared: TypeId | null) {
+        this.type = type;
+        this.declared = declared;
+    }
+}
+
 export function widen(
     frame: mut<Frame>,
     from: TypeId,
-    result: TypeId,
+    input: InputType,
     owned: boolean,
     value: ExpressionId,
 ): ExpressionId {
+    const result = input.type;
     if (frame.link.program.types.representation(from).same(frame.link.program.types.representation(result))) {
         return value;
     }
     const kind = frame.link.program.types.kind(result);
     const given = frame.link.program.types.kind(from);
     if (kind.same(kindUnion) || given.same(kindUnion) || (dispatched(kind) && given.same(kind))) {
-        return typedInput(frame, from, result, owned, value);
+        return typedInput(frame, from, input, owned, value);
     }
     const form = valueType(frame.link, result);
     const make = typeValue(frame.link.tree, form);
@@ -331,7 +343,7 @@ function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
         return invoke0(link.tree, make);
     }
     if (wanted.same(loanValue) && loanForm(link.program, from, false).same(loanValue)) {
-        return widenValue(link, from, to, value);
+        return widenValue(link, from, to, value, null);
     }
     if (!wanted.same(loanMaybe)) {
         throw new Error("A loan of a tagged union needs its read companion");
@@ -418,10 +430,11 @@ function eachArm(link: mut<Link>, from: TypeId, through: TypeId, to: TypeId, val
 export function typedInput(
     frame: mut<Frame>,
     source: TypeId,
-    target: TypeId,
+    input: InputType,
     owned: boolean,
     value: ExpressionId,
 ): ExpressionId {
+    const target = input.type;
     if (source.same(target)) {
         return value;
     }
@@ -441,7 +454,7 @@ export function typedInput(
         return armPlace(frame.link, new UnionBase(source, once, true), target);
     }
     if (owned) {
-        return widenValue(frame.link, source, target, value);
+        return widenValue(frame.link, source, target, value, input.declared);
     }
     const view = fieldChoice(frame.link, source);
     const into = fieldChoice(frame.link, target);

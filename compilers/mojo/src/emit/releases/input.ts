@@ -1,3 +1,5 @@
+import { loopParameter, frameArgument } from "../frame/arguments.js";
+import { type ExpressionId, invoke1, invoke2, reference } from "../frame/expression.js";
 import { IdList } from "@base/identity/list";
 import type { Id } from "@base/identity/id";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
@@ -49,8 +51,12 @@ export function bindStep(link: mut<Link>, id: InstanceId): void {
     }
     const value = declaredType(link, input.declared, input.type);
     const receiver = new SignatureInput(conventionOwn, value);
-    const empty = link.tree.parameters.run(new IdList<Parameter>());
-    const form = link.plain(new MethodType(receiver, empty, new Outcome(null, error), true));
+    let argumentsOfStep = new IdList<Parameter>();
+    if (link.layout.releaseLooped(input.type)) {
+        loopParameter(link, argumentsOfStep);
+    }
+    const signature = link.tree.parameters.run(argumentsOfStep);
+    const form = link.plain(new MethodType(receiver, signature, new Outcome(null, error), true));
     const step = link.tree.bindings.add(new Binding("step"));
     parameters.append(link.tree.typeParameters.add(new TypeParameter(step, form, null)));
     link.stepBinding = step;
@@ -58,13 +64,32 @@ export function bindStep(link: mut<Link>, id: InstanceId): void {
 }
 
 // Equal closed types alone do not identify a parameter. Match the declared input too.
-export function stepBinding(link: Link, source: TypeId | null, type: TypeId): Id<Binding> | null {
+function stepBinding(link: Link, source: TypeId | null, type: TypeId): Id<Binding> | null {
     const id = link.genericRoutine;
     if (id === null || source === null || link.stepBinding === null) {
         return null;
     }
     const input = link.names.families.stepInputs.at(id);
     return input !== null && input.type.same(type) && input.declared.same(source) ? link.stepBinding : null;
+}
+
+export function stepCall(
+    link: mut<Link>,
+    source: TypeId | null,
+    type: TypeId,
+    value: ExpressionId,
+    loop: ExpressionId | null,
+): ExpressionId | null {
+    const step = stepBinding(link, source, type);
+    if (step === null) {
+        return null;
+    }
+    const callee = reference(link.tree, step);
+    if (link.layout.releaseLooped(type)) {
+        const executor = frameArgument(link, loop, true);
+        return invoke2(link.tree, callee, value, executor);
+    }
+    return invoke1(link.tree, callee, value);
 }
 
 export function passStep(

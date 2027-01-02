@@ -39,7 +39,13 @@ export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: Expre
     design();
 }
 
-export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+export function widenValue(
+    link: mut<Link>,
+    from: TypeId,
+    to: TypeId,
+    value: ExpressionId,
+    declared: TypeId | null,
+): ExpressionId {
     design();
 }
 

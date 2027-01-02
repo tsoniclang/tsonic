@@ -56,7 +56,13 @@ export function makeFields(
 }
 
 /** [lld] Construct one owned field and leave every other field empty. For overlapping mutable alternatives pass Which[tag] and the selected payload alone. Infer each occupied origin from that payload, giving unused positions EmptyChange. */
-export function insertField(link: mut<Link>, union: TypeId, arm: TypeId, item: ExpressionId): ExpressionId {
+export function insertField(
+    link: mut<Link>,
+    union: TypeId,
+    arm: TypeId,
+    item: ExpressionId,
+    declared: TypeId | null,
+): ExpressionId {
     design();
 }
 

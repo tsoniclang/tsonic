@@ -39,7 +39,7 @@ import { releaseName } from "../../layout/view.js";
 import { fieldRun, ownStruct, genericClass, openField } from "../../layout/class.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched } from "../../layout/union.js";
-import { stepBinding, stepRelease } from "./input.js";
+import { stepCall, stepRelease } from "./input.js";
 import { calledRoutine } from "../types/chooser.js";
 import {
     runtimeEndvalue,
@@ -270,10 +270,9 @@ export function declaredEnding(
     value: ExpressionId,
     loop: ExpressionId | null,
 ): Statement {
-    const step = stepBinding(link, source, type);
+    const step = stepCall(link, source, type, value, loop);
     if (step !== null) {
-        const callee = reference(link.tree, step);
-        return new Evaluate(invoke1(link.tree, callee, value), true);
+        return new Evaluate(step, true);
     }
     if (!boundEnd(link, source, type)) {
         return ending(link, type, value, loop);

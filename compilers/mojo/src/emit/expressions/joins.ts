@@ -1,3 +1,4 @@
+import { declaredAt } from "./declared.js";
 import { loanForm, loanUnion, loanWide } from "../../layout/loan.js";
 import { IdList } from "@base/identity/list";
 import { Associated, OriginOfPlaces, originRead } from "../../tree/type.js";
@@ -29,7 +30,7 @@ import {
 import type { Reading } from "../frame/source.js";
 import { returned, returnedArm, returning } from "../frame/returning.js";
 import { boundContent, changesLoans, loanRecord, ownReads, readFrom, usesOrigin, runtime1 } from "../types/typing.js";
-import { typedInput } from "../values/union.js";
+import { InputType, typedInput } from "../values/union.js";
 import { deliveredType, readInput } from "./places.js";
 import { granted, JoinedLoan, Owners } from "./origins.js";
 import type { Type } from "../../tree/type.js";
@@ -285,7 +286,8 @@ export function joined(reading: Reading, frame: mut<Frame>, join: Join, use: Use
         join.give(frame, value);
         return;
     }
-    const given = typedInput(frame, source, result, join.access.owned(), operand);
+    const destination = new InputType(result, declaredAt(frame, join.expression));
+    const given = typedInput(frame, source, destination, join.access.owned(), operand);
     const selected = returning(frame, join.expression)
         ? returned(reading, frame, use, given, mode)
         : holding(frame.link, given, mode);
