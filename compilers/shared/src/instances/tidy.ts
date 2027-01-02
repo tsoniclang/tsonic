@@ -1,7 +1,7 @@
 import { Call } from "../core/operations/call.js";
 import type { DirectRows, Run } from "../core/storage/run.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../core/storage/constant.js";
-import { type BodyStamps, ExpressionRef } from "../core/bodies/structure.js";
+import { BindingRef, type BodyStamps, ExpressionRef, StatementRef } from "../core/bodies/structure.js";
 import { type Specialization, Occurrences } from "./occurrences.js";
 import { sealStructure } from "./structure.js";
 import type { Arena } from "../base/identity/arena.js";
@@ -161,6 +161,10 @@ class Column {
         this.kept += 1;
     }
 
+    count(): uint32 {
+        return this.kept;
+    }
+
     take(this: owned<Column>): Uint32Vector | null {
         const result = move(this.values);
         this.values = null;
@@ -184,12 +188,46 @@ export function positions(body: Body, uses: Uses, prior: TemplateTypes | null): 
             expressions.keep(prior === null ? i : prior.sourceExpression(i));
         }
     }
+    const allStatements = rowCount(body.structure().statements);
+    const statementLimit = prior === null ? allStatements : prior.statementCount;
+    let statements = new Column();
+    for (let i: uint32 = 0; i < statementLimit; i += 1) {
+        if (uses.retained().statement(new StatementRef(owner, i))) {
+            statements.keep(prior === null ? i : prior.sourceStatement(i));
+        }
+    }
+    const allBindings = rowCount(body.structure().bindings);
+    const bindingLimit = prior === null ? allBindings : prior.bindingCount;
+    let bindings = new Column();
+    for (let i: uint32 = 0; i < bindingLimit; i += 1) {
+        if (uses.retained().binding(new BindingRef(owner, i))) {
+            bindings.keep(prior === null ? i : prior.sourceBinding(i));
+        }
+    }
+    const statementCount = statements.count();
+    const bindingCount = bindings.count();
     const keptSlots = move(slots).take();
     const keptExpressions = move(expressions).take();
-    if (keptSlots === null && keptExpressions === null) {
+    const keptStatements = move(statements).take();
+    const keptBindings = move(bindings).take();
+    if (
+        keptSlots === null &&
+        keptExpressions === null &&
+        keptStatements === null &&
+        keptBindings === null &&
+        statementCount === allStatements &&
+        bindingCount === allBindings
+    ) {
         return null;
     }
-    return new TemplatePositions(move(keptSlots), move(keptExpressions));
+    return new TemplatePositions(
+        move(keptSlots),
+        move(keptExpressions),
+        move(keptStatements),
+        move(keptBindings),
+        statementCount,
+        bindingCount,
+    );
 }
 
 function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept): void {
@@ -233,8 +271,8 @@ function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept
         declaredPrefix(open.steps, uses.steps),
         declaredPrefix(open.slots, uses.slots),
         move(expressions),
+        positions(body, uses, open),
     );
-    result.positions = positions(body, uses, open);
     result.identities = move(identities);
     result.calls = move(calls);
     rows.template = move(result);

@@ -131,13 +131,36 @@ export class TemplatePositions {
     readonly slots: Uint32Vector | null;
     readonly expressions: Uint32Vector | null;
 
-    constructor(slots: owned<Uint32Vector | null>, expressions: owned<Uint32Vector | null>) {
+    readonly statements: Uint32Vector | null;
+    readonly bindings: Uint32Vector | null;
+    readonly statementCount: uint32;
+    readonly bindingCount: uint32;
+
+    constructor(
+        slots: owned<Uint32Vector | null>,
+        expressions: owned<Uint32Vector | null>,
+        statements: owned<Uint32Vector | null>,
+        bindings: owned<Uint32Vector | null>,
+        statementCount: uint32,
+        bindingCount: uint32,
+    ) {
         this.slots = move(slots);
         this.expressions = move(expressions);
+        this.statements = move(statements);
+        this.bindings = move(bindings);
+        this.statementCount = statementCount;
+        this.bindingCount = bindingCount;
     }
 
     copy(): TemplatePositions {
-        return new TemplatePositions(copyPositions(this.slots), copyPositions(this.expressions));
+        return new TemplatePositions(
+            copyPositions(this.slots),
+            copyPositions(this.expressions),
+            copyPositions(this.statements),
+            copyPositions(this.bindings),
+            this.statementCount,
+            this.bindingCount,
+        );
     }
 }
 
@@ -148,8 +171,25 @@ function original(position: uint32, count: uint32, column: Uint32Vector | null):
     return column === null ? position : column.at(position);
 }
 
+// All compactions keep the survivors in order. No reverse table is needed.
+function retainedPosition(source: uint32, count: uint32, column: Uint32Vector | null): uint32 | null {
+    if (column === null) {
+        return source < count ? source : null;
+    }
+    if (column.count() !== count) {
+        throw new Error("Missing original position in template");
+    }
+    if (count === 0 || source < column.at(0)) {
+        return null;
+    }
+    const found = column.last(source);
+    return column.at(found) === source ? found : null;
+}
+
 export class TemplateTypes {
-    positions: TemplatePositions | null;
+    private readonly positions: TemplatePositions | null;
+    readonly statementCount: uint32;
+    readonly bindingCount: uint32;
     // Position in Template.whole, before selection renumbers the surviving arrows.
     readonly path: uint32;
     readonly choices: List<Branch>;
@@ -170,11 +210,14 @@ export class TemplateTypes {
         steps: owned<IdList<TypeRow>>,
         slots: owned<IdList<TypeRow>>,
         expressions: owned<IdList<TypeRow>>,
+        positions: owned<TemplatePositions | null>,
     ) {
         const open: borrow<TemplateTypes | null> = source.rows.template;
         const result = source.result;
         this.path = path;
-        this.positions = null;
+        this.statementCount = positions === null ? rowCount(source.structure().statements) : positions.statementCount;
+        this.bindingCount = positions === null ? rowCount(source.structure().bindings) : positions.bindingCount;
+        this.positions = move(positions);
         this.owner = open === null ? source.rows.owner : open.owner;
         this.result = open === null ? (result === null ? null : result.type) : open.result;
         this.signature = open === null ? null : open.signature;
@@ -200,6 +243,46 @@ export class TemplateTypes {
             return original(position, this.expressions.count(), null);
         }
         return original(position, this.expressions.count(), map.expressions);
+    }
+
+    sourceStatement(position: uint32): uint32 {
+        const map: borrow<TemplatePositions | null> = this.positions;
+        if (map === null) {
+            return original(position, this.statementCount, null);
+        }
+        return original(position, this.statementCount, map.statements);
+    }
+
+    sourceBinding(position: uint32): uint32 {
+        const map: borrow<TemplatePositions | null> = this.positions;
+        if (map === null) {
+            return original(position, this.bindingCount, null);
+        }
+        return original(position, this.bindingCount, map.bindings);
+    }
+
+    localExpression(source: uint32): uint32 | null {
+        const map: borrow<TemplatePositions | null> = this.positions;
+        if (map === null) {
+            return retainedPosition(source, this.expressions.count(), null);
+        }
+        return retainedPosition(source, this.expressions.count(), map.expressions);
+    }
+
+    localStatement(source: uint32): uint32 | null {
+        const map: borrow<TemplatePositions | null> = this.positions;
+        if (map === null) {
+            return retainedPosition(source, this.statementCount, null);
+        }
+        return retainedPosition(source, this.statementCount, map.statements);
+    }
+
+    localBinding(source: uint32): uint32 | null {
+        const map: borrow<TemplatePositions | null> = this.positions;
+        if (map === null) {
+            return retainedPosition(source, this.bindingCount, null);
+        }
+        return retainedPosition(source, this.bindingCount, map.bindings);
     }
 }
 

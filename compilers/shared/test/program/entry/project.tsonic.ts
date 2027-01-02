@@ -122,6 +122,117 @@ export function templateSites(program: Program, index: uint32): List<uint32> {
     return move(result);
 }
 
+// Look up named declarations through their bindings. Slot numbers and binding numbers
+// are different coordinates, even when one particular input assigns them in the same order.
+export function templateLocals(program: Program, index: uint32): List<uint32> {
+    let result = createList<uint32>();
+    const instance = program.instance(new Id<InstanceKey>(index));
+    if (instance.name !== "visit") {
+        return move(result);
+    }
+    const body: borrow<Body> = instance.code.body;
+    const open: borrow<TemplateTypes | null> = body.rows.template;
+    if (open === null) {
+        throw new Error("Missing template of visit");
+    }
+    const tree = body.structure();
+    if (open.statementCount > rowCount(tree.statements) || open.bindingCount > rowCount(tree.bindings)) {
+        throw new Error("Declared prefix exceeds the local structure");
+    }
+    for (let i: uint32 = 0; i < open.statementCount; i += 1) {
+        const mapped = open.localStatement(open.sourceStatement(i));
+        if (mapped === null || mapped !== i) {
+            throw new Error("Statement without inverse");
+        }
+    }
+    for (let i: uint32 = 0; i < open.expressions.count(); i += 1) {
+        const mapped = open.localExpression(open.sourceExpression(i));
+        if (mapped === null || mapped !== i) {
+            throw new Error("Expression without inverse");
+        }
+    }
+    for (let i: uint32 = 0; i < open.bindingCount; i += 1) {
+        const local = rowAt(tree.bindings, i);
+        const original = open.sourceBinding(i);
+        const mapped = open.localBinding(original);
+        if (mapped === null || mapped !== i) {
+            throw new Error("Binding without inverse");
+        }
+        const name = body.slot(local.slot).name;
+        const text = name === null ? null : name.text;
+        if (text !== null && (text === "first" || text === "second")) {
+            const declaration = local.declaration;
+            if (declaration === null) {
+                throw new Error("Missing declaration of a named local");
+            }
+            appendRow(result, i);
+            appendRow(result, original);
+            appendRow(result, declaration.position);
+            appendRow(result, open.sourceStatement(declaration.position));
+        }
+    }
+    return move(result);
+}
+
+export function droppedSites(
+    program: Program,
+    index: uint32,
+    binding: uint32,
+    statement: uint32,
+    expression: uint32,
+): boolean {
+    const open: borrow<TemplateTypes | null> = program.instance(new Id<InstanceKey>(index)).code.body.rows.template;
+    return (
+        open !== null &&
+        open.localBinding(binding) === null &&
+        open.localStatement(statement) === null &&
+        open.localExpression(expression) === null
+    );
+}
+
+export function templateSuffix(program: Program, index: uint32, binding: boolean): List<uint32> {
+    let result = createList<uint32>();
+    const instance = program.instance(new Id<InstanceKey>(index));
+    if (instance.name !== "visit") {
+        return move(result);
+    }
+    const body: borrow<Body> = instance.code.body;
+    const open: borrow<TemplateTypes | null> = body.rows.template;
+    if (open === null) {
+        throw new Error("Missing template of visit");
+    }
+    const count = binding ? open.bindingCount : open.statementCount;
+    const tree = body.structure();
+    const total = binding ? rowCount(tree.bindings) : rowCount(tree.statements);
+    if (total < count) {
+        throw new Error("Generated suffix overlaps the template");
+    }
+    appendRow(result, total - count);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const source = binding ? open.sourceBinding(i) : open.sourceStatement(i);
+        const mapped = binding ? open.localBinding(source) : open.localStatement(source);
+        if (mapped === null || mapped !== i) {
+            throw new Error("Missing retained position before a generated suffix");
+        }
+        appendRow(result, source);
+    }
+    for (let i = count; i < total; i += 1) {
+        const mapped = binding ? open.localBinding(i) : open.localStatement(i);
+        if (mapped !== null && mapped >= count) {
+            throw new Error("A generated row received a source position");
+        }
+    }
+    return move(result);
+}
+
+export function generatedSite(program: Program, index: uint32, binding: boolean): uint32 {
+    const open: borrow<TemplateTypes | null> = program.instance(new Id<InstanceKey>(index)).code.body.rows.template;
+    if (open === null) {
+        throw new Error("Missing template of visit");
+    }
+    return binding ? open.sourceBinding(open.bindingCount) : open.sourceStatement(open.statementCount);
+}
+
 export function joinedArrows(program: Program): List<uint32> {
     let result = createList<uint32>();
     const bodies = new BodyList(program);

@@ -93,6 +93,78 @@ function templateExportTests(client, check, accepted) {
             assert.equal(short[1], full[3]);
             assert.ok(short[2] < full[6]);
             assert.equal(short[3], full[7]);
+
+            const locals = Array.from({ length: client().instanceCount(program) }, (_, index) => ({
+                index,
+                sites: client().templateLocals(program, index),
+            }))
+                .filter(row => row.sites.length > 0)
+                .sort((a, b) => a.sites.length - b.sites.length);
+            assert.deepEqual(
+                locals.map(row => row.sites.length),
+                [4, 8],
+            );
+            const [{ index, sites: small }, { sites: large }] = locals;
+            for (const k of [0, 2]) {
+                assert.ok(small[k] < large[k + 4]);
+                assert.equal(small[k + 1], large[k + 5]);
+                assert.ok(large[k + 1] < large[k + 5]);
+            }
+            assert.equal(client().droppedSites(program, index, large[1], large[3], full[5]), true);
+            for (const binding of [true, false]) {
+                assert.throws(() => client().generatedSite(program, index, binding), /Missing original position/);
+            }
+        }
+    });
+
+    test("generated locals and empty blocks have no original in either call order", () => {
+        const cases = [
+            {
+                binding: true,
+                source: `function visit<T>(x: owned<T | null>): T {
+                    if (x === null) throw new Error("absent");
+                    return move(x);
+                }`,
+                calls: ["visit<boolean | int32>(true);", "visit<int32>(3);"],
+            },
+            {
+                binding: false,
+                source: `function visit<T extends Copy>(x: T | null): int32 {
+                    switch (x) {
+                        case null: return 1;
+                        case has<{ a: int32 }>: return x.a;
+                        default: return 3;
+                    }
+                }`,
+                calls: ["visit<{ a: int32 }>({ a: 5 });", "visit<int32>(1);"],
+            },
+        ];
+        for (const { binding, source, calls } of cases) {
+            const byOrder = [calls, [...calls].reverse()].map(order => {
+                const program = accepted(
+                    check({
+                        "entry.ts": source + " export function run(): void { " + order.join(" ") + " }",
+                    }),
+                );
+                const rows = [];
+                for (let i = 0; i < client().instanceCount(program); i++) {
+                    const positions = client().templateSuffix(program, i, binding);
+                    if (positions.length === 0) {
+                        continue;
+                    }
+                    if (positions[0] > 0) {
+                        assert.throws(() => client().generatedSite(program, i, binding), /Missing original position/);
+                    }
+                    rows.push(positions);
+                }
+                rows.sort((a, b) => a[0] - b[0]);
+                assert.deepEqual(
+                    rows.map(row => row[0]),
+                    [0, 1],
+                );
+                return rows;
+            });
+            assert.deepEqual(byOrder[0], byOrder[1]);
         }
     });
 

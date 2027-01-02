@@ -197,7 +197,6 @@ export class OpenNumber implements ImplicitlyCopyable {
 // An operator, a comparison, or the target of a conversion.
 export type OpenForm = NumericOperator | WrappingOperator | Relation | TypeId;
 
-// A comparison after its type is known.
 export function openSecond(form: OpenForm, right: TypeId | null): TypeId | null {
     const operator = is<WrappingOperator>(form) ? form.operator : form;
     if (is<NumericOperator>(operator)) {
@@ -235,6 +234,7 @@ export function sameOpenForm(left: OpenForm, right: OpenForm): boolean {
     return left.same(right);
 }
 
+// A comparison after its type is known.
 export class ClosedRelation implements ImplicitlyCopyable {
     readonly relation: Relation;
     readonly domain: NumericDomain;

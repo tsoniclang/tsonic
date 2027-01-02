@@ -57,14 +57,26 @@ export class TypeIdentity implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] The original numbers of the declared slots and expressions that survived. A null column
- * means that no number in the surviving prefix changed. A present column covers every survivor.
+/** [lld] The original numbers of the slots, expressions, statements and bindings that survived.
+ * A null column means that no number in the surviving prefix changed. A present column holds
+ * every survivor in increasing order. Counts exclude empty blocks and locals added after selection.
  * An application owns its columns even after the selected part of a template goes out of scope.
  */
 export class TemplatePositions {
     readonly slots: Uint32Vector | null;
     readonly expressions: Uint32Vector | null;
-    constructor(slots: owned<Uint32Vector | null>, expressions: owned<Uint32Vector | null>) {
+    readonly statements: Uint32Vector | null;
+    readonly bindings: Uint32Vector | null;
+    readonly statementCount: uint32;
+    readonly bindingCount: uint32;
+    constructor(
+        slots: owned<Uint32Vector | null>,
+        expressions: owned<Uint32Vector | null>,
+        statements: owned<Uint32Vector | null>,
+        bindings: owned<Uint32Vector | null>,
+        statementCount: uint32,
+        bindingCount: uint32,
+    ) {
         design();
     }
     copy(): TemplatePositions {
@@ -73,14 +85,36 @@ export class TemplatePositions {
 }
 
 export class TemplateTypes {
-    /** [lld] Null when neither numbering changed. */
-    positions: TemplatePositions | null;
+    /** [lld] Counts of declared statements and bindings before any generated suffix. */
+    readonly statementCount: uint32;
+    readonly bindingCount: uint32;
     /** [lld] Position in the body at `path` in the whole template. Reject a generated or missing slot. */
     sourceSlot(position: uint32): uint32 {
         design();
     }
     /** [lld] Position in that same body. Reject an expression without an original. */
     sourceExpression(position: uint32): uint32 {
+        design();
+    }
+    /** [lld] Reject a statement outside the declared prefix, including a generated empty block. */
+    sourceStatement(position: uint32): uint32 {
+        design();
+    }
+    /** [lld] Reject a binding outside the declared prefix. A binding is not a slot number. */
+    sourceBinding(position: uint32): uint32 {
+        design();
+    }
+    /** [lld] Inverse lookups take a checked original number in this template path. Find an
+     * exact match in the retained prefix. A position in a gap or beyond that prefix is absent.
+     * The caller validates the stamp, path and extent of the source before doing the lookup.
+     */
+    localExpression(source: uint32): uint32 | null {
+        design();
+    }
+    localStatement(source: uint32): uint32 | null {
+        design();
+    }
+    localBinding(source: uint32): uint32 | null {
         design();
     }
     /** [lld] The position of the body in Template.whole. Zero is the function. Arrows keep their positions across selections. */
@@ -104,6 +138,7 @@ export class TemplateTypes {
         steps: owned<IdList<TypeRow>>,
         slots: owned<IdList<TypeRow>>,
         expressions: owned<IdList<TypeRow>>,
+        positions: owned<TemplatePositions | null>,
     ) {
         design();
     }

@@ -629,11 +629,16 @@ class Filling {
                       : null,
             );
         }
-        let template = new TemplateTypes(body, path, move(choices), move(steps), move(slots), move(declared));
         const positions: borrow<TemplatePositions | null> = code.positions;
-        if (positions !== null) {
-            template.positions = positions.copy();
-        }
+        let template = new TemplateTypes(
+            body,
+            path,
+            move(choices),
+            move(steps),
+            move(slots),
+            move(declared),
+            positions === null ? null : positions.copy(),
+        );
         template.identities = move(identities);
         template.calls = move(calls);
         return move(template);
