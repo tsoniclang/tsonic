@@ -1,5 +1,6 @@
-import { Definitions } from "@program/targets/definitions";
-import type { ExternalForms } from "@program/targets/external-forms";
+import type { Definitions } from "@program/targets/definitions";
+import type { Requirements } from "@program/targets/needs/carry";
+import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
 import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
@@ -19,9 +20,12 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Boxes, placesOf } from "./box.js";
 import { Bits } from "./constant.js";
 import { Environments } from "./environment.js";
-import { Loans } from "./loan.js";
+import { LoanForms, Loans } from "./loan.js";
 import { Releasing } from "./release.js";
-import { releaseMethod, Steps } from "./step.js";
+import { Fields } from "./generic/fields.js";
+import { Generics } from "./generic/classes.js";
+import { Closed, Open } from "./generic/open.js";
+import { Routines } from "./generic/routines.js";
 import { Views } from "./view.js";
 
 // Mojo must name the origins of loans in field types. Task[T] and AsyncSequence[T] spell T.
@@ -29,8 +33,8 @@ import { Views } from "./view.js";
 // of a function value is a block of its own, so only the loans in its captures need an origin.
 // An interface value can also point to a place of its caller.
 class Parameters {
-    readonly reads: Uint32Vector;
-    readonly changes: Uint32Vector;
+    reads: Uint32Vector;
+    changes: Uint32Vector;
 
     constructor(program: Program, selection: Selection) {
         const contents: borrow<TypeContents> = selection.facts.contents;
@@ -101,6 +105,18 @@ function foreignInputs(program: Program, selection: Selection): Uint32Vector {
     return move(result);
 }
 
+// What shared says about the declarations with parameters.
+export class Templates {
+    readonly source: borrow<Definitions, source>;
+    readonly requirements: borrow<Requirements, requirements>;
+    readonly written: borrow<WrittenDefinitions, written>;
+    constructor(source: Definitions, requirements: Requirements, written: WrittenDefinitions) {
+        this.source = source;
+        this.requirements = requirements;
+        this.written = written;
+    }
+}
+
 export class LayoutOrder {
     readonly bodies: borrow<Uint32Vector, bodies>;
     readonly types: borrow<Uint32Vector, types>;
@@ -113,17 +129,21 @@ export class LayoutOrder {
 // How a program is represented in Mojo. It is computed once, before any body is emitted.
 export class Layout {
     readonly selected: borrow<Selection, selection>;
-    readonly source: origins<Definitions, program | selection>;
+    readonly source: borrow<Definitions, source>;
+    readonly requirements: borrow<Requirements, requirements>;
+    readonly generics: Generics;
+    readonly fields: Fields;
+    readonly routines: Routines;
+    readonly forms: LoanForms;
+    private readonly open: Open;
     readonly demand: borrow<DemandIndex, selection>;
     readonly bodies: borrow<BodyList, selection>;
     readonly contents: borrow<TypeContents, selection>;
     readonly outside: borrow<Outside, selection>;
-    private readonly parameters: Parameters;
     readonly boxes: Boxes;
     readonly places: Graph;
     readonly environments: origins<Environments, selection>;
     readonly releasing: origins<Releasing, selection>;
-    readonly steps: Steps;
     readonly loans: Loans;
     readonly bits: Bits;
     readonly views: Views;
@@ -136,10 +156,13 @@ export class Layout {
         selection: Selection,
         externals: owned<NativeCalls>,
         order: LayoutOrder,
-        forms: owned<ExternalForms>,
+        templates: Templates,
     ) {
         this.selected = selection;
-        const source = new Definitions(program, selection, move(forms));
+        const source: borrow<Definitions> = templates.source;
+        const requirements: borrow<Requirements> = templates.requirements;
+        const generics = new Generics(program, source);
+        const fields = new Fields(program, source, generics);
         const bodies: borrow<BodyList> = selection.facts.bodies;
         let environments = new Environments(selection);
         const places = placesOf(program.types.count(), selection.facts.contents);
@@ -147,25 +170,32 @@ export class Layout {
         this.contents = selection.facts.contents;
         this.outside = selection.facts.outside;
         const parameters = new Parameters(program, selection);
-        const boxes = new Boxes(places);
+        const boxes = new Boxes(program, places);
         const bits = new Bits(program, selection, places, boxes, order.types);
         this.boxes = move(boxes);
         const releasing = new Releasing(program, selection);
+        const closed = new Closed(move(parameters.reads), move(parameters.changes), releasing, selection);
+        const open = new Open(program, fields, requirements, closed);
+        this.forms = new LoanForms(program, generics);
+        const routines = new Routines(program, selection, requirements, templates.written);
         for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
             const number = order.bodies.at(i);
-            if (number >= bodies.instances) {
+            if (number >= bodies.instances && routines.first(number) === number) {
                 const key = new Id<ClosureKey>(number - bodies.instances);
-                environments.capture(program, key, parameters.reads, parameters.changes, releasing);
+                environments.capture(program, key, routines.body(number), open, releasing);
             }
         }
-        this.parameters = move(parameters);
+        this.routines = move(routines);
+        this.open = move(open);
         this.loans = new Loans(program, order.types, places);
         this.places = move(places);
         this.views = new Views(program, selection);
         this.native = move(externals);
         this.bits = move(bits);
-        this.steps = new Steps(program, releasing, selection, source);
-        this.source = move(source);
+        this.source = source;
+        this.requirements = requirements;
+        this.fields = move(fields);
+        this.generics = move(generics);
         this.releasing = move(releasing);
         this.environments = move(environments);
         this.bodies = selection.facts.bodies;
@@ -198,11 +228,23 @@ export class Layout {
         return this.environments.functionObject(type, this.outside);
     }
     reads(type: TypeId): boolean {
-        return this.parameters.reads.at(type.position) !== 0;
+        return this.open.reads(type);
     }
     changes(type: TypeId): boolean {
-        return this.parameters.changes.at(type.position) !== 0;
+        return this.open.changes(type);
     }
+
+    // Whether Mojo may not end the value by itself, whether its end can fail, and whether it can use the executor.
+    requiresPlan(type: TypeId): boolean {
+        return this.open.requiresPlan(type);
+    }
+    throws(type: TypeId): boolean {
+        return this.open.throws(type);
+    }
+    releaseLooped(type: TypeId): boolean {
+        return this.open.executor(type);
+    }
+
     copyable(program: Program, type: TypeId): boolean {
         return program.implicit(type) || this.bits.has(type);
     }
@@ -227,16 +269,8 @@ export class Layout {
         return this.selected.facts.needsExecutorRequirement(program.requirementAt(type, position));
     }
 
-    // A type bound cannot provide a selected step or the executor that runs an end.
-    typedEnd(type: TypeId): boolean {
-        return this.steps.at(type) !== null || this.releaseLooped(type);
-    }
-
-    standaloneEnd(program: Program, type: TypeId): boolean {
-        return !this.typedEnd(type) && releaseMethod(program, this.releasing, this.demand, type);
-    }
-
-    releaseLooped(type: TypeId): boolean {
-        return this.selected.facts.needsExecutorRelease(type);
+    // Whether the end of the value does something, also where Mojo does it.
+    ends(type: TypeId): boolean {
+        return this.open.requiresPlan(type) || this.releasing.has(type);
     }
 }

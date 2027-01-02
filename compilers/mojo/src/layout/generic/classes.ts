@@ -10,7 +10,7 @@ import type { Definitions } from "@program/targets/definitions";
 import type { SharedShape } from "@program/targets/families";
 import { kindNominal, kindUnion } from "@types/domains/domains";
 import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
-import { fieldRun, genericClass } from "../class.js";
+import { genericClass } from "../class.js";
 import { absence, shaped } from "../union.js";
 
 const ofClass: uint32 = 0;
@@ -40,7 +40,10 @@ class Stored {
     }
 
     private fields(this: mut<Stored>, program: Program, source: Definitions, type: TypeId): void {
-        const fields = fieldRun(program, type);
+        const fields = program.fieldsOf(type);
+        if (fields === null) {
+            return;
+        }
         const owner = program.types.nominalOwner(type).position;
         const formals = source.formals(type);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
@@ -119,6 +122,12 @@ export class Generics {
 
     first(type: TypeId): TypeId {
         return new Id<TypeRow>(this.firsts.at(type.position));
+    }
+
+    // The union or record as it is declared, and the type itself where nothing declares it with parameters.
+    pattern(type: TypeId): TypeId {
+        const shape = this.shape(type);
+        return shape === null ? type : shape.pattern;
     }
 
     private shape(type: TypeId): origins<SharedShape | null, source> {

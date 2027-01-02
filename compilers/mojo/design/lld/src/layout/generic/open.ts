@@ -7,10 +7,24 @@ import { design } from "../../../design.js";
 import type { Program } from "@program/rows/program";
 import type { Requirements } from "@program/targets/needs/carry";
 import type { TypeId } from "@types/rows/type-rows";
-import type { Layout } from "../layout.js";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
+import type { owned, uint32 } from "@platform/core";
+import type { Selection } from "@program/targets/publication/select";
+import type { Releasing } from "../release.js";
+import type { Fields } from "./fields.js";
+
+/** [lld] What the program says about its closed types. */
+export class Closed {
+    constructor(reads: owned<Uint32Vector>, changes: owned<Uint32Vector>, releasing: Releasing, selection: Selection) {
+        design();
+    }
+    bits(type: TypeId): uint32 {
+        design();
+    }
+}
 
 export class Open {
-    constructor(program: Program, layout: Layout, requirements: Requirements) {
+    constructor(program: Program, fields: Fields, requirements: Requirements, closed: Closed) {
         design();
     }
     /** [lld] Whether the type names the origin of a read loan. A bare parameter does not: its argument carries its own origins. */

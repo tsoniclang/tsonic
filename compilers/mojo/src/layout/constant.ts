@@ -11,7 +11,7 @@ import type { Program } from "@program/rows/program";
 import { kindArray, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
-import { fieldAt, ownStruct } from "./class.js";
+import { ownStruct } from "./class.js";
 import { plainType } from "./shape.js";
 import { dispatched, tagged } from "./union.js";
 
@@ -59,6 +59,12 @@ export class Bits {
             }
             if (tagged(program, type) && !plainType(program, type)) {
                 this.tags.replace(position, 1);
+            }
+        }
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            if (program.types.open(new Id<TypeRow>(i))) {
+                this.others.replace(i, 1);
+                this.tags.replace(i, 1);
             }
         }
         places.spread(this.others);
@@ -127,7 +133,7 @@ function simple(program: Program, type: TypeId): boolean {
         return false;
     }
     for (let position: uint32 = 0; position < fields.count; position += 1) {
-        if (!fieldAt(program, type, position).content.owned()) {
+        if (!program.field(program.at(fields, position)).content.owned()) {
             return false;
         }
     }

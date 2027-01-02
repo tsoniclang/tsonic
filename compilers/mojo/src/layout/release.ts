@@ -7,13 +7,13 @@ import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import { Releasing as Owners } from "@program/targets/releasing";
 import { categoryOwner } from "@source/facts";
-import { kindAbsence, kindCallable, kindInterface, kindUnion, produces } from "@types/domains/domains";
+import { kindAbsence, kindCallable, kindInterface, kindNominal, kindUnion, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // A type of a Mojo library.
 export function foreignClassName(program: Program, type: TypeId): string | null {
-    const layout: borrow<ClassLayout | null> = program.classLayout(type);
-    return layout !== null && layout.form.external !== null ? layout.name : null;
+    const form = program.types.kind(type).same(kindNominal) ? program.classForm(type) : null;
+    return form !== null && form.external !== null ? program.name(program.types.nominalOwner(type)) : null;
 }
 
 export function providerOwns(layout: ClassLayout): boolean {

@@ -4,11 +4,13 @@ import type { Program } from "@program/rows/program";
 import {
     type Kind,
     kindAbsence,
+    kindArray,
     kindRecord,
     kindBoolean,
     kindChar,
     kindCallable,
     kindInterface,
+    kindList,
     kindUInt32,
     kindUnion,
 } from "@types/domains/domains";
@@ -76,4 +78,14 @@ export function wrappedArm(program: Program, union: TypeId, arm: TypeId): boolea
         }
     }
     return false;
+}
+
+// The type of the values in a container of the runtime, or null.
+export function insideOf(program: Program, type: TypeId): TypeId | null {
+    const arm = onlyArm(program, type);
+    if (arm !== null) {
+        return arm;
+    }
+    const kind = program.types.kind(type);
+    return kind.same(kindList) || kind.same(kindArray) ? program.types.argument(type, 0) : null;
 }

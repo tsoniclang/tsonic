@@ -1,9 +1,13 @@
 import { Circles } from "@base/order/circles";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
+import { PairIndex } from "@base/identity/pair-index";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { move, type uint32 } from "@platform/core";
+import type { Program } from "@program/rows/program";
 import type { TypeContents } from "@program/types/type-contents";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { genericClass } from "./class.js";
 
 // Mojo must break physical cycles only along parts that shared places inline.
 export function placesOf(count: uint32, contents: TypeContents): Graph {
@@ -20,16 +24,37 @@ export function placesOf(count: uint32, contents: TypeContents): Graph {
     return move(graph);
 }
 
-// The types that would contain themselves in place. As an arm of a union such a value is in a block, in every union.
+// The types that would contain themselves in place. As an arm of a union such a value is in a block, in every union. One
+// application decides for its declaration, because a struct says it once for all arguments.
 export class Boxes {
-    private readonly circles: Circles;
+    // By type: one if it is such a type.
+    private marks: Uint32Vector;
 
-    constructor(places: Graph) {
-        this.circles = new Circles(places);
+    constructor(program: Program, places: Graph) {
+        const circles = new Circles(places);
+        const count = program.types.count();
+        this.marks = zeros(count);
+        let declarations = new PairIndex();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (circles.of(i) !== null) {
+                this.marks.replace(i, 1);
+                const type = new Id<TypeRow>(i);
+                if (genericClass(program, type)) {
+                    declarations.insert(program.types.nominalOwner(type).position, 0, 1);
+                }
+            }
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (genericClass(program, type)) {
+                const known = declarations.lookup(program.types.nominalOwner(type).position, 0);
+                this.marks.replace(i, known === null ? 0 : 1);
+            }
+        }
     }
 
     // Whether an arm of this type is in a block of its own.
     has(arm: TypeId): boolean {
-        return this.circles.of(arm.position) !== null;
+        return this.marks.at(arm.position) !== 0;
     }
 }
