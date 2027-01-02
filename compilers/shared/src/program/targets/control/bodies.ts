@@ -22,7 +22,8 @@ import {
     type ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
-import type { ExpressionKind } from "../../../core/bodies/expressions.js";
+import { Call, type ExpressionKind } from "../../../core/bodies/expressions.js";
+import { Id } from "../../../base/identity/id.js";
 import { Choose, type StatementKind } from "../../../core/bodies/statements.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { OpenOperation } from "../../../types/builtins/open-numbers.js";
@@ -372,6 +373,15 @@ export class Calculation {
 }
 
 export type PublishedExpression = ExpressionKind<Use, Invocation, Suspension> | Calculation | SymbolicLiteral;
+
+// The application that a call names directly.
+export function instanceTarget(kind: PublishedExpression): InstanceId | null {
+    if (!is<Call<Use, Invocation>>(kind)) {
+        return null;
+    }
+    const target: borrow<Target> = kind.target.target;
+    return is<Id<InstanceKey>>(target) ? target : null;
+}
 
 export class ExpressionSite {
     narrowing: Narrowing | null;

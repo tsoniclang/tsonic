@@ -21,7 +21,7 @@ import { remainder } from "../state/remainder.js";
 import type { Suppliers } from "../effects/suppliers.js";
 
 // Whether the release of a value of this type can fail, as far as the course asks.
-function releaseFails(course: Course, type: TypeId): boolean {
+export function releaseFails(course: Course, type: TypeId): boolean {
     // An open arm counts as one that somebody has to finish, and an instance can have a type there that is released.
     if (course.opens() && course.evidence.doubtful(type)) {
         return true;

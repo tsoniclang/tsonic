@@ -14,7 +14,8 @@ import { kindVoid } from "../../types/domains/domains.js";
 import { ExpressionRef, samePoint } from "../../core/bodies/structure.js";
 import { Test } from "../../core/operations/compute.js";
 import { MachineTarget } from "../../core/operations/machine.js";
-import { Call } from "../../core/operations/call.js";
+import { Call, releasedElement } from "../../core/operations/call.js";
+import { releaseFails } from "../../verify/obligations/fallible.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
@@ -38,14 +39,7 @@ import {
     FilledConstant,
     CallableConstant,
 } from "../../core/storage/constant.js";
-import {
-    type BodyId,
-    ClosureKey,
-    ExternalKey,
-    InstanceKey,
-    OverloadKey,
-    RequirementKey,
-} from "../../core/storage/key.js";
+import { type BodyId, ClosureKey, ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { chosenForm } from "../../instances/tidy.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
@@ -141,17 +135,53 @@ function pathId(paths: mut<PairIndex>, owner: uint32, path: uint32): uint32 {
     return paths.insert(owner, path, next) ?? next;
 }
 
-function required(body: Body, open: TemplateTypes, position: uint32): uint32 | null {
+// A call and the end of the elements it removes have different failure
+// continuations. Observe both at the written occurrence in every member.
+function occurrence(body: Body, open: TemplateTypes, position: uint32): uint32 | null {
     const id = new Id<OperationRow>(position);
-    const node = body.structure().link(id).point.node;
-    if (
-        !is<ExpressionRef>(node) ||
-        node.position >= rowCount(open.calls) ||
-        !is<RequirementKey | OverloadKey>(rowAt(open.calls, node.position))
-    ) {
+    const point = body.structure().link(id).point;
+    const node = point.node;
+    if (!is<ExpressionRef>(node) || node.position >= open.expressions.count()) {
         return null;
     }
-    return open.sourceExpression(node.position);
+    // A joined body is marked before its template is installed.
+    const shift = open.shift(false, node.position, point.phase);
+    return shift !== null && shift.conversion ? null : open.sourceExpression(node.position);
+}
+
+class Failures {
+    private calls: PairIndex;
+    private ranges: PairIndex;
+
+    constructor() {
+        this.calls = new PairIndex();
+        this.ranges = new PairIndex();
+    }
+
+    include(this: mut<Failures>, path: uint32, site: uint32, call: boolean, range: boolean): void {
+        if (call) {
+            this.calls.insert(path, site, 1);
+        }
+        if (range) {
+            this.ranges.insert(path, site, 1);
+        }
+    }
+
+    covered(path: uint32, site: uint32, own: Failures, member: uint32): boolean {
+        return (
+            (this.calls.lookup(path, site) === null || own.calls.lookup(member, site) !== null) &&
+            (this.ranges.lookup(path, site) === null || own.ranges.lookup(member, site) !== null)
+        );
+    }
+
+    mark(path: uint32, site: uint32, operation: uint32, joined: mut<PairIndex>): void {
+        if (this.calls.lookup(path, site) !== null) {
+            joined.insert(operation, 1, 1);
+        }
+        if (this.ranges.lookup(path, site) !== null) {
+            joined.insert(operation, 2, 1);
+        }
+    }
 }
 
 // An exact prefix in the same order, with no discarded fork or inserted conversion.
@@ -201,11 +231,7 @@ function intact(body: Body, open: TemplateTypes, whole: Body): boolean {
                 return false;
             }
         }
-        if (
-            actual.conversion ||
-            !samePoint(actual.point, expected) ||
-            (is<Call>(operation) && !is<Call>(selected) && required(body, open, i) !== null)
-        ) {
+        if (actual.conversion || !samePoint(actual.point, expected) || (is<Call>(operation) && !is<Call>(selected))) {
             return false;
         }
     }
@@ -273,7 +299,7 @@ export class Forms {
     private readonly completed: Uint32Vector;
     private readonly paths: PairIndex;
     private readonly maximum: Duties;
-    private readonly failures: PairIndex;
+    private readonly failures: Failures;
 
     constructor(
         pending: Pending,
@@ -292,8 +318,8 @@ export class Forms {
         let paths = new PairIndex();
         let initial = new PairIndex();
         let maximum = new Duties();
-        let failures = new PairIndex();
-        let own = new PairIndex();
+        let failures = new Failures();
+        let own = new Failures();
         for (let i: uint32 = 0; i < pending.published; i += 1) {
             const name = groups.at(i);
             if (name === 0) {
@@ -322,10 +348,16 @@ export class Forms {
                 const course = new Course(body, effects, evidence, askRight);
                 for (let j: uint32 = 0; j < body.operationCount(); j += 1) {
                     const op = body.row(new Id<OperationRow>(j)).operation;
-                    const expression = required(body, open, j);
-                    if (expression !== null && outcomeOf(course, op).fails) {
-                        failures.insert(family, expression, 1);
-                        own.insert(member, expression, 1);
+                    if (!is<Call>(op)) {
+                        continue;
+                    }
+                    const expression = occurrence(body, open, j);
+                    if (expression !== null) {
+                        const call = outcomeOf(course, op).fails;
+                        const element = releasedElement(facts.headers.types(), op);
+                        const range = element !== null && releaseFails(course, element);
+                        failures.include(family, expression, call, range);
+                        own.include(member, expression, call, range);
                     }
                 }
                 for (let j: uint32 = 0; j < open.slots.count(); j += 1) {
@@ -368,10 +400,7 @@ export class Forms {
                     equal = maximum.at(family, site) === (initial.lookup(member, site) ?? 0);
                 }
                 for (let j: uint32 = 0; equal && j < rowCount(open.calls); j += 1) {
-                    if (is<RequirementKey | OverloadKey>(rowAt(open.calls, j))) {
-                        const site = open.sourceExpression(j);
-                        equal = failures.lookup(family, site) === null || own.lookup(member, site) !== null;
-                    }
+                    equal = failures.covered(family, open.sourceExpression(j), own, member);
                 }
             }
             if (equal) {
@@ -414,9 +443,9 @@ export class Forms {
                 if (!is<Call>(op)) {
                     continue;
                 }
-                const expression = required(source, open, i);
-                if (expression !== null && this.failures.lookup(family, expression) !== null) {
-                    joined.insert(i, 1, 1);
+                const expression = occurrence(source, open, i);
+                if (expression !== null) {
+                    this.failures.mark(family, expression, i, joined);
                 }
             }
         }
@@ -436,7 +465,7 @@ export class Forms {
         for (let path: uint32 = 0; path < part.count(); path += 1) {
             const code = part.code(path);
             const types = this.facts.headers.types();
-            let open = origins(this.proof.shared, code, code.body, path, null, this.symbolic, this.facts.headers);
+            let open = origins(this.proof.shared, code, code.body, path, this.facts.headers);
             if (path === 0) {
                 const result = types.resultType(this.symbolic.header(root.position).signature);
                 open.signature = types.kind(result).same(kindVoid) ? null : result;

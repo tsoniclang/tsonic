@@ -32,7 +32,7 @@ import { type Slot, type SlotId, isTemporary } from "../../../core/storage/slot.
 import { Error, type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { type List, appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
-import { RequirementKey, OverloadKey } from "../../../core/storage/key.js";
+import { InstanceKey, RequirementKey, OverloadKey } from "../../../core/storage/key.js";
 import { Declared, type InputHome, type Invocation, type Target as PublishedTarget } from "../control/bodies.js";
 import {
     type Access,
@@ -378,6 +378,9 @@ export function formalMode(
         return position < first ? null : program.input(program.at(signature.inputs, position - first)).content;
     }
     const target: borrow<PublishedTarget> = call.target;
+    if (is<Declared>(target) && is<InstanceKey>(target.key) && target.key.made()) {
+        return readPassing;
+    }
     if (is<Declared>(target) && received) {
         if (position === 0) {
             const key = target.key;

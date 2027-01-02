@@ -340,6 +340,15 @@ class Collect {
         const key = rowAt(open.calls, id);
         const target: borrow<Target> = invocation.target.target;
         const site = new Site(open.path, invocation.invoke);
+        if (is<InstanceKey>(key) && key.made()) {
+            const type = key.owner;
+            if (type === null) {
+                throw new Error("A checked copy lost its subject");
+            }
+            this.shape(type, site);
+            this.add(type, new Copy(), site);
+            return;
+        }
         let subject: TypeId | null = null;
         if (key !== null) {
             const owner: TypeId | null = is<RequirementKey>(key)

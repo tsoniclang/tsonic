@@ -35,6 +35,13 @@ export function uncertain(course: Course, types: IdList<TypeRow>): boolean {
     design();
 }
 
+/** [lld] Check whether ending this type can fail at the requested stage,
+ * including the release hooks of its remaining components. Use the same
+ * question for the checked application and the join of range obligations. */
+export function releaseFails(course: Course, type: TypeId): boolean {
+    design();
+}
+
 export class Fallible {
     reasons: EndReasons;
     any: boolean;

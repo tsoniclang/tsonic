@@ -548,7 +548,7 @@ export class Publication {
         }
         const section = this.section(t, this.records.body.slot(slot).scope, 0, new Chain(null, 0));
         const parts = this.facts.parts.add(new RemainingParts(slot, new Range(id), descendingIndex));
-        const fails = type !== null && this.fallible.type(type);
+        const fails = this.records.body.rows.joinedRange(id) || (type !== null && this.fallible.type(type));
         return this.action(section, new EndRemaining(parts), new Tail(null, section.outside.head), fails);
     }
 

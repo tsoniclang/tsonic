@@ -60,7 +60,7 @@ The needs are read from the whole checked template. Calls do not change them. Th
 
 Three more rules:
 
-- `Copy` stands only where the checker selected a copy. That a value is owned is no evidence of one.
+- `Copy` stands only where the checker selected a copy. That a value is owned is no evidence of one. At an explicit clone of an open subject the requirement belongs to the invocation. Its application can use a checked method or a direct copy of the same input. A converting operation remains separate.
 - An end that has no work in any application needs no statement. The writer leaves it out. The head keeps its form.
 - A need on a composed type is replaced by needs on its parts only if a supplier does the outer work as well. `Box<V>` can have a hook of its own. The end of `V[]` is the end of `V` and the walk over the elements in their order.
 
@@ -211,7 +211,8 @@ Check the whole open definition under the evidence of each feasible edge. Retain
 | Property                   | States, the last one demands most           |
 | -------------------------- | ------------------------------------------- |
 | end of an open slot        | no work, an end, an end that can fail       |
-| call through a requirement | cannot fail, can fail. The same for waiting |
+| invocation, including a direct generic call | cannot fail, can fail. The same for waiting |
+| end of elements removed by a call | cannot fail, can fail, independently of failure of the invocation |
 | run-time check             | proven, only in tests, always               |
 | condition on a number      | known, open                                 |
 

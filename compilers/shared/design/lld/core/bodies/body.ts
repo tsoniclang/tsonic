@@ -320,8 +320,14 @@ export class BodyRows {
         design();
     }
 
-    /** [lld] A static requirement can fail at this exact invocation in another member.
-     * Domain zero of the joined table holds declared end duties, domain one holds additional failing calls. */
+    /** [lld] Domain two holds the failure of the remaining element releases at
+     * this shortening operation. This is independent of the call outcome. */
+    joinedRange(id: OperationId): boolean {
+        design();
+    }
+
+    /** [lld] A call can fail at this exact invocation in another member.
+     * Domain zero holds declared end duties and domain one holds additional failing calls. */
     joinedCall(id: OperationId): boolean {
         design();
     }

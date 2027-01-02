@@ -127,7 +127,11 @@ function copyOwners(api) {
         assert.deepEqual(keys[0], keys[1]);
         const [input, result] = keys[0];
         assert.equal(input, result);
-        assert.deepEqual(keys[0], name === "current" ? [input, result, input] : [input, result]);
+        assert.deepEqual(keys[0], [input, result, input]);
+        const needs = api.coverageNeeds(assembly, selected);
+        for (const { number } of group) {
+            assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, name);
+        }
     }
 }
 
@@ -135,6 +139,8 @@ export function genericCases() {
     return [
         supplierDefinitions,
         copyOwners,
+        checkedClones,
+        joinedFailures,
         implicitCapture,
         elementEndings,
         cleanupDefinitions,
@@ -327,6 +333,69 @@ function subjectRows(api, source, name) {
         .map(({ number, device }) => api.readingBody(selected, number, device))
         .filter(row => row.definition.name === name);
     return { assembly, selected, rows };
+}
+
+function checkedClones(api) {
+    const method = 'copy<Name>([new Name("a")]);';
+    const direct = 'copy<string>(["b"]);';
+    for (const order of [[method, direct], [direct, method], [direct]]) {
+        const source = `
+            import { Clone } from "lang:capabilities";
+            class Name implements Clone {
+                text: string;
+                constructor(text: string) { this.text = text; }
+                clone(): Name { return new Name(this.text); }
+            }
+            function copy<T extends Clone>(items: T[]): T[] {
+                let out: T[] = [];
+                for (const item of items) { out.push(item.clone()); }
+                return move(out);
+            }
+            export function run(): void { ${order.join(" ")} }
+        `;
+        const { assembly, selected, rows } = subjectRows(api, source, "copy");
+        assert.equal(rows.length, order.length);
+        const needs = api.coverageNeeds(assembly, selected);
+        for (const { number } of rows) {
+            assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, source);
+        }
+    }
+}
+
+function joinedFailures(api) {
+    const first = "close<int32>(a);";
+    const second = "close<Job>(b);";
+    for (const order of [
+        [first, second],
+        [second, first],
+    ]) {
+        const source = `
+            import { Block, end } from "lang:storage";
+            import { unsafe } from "lang:unsafe";
+            class Job { tasks: Task<void>[]; constructor() { this.tasks = []; } }
+            function last<T>(rows: mut<Block<T>>): void { unsafe(() => end(rows, 0)); }
+            function close<T>(rows: mut<Block<T>>): void { last<T>(rows); }
+            export function run(a: mut<Block<int32>>, b: mut<Block<Job>>): void { ${order.join(" ")} }
+        `;
+        const assembly = checked(api, { library: true, source });
+        const selected = api.textSelection(assembly, "run");
+        const needs = api.coverageNeeds(assembly, selected);
+        const rows = api
+            .readings(assembly, selected)
+            .map(({ number, device }) => api.readingBody(selected, number, device));
+        for (const name of ["last", "close"]) {
+            const group = rows.filter(row => row.definition.name === name);
+            assert.equal(group.length, 2, name);
+            for (const { number } of group) {
+                assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, name);
+            }
+            const body = api.coverageBody(needs, selected, group[0].number);
+            const calls = body.rows.expressions.filter(row => api.variantExpression(row.kind) === "Call");
+            assert.equal(calls.length, 1, name);
+            assert.equal(calls[0].kind.value.target.fails, name === "close", name);
+            assert.equal(body.signature.fails, true, name);
+        }
+    }
 }
 
 function absenceQuestion(api) {

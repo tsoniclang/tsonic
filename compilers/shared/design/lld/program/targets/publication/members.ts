@@ -1,4 +1,5 @@
 /** [lld]
+ * Retain the copy key of a written clone even if no reached member needs a method. The subject itself occupies the signature slot, as for a primitive operation.
  * Map only by verified source path, position and phase. A stamp from a published application
  * never addresses an operation of another proof. Form one list of calls per written occurrence.
  * The executor, effect and loan demands include every surviving use. An occurrence without a

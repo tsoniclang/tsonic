@@ -1,4 +1,6 @@
 /** [lld]
+ * A shortening operation releases the elements still in its range in descending order.
+ * Retain the failure continuation when the element or any joined use can fail there.
  * For every joined replacement with both vacancy and presence reserve the subject flag
  * before building actions. Observe it at the owning start even if the old value has no release.
  * Owns: `Facts` from the journal, with a flag for each subject that a list asks for.

@@ -1,4 +1,5 @@
 /** [lld]
+ * The invocation of a checked clone contributes a Copy of its open subject at that site. No particular application supplies a method requirement there.
  * The subject of a conversion is its input when open and otherwise
  * the open destination. Preserve the other term and the direction.
  * Read the needs of every definition from its joined body, and the fields and heads of its class.

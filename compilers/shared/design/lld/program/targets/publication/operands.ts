@@ -1,4 +1,5 @@
 /** [lld]
+ * An explicit clone reads its sole operand. Its signature slot names the subject and supplies no formal parameter list.
  * The published use of one child: access, mode, points, home, backing and activation. Each answer has one owner. The
  * access comes from the verified transfer, the mode of a call input from the called signature, and the home from
  * saving.ts. This file combines them and adds the order between operands.

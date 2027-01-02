@@ -15,7 +15,10 @@
  * no work, physical storage, a total end, an end that can fail. A proof
  * without physical storage work cannot represent a member that has it.
  *
- * For each call through a requirement take whether a member can fail or wait there. For each run-time
+ * For each written invocation take whether a member can fail or wait there, including a direct
+ * call with an open receiver. Separately join failures of elements released by a shortening
+ * operation, even when the collection itself is lent. The failure belongs to the release
+ * action and its remaining suffix, never to the bounds check or to the call itself. For each run-time
  * check take the strictest of proven, only in tests and always, for every profile of the build. Do this by the place in the source and the step there,
  * in the function and in every arrow. An arrow has the path of the template, mapped to its number in each
  * application. An arrow or a call on a side that no member reaches stays in the form. Use the ways of the

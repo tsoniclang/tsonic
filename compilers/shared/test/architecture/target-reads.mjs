@@ -237,7 +237,7 @@ allow(
     "program/targets/control/bodies",
     `Host Device Domain Ordinary Task SequenceBody AsyncSequence ConstructorBody Form Definition Result
     Executor Environment Implicit ReturnConvention Signature DispatchSlot Callable Declared Calculation PublishedExpression Target
-    CallbackSupplier Invocation Statement Forward Submissions Expression Storage Binding TaskLoss
+    CallbackSupplier Invocation instanceTarget Statement Forward Submissions Expression Storage Binding TaskLoss
     SelectedBody Emission Signal Disposition signalCompleted signalFailed signalLeft signalYes signalNo
     signalExhausted signalClosed signalReplacement writtenSignal nativeSignal impossibleSignal`,
 );
@@ -306,7 +306,7 @@ allow("program/targets/external-forms", "ExternalForms");
 allow("program/targets/family-loans", "applicationLoan");
 allow("program/targets/families", "SharedShape ShapeParameter");
 allow("program/targets/parameters/subject", "Subject routineSubject classSubject");
-allow("program/targets/parameters/dependence", "Dependence Needs instanceTarget");
+allow("program/targets/parameters/dependence", "Dependence Needs");
 allow("program/targets/parameters/uses", "ValueUses movesValue copiesWhole copiesPart typedText typedEquality");
 
 // The command has its own roots. The platform declarations come from the host.

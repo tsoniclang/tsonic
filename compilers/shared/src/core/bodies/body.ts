@@ -530,10 +530,12 @@ export class BodyRows {
 
     joinedCall(id: OperationId): boolean {
         const joined: borrow<PairIndex | null> = this.joined;
-        if (joined === null) {
-            return false;
-        }
-        return joined.lookup(id.position, 1) !== null;
+        return joined !== null && joined.lookup(id.position, 1) !== null;
+    }
+
+    joinedRange(id: OperationId): boolean {
+        const joined: borrow<PairIndex | null> = this.joined;
+        return joined !== null && joined.lookup(id.position, 2) !== null;
     }
 
     joinedEnd(slot: SlotId): uint32 {

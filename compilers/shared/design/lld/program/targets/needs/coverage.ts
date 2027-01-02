@@ -1,4 +1,5 @@
 /** [lld]
+ * At a checked copy site compare the same mapped input and the Copy subject. Admit only a checked direct call or a projection through the loan without another acquisition. Retain all comparisons of failure and order for both.
  * The table that lets an application use the joined body. For each site of the joined body, by its
  * place in the source and the step there, and for each property record what the application does.
  * Properties: target and suppliers, modes, loans and origins, failure and its continuation, waiting,

@@ -1352,9 +1352,17 @@ export function coverageClosedPlan(selected: Selection, number: uint32): borrow<
     return selected.body(number, new Host()).plan();
 }
 
-export function coveragePlan(needs: Needs, selected: Selection, number: uint32): borrow<Cleanup, needs | selected> {
+export function coverageBody(
+    needs: Needs,
+    selected: Selection,
+    number: uint32,
+): borrow<SelectedBody, needs | selected> {
     const id = new Id<InstanceKey>(number);
-    return needs.written.body(selected, needs.written.form(id)).plan();
+    return needs.written.body(selected, needs.written.form(id));
+}
+
+export function coveragePlan(needs: Needs, selected: Selection, number: uint32): borrow<Cleanup, needs | selected> {
+    return coverageBody(needs, selected, number).plan();
 }
 
 export function coverageProperty(assembly: Assembly, selected: Selection, needs: Needs, number: uint32): uint32 {

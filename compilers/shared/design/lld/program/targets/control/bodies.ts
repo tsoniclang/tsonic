@@ -460,6 +460,11 @@ export class Calculation {
 
 export type PublishedExpression = ExpressionKind<Use, Invocation, Suspension> | Calculation | SymbolicLiteral;
 
+/** [lld] Return only a direct application of a named routine. A declared call, a closure or a dispatch is not evidence of a closed target. */
+export function instanceTarget(kind: PublishedExpression): InstanceId | null {
+    design();
+}
+
 export class ExpressionSite {
     /** [lld] Filled before sealing a reachable arm projection. */
     narrowing: Narrowing | null;

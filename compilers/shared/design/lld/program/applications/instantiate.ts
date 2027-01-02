@@ -8,7 +8,7 @@
  * in one forward walk. An arrow has path one plus its position there. A missing key is an internal error.
  * Selection can leave gaps in the original ids even before an application is made.
  * Preserve the unsubstituted application of each direct call, including a native declaration from the external application table, at its expression position. A call projected to a different application has no correspondence. Record the call keys before compaction. Project the exits and compact the body with the same selection returned by substitution.
- * For CopyTarget, read the selected clone from the relocation of the closed input. Keep a copy key with the open owner and no method arguments only for matching nominal declarations with an open application. A bare parameter supplies no receiver arguments.
+ * At a non-converting CopyTarget with open subject, retain that subject as the owner of a copy key. This includes bare parameters and calls in captures. The closed clone selection belongs to relocation.
  * Owns: Reserve the projected calls of a template, and in a second step materialize its closed rows
  * Use the inferred environment of the selected static operation for its instance arguments.
  * Build the declared step and slot prefixes and the paired expression type and call columns from the same selected source. Pass them to substitution before retention changes any position.
@@ -93,16 +93,8 @@ export class ApplicationOutput {
 
 /** [lld] Build the declared columns for a projection of a whole template.
  * Keep ordered scalar overload parameters from the checked lexical coverage.
- * Resolve copy targets only for closed relocation. A symbolic copy still has its checked subject. */
-export function origins(
-    shared: Shared,
-    code: Code,
-    whole: Body,
-    path: uint32,
-    map: Relocation | null,
-    demand: Demand,
-    headers: Headers,
-): TemplateTypes {
+ * Keep the same checked subject before and after relocation. A conversion does not supply a clone requirement. */
+export function origins(shared: Shared, code: Code, whole: Body, path: uint32, headers: Headers): TemplateTypes {
     design();
 }
 

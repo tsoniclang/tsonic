@@ -5,7 +5,7 @@ import type { BodyList } from "../../rows/body-list.js";
 import { Id } from "../../../base/identity/id.js";
 import {
     type BodyId,
-    type InstanceKey,
+    InstanceKey,
     type ExternalKey,
     type ClosureKey,
     RequirementKey,
@@ -23,7 +23,7 @@ import {
     Resume,
     Point,
 } from "../../../core/bodies/structure.js";
-import { Call as Invoke, Scalar, Interpolate } from "../../../core/bodies/expressions.js";
+import { Call as Invoke, Scalar, Interpolate, Projection, ThroughLoan } from "../../../core/bodies/expressions.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
 import {
     is,
@@ -91,7 +91,7 @@ import type { Selection } from "../publication/select.js";
 import type { Written } from "../publication/written.js";
 import type { Requirements } from "./carry.js";
 import { Built, FromCaller, FromTerm, Unreachable, type Supplier } from "./answers.js";
-import { type Fact, Site, Call, Choice, HeadSite, FieldSite, Parameter, Shape, type NeedId } from "./need.js";
+import { type Fact, Site, Call, Copy, Choice, HeadSite, FieldSite, Parameter, Shape, type NeedId } from "./need.js";
 import type { Uses } from "./uses.js";
 
 export function endBinding(work: End): BindingRef | null {
@@ -430,8 +430,36 @@ function sameModes(a: Invoke<Use, Invocation>, b: Invoke<Use, Invocation>): bool
     return true;
 }
 
-// Only a binary requirement can lower to a primitive, at its checked
-// invocation. The common route and check comparison still applies.
+// A clone always reads the same checked operand, including when it is
+// implemented by a direct copy and has no callee in the closed body.
+function copyInput(
+    routes: Routes,
+    requirements: Requirements,
+    own: DeclarationId,
+    site: Site,
+    open: Invoke<Use, Invocation>,
+    key: InstanceKey,
+    input: Use,
+): boolean {
+    const subject = key.owner;
+    if (subject === null || open.callee !== null || open.receiver !== null || rowCount(open.inputs) !== 1) {
+        return false;
+    }
+    const base = routes.written.here(routes.application, rowAt(open.inputs, 0).expression);
+    if (base === null || !sameNode(base, input.expression)) {
+        return false;
+    }
+    const keys = requirements.declared().here(own, site);
+    for (let i: uint32 = 0; i < keys.count(); i += 1) {
+        const need = requirements.need(keys.at(i));
+        if (is<Copy>(need.fact) && need.subject.same(subject)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The common route and check comparison still applies to a primitive.
 function primitiveCall(
     routes: Routes,
     requirements: Requirements,
@@ -441,6 +469,14 @@ function primitiveCall(
     closed: PublishedExpression,
 ): uint32 {
     const target: borrow<Target> = open.target.target;
+    if (is<Declared>(target) && is<InstanceKey>(target.key) && target.key.made()) {
+        return is<Projection<Use>>(closed) &&
+            is<ThroughLoan>(closed.part) &&
+            closed.acquire === null &&
+            copyInput(routes, requirements, own, site, open, target.key, closed.base)
+            ? 0
+            : 4;
+    }
     if (
         !is<Declared>(target) ||
         !is<RequirementKey>(target.key) ||
@@ -486,6 +522,7 @@ function primitiveCall(
 }
 
 function invocation(
+    routes: Routes,
     requirements: Requirements,
     own: DeclarationId,
     site: Site,
@@ -508,6 +545,16 @@ function invocation(
     }
     if (b.retainsTask && !a.retainsTask) {
         return 3;
+    }
+    const target: borrow<Target> = a.target;
+    if (is<Declared>(target) && is<InstanceKey>(target.key) && target.key.made()) {
+        return is<Id<InstanceKey>>(b.target) &&
+            closed.callee === null &&
+            closed.receiver === null &&
+            rowCount(closed.inputs) === 1 &&
+            copyInput(routes, requirements, own, site, open, target.key, rowAt(closed.inputs, 0))
+            ? 0
+            : 4;
     }
     const keys = requirements.declared().here(own, site);
     for (let i: uint32 = 0; i < keys.count(); i += 1) {
@@ -566,7 +613,7 @@ function operation(routes: Routes, requirements: Requirements, own: DeclarationI
                 const b: borrow<PublishedExpression> = closed.expression(local).kind;
                 if (is<Invoke<Use, Invocation>>(a) && a.invoke.phase === before.point.phase) {
                     const callDifference = is<Invoke<Use, Invocation>>(b)
-                        ? invocation(requirements, own, site, a, b)
+                        ? invocation(routes, requirements, own, site, a, b)
                         : primitiveCall(routes, requirements, own, site, a, b);
                     if (callDifference !== 0) {
                         return new Gap(application, site, callDifference);

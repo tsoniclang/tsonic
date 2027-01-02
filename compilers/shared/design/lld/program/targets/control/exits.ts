@@ -1,4 +1,5 @@
 /** [lld]
+ * Keep a joined failing range release even where the local application proves the element end total. Its failure continuation belongs to the range operation.
  * In a written proof retain possible cleanup of removed elements of an
  * open collection until a concrete element supplies its end.
  * A conditional replacement uses the destination flag even if its old value needs no end.

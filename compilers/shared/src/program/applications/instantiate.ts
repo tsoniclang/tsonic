@@ -71,7 +71,7 @@ import type { Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
 import { BaseProjection, noArguments, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
-import { kindNominal, kindVoid } from "../../types/domains/domains.js";
+import { kindVoid } from "../../types/domains/domains.js";
 import { Selected } from "../../typing/rows/targets.js";
 import { bind, Methods, NestedCalls, ObservedCall, CallProjection, signature } from "../projection/applications.js";
 import { Decisions } from "../projection/decisions.js";
@@ -120,36 +120,7 @@ export class Shared {
     }
 }
 
-// Keep the written arguments of a copy without selecting a clone a second time.
-function copyOwner(key: CopyTarget, map: Relocation, demand: Demand, types: Types): InstanceKey | null {
-    const owner = key.type;
-    if (!types.kind(owner).same(kindNominal) || !types.open(owner) || types.argumentCount(owner) === 0) {
-        return null;
-    }
-    const target = map.copy(map.type(owner), key.converting);
-    if (target === null) {
-        return null;
-    }
-    const closed = demand.key(target.position).owner;
-    if (
-        closed === null ||
-        !types.kind(closed).same(kindNominal) ||
-        !types.nominalOwner(owner).same(types.nominalOwner(closed))
-    ) {
-        return null;
-    }
-    return new InstanceKey(null, owner, noArguments, null);
-}
-
-export function origins(
-    shared: Shared,
-    code: Code,
-    whole: Body,
-    path: uint32,
-    map: Relocation | null,
-    demand: Demand,
-    headers: Headers,
-): TemplateTypes {
+export function origins(shared: Shared, code: Code, whole: Body, path: uint32, headers: Headers): TemplateTypes {
     const types: borrow<Types> = headers.types();
     const body: borrow<Body> = code.body;
     let choices = createList<Branch>();
@@ -195,7 +166,7 @@ export function origins(
         if (is<CopyTarget>(key)) {
             appendRow<InstanceKey | RequirementKey | OverloadKey | null>(
                 calls,
-                map === null ? null : copyOwner(key, map, demand, types),
+                !key.converting && types.open(key.type) ? new InstanceKey(null, key.type, noArguments, null) : null,
             );
             continue;
         }
@@ -746,7 +717,7 @@ class Filling {
                 const fields = new SharedFields(headers.types(), shapes);
                 const code = this.part.code(i);
                 const change = new BodySpecialization(fields, map);
-                let template = origins(this.shared, code, whole.body(path), path, map, demand, headers);
+                let template = origins(this.shared, code, whole.body(path), path, headers);
                 if (i === 0) {
                     template.signature = this.signature(headers);
                 }

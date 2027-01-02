@@ -130,6 +130,13 @@ function contract(program: Program, key: InstanceKey | RequirementKey | Overload
     if (is<RequirementKey>(key)) {
         return key.signature;
     }
+    if (key.made()) {
+        const subject = key.owner;
+        if (subject === null) {
+            throw new Error("A checked copy lost its subject");
+        }
+        return subject;
+    }
     return program.rows.declaredSignature(key.declaration()).type;
 }
 
@@ -313,8 +320,8 @@ export class Members {
         if (
             key !== null &&
             (is<RequirementKey | OverloadKey>(key) ||
-                (!key.made() &&
-                    !native &&
+                key.made() ||
+                (!native &&
                     (calls.count() === 0 ||
                         key.actuals.open ||
                         (key.owner !== null && this.program.types.open(key.owner)))))

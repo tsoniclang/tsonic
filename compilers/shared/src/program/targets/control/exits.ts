@@ -240,7 +240,9 @@ export class Actions {
                 type !== null &&
                 scope.selected.contents.throws(type) &&
                 !scope.selected.failures.release(type);
-            if (is<Possible>(action.failure) && (joined === joinedFallible || (!empty && !total))) {
+            const live = is<EndRemaining>(work) ? code.remaining(work.parts).live : null;
+            const range = is<Range>(live) && code.body.rows.joinedRange(live.bounds);
+            if (is<Possible>(action.failure) && (joined === joinedFallible || range || (!empty && !total))) {
                 this.failing.replace(i, 1);
             }
             if (
