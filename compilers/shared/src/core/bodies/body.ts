@@ -1,4 +1,4 @@
-import { type BodyStamp, type Point, StatementRef } from "./structure.js";
+import { type BodyStamp, ExpressionRef, type Occurrence, Point, StatementRef } from "./structure.js";
 import {
     StructureRows,
     type ExpressionRow,
@@ -115,6 +115,26 @@ export class TypeIdentity implements ImplicitlyCopyable {
     }
 }
 
+export class PhaseOrigin implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly conversion: boolean;
+    constructor(point: Point, conversion: boolean) {
+        this.point = point;
+        this.conversion = conversion;
+    }
+}
+
+export class PhaseShift implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly phase: uint32;
+    readonly origin: PhaseOrigin;
+    constructor(position: uint32, phase: uint32, origin: PhaseOrigin) {
+        this.position = position;
+        this.phase = phase;
+        this.origin = origin;
+    }
+}
+
 function copyPositions(values: Uint32Vector | null): Uint32Vector | null {
     if (values === null) {
         return null;
@@ -128,6 +148,8 @@ function copyPositions(values: Uint32Vector | null): Uint32Vector | null {
 
 // Each nonempty column maps the whole retained prefix to the original numbers in Template.whole.
 export class TemplatePositions {
+    readonly owner: BodyStamp;
+    readonly phases: List<PhaseShift>;
     readonly slots: Uint32Vector | null;
     readonly expressions: Uint32Vector | null;
 
@@ -137,6 +159,8 @@ export class TemplatePositions {
     readonly bindingCount: uint32;
 
     constructor(
+        owner: BodyStamp,
+        phases: owned<List<PhaseShift>>,
         slots: owned<Uint32Vector | null>,
         expressions: owned<Uint32Vector | null>,
         statements: owned<Uint32Vector | null>,
@@ -144,6 +168,8 @@ export class TemplatePositions {
         statementCount: uint32,
         bindingCount: uint32,
     ) {
+        this.owner = owner;
+        this.phases = move(phases);
         this.slots = move(slots);
         this.expressions = move(expressions);
         this.statements = move(statements);
@@ -153,7 +179,13 @@ export class TemplatePositions {
     }
 
     copy(): TemplatePositions {
+        let phases = createList<PhaseShift>();
+        for (let i: uint32 = 0; i < rowCount(this.phases); i += 1) {
+            appendRow(phases, rowAt(this.phases, i));
+        }
         return new TemplatePositions(
+            this.owner,
+            move(phases),
             copyPositions(this.slots),
             copyPositions(this.expressions),
             copyPositions(this.statements),
@@ -187,7 +219,7 @@ function retainedPosition(source: uint32, count: uint32, column: Uint32Vector | 
 }
 
 export class TemplateTypes {
-    private readonly positions: TemplatePositions | null;
+    private readonly positions: TemplatePositions;
     readonly statementCount: uint32;
     readonly bindingCount: uint32;
     // Position in Template.whole, before selection renumbers the surviving arrows.
@@ -210,15 +242,15 @@ export class TemplateTypes {
         steps: owned<IdList<TypeRow>>,
         slots: owned<IdList<TypeRow>>,
         expressions: owned<IdList<TypeRow>>,
-        positions: owned<TemplatePositions | null>,
+        positions: owned<TemplatePositions>,
     ) {
         const open: borrow<TemplateTypes | null> = source.rows.template;
         const result = source.result;
         this.path = path;
-        this.statementCount = positions === null ? rowCount(source.structure().statements) : positions.statementCount;
-        this.bindingCount = positions === null ? rowCount(source.structure().bindings) : positions.bindingCount;
+        this.statementCount = positions.statementCount;
+        this.bindingCount = positions.bindingCount;
+        this.owner = positions.owner;
         this.positions = move(positions);
-        this.owner = open === null ? source.rows.owner : open.owner;
         this.result = open === null ? (result === null ? null : result.type) : open.result;
         this.signature = open === null ? null : open.signature;
         this.choices = move(choices);
@@ -229,60 +261,55 @@ export class TemplateTypes {
         this.calls = createList<InstanceKey | RequirementKey | null>();
     }
 
-    sourceSlot(position: uint32): uint32 {
-        const map: borrow<TemplatePositions | null> = this.positions;
-        if (map === null) {
-            return original(position, this.slots.count(), null);
+    shift(statement: boolean, position: uint32, phase: uint32): PhaseOrigin | null {
+        const shifts: borrow<List<PhaseShift>> = this.positions.phases;
+        let start: uint32 = 0;
+        let end = rowCount(shifts);
+        while (start < end) {
+            const width = end - start;
+            const middle = start + (width - (width % 2)) / 2;
+            const row: PhaseShift = rowAt(shifts, middle);
+            const left = is<StatementRef>(row.origin.point.node);
+            if (left === statement && row.position === position && row.phase === phase) {
+                return row.origin;
+            }
+            if (
+                left !== statement ? left : row.position < position || (row.position === position && row.phase < phase)
+            ) {
+                start = middle + 1;
+            } else {
+                end = middle;
+            }
         }
-        return original(position, this.slots.count(), map.slots);
+        return null;
+    }
+
+    sourceSlot(position: uint32): uint32 {
+        return original(position, this.slots.count(), this.positions.slots);
     }
 
     sourceExpression(position: uint32): uint32 {
-        const map: borrow<TemplatePositions | null> = this.positions;
-        if (map === null) {
-            return original(position, this.expressions.count(), null);
-        }
-        return original(position, this.expressions.count(), map.expressions);
+        return original(position, this.expressions.count(), this.positions.expressions);
     }
 
     sourceStatement(position: uint32): uint32 {
-        const map: borrow<TemplatePositions | null> = this.positions;
-        if (map === null) {
-            return original(position, this.statementCount, null);
-        }
-        return original(position, this.statementCount, map.statements);
+        return original(position, this.statementCount, this.positions.statements);
     }
 
     sourceBinding(position: uint32): uint32 {
-        const map: borrow<TemplatePositions | null> = this.positions;
-        if (map === null) {
-            return original(position, this.bindingCount, null);
-        }
-        return original(position, this.bindingCount, map.bindings);
+        return original(position, this.bindingCount, this.positions.bindings);
     }
 
     localExpression(source: uint32): uint32 | null {
-        const map: borrow<TemplatePositions | null> = this.positions;
-        if (map === null) {
-            return retainedPosition(source, this.expressions.count(), null);
-        }
-        return retainedPosition(source, this.expressions.count(), map.expressions);
+        return retainedPosition(source, this.expressions.count(), this.positions.expressions);
     }
 
     localStatement(source: uint32): uint32 | null {
-        const map: borrow<TemplatePositions | null> = this.positions;
-        if (map === null) {
-            return retainedPosition(source, this.statementCount, null);
-        }
-        return retainedPosition(source, this.statementCount, map.statements);
+        return retainedPosition(source, this.statementCount, this.positions.statements);
     }
 
     localBinding(source: uint32): uint32 | null {
-        const map: borrow<TemplatePositions | null> = this.positions;
-        if (map === null) {
-            return retainedPosition(source, this.bindingCount, null);
-        }
-        return retainedPosition(source, this.bindingCount, map.bindings);
+        return retainedPosition(source, this.bindingCount, this.positions.bindings);
     }
 }
 
@@ -500,6 +527,31 @@ export class Body {
 
     structure(): borrow<Structure, this> {
         return this.rows.structure();
+    }
+
+    sourcePhase(at: Point): PhaseOrigin {
+        const node = at.node;
+        const tree = this.structure();
+        const open: borrow<TemplateTypes | null> = this.rows.template;
+        const owner = is<StatementRef>(node) ? node.owner : node.owner;
+        if (open === null || owner.serial !== tree.owner.serial) {
+            throw new Error("Missing template or wrong phase owner");
+        }
+        const statement = is<StatementRef>(node);
+        const position = is<StatementRef>(node) ? node.position : node.position;
+        if (position >= (statement ? rowCount(tree.statements) : rowCount(tree.expressions))) {
+            throw new Error("Missing template phase occurrence");
+        }
+        const count = statement
+            ? rowCount(rowAt(tree.statements, position).site.phases)
+            : rowCount(rowAt(tree.expressions, position).site.phases);
+        if (at.phase >= count) {
+            throw new Error("Missing phase of a template occurrence");
+        }
+        const source: Occurrence = statement
+            ? new StatementRef(open.owner, open.sourceStatement(position))
+            : new ExpressionRef(open.owner, open.sourceExpression(position));
+        return open.shift(statement, position, at.phase) ?? new PhaseOrigin(new Point(source, at.phase), false);
     }
 
     at<T>(run: Run<T, BodyPool>, position: uint32): Id<T> {

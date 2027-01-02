@@ -57,12 +57,39 @@ export class TypeIdentity implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A point of the whole template and whether the planner added a conversion to it.
+ * An explicit conversion in the source is an original phase. */
+export class PhaseOrigin implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly conversion: boolean;
+    constructor(point: Point, conversion: boolean) {
+        design();
+    }
+}
+
+/** [lld] Changed correspondence only. The destination is a local survivor of the same
+ * family as origin.point.node, at this position and phase. Keep statement rows first,
+ * then expression rows, each in increasing order of local position and phase.
+ */
+export class PhaseShift implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly phase: uint32;
+    readonly origin: PhaseOrigin;
+    constructor(position: uint32, phase: uint32, origin: PhaseOrigin) {
+        design();
+    }
+}
+
 /** [lld] The original numbers of the slots, expressions, statements and bindings that survived.
  * A null column means that no number in the surviving prefix changed. A present column holds
  * every survivor in increasing order. Counts exclude empty blocks and locals added after selection.
  * An application owns its columns even after the selected part of a template goes out of scope.
  */
 export class TemplatePositions {
+    /** [lld] Required even for identity. This stamp belongs to the body at the same path in Template.whole.
+     * An empty phase list certifies that every surviving phase kept its number and owner occurrence. */
+    readonly owner: BodyStamp;
+    readonly phases: List<PhaseShift>;
     readonly slots: Uint32Vector | null;
     readonly expressions: Uint32Vector | null;
     readonly statements: Uint32Vector | null;
@@ -70,6 +97,8 @@ export class TemplatePositions {
     readonly statementCount: uint32;
     readonly bindingCount: uint32;
     constructor(
+        owner: BodyStamp,
+        phases: owned<List<PhaseShift>>,
         slots: owned<Uint32Vector | null>,
         expressions: owned<Uint32Vector | null>,
         statements: owned<Uint32Vector | null>,
@@ -85,6 +114,12 @@ export class TemplatePositions {
 }
 
 export class TemplateTypes {
+    /** [lld] Find a change for a checked local point in the plan. Null means the phase
+     * kept its number at the corresponding source occurrence. The caller applies the
+     * occurrence columns even in that case. */
+    shift(statement: boolean, position: uint32, phase: uint32): PhaseOrigin | null {
+        design();
+    }
     /** [lld] Counts of declared statements and bindings before any generated suffix. */
     readonly statementCount: uint32;
     readonly bindingCount: uint32;
@@ -138,7 +173,7 @@ export class TemplateTypes {
         steps: owned<IdList<TypeRow>>,
         slots: owned<IdList<TypeRow>>,
         expressions: owned<IdList<TypeRow>>,
-        positions: owned<TemplatePositions | null>,
+        positions: owned<TemplatePositions>,
     ) {
         design();
     }
@@ -262,6 +297,11 @@ export class Result implements ImplicitlyCopyable {
 }
 
 export class Body {
+    /** [lld] Check the stamp and both bounds in this structure. Reject a body without
+     * template correspondence and a point outside the declared prefix. */
+    sourcePhase(at: Point): PhaseOrigin {
+        design();
+    }
     error: SlotId | null;
     readonly rootScope: ScopeId;
     rows: BodyRows;

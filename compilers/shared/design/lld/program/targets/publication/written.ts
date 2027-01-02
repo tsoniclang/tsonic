@@ -11,7 +11,7 @@
 import { design } from "../../../design.js";
 import type { borrow, uint32 } from "../../../platform/core.js";
 import type { BodyId } from "../../../core/storage/key.js";
-import type { Occurrence } from "../../../core/bodies/structure.js";
+import type { BindingRef, Occurrence } from "../../../core/bodies/structure.js";
 import type { Program } from "../../rows/program.js";
 import type { SelectedBody } from "../control/bodies.js";
 import type { Selection } from "./select.js";
@@ -27,6 +27,13 @@ export class Written {
     }
 
     body(selected: Selection, form: uint32): borrow<SelectedBody, this | selected> {
+        design();
+    }
+
+    /** [lld] Validate the form stamp, path and binding extent even for an absent result.
+     * Resolve by declared position. Null means a recorded omission or a generated local
+     * outside the declared prefix. Each caller must specify which case it accepts. */
+    binding(id: BodyId, at: BindingRef): BindingRef | null {
         design();
     }
 

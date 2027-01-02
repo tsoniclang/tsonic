@@ -181,6 +181,7 @@ function templateExportTests(client, check, accepted) {
             ),
         );
         assert.deepEqual(client().templateOmissions(quoted), [2, 2, 0, 0]);
+        assert.deepEqual(client().templatePresence(quoted, "answer"), [0, 2]);
     });
 
     test("two projected calls and their views give two reasons for a single omitted application", () => {
@@ -206,6 +207,32 @@ function templateExportTests(client, check, accepted) {
             }),
         );
         assert.deepEqual(client().templateOmissions(projected), [1, 0, 1, 1]);
+    });
+
+    test("an omitted selection stays outside a shared proof of the same definition in either order", () => {
+        const calls = ["display<int32>(1)", "display<int32 | Token>(1)", "display<boolean>(true)"];
+        for (const order of [calls, [...calls].reverse()]) {
+            const program = accepted(
+                check({
+                    "entry.ts": `
+                import { Clone } from "lang:capabilities";
+                import { has } from "lang:comptime";
+                class Token {}
+                function twice<U extends Clone>(x: U): U { return x.clone(); }
+                function display<T>(x: T): int32 {
+                    if (has<Clone>(x)) {
+                        const a: T = twice(x);
+                        return 1;
+                    }
+                    return 2;
+                }
+                export function run(): int32 { return ${order.join(" + ")}; }
+                `,
+                }),
+            );
+            assert.deepEqual(client().templateOmissions(program), [1, 0, 1, 1]);
+            assert.deepEqual(client().templatePresence(program, "display"), [2, 1]);
+        }
     });
 
     test("a joined end belongs to the arrow that owns the input", () => {

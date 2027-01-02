@@ -69,6 +69,25 @@ export function templatePaths(program: Program, index: uint32): List<uint32> {
     return move(paths);
 }
 
+export function templatePresence(program: Program, name: string): List<uint32> {
+    let result = createList<uint32>();
+    let present: uint32 = 0;
+    let omitted: uint32 = 0;
+    for (let i: uint32 = 0; i < instanceCount(program); i += 1) {
+        const instance = program.instance(new Id<InstanceKey>(i));
+        if (instance.name === name) {
+            if (instance.code.body.rows.template === null) {
+                omitted += 1;
+            } else {
+                present += 1;
+            }
+        }
+    }
+    appendRow(result, present);
+    appendRow(result, omitted);
+    return move(result);
+}
+
 export function templateOmissions(program: Program): List<uint32> {
     let result = createList<uint32>();
     let quotes: uint32 = 0;

@@ -147,7 +147,7 @@ function outer(stamps: mut<BodyStamps>, flag: ConstantId): Code {
     let ways = new Ways();
     ways.add(false, true, 0);
     const block = builder.rows.block(operations);
-    return new Code(move(builder).finish(block, null), move(ways), createList<TemplateBranch>());
+    return new Code(move(builder).finish(block, null), move(ways), createList<TemplateBranch>(), null);
 }
 
 function arrow(stamps: mut<BodyStamps>, id: ConstantId): Code {
@@ -164,7 +164,7 @@ function arrow(stamps: mut<BodyStamps>, id: ConstantId): Code {
     appendRow(children, statement);
     const end = builder.point(new Complete());
     builder.endStatement(root, new Sequence(scope, move(children), start, end));
-    return new Code(move(builder).finish(new Block(0, 0), null), new Ways(), createList<TemplateBranch>());
+    return new Code(move(builder).finish(new Block(0, 0), null), new Ways(), createList<TemplateBranch>(), null);
 }
 
 // All sites have the same origin. Both arms have empty proof blocks.
@@ -248,7 +248,7 @@ function protectedCode(stamps: mut<BodyStamps>, cleanup: boolean): Code {
     const block = builder.rows.block(ids);
     let ways = new Ways();
     ways.add(false, true, 0);
-    return new Code(move(builder).finish(block, null), move(ways), createList<TemplateBranch>());
+    return new Code(move(builder).finish(block, null), move(ways), createList<TemplateBranch>(), null);
 }
 
 export function quiet(cleanup: boolean): boolean {
@@ -368,7 +368,7 @@ function labels(
     const end = builder.point(new Complete());
     builder.endStatement(root, new Sequence(scope, move(children), start, end));
     const block = builder.rows.block(operations);
-    return new Code(move(builder).finish(block, null), move(ways), createList<TemplateBranch>());
+    return new Code(move(builder).finish(block, null), move(ways), createList<TemplateBranch>(), null);
 }
 
 export function labelConstants(effect: boolean): boolean {
@@ -541,7 +541,7 @@ function guardedStore(stamps: mut<BodyStamps>, presence: boolean, when: boolean)
     const end = builder.point(new Complete());
     builder.endStatement(root, new Sequence(scope, move(children), start, end));
     const block = builder.rows.block(operations);
-    return new Code(move(builder).finish(block, null), new Ways(), createList<TemplateBranch>());
+    return new Code(move(builder).finish(block, null), new Ways(), createList<TemplateBranch>(), null);
 }
 
 function recorded(code: Code, when: boolean, answer: boolean | null): Kept {

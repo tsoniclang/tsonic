@@ -18,9 +18,18 @@
  */
 
 import { design } from "../design.js";
-import type { Body, BodyRows } from "../core/bodies/body.js";
+import type { List } from "../platform/list.js";
+import type { Body, BodyRows, PhaseShift } from "../core/bodies/body.js";
 import type { Child, Link, Pause, Site, Structure } from "../core/bodies/links.js";
-import type { BindingRef, ExpressionRef, Occurrence, Point, ScopeRef, StatementRef } from "../core/bodies/structure.js";
+import type {
+    BindingRef,
+    BodyStamp,
+    ExpressionRef,
+    Occurrence,
+    Point,
+    ScopeRef,
+    StatementRef,
+} from "../core/bodies/structure.js";
 import type { OperationId } from "../core/operations/operation.js";
 import type { borrow, uint32 } from "../platform/core.js";
 import type { Relocation } from "./relocate.js";
@@ -43,6 +52,17 @@ export class Specialization {
 
 /** [lld] One immutable lookup after assigning destination positions for every surviving family and phase. */
 export class Occurrences {
+    /** [lld] The fresh destination stamp. Reject use of another reservation at write time. */
+    readonly owner: BodyStamp;
+    /** [lld] For a compacted application, publish only differences between planned local
+     * phases and the corresponding phases of the whole template. Record the input at
+     * reservation, including for an operation-free phase. Distinguish a new conversion
+     * from the original access. For a folded parent keep its point at the actual surviving
+     * child. Compose with any previous projection. Omit synthetic suffixes. Publish no
+     * layout, offset, link index or operation number. */
+    shifts(body: Body): List<PhaseShift> {
+        design();
+    }
     /** [lld] Source of typed children and old links. Release this borrow before handing off the new body. */
     readonly source: borrow<Structure, source>;
 

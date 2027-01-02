@@ -130,3 +130,18 @@ test("a folded conditional lends its retained literal to the original call", () 
     `;
     assert.equal(outcome({ source, library: true }), "accepted");
 });
+
+test("a conversion moves a later check without renaming the original read", () => {
+    assert.equal(client.convertedPhase(false), true);
+    assert.equal(client.convertedPhase(true), true);
+});
+test("a folded parent retains its own failing observation after the surviving child's phase", () => {
+    assert.equal(client.foldedPhase(false), true);
+    assert.equal(client.foldedPhase(true), true);
+});
+test("a missing plan, foreign stamp and invalid local point cannot assert phase identity", () => {
+    assert.throws(() => client.invalidPhase(0), /Missing template or wrong phase owner/);
+    assert.throws(() => client.invalidPhase(1), /Missing template or wrong phase owner/);
+    assert.throws(() => client.invalidPhase(2), /Missing template phase occurrence/);
+    assert.throws(() => client.invalidPhase(3), /Missing phase of a template occurrence/);
+});

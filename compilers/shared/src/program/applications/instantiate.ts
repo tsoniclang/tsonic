@@ -14,7 +14,14 @@ import { Table } from "../../base/identity/table.js";
 import { Call as InvocationNode, Literal, type ExpressionKind } from "../../core/bodies/expressions.js";
 import type { Child, ExpressionRow, Pause, OpenScalar, OpenQuotation } from "../../core/bodies/links.js";
 import { Call, CopyTarget, type Target, type EvaluationTarget, RequirementTarget } from "../../core/operations/call.js";
-import { type Body, type Branch, type TemplatePositions, TemplateTypes, TypeIdentity } from "../../core/bodies/body.js";
+import {
+    type Body,
+    type Branch,
+    type PhaseShift,
+    TemplatePositions,
+    TemplateTypes,
+    TypeIdentity,
+} from "../../core/bodies/body.js";
 import {
     AbsentConstant,
     CallableConstant,
@@ -575,7 +582,14 @@ class Filling {
         return types.kind(result).same(kindVoid) ? null : result;
     }
 
-    private origins(code: Code, path: uint32, map: Relocation, demand: Demand, types: Types): TemplateTypes {
+    private origins(
+        code: Code,
+        whole: Body,
+        path: uint32,
+        map: Relocation,
+        demand: Demand,
+        types: Types,
+    ): TemplateTypes {
         const body: borrow<Body> = code.body;
         let choices = createList<Branch>();
         for (let i: uint32 = 0; i < rowCount(code.choices); i += 1) {
@@ -630,6 +644,10 @@ class Filling {
             );
         }
         const positions: borrow<TemplatePositions | null> = code.positions;
+        const owner = whole.rows.owner;
+        if ((positions === null ? body.rows.owner.serial : positions.owner.serial) !== owner.serial) {
+            throw new Error("Missing selection plan for template path");
+        }
         let template = new TemplateTypes(
             body,
             path,
@@ -637,7 +655,18 @@ class Filling {
             move(steps),
             move(slots),
             move(declared),
-            positions === null ? null : positions.copy(),
+            positions === null
+                ? new TemplatePositions(
+                      owner,
+                      createList<PhaseShift>(),
+                      null,
+                      null,
+                      null,
+                      null,
+                      rowCount(whole.structure().statements),
+                      rowCount(whole.structure().bindings),
+                  )
+                : positions.copy(),
         );
         template.identities = move(identities);
         template.calls = move(calls);
@@ -646,7 +675,7 @@ class Filling {
 
     // Null after a finding or if the work is refused.
     bodies(
-        whole: IdList<ClosureKey>,
+        whole: Part,
         headers: mut<Headers>,
         demand: Demand,
         map: mut<Relocation>,
@@ -668,10 +697,10 @@ class Filling {
             const arrow = i === 0 ? null : this.part.closures.at(i - 1);
             if (arrow !== null) {
                 // Both selections preserve order but either can leave gaps in the original keys.
-                while (path < whole.count() && !whole.at(path).same(arrow)) {
+                while (path < whole.closures.count() && !whole.closures.at(path).same(arrow)) {
                     path += 1;
                 }
-                if (path === whole.count()) {
+                if (path === whole.closures.count()) {
                     throw new Error("Arrow outside of its template");
                 }
                 path += 1;
@@ -684,7 +713,7 @@ class Filling {
                 const fields = new SharedFields(headers.types(), shapes);
                 const code = this.part.code(i);
                 const change = new BodySpecialization(fields, map);
-                let template = this.origins(code, path, map, demand, headers.types());
+                let template = this.origins(code, whole.body(path), path, map, demand, headers.types());
                 if (i === 0) {
                     template.signature = this.signature(headers);
                 }
@@ -819,7 +848,7 @@ export class Expansion {
             return null;
         }
         filling.supply(headers, new Application(key, this.template), demand, map, output);
-        let projected = filling.bodies(this.template.whole.closures, headers, demand, map, reports, this.stamps);
+        let projected = filling.bodies(this.template.whole, headers, demand, map, reports, this.stamps);
         if (reports.inspecting && projected !== null) {
             const empty = new PairIndex();
             projected.relocation = move(map.types);

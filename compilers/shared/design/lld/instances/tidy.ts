@@ -13,7 +13,8 @@ import type { Arena } from "../base/identity/arena.js";
 import type { Uint32Vector } from "../base/identity/uint32-vector.js";
 import type { DirectRows, Run } from "../core/storage/run.js";
 import type { Constant, ConstantId } from "../core/storage/constant.js";
-import { Body, type TemplatePositions, type TemplateTypes } from "../core/bodies/body.js";
+import type { Occurrences } from "./occurrences.js";
+import { Body, type BodyRows, type TemplatePositions } from "../core/bodies/body.js";
 import { type mut, type owned } from "../platform/core.js";
 import { type Kept } from "./retention/kept.js";
 import { Uses } from "./retention/uses.js";
@@ -23,7 +24,7 @@ import { Uses } from "./retention/uses.js";
  * home or empty block has no source. A changed count may need a row even when no survivor
  * moved. Allocate a vector only for a changed numbering.
  */
-export function positions(body: Body, uses: Uses, prior: TemplateTypes | null): TemplatePositions | null {
+export function positions(body: Body, uses: Uses, ids: Occurrences): TemplatePositions {
     design();
 }
 
@@ -48,6 +49,18 @@ export class PredicateLiterals {
     at(answer: boolean): ConstantId | null {
         design();
     }
+}
+
+/** [lld] Finish the compaction using the very same reservation as positions. Accept only
+ * a Renumbering of this source to the given fresh rows. Release the plan after sealing. */
+export function write(
+    body: Body,
+    uses: Uses,
+    literals: PredicateLiterals | null,
+    result: owned<BodyRows>,
+    ids: Occurrences,
+): Body {
+    design();
 }
 
 /**

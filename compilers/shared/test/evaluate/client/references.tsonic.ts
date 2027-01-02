@@ -220,7 +220,7 @@ export function closedTypes(name: string): uint32 {
         ways.add(false, true, 0);
     }
     let selected = new Ways();
-    const code = new Code(move(body), move(ways), createList<TemplateBranch>());
+    const code = new Code(move(body), move(ways), createList<TemplateBranch>(), null);
     const instance = substitute(new Specialization(new SharedFields(types, shapes), map), code, null, selected, stamps);
     return digits(sample, instance.rows, instance.rows.operations.at(new Id<OperationRow>(0)).operation);
 }

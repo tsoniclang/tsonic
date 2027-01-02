@@ -172,7 +172,8 @@ class Column {
     }
 }
 
-export function positions(body: Body, uses: Uses, prior: TemplateTypes | null): TemplatePositions | null {
+export function positions(body: Body, uses: Uses, ids: Occurrences): TemplatePositions {
+    const prior: borrow<TemplateTypes | null> = body.rows.template;
     const declared = prior === null ? body.rows.slots.count() : prior.slots.count();
     let slots = new Column();
     for (let i: uint32 = 0; i < declared; i += 1) {
@@ -210,17 +211,9 @@ export function positions(body: Body, uses: Uses, prior: TemplateTypes | null): 
     const keptExpressions = move(expressions).take();
     const keptStatements = move(statements).take();
     const keptBindings = move(bindings).take();
-    if (
-        keptSlots === null &&
-        keptExpressions === null &&
-        keptStatements === null &&
-        keptBindings === null &&
-        statementCount === allStatements &&
-        bindingCount === allBindings
-    ) {
-        return null;
-    }
     return new TemplatePositions(
+        prior === null ? owner : prior.owner,
+        ids.shifts(body),
         move(keptSlots),
         move(keptExpressions),
         move(keptStatements),
@@ -230,7 +223,7 @@ export function positions(body: Body, uses: Uses, prior: TemplateTypes | null): 
     );
 }
 
-function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept): void {
+function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept, ids: Occurrences): void {
     const open: borrow<TemplateTypes | null> = body.rows.template;
     if (open === null) {
         return;
@@ -271,7 +264,7 @@ function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept
         declaredPrefix(open.steps, uses.steps),
         declaredPrefix(open.slots, uses.slots),
         move(expressions),
-        positions(body, uses, open),
+        positions(body, uses, ids),
     );
     result.identities = move(identities);
     result.calls = move(calls);
@@ -287,10 +280,29 @@ export function tidy(
     stamps: mut<BodyStamps>,
     literals: PredicateLiterals | null,
 ): Body {
-    const rows: borrow<BodyRows> = body.rows;
-    const numbers = new Renumbering(rows, uses, kept);
-    let result = new BodyRows(stamps.next());
+    const numbers = new Renumbering(body.rows, uses, kept);
+    const result = new BodyRows(stamps.next());
     const ids = new Occurrences(body, result, numbers);
+    return write(body, uses, literals, move(result), ids);
+}
+
+export function write(
+    body: Body,
+    uses: Uses,
+    literals: PredicateLiterals | null,
+    result: owned<BodyRows>,
+    ids: Occurrences,
+): Body {
+    const rows: borrow<BodyRows> = body.rows;
+    const numbers: borrow<Specialization | Renumbering> = ids.change;
+    if (
+        !is<Renumbering>(numbers) ||
+        rows.owner.serial !== ids.source.owner.serial ||
+        result.owner.serial !== ids.owner.serial
+    ) {
+        throw new Error("Wrong occurrence plan for compaction");
+    }
+    const kept: borrow<Kept> = numbers.kept;
     for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
         if (uses.slots.at(i) === 0) {
             continue;
@@ -359,7 +371,7 @@ export function tidy(
     const root = numbers.list(result, 0);
     const inputs = numbers.slotsOf(result.pool, body.inputs);
     const captures = numbers.slotsOf(result.pool, body.captures);
-    projectTemplate(body, result, uses, kept);
+    projectTemplate(body, result, uses, kept, ids);
     sealStructure(ids, result);
     return new Body(move(result), inputs, captures, body.result, root);
 }

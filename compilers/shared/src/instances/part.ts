@@ -20,7 +20,7 @@ import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { type Body, type BodyRows, Branch, type TemplatePositions } from "../core/bodies/body.js";
+import { type Body, BodyRows, Branch, type TemplatePositions } from "../core/bodies/body.js";
 import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
 import { Call, CopyTarget, EvaluationTarget, openTarget, RequirementTarget } from "../core/operations/call.js";
 import { OpenCompute, Test } from "../core/operations/compute.js";
@@ -65,7 +65,9 @@ import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { active } from "./active.js";
 import type { Kept } from "./retention/kept.js";
 import type { Question } from "./question.js";
-import { positions, PredicateLiterals, tidy } from "./tidy.js";
+import { positions, PredicateLiterals, write } from "./tidy.js";
+import { Renumbering } from "./retention/renumber.js";
+import { Occurrences } from "./occurrences.js";
 import { Uses } from "./retention/uses.js";
 
 export class CallSite implements ImplicitlyCopyable {
@@ -447,7 +449,13 @@ export class Selection {
                 continue;
             }
             literals.require(row.uses, constants, range, marks);
-            const body = tidy(codes.body(i), row.kept, row.uses, stamps, literals);
+            const input = codes.body(i);
+            const numbers = new Renumbering(input.rows, row.uses, row.kept);
+            const rows = new BodyRows(stamps.next());
+            const ids = new Occurrences(input, rows, numbers);
+            // The first trim defines the numbering. Only an application projects that numbering.
+            const source = this.closed ? positions(input, row.uses, ids) : null;
+            const body = write(input, row.uses, literals, move(rows), ids);
             references.collect(body, rowCount(left));
             let ways = new Ways();
             row.kept.project(codes.ways(i), ways);
@@ -457,8 +465,6 @@ export class Selection {
             if (i !== 0) {
                 arrows.append(closures.at(i - 1));
             }
-            // The first trim defines the numbering. Only an application projects that numbering.
-            const source = this.closed ? positions(codes.body(i), row.uses, null) : null;
             appendRow(left, new Code(move(body), move(ways), choices(codes.body(i), row.kept), move(source)));
         }
         references.named(constants, range, marks);

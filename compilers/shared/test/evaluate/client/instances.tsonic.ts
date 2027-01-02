@@ -242,7 +242,7 @@ function contained(stamps: mut<BodyStamps>, question: mut<Asked>, template: Body
     const uses = new Uses(template, kept);
     let selected = new Ways();
     kept.project(ways, selected);
-    return new Code(tidy(template, kept, uses, stamps, null), move(selected), createList<TemplateBranch>());
+    return new Code(tidy(template, kept, uses, stamps, null), move(selected), createList<TemplateBranch>(), null);
 }
 
 function relocation(builder: Builder, projection: Projection): Relocation {

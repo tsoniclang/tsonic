@@ -1,7 +1,9 @@
 /** [lld]
  * After filling every path, the completed relocation gives all reasons for missing correspondence.
  * A missing reason or a reason without an affected body is an internal error.
- * Keep the original slot and expression positions of the selected code with the corresponding open types.
+ * Keep the original positions and planned phase changes of the selected code with the open types.
+ * Check the stamp of the whole template at that path. Only the whole body itself needs no selection
+ * plan. For that case construct identity explicitly. Reject an absent plan on a different body.
  * Give the function path zero. Match the surviving closure keys in order against Template.whole.closures
  * in one forward walk. An arrow has path one plus its position there. A missing key is an internal error.
  * Selection can leave gaps in the original ids even before an application is made.

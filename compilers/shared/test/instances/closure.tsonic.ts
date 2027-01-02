@@ -179,7 +179,7 @@ export function repeated(): boolean {
     let stamps = new BodyStamps();
     let ways = new Ways();
     ways.add(false, true, 0);
-    const code = new Code(branches(stamps, false, false), move(ways), createList<TemplateBranch>());
+    const code = new Code(branches(stamps, false, false), move(ways), createList<TemplateBranch>(), null);
     const types = new Types();
     const shapes = new NoFields();
     const fields = new SharedFields(types, shapes);
@@ -562,7 +562,7 @@ export function generated(): boolean {
             ways.add(false, true, 0);
         }
     }
-    const code = new Code(move(generated), move(ways), createList<TemplateBranch>());
+    const code = new Code(move(generated), move(ways), createList<TemplateBranch>(), null);
     let types = new Types();
     const record = types.primitive(kindString);
     const field = types.primitive(kindInt32);
@@ -613,7 +613,7 @@ export function forms(): boolean {
     }
     const done = builder.point(new Complete());
     builder.endStatement(root, new Sequence(scope, move(children), enter, done));
-    const code = new Code(move(builder).finish(new Block(0, 0), null), new Ways(), createList<TemplateBranch>());
+    const code = new Code(move(builder).finish(new Block(0, 0), null), new Ways(), createList<TemplateBranch>(), null);
     let map = new Relocation();
     map.types.insert(1, 0, 3);
     map.quotes.append(new Id<Quotation>(7));

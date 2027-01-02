@@ -3,7 +3,7 @@ import type { ExpressionKind } from "../core/bodies/expressions.js";
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import type { Body, BodyRows } from "../core/bodies/body.js";
+import { type Body, type BodyRows, PhaseOrigin, PhaseShift, type TemplateTypes } from "../core/bodies/body.js";
 import { Child, Link, Pause, Site, type Structure } from "../core/bodies/links.js";
 import {
     Acquire,
@@ -130,7 +130,11 @@ function siteOf(source: Structure, id: Occurrence): borrow<Site, source> {
 class Planned implements ImplicitlyCopyable {
     readonly phase: Phase;
     readonly operation: OperationId | null;
-    constructor(phase: Phase, operation: OperationId | null) {
+    readonly input: uint32;
+    readonly conversion: boolean;
+    constructor(phase: Phase, operation: OperationId | null, input: uint32, conversion: boolean) {
+        this.input = input;
+        this.conversion = conversion;
         this.phase = phase;
         this.operation = operation;
     }
@@ -141,8 +145,8 @@ class Phases {
     constructor() {
         this.values = createList<Planned>();
     }
-    append(this: mut<Phases>, phase: Phase, operation: OperationId | null): void {
-        appendRow(this.values, new Planned(phase, operation));
+    append(this: mut<Phases>, phase: Phase, operation: OperationId | null, slot: uint32, conversion: boolean): void {
+        appendRow(this.values, new Planned(phase, operation, slot, conversion));
     }
 }
 
@@ -276,7 +280,7 @@ class Plan {
                 const folded =
                     is<Test>(phase) && is<Renumbering>(change) && change.retained().choice(new Point(id, i)) !== null;
                 let planned = editRow(this.layout, destination);
-                planned.append(folded ? new Complete() : phase, null);
+                planned.append(folded ? new Complete() : phase, null, slot, false);
                 this.numbered.replace(slot, rowCount(planned.values));
             }
         }
@@ -301,7 +305,7 @@ class Plan {
             const first = output(change, old);
             let planned = editRow(this.layout, destination);
             if (ordinal === 0) {
-                planned.append(phase, first);
+                planned.append(phase, first, slot, false);
             }
             const position = rowCount(planned.values);
             if (!wrote) {
@@ -312,7 +316,7 @@ class Plan {
             this.ordinals.replace(old.position, ordinal);
             ordinal += 1;
             if (size === 2) {
-                planned.append(new Convert(), new Id<OperationRow>(first.position + 1));
+                planned.append(new Convert(), new Id<OperationRow>(first.position + 1), slot, true);
                 // Keep the original access or invocation before its result conversion.
                 if (!is<Acquire | Invoke>(phase)) {
                     this.numbered.replace(slot, position + 1);
@@ -327,7 +331,7 @@ class Plan {
 export class Occurrences {
     readonly source: borrow<Structure, source>;
     readonly change: borrow<Specialization | Renumbering, change>;
-    private readonly owner: BodyStamp;
+    readonly owner: BodyStamp;
     private readonly columns: Families;
     private readonly plan: Plan;
 
@@ -340,6 +344,62 @@ export class Occurrences {
         }
         this.columns = new Families(this.source, is<Renumbering>(change) ? change.retained() : null);
         this.plan = new Plan(source, this.columns, change);
+    }
+
+    // Visit the actual output layout. A consumption point can already have moved to
+    // the conversion, while the original operation still belongs to the access.
+    shifts(body: Body): List<PhaseShift> {
+        if (body.rows.owner.serial !== this.source.owner.serial || !is<Renumbering>(this.change)) {
+            throw new Error("Expected the compaction plan of this body");
+        }
+        const open: borrow<TemplateTypes | null> = body.rows.template;
+        const count = this.columns.statements.count();
+        const offsets: borrow<Uint32Vector> = this.columns.offsets;
+        let result = createList<PhaseShift>();
+        for (let i: uint32 = 0; i < rowCount(this.plan.layout); i += 1) {
+            const values: borrow<List<Planned>> = rowAt(this.plan.layout, i).values;
+            if (rowCount(values) === 0) {
+                continue;
+            }
+            const statement = i < count;
+            const index = statement ? i : i - count;
+            if (open !== null && index >= (statement ? open.statementCount : open.expressions.count())) {
+                continue;
+            }
+            const position = statement
+                ? number(this.columns.statements, index)
+                : number(this.columns.expressions, index);
+            const survivor =
+                open === null ? index : statement ? open.sourceStatement(index) : open.sourceExpression(index);
+            const first = offsets.at(i);
+            const length = offsets.at(i + 1) - first;
+            for (let phase: uint32 = 0; phase < rowCount(values); phase += 1) {
+                const planned: Planned = rowAt(values, phase);
+                const own = planned.input >= first && planned.input - first < length;
+                const input = own ? i : offsets.last(planned.input);
+                if (input < count !== statement) {
+                    throw new Error("A folded phase changed occurrence family");
+                }
+                const original = statement ? input : input - count;
+                const step = planned.input - offsets.at(input);
+                const prior = open === null ? null : open.shift(statement, original, step);
+                if (prior === null && own && phase === step && !planned.conversion) {
+                    continue;
+                }
+                const owner = open === null ? this.source.owner : open.owner;
+                const source: Occurrence = statement
+                    ? new StatementRef(owner, open === null ? original : open.sourceStatement(original))
+                    : new ExpressionRef(owner, open === null ? original : open.sourceExpression(original));
+                const point = prior === null ? new Point(source, step) : prior.point;
+                const conversion = planned.conversion || (prior !== null && prior.conversion);
+                const node = point.node;
+                const from = is<StatementRef>(node) ? node.position : node.position;
+                if (conversion || from !== survivor || point.phase !== phase) {
+                    appendRow(result, new PhaseShift(position, phase, new PhaseOrigin(point, conversion)));
+                }
+            }
+        }
+        return move(result);
     }
 
     statement(id: StatementRef): StatementRef {

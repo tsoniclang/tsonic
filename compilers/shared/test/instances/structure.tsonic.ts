@@ -1,6 +1,6 @@
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
-import type { Body } from "../../src/core/bodies/body.js";
+import { type Body, BodyRows, type Branch, TemplateTypes } from "../../src/core/bodies/body.js";
 import { LocalDeclaration, Builder } from "../../src/core/bodies/builder.js";
 import {
     AppendRange,
@@ -29,6 +29,8 @@ import {
 import {
     Acquire,
     BodyStamps,
+    Check,
+    Convert,
     Close,
     Complete,
     Deliver,
@@ -39,6 +41,7 @@ import {
     Observe,
     Point,
     Request,
+    samePoint,
     Resume,
     StatementRef,
     Suspend,
@@ -52,7 +55,10 @@ import { Block } from "../../src/core/storage/block.js";
 import { Origin, roleWritten } from "../../src/core/storage/origin.js";
 import { SlotName, type SlotId } from "../../src/core/storage/slot.js";
 import { allOf, Kept } from "../../src/instances/retention/kept.js";
-import { tidy } from "../../src/instances/tidy.js";
+import { Occurrences } from "../../src/instances/occurrences.js";
+import { Renumbering } from "../../src/instances/retention/renumber.js";
+import type { InstanceKey, RequirementKey } from "../../src/core/storage/key.js";
+import { positions, tidy, write } from "../../src/instances/tidy.js";
 import { Uses } from "../../src/instances/retention/uses.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../src/platform/list.js";
@@ -368,7 +374,7 @@ export function transfer(): boolean {
     );
 }
 
-function ternary(stamps: mut<BodyStamps>, effect: boolean): Body {
+function ternary(stamps: mut<BodyStamps>, effect: boolean, observe: boolean): Body {
     let builder = new Builder(stamps.next());
     const type = new Id<TypeRow>(1);
     const input = builder.input(type, ownedPassing, new SlotName("flag", at(0)));
@@ -393,7 +399,11 @@ function ternary(stamps: mut<BodyStamps>, effect: boolean): Body {
     const no = read(builder, input, 4);
     const none = new Block(0, 0);
     builder.append(block, at(2), new Choose(place, none, none), decision);
-    const result = builder.point(new Complete());
+    const result = builder.point(observe ? new Observe() : new Complete());
+    if (observe) {
+        const output = builder.temporary(type, proof);
+        builder.append(block, at(1), new Copy(output, place), result);
+    }
     builder.endExpression(
         value,
         new Conditional<Child>(
@@ -439,7 +449,7 @@ function chosen(tree: Structure, yes: boolean, effect: boolean): boolean {
 
 export function conditional(yes: boolean, effect: boolean): boolean {
     let stamps = new BodyStamps();
-    const body = ternary(stamps, effect);
+    const body = ternary(stamps, effect, false);
     let kept = new Kept(body.rows.operations.count());
     if (effect) {
         kept.keep(new Id<OperationRow>(0), 0);
@@ -451,4 +461,148 @@ export function conditional(yes: boolean, effect: boolean): boolean {
     const again = new Uses(first, all);
     const second = tidy(first, all, again, stamps, null);
     return chosen(first.structure(), yes, effect) && chosen(second.structure(), yes, effect);
+}
+
+// Attach the declared types of this selected body, as the application does before a second trim.
+function selectedPhases(body: Body, kept: Kept, stamps: mut<BodyStamps>): Body {
+    const uses = new Uses(body, kept);
+    const numbers = new Renumbering(body.rows, uses, kept);
+    const rows = new BodyRows(stamps.next());
+    const ids = new Occurrences(body, rows, numbers);
+    const source = positions(body, uses, ids);
+    let result = write(body, uses, null, move(rows), ids);
+    let types = new IdList<TypeRow>();
+    let calls = createList<InstanceKey | RequirementKey | null>();
+    for (let i: uint32 = 0; i < rowCount(result.structure().expressions); i += 1) {
+        types.append(rowAt(result.structure().expressions, i).type);
+        appendRow<InstanceKey | RequirementKey | null>(calls, null);
+    }
+    let template = new TemplateTypes(
+        body,
+        0,
+        createList<Branch>(),
+        new IdList<TypeRow>(),
+        new IdList<TypeRow>(),
+        move(types),
+        move(source),
+    );
+    template.calls = move(calls);
+    result.rows.template = move(template);
+    return move(result);
+}
+
+function checkedRead(stamps: mut<BodyStamps>): Body {
+    let builder = new Builder(stamps.next());
+    let block = new IdList<OperationRow>();
+    const type = new Id<TypeRow>(1);
+    const input = builder.input(type, ownedPassing, new SlotName("x", at(0)));
+    const binding = builder.binding(input);
+    const place = builder.place(input);
+    const proof = builder.root;
+    const scope = builder.scopeRef(proof);
+    const root = builder.statement(at(0));
+    const enter = builder.point(new Enter());
+    const statement = builder.statement(at(1));
+    const value = builder.expression(at(1), type);
+    const read = builder.point(new Acquire());
+    const result = builder.temporary(new Id<TypeRow>(2), proof);
+    builder.append(block, at(1), new Copy(result, place), read);
+    const check = builder.point(new Check());
+    const checked = builder.temporary(type, proof);
+    builder.append(block, at(1), new Copy(checked, place), check);
+    builder.endExpression(value, new Read(binding, null));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(value, ownedPassing, check, null, null)));
+    let children = createList<StatementRef>();
+    appendRow(children, statement);
+    const end = builder.point(new Complete());
+    builder.endStatement(root, new Sequence(scope, move(children), enter, end));
+    const code = builder.rows.block(block);
+    return move(builder).finish(code, null);
+}
+
+function phasesMatch(input: Body, result: Body, shifted: boolean): boolean {
+    const tree = result.structure();
+    const count: uint32 = shifted ? 3 : 2;
+    if (rowCount(tree.links) !== count || rowCount(rowAt(tree.expressions, 0).site.phases) !== count + 1) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const here = tree.link(new Id<OperationRow>(i)).point;
+        const origin = result.sourcePhase(here);
+        const step: uint32 = i === count - 1 ? 1 : 0;
+        const expected = new Point(new ExpressionRef(input.rows.owner, 0), step);
+        if (here.phase !== i || !samePoint(origin.point, expected) || origin.conversion !== (shifted && i === 1)) {
+            return false;
+        }
+    }
+    // Builder.endExpression adds the final observation even without a linked operation.
+    const phases = rowAt(tree.expressions, 0);
+    const last = result.sourcePhase(new Point(new ExpressionRef(tree.owner, 0), count));
+    return (
+        !last.conversion &&
+        samePoint(last.point, new Point(new ExpressionRef(input.rows.owner, 0), 2)) &&
+        is<Observe>(rowAt(phases.site.phases, count)) &&
+        is<Acquire>(rowAt(phases.site.phases, 0)) &&
+        (!shifted || is<Convert>(rowAt(phases.site.phases, 1))) &&
+        is<Check>(rowAt(phases.site.phases, count - 1))
+    );
+}
+
+export function convertedPhase(split: boolean): boolean {
+    let stamps = new BodyStamps();
+    const input = checkedRead(stamps);
+    let kept = allOf(input);
+    if (split) {
+        kept.convert(new Id<OperationRow>(0));
+    }
+    const first = selectedPhases(input, kept, stamps);
+    const all = allOf(first);
+    const second = tidy(first, all, new Uses(first, all), stamps, null);
+    return phasesMatch(input, first, split) && phasesMatch(input, second, split);
+}
+
+export function foldedPhase(yes: boolean): boolean {
+    let stamps = new BodyStamps();
+    const input = ternary(stamps, false, true);
+    let kept = new Kept(2);
+    kept.choose(new Id<OperationRow>(0), 0, yes);
+    kept.keep(new Id<OperationRow>(1), 0);
+    let ways = new Ways();
+    ways.add(false, true, 0);
+    ways.add(true, true, 0);
+    let projected = new Ways();
+    kept.project(ways, projected);
+    const first = selectedPhases(input, kept, stamps);
+    const all = allOf(first);
+    const second = tidy(first, all, new Uses(first, all), stamps, null);
+    const id = new Id<OperationRow>(0);
+    const tree = second.structure();
+    const here = tree.link(id).point;
+    const chosen: uint32 = yes ? 2 : 3;
+    const parent = second.sourcePhase(here);
+    const own = second.sourcePhase(new Point(here.node, 0));
+    return (
+        projected.count() === 1 &&
+        projected.fails(id) &&
+        rowCount(tree.expressions) === 1 &&
+        samePoint(here, new Point(new ExpressionRef(tree.owner, 0), 1)) &&
+        !parent.conversion &&
+        !own.conversion &&
+        samePoint(parent.point, new Point(new ExpressionRef(input.rows.owner, 0), 0)) &&
+        samePoint(own.point, new Point(new ExpressionRef(input.rows.owner, chosen), 0))
+    );
+}
+
+export function invalidPhase(fault: uint32): void {
+    let stamps = new BodyStamps();
+    const input = checkedRead(stamps);
+    const first = selectedPhases(input, allOf(input), stamps);
+    if (fault === 0) {
+        input.sourcePhase(input.structure().link(new Id<OperationRow>(0)).point);
+    } else if (fault === 1) {
+        first.sourcePhase(input.structure().link(new Id<OperationRow>(0)).point);
+    } else {
+        const local = new ExpressionRef(first.rows.owner, fault === 2 ? 1 : 0);
+        first.sourcePhase(new Point(local, 3));
+    }
 }

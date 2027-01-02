@@ -112,7 +112,8 @@ export interface Codes {
 }
 
 export class Code {
-    /** [lld] Only the closed selection maps back to Template.whole. The initial trim defines that numbering. */
+    /** [lld] Only the closed selection maps back to Template.whole. The initial trim defines that numbering.
+     * Capture the closed plan before writing with the same Occurrences. Even identity has a plan. */
     readonly positions: TemplatePositions | null;
     readonly choices: List<Branch>;
     readonly body: Body;
