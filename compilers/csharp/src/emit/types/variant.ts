@@ -87,6 +87,12 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
         arms.push(open);
     }
     result.merges = merged(program, arms);
+    // For T = uint32 the two alternatives of One<T> | One<uint32> are one type, and C# finds two conversions from it.
+    for (let i: uint32 = 0; i < result.tags.len(); i += 1) {
+        if (result.merges.containsKey(i)) {
+            result.namedArms.insert(result.tags[i]);
+        }
+    }
     result.answers = asked(layout, type);
     if (result.answers && result.merges.len() !== 0) {
         throw new Error("Two forms of one union: " + result.stem);

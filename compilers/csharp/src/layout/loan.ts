@@ -111,6 +111,15 @@ function smallSources(shapes: Shapes, sources: IdList<TypeRow>): boolean {
     const program: borrow<Program> = shapes.program;
     for (let i: uint32 = 0; i < sources.count(); i += 1) {
         const source = sources.at(i);
+        // The generic struct of Small<T> does not copy an alternative with a T inside, so a loan of it stays a loan.
+        if (shapes.table.generics.form(source) !== null) {
+            const pattern = shapes.table.generics.pattern(source);
+            for (let k: uint32 = 0; k < program.types.memberCount(pattern); k += 1) {
+                if (program.types.at(program.types.member(pattern, k)).open) {
+                    return false;
+                }
+            }
+        }
         for (let k: uint32 = 0; k < program.types.memberCount(source); k += 1) {
             const arm = program.types.member(source, k);
             if (!absence(program, arm) && !smallArm(shapes, shapes.table.loanCells, arm)) {

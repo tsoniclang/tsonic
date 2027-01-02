@@ -22,6 +22,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Constant` | `typeid<T>()` | native: one function for all types |
 | `Shape` | `T \| null`, `T[N]`, a class with arguments | native |
 | `Shape` | `F<T>` | native: [a trait with a generic member type](#a-type-function) |
+| `Shape`, `Lend` | `T` stands for a union with a view | native: [the trait `Lent`](#a-parameter-that-stands-for-a-union) |
 | `Choice` | | native: [one function for the test and one for the value behind it](#a-test-of-a-type-parameter) |
 
 The range decides and not the program. An interface that a number of any library answers takes the second row also if no call passes a number.
@@ -151,6 +152,72 @@ The body is one. It asks a function for the test, and another one for the value 
 - A test for an ability of the type, such as `T implements Copy`, needs no function: `comptime if conforms_to(T, Copyable)`, and inside it `rebind[downcast[T, Copyable]](x)`.
 
 Evidence: `choice_union`, `choice_variant` with the two layouts of the runtime, `choice_readonly`, `choice_gap`, and `choice` in the evidence of the shared design.
+
+## One body for a declaration
+
+A declaration has one body in Mojo, with the parameters of its source. Its text follows the declared types alone. The application from which the body is read decides nothing: no closed type, no count of applications and no order enters. Every place of a body has one form:
+
+| Place | Declared type | Form |
+|---|---|---|
+| owned binding, field, temporary, saved value | `T`, `T \| null`, `T[]`, `Row<T>` | `T`, `Maybe[T]`, `List[T]`, `Row[T]` |
+| read loan | `T` | `ReadOf[T, o]` |
+| read loan | `T \| null` | `ReadOf[Maybe[T], o]`, with a default for `o` at an input |
+| read loan | a class, a list, a record with a parameter inside | `Pointer[Row[T], o]` |
+| read loan | a union of a declaration, such as `Result<T>` | its view `ResultRead[T, o]`, or the whole union where every supplier has one |
+| mutable loan | any | `Pointer[…, m]` |
+| value parameter | `N`, `N - 1` | `N`, `N - 1`; `T[N]` is `Array[T, N]` |
+| type function | `F<T>` | `F.Of[T]` |
+
+### A parameter that stands for a union
+
+`T` can stand for `string | Row`. A loan of it can come from a place of type `Row` alone, where no union exists, so an address of the union cannot be the form. The union has a view for this case already. `ReadOf` gives that view, and the union says which one it is by a member type:
+
+    trait Lent(Movable):
+        comptime Read[o: ImmOrigin]: ImplicitlyCopyable & Deinitable
+        @staticmethod
+        def lend[o: ImmOrigin](ref[o] value: Self) -> Self.Read[o]: ...
+
+    comptime ShownOf[T: Movable, o: ImmOrigin] = StringSpan[o] if T == String else (
+        downcast[T, Lent].Read[o] if conforms_to(T, Lent) else (
+            the value if conforms_to(T, TrivialRegisterPassable) else Pointer[T, o]))
+
+The declared view comes before the value, because a union of numbers can be both. `ReadOf` is `ShownOf` with the rule of the next section for a nullable type. The runtime declares the trait, and each union struct with a view implements it. `lendany` has the same branch. `copyany` and `sameany` read the view through it. Evidence: `lent_view`, where one function takes the union, a text, a number and a row that lies outside any union.
+
+### A parameter that is already nullable
+
+`T | null` has one absence, also where `T` is `string | null`. `Optional[Optional[String]]` would have two, and a closed caller would hold another type than the generic body. So the type of `T | null` is `T` itself where `T` is an `Optional`:
+
+    comptime ItemOf[T: Movable] = the element of T's iterator if conforms_to(T, Iterable) else T
+    comptime nullable[T: Movable]: Bool = T == Optional[ItemOf[T]]
+    comptime Maybe[T: Movable] = T if nullable[T] else Optional[T]
+    comptime ReadOf[T: Movable, o: ImmOrigin] = Optional[ShownOf[ItemOf[T], o]] if nullable[T] else ShownOf[T, o]
+
+The test is an identity of types: `T` is the `Optional` of its own element. A list has an iterator as well, and it is not the `Optional` of its element. Mojo folds the aliases before it checks a call, so `Maybe[String]` is `Optional[String]` and `Maybe[Optional[String]]` is `Optional[String]`, in closed code as in generic code. `some(value^)`, `none[T]()` and `missing[T](value)` of the runtime build and test such a value. Closed code keeps the plain operations of `Optional`.
+
+A conformance that an extension adds cannot decide this: Mojo ignores it while it folds an alias (`maybe_extension`). Evidence: `maybe`, with `T` as `String`, `Optional[String]` and `Int32`. No class has an extra parameter for such a field.
+
+### A suspended body
+
+The frame is one struct with the parameters of the function. Its fields have the declared types, and it is never `Deinitable`, because its close is planned:
+
+    struct LaterFrame[T: Movable](Movable, not Deinitable):
+        var state: Int
+        var a: Optional[Self.T]
+        def step(mut self, mut result: Optional[Self.T]) raises Failure -> Bool: ...
+
+A caller that waits for a closed type names `LaterFrame[File]`. Evidence: `frame_generic`.
+
+### A function value in a body with parameters
+
+The struct of the function value takes the parameters of the enclosing functions that its body or its captures name, then the origins of its captures: `Pick[K, origin_of(key)]`. It has one `call`, as every function value. Evidence: `frame_generic`.
+
+### An object that loses its fields
+
+An owned object that the body takes apart has one slot for each field, with the declared type of the field. `move(pair.a)` of `Pair<T, U>` gives a slot of type `T`. Each slot ends through `end`, also after a call between two moves has failed: a slot that is still full then ends, in the reverse order of the fields, and a slot that was moved out does not. A receiver that is saved over a wait is a field of the frame like any other value, so a call of a bound member reads it there as `R` and not as `ReadOf[R, o]`.
+
+### What goes
+
+With one body these decisions have no question left, and their files and members are removed in the same change: which argument a body needs in its closed form (`exposure.ts`), the keys by which applications form groups, their refinement by copies and failures, the choice of a first member by its ends, the release function that a caller passes for a generic end (`step-input.ts`), extra parameters for a field that the declaration can write, and `chooser.ts` for the first argument alone.
 
 ## What a caller supplies
 
