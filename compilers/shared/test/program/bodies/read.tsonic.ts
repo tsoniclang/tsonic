@@ -5,6 +5,7 @@ import type { TemplateTypes } from "../../../src/core/bodies/body.js";
 import { uncovered } from "../../../src/program/targets/needs/coverage.js";
 import { Needs } from "../../../src/program/targets/needs/sites.js";
 import { Members, type MemberForms } from "../../../src/program/targets/needs/members.js";
+import { ExcludedValue } from "../../../src/program/targets/needs/evaluations.js";
 import { Requirements } from "../../../src/program/targets/needs/carry.js";
 import {
     type TestAnswer,
@@ -106,6 +107,7 @@ import {
     type Outcome,
     type Outcomes,
     BoundCheck,
+    Computed,
     SymbolicLiteral,
     type FrameOccupancy,
     FrameOccupied,
@@ -1802,6 +1804,46 @@ export function boundLiterals(assembly: Assembly, selected: Selection, number: u
         }
     }
     return false;
+}
+
+export function evaluatedBooleans(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const requirements = new Requirements(program, selected, needs, null, new TestLanguage());
+    const body = coverageBody(needs, selected, number);
+    let values = createList<uint32>();
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        const ref = body.expressionRef(i);
+        const item = body.expression(ref);
+        const kind: borrow<PublishedExpression> = item.kind;
+        if (!is<SymbolicLiteral>(kind) || !is<Computed>(kind.value)) {
+            continue;
+        }
+        const evaluation = requirements.evaluations.at(kind.value);
+        if (!evaluation.value.type.same(item.type) || evaluation.value.at.position !== i) {
+            throw new Error("Wrong evaluation identity");
+        }
+        appendRow(values, evaluation.parameters.count());
+        for (let j: uint32 = 0; j < rowCount(evaluation.rows); j += 1) {
+            const row = rowAt(evaluation.rows, j);
+            if (row.actuals.count() !== evaluation.parameters.count()) {
+                throw new Error("Wrong evaluation arity");
+            }
+            const answer = row.result;
+            if (is<ExcludedValue>(answer)) {
+                appendRow<uint32>(values, 2);
+                continue;
+            }
+            const literal = program.value(answer);
+            const flag = is<ScalarConstant>(literal) ? literal.value.booleanValue() : null;
+            if (flag === null) {
+                throw new Error("Missing evaluated boolean");
+            }
+            const bit: uint32 = flag ? 1 : 0;
+            appendRow(values, bit);
+        }
+    }
+    return move(values);
 }
 
 export function publishedLiterals(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {

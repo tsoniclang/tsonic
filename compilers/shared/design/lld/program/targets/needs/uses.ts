@@ -15,7 +15,7 @@ import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.j
 import type { TypeRow } from "../../../types/rows/type-rows.js";
 import type { uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
-import type { Point } from "../../../core/bodies/structure.js";
+import type { Point, Occurrence } from "../../../core/bodies/structure.js";
 import type { SiteCheck } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
 import { type PrimitiveWitness } from "../../../types/domains/operators.js";
@@ -24,6 +24,11 @@ import type { TestAnswer } from "./answers.js";
 import type { Needs } from "./sites.js";
 
 export class Uses {
+    /** [lld] The selected occurrence or its checked forwarding. Only an excluded site returns null. */
+    local(application: BodyId, site: Site): Occurrence | null {
+        design();
+    }
+
     constructor(program: Program, selected: Selection, needs: Needs) {
         design();
     }

@@ -70,6 +70,7 @@ import {
     BoundCheck,
     type Location,
     type MeasuredLength,
+    Computed,
     SymbolicLiteral,
     type Event,
     type Use,
@@ -405,7 +406,7 @@ class Collect {
 
     private operand(this: mut<Collect>, literal: SymbolicLiteral, site: Site): void {
         const value = literal.value;
-        if (is<InstanceKey>(value)) {
+        if (is<InstanceKey | Computed>(value)) {
             return;
         }
         if (is<TypeKeyConstant>(value)) {
@@ -802,7 +803,7 @@ export class Needs {
 
     literal(own: DeclarationId, literal: SymbolicLiteral): NeedId | null {
         const value = literal.value;
-        if (is<InstanceKey>(value)) {
+        if (is<InstanceKey | Computed>(value)) {
             return null;
         }
         const position = is<TypeKeyConstant>(value)

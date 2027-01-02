@@ -19,18 +19,32 @@ import type { SharedField } from "../../../core/bodies/expressions.js";
 import type { BodyId, ModuleConstantId } from "../../../core/storage/key.js";
 import type { SourceSite } from "../../rows/program.js";
 
+export class Computed implements ImplicitlyCopyable {
+    readonly at: ExpressionRef;
+    readonly type: TypeId;
+    constructor(at: ExpressionRef, type: TypeId) {
+        this.at = at;
+        this.type = type;
+    }
+}
+
 export class SymbolicLiteral implements ImplicitlyCopyable {
-    readonly value: SymbolicValue;
+    readonly value: SymbolicValue | Computed;
     private readonly serial: uint32;
     readonly install: Point | null;
-    constructor(value: SymbolicValue, install: Point | null, serial: uint32) {
+    constructor(value: SymbolicValue | Computed, install: Point | null, serial: uint32) {
         this.serial = serial;
         this.value = value;
         this.install = install;
     }
 
     same(other: SymbolicLiteral): boolean {
-        return this.serial === other.serial;
+        const a = this.value;
+        const b = other.value;
+        if (is<Computed>(a)) {
+            return is<Computed>(b) && a.at.owner.serial === b.at.owner.serial && a.at.position === b.at.position;
+        }
+        return !is<Computed>(b) && this.serial === other.serial;
     }
 }
 

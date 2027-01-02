@@ -226,6 +226,10 @@ Check the whole open definition under the evidence of each feasible edge. Retain
 
 **Application indices.** Index selected bodies once by the identity of the common proof. The same index supplies the body membership, the joined demands and the application evidence. The first member names a group. It supplies no default facts at positions removed from its body. Join the executor and failure demand over the members. Carry the exact callback obligations of all reached applications at their original call.
 
+**Evaluated values.** A written `comptime` value has one identity at its evaluation site, an open result type and the free parameters of its verified operand. Type and number parameters both count. Follow the operand's tests, static values, types, callees' actual arguments and nested evaluations. An empty list means one fixed value. Reads of a stored result keep the original evaluation.
+
+For each selected application give those parameters' closed arguments in the same order and the checked constant with its closed type, or the specific site that verification excluded. Equal tuples must give equal typed constants. Missing evidence for a reachable value is an error. A branch using this result remains in the one body and tests the supplied value. No target infers inputs from variation among examples.
+
 **Source operations.** A written calculation retains its own operator, ordered operands and computation point. Its numeric domain belongs to the supplied operation. A call through a bound or a declaration without a selected callee keeps its checked declaration key and signature. A symbolic id is local to its proof. It cannot index the application's routines, slots, operations or constants. Match every application through the same path and original occurrence before reading its effects. A side with no selected occurrence uses the declaration proof.
 
 **What is joined.** For each property take what the most demanding member needs:

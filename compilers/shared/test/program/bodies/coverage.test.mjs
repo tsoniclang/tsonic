@@ -85,6 +85,7 @@ import {
     directOperands,
     sharedAlternatives,
     nestedFieldLoans,
+    computedInputs,
     foldedDecision,
     separatedFields,
     separatedEnds,
@@ -221,6 +222,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("read stable switch subjects directly and preserve projections", () => switchSubjects(api));
     await context.test("empty alternatives and completed operands owe no later end", () => operandDuties(api));
     await context.test("a mutable field loan keeps the inner class loan distinct", () => nestedFieldLoans(api));
+    await context.test("one evaluation depends on its checked type or number argument", () => computedInputs(api));
     await context.test("a folded test consumes exactly its installed literal", () => foldedDecision(api));
     await context.test("narrowed reads name their exact decision and outcome", () => narrowedArms(api));
     await context.test("each choice arm names only its own result installation", () => armInstalls(api));

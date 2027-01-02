@@ -99,7 +99,7 @@ export class Uses {
         return source.point;
     }
 
-    private local(application: BodyId, site: Site): Occurrence | null {
+    local(application: BodyId, site: Site): Occurrence | null {
         const point = site.at;
         if (!is<Point>(point)) {
             throw new Error("Expected a point of a written operation");

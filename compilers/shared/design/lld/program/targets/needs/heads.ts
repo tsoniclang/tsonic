@@ -8,6 +8,7 @@
  * follow direct calls to the declaration and bound calls through the member
  * of each admitted implementation. Mark expansion on a path back to its
  * owner. Visit each declaration once per walk, independently of applications. */
+import type { InstanceId } from "../../../core/storage/key.js";
 import type { Arguments } from "./substitution.js";
 import { design } from "../../../design.js";
 import type { IdList } from "../../../base/identity/list.js";
@@ -100,6 +101,17 @@ export class Questions {
 export function fits(program: Program, terms: Terms, subject: Subject, place: DeclarationId): boolean {
     design();
 }
+/** [lld] One binding environment for the selected root and all its arrows.
+ * Apply both the receiver and the function's arguments. */
+export function applicationArguments(
+    program: Program,
+    needs: Needs,
+    root: InstanceId,
+    declaration: DeclarationId,
+): Arguments {
+    design();
+}
+
 export function application(
     program: Program,
     needs: Needs,

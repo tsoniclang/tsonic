@@ -3,7 +3,13 @@ import { argumentsOf } from "../../rows/patterns.js";
 import { Arguments, variables, argument, sameSubject, owner } from "./substitution.js";
 import { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
-import { type ExternalKey, InstanceKey, OverloadKey, RequirementKey } from "../../../core/storage/key.js";
+import {
+    type InstanceId,
+    type ExternalKey,
+    InstanceKey,
+    OverloadKey,
+    RequirementKey,
+} from "../../../core/storage/key.js";
 import { NumericOperation, StringJoin } from "../../../types/domains/operators.js";
 import type { Program } from "../../rows/program.js";
 import { type Needs, sameFact } from "./sites.js";
@@ -408,6 +414,26 @@ function projectedArgument(matching: PairIndex, variable: TypeId): TypeId {
         throw new Error("The family projection lost a declared variable");
     }
     return new Id<TypeRow>(term);
+}
+
+export function applicationArguments(
+    program: Program,
+    needs: Needs,
+    root: InstanceId,
+    declaration: DeclarationId,
+): Arguments {
+    let bindings = new Arguments();
+    const call = program.instance(root).application;
+    if (call.owner !== null) {
+        application(program, needs, call.owner, bindings);
+    }
+    for (let j: uint32 = 0; j < call.actuals.count; j += 1) {
+        const parameter = program.types.parameterAt(declaration, j);
+        if (parameter !== null) {
+            bindings.bind(parameter, program.at(call.actuals, j));
+        }
+    }
+    return move(bindings);
 }
 
 export function application(

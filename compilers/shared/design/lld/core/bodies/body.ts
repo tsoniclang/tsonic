@@ -154,6 +154,15 @@ export class TemplatePositions {
     }
 }
 
+/** [lld] The open terms read by a verified operand, indexed at its evaluation in this path. */
+export class EvaluationInputs {
+    readonly expression: uint32;
+    readonly terms: IdList<TypeRow>;
+    constructor(expression: uint32, terms: owned<IdList<TypeRow>>) {
+        design();
+    }
+}
+
 export class TemplateTypes {
     /** [lld] Find a change for a checked local point in the plan. Null means the phase
      * kept its number at the corresponding source occurrence. The caller applies the
@@ -215,6 +224,7 @@ export class TemplateTypes {
     readonly choices: List<Branch>;
     identities: List<TypeIdentity>;
     calculations: List<CalculationSite>;
+    evaluations: List<EvaluationInputs>;
     calls: List<InstanceKey | RequirementKey | OverloadKey | null>;
     /** [lld] Declared types in the original place-step prefix. Substitution appends synthesized steps outside it. The retained declared steps stay a prefix after compaction. */
     readonly steps: IdList<TypeRow>;

@@ -226,7 +226,7 @@ allow(
 );
 allow(
     "program/targets/control/events",
-    `SymbolicLiteral FieldPath SavedIndex ArmPath Deref Component Location Separation Support CopyValue MoveValue Lend SelectOnly
+    `Computed SymbolicLiteral FieldPath SavedIndex ArmPath Deref Component Location Separation Support CopyValue MoveValue Lend SelectOnly
     Access ItemDelivery Immediate Deferred Simultaneous Activation Use Normal ReturnResult Raise BreakTo
     ContinueAt Closing Reason Pending CatchAt FinalizeAt Finish Arrival Waiting Context Guard Change FrameVacant FrameOccupied FrameOccupancy
     EntryKey Departure Impossible Path ContinueHere Outcome Outcomes Proven AlwaysCheck TestOnly
@@ -297,6 +297,7 @@ allow(
     "Part Supply Language Terms FromCaller FromTerm Built Supplied Unreachable TestAnswer Supplier",
 );
 allow("program/targets/needs/carry", "Requirements");
+allow("program/targets/needs/evaluations", "Evaluations Evaluation Evaluated ExcludedValue");
 allow("program/targets/needs/members", "MemberForms Member Members");
 allow("program/targets/needs/groups", "Groups");
 allow(
@@ -373,6 +374,7 @@ const fields = new Map([
         ),
     ],
     ["OverloadKey", words("member signature actuals")],
+    ["Computed", words("type at")],
     ["SymbolicLiteral", words("value install same")],
     ["ScalarSet", words("member contains")],
     ["SharedShape", words("name origin parameters pattern argument")],
@@ -386,9 +388,13 @@ const fields = new Map([
     [
         "program/targets/needs/carry.Requirements",
         words(
-            "declared need at groups terms test direct supplied range providers answer answers of instance type supply check functionBody",
+            "evaluations declared need at groups terms test direct supplied range providers answer answers of instance type supply check functionBody",
         ),
     ],
+    ["program/targets/needs/evaluations.Evaluations", words("at")],
+    ["program/targets/needs/evaluations.Evaluation", words("value parameters rows")],
+    ["program/targets/needs/evaluations.Evaluated", words("application actuals result")],
+    ["program/targets/needs/evaluations.ExcludedValue", words("site")],
     ["program/targets/needs/answers.Terms", words("term find at")],
     ["program/targets/needs/answers.Supply", words("form parts")],
     ["program/targets/needs/groups.Groups", words("body instance source type external members count")],

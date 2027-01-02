@@ -1,4 +1,6 @@
 /** [lld]
+ * A computed literal has its own evaluation table. It is never an ordinary number
+ * selected by the result type or an identity supplied by the first parameter.
  * At an invocation with element release, require End on its open element independently
  * of the container's mode and cleanup plan. Use the core operation's release rule.
  * Keep the exact selected effects and the order of first occurrence.

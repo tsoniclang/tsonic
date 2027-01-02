@@ -96,7 +96,7 @@ import {
     ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
-import { type Target as ProofTarget } from "../../../core/operations/call.js";
+import { EvaluationTarget, type Target as ProofTarget } from "../../../core/operations/call.js";
 import { Advance, Choose as Decision } from "../../../core/operations/control.js";
 import { taskPrefix } from "./reachability.js";
 import { Members } from "./members.js";
@@ -145,7 +145,7 @@ import {
     Task,
 } from "../control/bodies.js";
 import { Departures } from "./departures.js";
-import type { ItemDelivery, Suspension, Use } from "../control/events.js";
+import { Computed, SymbolicLiteral, type ItemDelivery, type Suspension, type Use } from "../control/events.js";
 import { Counting, type CountedLoop } from "../selection/counting.js";
 import type { Observations } from "./observations.js";
 import { deviceText, invocation } from "./invocations.js";
@@ -783,6 +783,11 @@ function expression(
         return new FunctionValue<Use>(target, operands(view, op.captures), view.point(op.complete));
     }
     if (is<InvocationNode<Child, ProofTarget>>(op)) {
+        const target = op.target;
+        if (view.writing && is<EvaluationTarget>(target) && !target.made) {
+            const type = rowAt(view.code.body.structure().expressions, id.position).type;
+            return new SymbolicLiteral(new Computed(view.local(id), type), view.point(op.invoke), id.position);
+        }
         const call = invocation(view, id, suppliers, storage);
         if (call === null || is<SelectionIssue>(call)) {
             return call;

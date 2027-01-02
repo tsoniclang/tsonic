@@ -24,12 +24,21 @@ import type { SharedField } from "../../../core/bodies/expressions.js";
 import type { BodyId, ModuleConstantId } from "../../../core/storage/key.js";
 import type { SourceSite } from "../../rows/program.js";
 
+/** [lld] An evaluation has its own expression identity, independent of literal ids. */
+export class Computed implements ImplicitlyCopyable {
+    readonly at: ExpressionRef;
+    readonly type: TypeId;
+    constructor(at: ExpressionRef, type: TypeId) {
+        design();
+    }
+}
+
 /** [lld] A number, static operand, type identity or function still selected
  * by the application. Its installation belongs to the original occurrence. */
 export class SymbolicLiteral implements ImplicitlyCopyable {
-    readonly value: SymbolicValue;
+    readonly value: SymbolicValue | Computed;
     readonly install: Point | null;
-    constructor(value: SymbolicValue, install: Point | null, serial: uint32) {
+    constructor(value: SymbolicValue | Computed, install: Point | null, serial: uint32) {
         design();
     }
 

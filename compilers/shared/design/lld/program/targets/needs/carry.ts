@@ -68,6 +68,7 @@ import type { Answer, Need, NeedId, Requirement, RequirementId } from "./need.js
 import type { Site, Subject } from "./need.js";
 import type { Groups } from "./groups.js";
 import type { Range, DeclaredAnswer, Provider } from "./range.js";
+import type { Evaluations } from "./evaluations.js";
 import type { Needs } from "./sites.js";
 import type { Language, Terms, Supplied, Supplier, TestAnswer, Unreachable } from "./answers.js";
 
@@ -77,6 +78,7 @@ import type { Language, Terms, Supplied, Supplier, TestAnswer, Unreachable } fro
  * Build the final ordered suppliers only after the queue empties. Do not depend
  * on the order in which a requirement propagated through callers. */
 export class Requirements {
+    readonly evaluations: Evaluations;
     constructor(
         program: Program,
         selected: Selection,

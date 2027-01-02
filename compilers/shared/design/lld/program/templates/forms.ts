@@ -1,4 +1,8 @@
 /** [lld]
+ * Gather the terms of an evaluation from its operand proof before closing the body.
+ * Include type questions, surviving constants, required owners, the actual arguments of
+ * calls even when erased from their signatures, and inputs of nested operands once.
+ * Keep only open terms. Do not use a closed instance as a sample.
  * A call and a store can both end a value behind a loan. Join at the operation
  * of the whole template, by path, statement or expression, phase and ordinal.
  * Exclude inserted conversions. For a store join the old place's duty, using

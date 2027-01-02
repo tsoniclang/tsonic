@@ -1,5 +1,5 @@
-import type { IdList } from "../../base/identity/list.js";
-import type { Part } from "../../instances/part.js";
+import { IdList } from "../../base/identity/list.js";
+import type { Part, References } from "../../instances/part.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { ProgramRows } from "../rows/program.js";
 import type { Proof } from "./templates.js";
@@ -15,14 +15,23 @@ import { type Point, ExpressionRef, samePoint } from "../../core/bodies/structur
 import { Write } from "../../core/operations/transfer.js";
 import { Test } from "../../core/operations/compute.js";
 import { MachineTarget } from "../../core/operations/machine.js";
-import { Call, releasedElement } from "../../core/operations/call.js";
+import { Call as InvocationNode, type ExpressionKind } from "../../core/bodies/expressions.js";
+import type { Child, ExpressionRow, OpenScalar, OpenQuotation, Pause } from "../../core/bodies/links.js";
+import { Call, EvaluationTarget, type Target, releasedElement } from "../../core/operations/call.js";
 import { releaseFails } from "../../verify/obligations/fallible.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { type Body, type TemplateTypes, joinedStorage, joinedRelease, joinedFallible } from "../../core/bodies/body.js";
+import {
+    EvaluationInputs,
+    type Body,
+    type TemplateTypes,
+    joinedStorage,
+    joinedRelease,
+    joinedFallible,
+} from "../../core/bodies/body.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Shared } from "../applications/instantiate.js";
@@ -44,8 +53,8 @@ import { type BodyId, ClosureKey, ExternalKey, InstanceKey } from "../../core/st
 import type { Slot } from "../../core/storage/slot.js";
 import { chosenForm } from "../../instances/tidy.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, rowAt, rowCount } from "../../platform/list.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import type { TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
 import type { Effects } from "../../verify/effects/effects.js";
 import { dutyPlain, dutyRelease } from "../../verify/state/evidence.js";
 import { Facts, Group, type Pending, Projected } from "../applications/pending.js";
@@ -200,6 +209,60 @@ class Failures {
 
 // An exact prefix in the same order, with no discarded fork or inserted conversion.
 // A folded number has to be opened even when every current application folded it alike.
+function recordTerms(types: Types, terms: mut<IdList<TypeRow>>, owner: TypeId | null, actuals: TypeRange): void {
+    if (owner !== null && types.open(owner)) {
+        terms.append(owner);
+    }
+    for (let j: uint32 = 0; j < actuals.count; j += 1) {
+        const type = types.argument(actuals, j);
+        if (types.open(type)) {
+            terms.append(type);
+        }
+    }
+}
+
+// The proof sees T in is<T>(x) and N in comptime(N === 0) even if every selected answer is equal.
+function inputs(proof: Proof, types: Types, start: EvaluationTarget): IdList<TypeRow> {
+    let terms = new IdList<TypeRow>();
+    let seen = new PairIndex();
+    let pending = createList<EvaluationTarget>();
+    appendRow(pending, start);
+    for (let k: uint32 = 0; k < rowCount(pending); k += 1) {
+        const request = rowAt(pending, k);
+        if (request.made || seen.insert(request.fragment.position, 0, 0) !== null) {
+            continue;
+        }
+        const refs: borrow<References> = proof.operand(request.fragment).whole.references;
+        for (let i: uint32 = 0; i < refs.types.count(); i += 1) {
+            const type = refs.types.at(i);
+            if (types.open(type)) {
+                terms.append(type);
+            }
+        }
+        for (let i: uint32 = 0; i < refs.asked.count(); i += 1) {
+            const type = refs.asked.at(i);
+            if (types.open(type)) {
+                terms.append(type);
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(refs.calls); i += 1) {
+            const target = rowAt(refs.calls, i).target;
+            const key = is<Id<InstanceKey>>(target)
+                ? proof.shared.applications.at(target)
+                : proof.shared.externals.at(target);
+            recordTerms(types, terms, key.owner, key.actuals);
+        }
+        for (let i: uint32 = 0; i < rowCount(refs.requirements); i += 1) {
+            const target = rowAt(refs.requirements, i).target;
+            recordTerms(types, terms, target.owner, target.actuals);
+        }
+        for (let i: uint32 = 0; i < rowCount(refs.evaluations); i += 1) {
+            appendRow(pending, rowAt(refs.evaluations, i));
+        }
+    }
+    return move(terms);
+}
+
 function intact(body: Body, open: TemplateTypes, whole: Body): boolean {
     if (
         rowCount(open.choices) !== 0 ||
@@ -544,6 +607,21 @@ export class Forms {
             const code = part.code(path);
             const types = closed.headers.types();
             let open = origins(proof.shared, code, code.body, path, closed.headers);
+            if (rowCount(part.references.evaluations) !== 0) {
+                const expressions: borrow<List<ExpressionRow>> = code.body.structure().expressions;
+                for (let j: uint32 = 0; j < rowCount(expressions); j += 1) {
+                    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+                        expressions,
+                        j,
+                    ).kind;
+                    if (is<InvocationNode<Child, Target>>(op)) {
+                        const target = op.target;
+                        if (is<EvaluationTarget>(target) && !target.made) {
+                            appendRow(open.evaluations, new EvaluationInputs(j, inputs(proof, types, target)));
+                        }
+                    }
+                }
+            }
             if (path === 0) {
                 const result = types.resultType(symbolic.header(root.position).signature);
                 open.signature = types.kind(result).same(kindVoid) ? null : result;

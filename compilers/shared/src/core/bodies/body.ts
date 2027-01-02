@@ -264,6 +264,15 @@ export class CalculationSite implements ImplicitlyCopyable {
     }
 }
 
+export class EvaluationInputs {
+    readonly expression: uint32;
+    readonly terms: IdList<TypeRow>;
+    constructor(expression: uint32, terms: owned<IdList<TypeRow>>) {
+        this.expression = expression;
+        this.terms = move(terms);
+    }
+}
+
 export class TemplateTypes {
     private readonly positions: TemplatePositions;
     readonly statementCount: uint32;
@@ -300,6 +309,7 @@ export class TemplateTypes {
     readonly choices: List<Branch>;
     identities: List<TypeIdentity>;
     calculations: List<CalculationSite>;
+    evaluations: List<EvaluationInputs>;
     calls: List<InstanceKey | RequirementKey | OverloadKey | null>;
     readonly steps: IdList<TypeRow>;
     readonly owner: BodyStamp;
@@ -343,6 +353,7 @@ export class TemplateTypes {
         this.expressions = move(expressions);
         this.identities = createList<TypeIdentity>();
         this.calculations = createList<CalculationSite>();
+        this.evaluations = createList<EvaluationInputs>();
         this.calls = createList<InstanceKey | RequirementKey | OverloadKey | null>();
     }
 

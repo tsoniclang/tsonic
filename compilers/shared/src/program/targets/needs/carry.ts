@@ -12,6 +12,7 @@ import { familyLoans } from "../family-loans.js";
 import { Point } from "../../../core/bodies/structure.js";
 import { Uses } from "./uses.js";
 import { Arguments, argument, sameSubject, owner } from "./substitution.js";
+import { Evaluations } from "./evaluations.js";
 import { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
 import {
@@ -88,6 +89,7 @@ import {
     Questions,
     fits,
     application,
+    applicationArguments,
     mapped,
     implementation,
     bound,
@@ -939,21 +941,6 @@ function selectedTarget(groups: Groups, target: InstanceId | ExternalId | null):
     return groups.instance(target);
 }
 
-function applicationArguments(program: Program, needs: Needs, root: InstanceId, declaration: DeclarationId): Arguments {
-    let bindings = new Arguments();
-    const call = program.instance(root).application;
-    if (call.owner !== null) {
-        application(program, needs, call.owner, bindings);
-    }
-    for (let j: uint32 = 0; j < call.actuals.count; j += 1) {
-        const parameter = program.types.parameterAt(declaration, j);
-        if (parameter !== null) {
-            bindings.bind(parameter, program.at(call.actuals, j));
-        }
-    }
-    return move(bindings);
-}
-
 // Add executable answers only from selected uses. In particular an open
 // implementation is not the closed routine at the same numeric position.
 function closedUses(program: Program, selected: Selection, solver: mut<Solver>, groups: Groups, uses: Uses): void {
@@ -1037,6 +1024,7 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
 }
 
 export class Requirements {
+    readonly evaluations: Evaluations;
     private readonly program: borrow<Program, program>;
     private readonly solved: origins<Solver, program | needs>;
     private readonly representatives: origins<Groups, needs>;
@@ -1052,6 +1040,7 @@ export class Requirements {
     ) {
         const groups = new Groups(program, selected, needs, move(links));
         const uses = new Uses(program, selected, needs);
+        this.evaluations = new Evaluations(program, selected, needs, uses);
         let result = new Solver(program, selected, needs, language, groups);
         result.indexImages(program, selected);
         closedUses(program, selected, result, groups, uses);

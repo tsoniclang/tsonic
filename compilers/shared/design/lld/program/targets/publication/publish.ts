@@ -1,4 +1,6 @@
 /** [lld]
+ * Publish a joined evaluation as a computed symbolic literal at its original site.
+ * The checked call phase that delivers the value supplies its installation point.
  * A written function's result has its declared origin paths. Never attach the expanded
  * paths of the application used to number that function to an open result.
  * Read the selected identity of an arrow or named function at the

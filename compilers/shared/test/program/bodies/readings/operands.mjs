@@ -760,6 +760,48 @@ export function foldedDecision(api) {
     assert.equal(api.publicationIssue(assembly), null);
 }
 
+export function computedInputs(api) {
+    for (const [parameters, expression, arguments_] of [
+        ["T extends Plain, U extends Plain", "is<T>(uint8(0))", ["uint8, int32", "uint16, uint8", "uint8, uint16"]],
+        ["N extends comptime<int32>, U extends Plain", "N === 0", ["0, int32", "3, uint8", "0, uint16"]],
+    ]) {
+        const source = `
+            import { Plain } from "lang:capabilities";
+            import { comptime } from "lang:comptime";
+            function decide<${parameters}>(): uint8 {
+                const known = comptime(${expression});
+                if (known) return 1;
+                return known ? 2 : 0;
+            }
+            export function run(): uint8 { return ${arguments_.map(a => `decide<${a}>()`).join(" + ")}; }
+        `;
+        const assembly = checked(api, { library: true, source });
+        const selected = api.textSelection(assembly, "run");
+        const bodies = api
+            .readings(assembly, selected)
+            .map(({ number, device }) => api.readingBody(selected, number, device))
+            .filter(body => body.definition.name === "decide");
+        assert.equal(bodies.length, 3);
+        const read = () => api.evaluatedBooleans(assembly, selected, bodies[0].number);
+        const [arity, ...rows] = read();
+        assert.equal(arity, 1, "the unused parameter is not a dependency");
+        assert.deepEqual(rows.slice().sort(), [0, 1, 1], "both reads use one evaluation");
+        const members = bodies.slice().sort((a, b) => a.number - b.number);
+        const trueAt = rows.indexOf(1);
+        const falseAt = rows.indexOf(0);
+        const folded = body =>
+            body.rows.expressions.find(row => row.kind.value?.constant && row.kind.value.install).kind.value;
+        const same = folded(members[trueAt]);
+        const saved = same.constant;
+        try {
+            same.constant = folded(members[falseAt]).constant;
+            assert.throws(read, /conflicting values for equal arguments/);
+        } finally {
+            same.constant = saved;
+        }
+    }
+}
+
 export function sharedAlternatives(api) {
     const types = `
         type Score = { score: int32 };
