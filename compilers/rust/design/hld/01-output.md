@@ -272,6 +272,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       architecture/
         native.test.mjs       exact approvals and remaining handwritten source files
         dependencies.test.mjs resolved Rust and npm graphs and runtime file inventory
+        read-types.test.mjs native owner and borrowed read forms, overlap and copy bounds
         safety.test.mjs       precise sites, approved cases, emitted examples and forbidden trees
         approved.tsv          isolated sites and their exact decisions
         remaining.tsv         outstanding sites during conversion, deletions only
