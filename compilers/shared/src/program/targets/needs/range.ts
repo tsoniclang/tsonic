@@ -94,6 +94,7 @@ export class Range {
     readonly types: IdList<TypeRow>;
     readonly every: boolean;
     readonly uniform: boolean;
+    readonly memberProved: boolean;
     readonly contract: Contract | null;
     readonly expands: boolean;
     constructor(
@@ -101,6 +102,7 @@ export class Range {
         types: owned<IdList<TypeRow>>,
         every: boolean,
         uniform: boolean,
+        memberProved: boolean,
         contract: owned<Contract | null>,
         call: CallRange,
     ) {
@@ -108,6 +110,7 @@ export class Range {
         this.types = move(types);
         this.every = every;
         this.uniform = uniform;
+        this.memberProved = memberProved;
         this.contract = move(contract);
         this.expands = call.expands;
     }
@@ -191,20 +194,28 @@ class Alternatives {
     private fails: uint32 | null;
     private waits: uint32 | null;
     private executor: uint32 | null;
+    private methods: boolean;
 
     constructor() {
         this.fails = null;
         this.waits = null;
         this.executor = null;
+        this.methods = true;
+    }
+
+    memberProved(): boolean {
+        return this.fails !== null && this.methods;
     }
 
     primitive(this: mut<Alternatives>, fails: boolean): void {
+        this.methods = false;
         this.fails = addEffect(this.fails, fails);
         this.waits = addEffect(this.waits, false);
         this.executor = addEffect(this.executor, false);
     }
 
-    add(this: mut<Alternatives>, program: Program, method: MemberProof | null): void {
+    add(this: mut<Alternatives>, program: Program, method: MemberProof | null, member: boolean): void {
+        this.methods = this.methods && member && method !== null;
         this.fails = addEffect(this.fails, method === null ? null : program.rows.failure(method.method));
         this.waits = addEffect(this.waits, method === null ? null : method.waits);
         this.executor = addEffect(this.executor, method === null ? null : method.executor);
@@ -429,7 +440,7 @@ function operators(
         if (rank !== 0) {
             admitted.include(left, bound, rank === 1 && !program.types.open(signature));
             if (asked) {
-                effects.add(program, candidate.proof);
+                effects.add(program, candidate.proof, false);
             }
         }
     }
@@ -462,15 +473,13 @@ function declaredRange(
         if (owner === null) {
             continue;
         }
-        operators(
-            program,
-            owner,
-            i,
-            bounds,
-            admitted,
-            effects,
-            role !== null && owner.declaration.same(role.declaration),
-        );
+        // The required contract is present even when another bound asks the
+        // same interface with different arguments. Only its own slot counts.
+        const asked =
+            role !== null &&
+            owner.declaration.same(role.declaration) &&
+            match(program, owner.actuals, role.actuals) === 1;
+        operators(program, owner, i, bounds, admitted, effects, asked);
         for (let j: uint32 = 0; j < index.count(owner.declaration); j += 1) {
             const item = rowAt(program.rows.implementations, index.at(owner.declaration, j));
             const rank = match(program, item.actuals, owner.actuals);
@@ -482,13 +491,8 @@ function declaredRange(
                 exact = exact && rowAt(item.methods, k) !== null;
             }
             admitted.include(item.receiver, i, exact);
-            if (
-                member !== null &&
-                role !== null &&
-                owner.declaration.same(role.declaration) &&
-                match(program, item.actuals, role.actuals) !== 0
-            ) {
-                effects.add(program, rowAt(item.methods, member));
+            if (member !== null && asked) {
+                effects.add(program, rowAt(item.methods, member), true);
             }
         }
     }
@@ -516,7 +520,7 @@ function declaredRange(
         }
         const alternatives = rowAt(program.rows.overloads, proof);
         for (let i: uint32 = 0; i < rowCount(alternatives); i += 1) {
-            effects.add(program, rowAt(alternatives, i));
+            effects.add(program, rowAt(alternatives, i), false);
         }
         contract = effects.contract(
             program,
@@ -544,12 +548,13 @@ function declaredRange(
     const empty = new IdList<TypeRow>();
     const types = move(admitted.types);
     admitted.types = move(empty);
-    return new Range(move(bounds), move(types), every, uniform, move(contract), call);
+    return new Range(move(bounds), move(types), every, uniform, effects.memberProved(), move(contract), call);
 }
 
 export class Ranges {
     private readonly index: Implementations;
     private paths: PairIndex;
+    private members: PairIndex;
     private ends: PairIndex;
     private byNeed: PairIndex;
     private rows: Arena<Range>;
@@ -557,6 +562,7 @@ export class Ranges {
     constructor(program: Program) {
         this.index = new Implementations(program);
         this.paths = new PairIndex();
+        this.members = new PairIndex();
         this.ends = new PairIndex();
         this.byNeed = new PairIndex();
         this.rows = new Arena<Range>();
@@ -599,7 +605,11 @@ export class Ranges {
             path = this.paths.insert(path, bounds.at(i).position, next) ?? next;
         }
         const overload = is<OverloadKey>(key) ? key : null;
-        const member: uint32 = required === null ? 0 : required.member.position + 1;
+        let member: uint32 = 0;
+        if (required !== null) {
+            const next = this.members.count() + 1;
+            member = this.members.insert(required.contract.position, required.member.position, next) ?? next;
+        }
         const number = this.rows.count();
         // The bounds alone do not describe the winners of a lexical overload.
         const prior = overload === null ? this.ends.insert(path, member, number) : this.byNeed.lookup(id.position, 0);

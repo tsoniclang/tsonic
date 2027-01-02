@@ -1,3 +1,4 @@
+import type { PairIndex } from "../../base/identity/pair-index.js";
 import { cloneOf, MachineTarget } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -189,7 +190,9 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
         return null;
     }
     const suppliers = new Suppliers(course.body.rows, fillers);
-    const changes = uncertain(course, changing(course.body, course.evidence));
+    const joined: borrow<PairIndex | null> = course.body.rows.joined;
+    const changes =
+        (joined !== null && joined.count() !== 0) || uncertain(course, changing(course.body, course.evidence));
     if (changes || uncertain(course, owning(course.body))) {
         let fallible = new Fallible(course, suppliers);
         if (changes || fallible.any) {

@@ -601,7 +601,7 @@ Read the following table in the declared range of the subject. A closed call nam
 | `Constant` | A source constant, a value expression or a bare const argument | Native. Use a const parameter of the exact type or the expression over it. Keep ordinary conditions open. |
 | `Constant` | A type number | Native. Keep the identity on the source binder if the value representation alone loses it. See [A program type number](#a-program-type-number). |
 | `Shape` | Named types, loans, associated types, arrays of a bare parameter and applications of a type function | Native. Preserve fixed arguments, repeated positions, layout and lifetimes. See [Applied types](#applied-types). |
-| `Shape` or `Constant` | A computed length required in an exact type position with no existing binder or native projection for that length | Parameter under [A computed length](#a-computed-length). |
+| `Shape` or `Constant` | An exact array length computed from a source number | Native. Project the length and its storage from that number. See [A computed length](#a-computed-length). |
 | `Choice` | The checker removed different statements | Open under D6. Keep the checked alternatives and report them independently. No approved `Separate` answer. |
 
 No row authorizes a step by itself. Record each agreement with the corresponding rule before enabling the answer. A new unsupported range is a design question. No writer may resolve it by specializing.
@@ -627,9 +627,28 @@ Apply the same rule to `Release` and to each carrier that delegates to its eleme
 
     fn half<const N: usize>() -> [u8; N / 2] { [0; N / 2] }
 
-Stable Rust rejects the expression in the type with “generic parameters may not be used in const operations”. It accepts `N / 2` in a value expression. For a type position, pass `const H: usize`, use `[u8; H]` and check `const { assert!(H == N / 2) }` in the definition. Forward the checked number through open calls. Inputs 6 and 9 yielded lengths 3 and 4.
+Stable Rust rejects arithmetic on an open const in an array type. It accepts the same arithmetic in a value expression. A bare array length can use the source const directly. When a length must determine another exact type, express that source number as a type with associated projections. A caller that knows the number supplies that type in the original argument position.
 
-Growing recursive terms are a separate question. `count::<{N - 1}>()` fails the same Rust check. For a number used only as a value, `count(n - 1)` terminates at zero and needs no extra parameter beyond the original number. This does not solve a recursive type that requires a different array length. Do not infer permission to divide a body.
+    trait Number {
+        const VALUE: usize;
+        type Store<T>: Array<T>;
+        type Half: Number;
+    }
+    struct Nine;
+    impl Number for Nine {
+        const VALUE: usize = 9;
+        type Store<T> = [T; 9];
+        type Half = Four;
+    }
+    fn half<N: Number, T>(values: N::Store<T>) -> <N::Half as Number>::Store<T> {
+        const { assert!(N::Half::VALUE == N::VALUE / 2) }
+        let mut items = values.into_iter();
+        Array::build(|_| items.next().unwrap())
+    }
+
+`Array<T>` has a single implementation for `[T; N]`. It supplies construction, slice access and owning iteration. Only associated types and numbers vary with the number. Keep the head of `half` independent of which lengths are supplied. An open caller projects from its own number. A consumer of a library can define its own number while a foreign implementation on the library's `Len<9>` fails E0117. No second length parameter is needed.
+
+On Rust 1.98.1 the separate consumer used exact arrays, including borrowed values and non-copyable strings. Nested projections took nine elements to four and then two. Recursive halving used nine, four, two, one and zero. Use ordinary value arithmetic for a number used only as a value. Neither unbounded type growth nor a computation involving independent numbers has permission to introduce another argument or body.
 
 #### A program type number
 

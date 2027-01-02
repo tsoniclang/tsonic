@@ -191,6 +191,7 @@ export function genericCases() {
         overlappingRecords,
         contractShapes,
         contractScopes,
+        memberProofs,
         applicationInputs,
     ];
 }
@@ -671,6 +672,35 @@ function contractScopes(api) {
     assert.equal(rows.length, 2);
     for (const { number } of rows) {
         assert.equal(api.contractScopes(assembly, selected, number), true);
+    }
+}
+
+function memberProofs(api) {
+    const members = `
+        interface Rule<K> { score(n: K): uint32; }
+        class A implements Rule<int32> { score(n: int32): uint32 { return 1; } }
+        class B implements Rule<string> { score(n: string): uint32 { return 2; } }
+        function ask<K, R extends Rule<K>>(r: R, key: K): uint32 { return r.score(key); }
+        function fixed<R extends Rule<int32>>(r: R): uint32 { return r.score(1); }
+        export function run(): uint32 { return ask<int32, A>(new A(), 1) + fixed<A>(new A()); }
+    `;
+    const primitive = `
+        import { Add } from "lang:capabilities";
+        function twice<T extends Add>(value: T): T { return value + value; }
+        export function run(): int32 { return twice<int32>(3); }
+    `;
+    for (const [source, name, expected] of [
+        [members, "ask", [true, false]],
+        [members, "fixed", [true, true]],
+        [primitive, "twice", [false, true]],
+    ]) {
+        const { assembly, selected, rows } = subjectRows(api, source, name);
+        assert.equal(rows.length, 1);
+        const proof = api.boundProof(assembly, selected, rows[0].number);
+        assert.equal(proof[0], expected[0], name);
+        if (source === members) {
+            assert.deepEqual(proof, expected, name);
+        }
     }
 }
 

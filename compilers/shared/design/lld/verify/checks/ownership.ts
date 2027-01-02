@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: The rule: what each operation does to the state, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05.
- * Excludes: Releases
+ * Register a possible element failure at the completed shortening operation.
+ * Include the joined range obligation before scheduling its continuation.
+ * Excludes: Emitting the releases
  */
 
 import { design } from "../../design.js";

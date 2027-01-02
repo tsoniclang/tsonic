@@ -131,6 +131,10 @@ export class Fallible {
         }
     }
 
+    range(this: mut<Fallible>, operation: OperationId, element: TypeId): boolean {
+        return this.course.body.rows.joinedRange(operation) || this.type(element);
+    }
+
     type(this: mut<Fallible>, type: TypeId): boolean {
         const known = this.types.lookup(type.position, 0);
         if (known !== null) {

@@ -1171,6 +1171,28 @@ export function coveragePrefix(assembly: Assembly, selected: Selection, needs: N
 
 // Count the declaration alternatives independently of the witnesses
 // selected by the calls in this particular program.
+export function boundProof(assembly: Assembly, selected: Selection, number: uint32): List<boolean> {
+    const program: borrow<Program> = assembly.program;
+    const own = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (own === null) {
+        throw new Error("Missing owner of a bound member");
+    }
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const rows = needs.of(own);
+    let result = createList<boolean>();
+    for (let i: uint32 = 0; i < rows.count(); i += 1) {
+        const key = rows.at(i);
+        const fact: borrow<Fact> = needs.at(key).fact;
+        if (is<CallNeed>(fact) && is<RequirementKey>(fact.open)) {
+            appendRow(result, requirements.range(key).memberProved);
+            appendRow(result, requirements.range(key).uniform);
+        }
+    }
+    return move(result);
+}
+
 export function callChoices(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const program: borrow<Program> = assembly.program;
     const id = new Id<InstanceKey>(number);

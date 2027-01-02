@@ -149,7 +149,7 @@ export function declaredContract(uniform: boolean): boolean {
     types.append(new Id<TypeRow>(8));
     let bounds = new IdList<TypeRow>();
     bounds.append(new Id<TypeRow>(7));
-    const range = new Range(move(bounds), move(types), false, uniform, move(contract), new CallRange(true));
+    const range = new Range(move(bounds), move(types), false, uniform, true, move(contract), new CallRange(true));
     const view: borrow<Contract | null> = range.contract;
     if (view === null) {
         return false;
@@ -168,6 +168,7 @@ export function declaredContract(uniform: boolean): boolean {
         range.expands &&
         !range.every &&
         range.uniform === uniform &&
+        range.memberProved &&
         range.bounds.at(0).position === 7 &&
         range.types.at(0).position === 8
     );

@@ -1,6 +1,5 @@
 import type { Language, Supply } from "@program/targets/needs/answers";
 import type { Requirements } from "@program/targets/needs/carry";
-import type { Needs } from "@program/targets/needs/sites";
 import type { Need, NeedId, Answer, Rules } from "@program/targets/needs/need";
 import type { Range } from "@program/targets/needs/range";
 import type { WrittenDefinitions } from "@program/targets/needs/supply";
@@ -19,8 +18,10 @@ import type { EndPlan } from "./ends.js";
  * Use the existing Family binder for a generic associated type. Use one associated number per Rust
  * representation when coherent. For distinct identities on one representation, keep the
  * source binder and project its representation and associated number. Preserve aliases and loans.
- * Keep a bare source const and a value expression native. Carry a checked computed length in an
- * exact type position only if the existing binders and their native projections cannot express it. A growing value-only number takes its ordinary argument on every edge.
+ * A bare length uses the original const. For an exact extent computed from a number,
+ * use the same argument position for a number type with an associated value, array
+ * storage and projected number. An open caller projects from its own number.
+ * A growing value-only number takes its ordinary argument on every edge.
  * Check coherence of the complete trait reference for an open call to multiple bodies. A closed call
  * always has its selected body. A native consuming trait suffices for a fallible end. Distinguish
  * a fixed local marker at a foreign leaf from the associated marker of the subject. Derive the latter
@@ -57,10 +58,9 @@ import type { Bounds, NativeRequirements } from "./bounds.js";
 
 /** [lld] Resolve native obligations before forming groups. No output names or representative-dependent input. */
 export class NativeForms implements Language {
-    /** [lld] Index the exact extent terms of open array types by owning
-     * declaration. An operand inside a calculation does not itself require
-     * a second parameter. Bare parameters and fixed numbers remain native. */
-    constructor(program: Program, needs: Needs) {
+    /** [lld] The reviewed native forms need no extra parameter and no separate body.
+     * Keep the rule table empty. Read storage through the program. */
+    constructor(program: Program) {
         design();
     }
     /** [lld] Return the named rule table of this target. Each entry has its own reviewed evidence and level. */
@@ -78,7 +78,7 @@ export class NativeForms implements Language {
     }
     /** [lld] Supply native constructors from the required operations on their
      * own elements. Leave an opaque operation on its entire receiver. A computed
-     * extent needs the checked term of the caller. No division is available. */
+     * extent needs the checked term of the caller for projection. No division is available. */
     supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply {
         design();
     }

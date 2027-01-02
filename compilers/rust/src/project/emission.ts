@@ -115,7 +115,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const bridges = uniformLinks(program, providers, options.links, links, options.bounds);
     const origins = new Definitions(program, selection);
     const needs = new Needs(program, selection);
-    const language = new NativeForms(program, needs);
+    const language = new NativeForms(program);
     const requirements = new Requirements(program, selection, needs, move(bridges), language);
     const written = new WrittenDefinitions(program, selection, requirements);
     let ends = new EndPlan(program, selection);

@@ -50,6 +50,13 @@ export class Fallible {
         design();
     }
 
+    /** [lld] An element release can fail if its type can fail here or a member
+     * of this joined body needs a failure at the same shortening operation.
+     * Both the ownership walk and publication use this single answer. */
+    range(this: mut<Fallible>, operation: OperationId, element: TypeId): boolean {
+        design();
+    }
+
     type(this: mut<Fallible>, type: TypeId): boolean {
         design();
     }

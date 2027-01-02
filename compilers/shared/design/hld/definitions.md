@@ -74,6 +74,8 @@ For `R extends Rule<int32>` the range has every implementation of `Rule` in the 
 
 A bounded range is `uniform` when it contains at least one admitted type and every such type answers every bound exactly once under its own declared bounds alone. An unrestricted range, a range with no proved answer, a further condition on an implementation or several possible answers make it nonuniform. Uniformity and the effects of the member are independent.
 
+For a required member, `memberProved` says that at least one compatible implementation exists and each possible answer has a declared method for this slot. Count an implementation that can match after substitution, even with an open argument. A primitive, a missing method or an implementation with an undischarged condition gives no such proof. Two disjoint answers for `Rule<string>` and `Rule<int32>` can both supply the member of `Rule<T>`. This proves neither that a given receiver answers for arbitrary `T` nor that the target can express both implementations together.
+
 For a call of a member the range also has the contract of all its implementations together:
 
 - From the declarations: the mode of the receiver and of each input, and whether the result borrows from the receiver or an input keeps it. Every implementation has to agree with the declared signature, so these are the same for all.

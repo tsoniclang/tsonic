@@ -7,18 +7,15 @@ import { concat, decimal } from "../platform/format.js";
 import type { Requirements } from "@program/targets/needs/carry";
 import type { Groups } from "@program/targets/needs/groups";
 import type { WrittenDefinitions } from "@program/targets/needs/supply";
-import type { Needs } from "@program/targets/needs/sites";
 import type { Range } from "@program/targets/needs/range";
 import { type Language, Part, Supply } from "@program/targets/needs/answers";
 import {
     type Need,
     type NeedId,
     type Answer,
-    type Rule,
     Rules,
     FieldSite,
     Native,
-    Parameter,
     Shape,
     Copy,
     End as EndNeed,
@@ -54,41 +51,21 @@ import {
 import { StaticCalculation, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
 
-// An expression in an array type has to be expressible at the type level.
-// Do not promote operands of the expression, or the same calculation read
-// only as a value in another definition.
+// Every admitted answer uses the original binders.
 export class NativeForms implements Language {
     private readonly program: borrow<Program, program>;
     private readonly names: Rules;
-    private readonly length: Id<Rule>;
-    private readonly extents: PairIndex;
 
-    constructor(program: Program, needs: Needs) {
-        let rules = new Rules();
-        this.length = rules.add("A computed length");
-        this.names = move(rules);
+    constructor(program: Program) {
         this.program = program;
-        let extents = new PairIndex();
-        for (let i: uint32 = 0; i < needs.count(); i += 1) {
-            const use = needs.at(new Id<Need>(i));
-            if (is<Shape>(use.fact) && program.types.kind(use.subject).same(kindArray)) {
-                const length = program.types.extent(use.subject);
-                if (is<StaticCalculation>(program.types.at(length).shape) && program.types.open(length)) {
-                    extents.insert(use.own.position, length.position, 1);
-                }
-            }
-        }
-        this.extents = move(extents);
+        this.names = new Rules();
     }
 
     rules(): borrow<Rules, this> {
         return this.names;
     }
 
-    answer(need: Need, _range: Range): Answer {
-        if (is<Shape>(need.fact) && this.extents.lookup(need.own.position, need.subject.position) !== null) {
-            return new Parameter(this.length);
-        }
+    answer(_need: Need, _range: Range): Answer {
         return new Native();
     }
 

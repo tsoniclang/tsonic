@@ -76,6 +76,11 @@ export class CallRange implements ImplicitlyCopyable {
  * empty then. A parameter that stands twice in the subject stays one parameter.
  * `uniform` holds for a bounded, nonempty range if each admitted type answers each bound exactly once
  * under its own bounds alone. Unrestricted ranges and missing answers give no such proof.
+ * `memberProved` concerns just the required member at its applied contract.
+ * Include every declaration not ruled out by a closed mismatch. Require a nonempty
+ * set of such answers, each with a declaration proof for this slot. A primitive,
+ * standalone operator or missing proof cannot supply a bound method. Do not
+ * identify a different application of the same member in the range cache.
  * `expands`: the term is an argument of a call that leads back to this definition with a larger term, as
  * N - 1 in f<N> that calls f<N - 1>. A language that expands every call it sees would not come to an end.
  */
@@ -84,6 +89,7 @@ export class Range {
     readonly types: IdList<TypeRow>;
     readonly every: boolean;
     readonly uniform: boolean;
+    readonly memberProved: boolean;
     readonly contract: Contract | null;
     readonly expands: boolean;
     constructor(
@@ -91,6 +97,7 @@ export class Range {
         types: owned<IdList<TypeRow>>,
         every: boolean,
         uniform: boolean,
+        memberProved: boolean,
         contract: owned<Contract | null>,
         call: CallRange,
     ) {
@@ -108,7 +115,6 @@ export class Ranges {
     constructor(program: Program) {
         design();
     }
-    /** [lld] The identical range used to ask this need. Reject an unasked need. */
     /** [lld] Continue a declaration walk through a bound call. Follow the
      * corresponding member of each compatible implementation, including
      * conditional claims. The abstract member alone cannot complete a cycle. */
@@ -116,6 +122,7 @@ export class Ranges {
         design();
     }
 
+    /** [lld] The identical range used to ask this need. Reject an unasked need. */
     get(id: NeedId): borrow<Range, this> {
         design();
     }

@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: The errors that leave one body, and the bodies that it names
+ * Always use the ownership walk when a joined body carries release obligations.
+ * A bare type query cannot see a failure contributed by another application.
  * Excludes: Order of the bodies
  */
 
