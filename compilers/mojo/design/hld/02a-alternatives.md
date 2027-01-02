@@ -27,7 +27,7 @@ differ. A parameter of a class is not affected by that, because the class
 only names its argument.
 
 A native optional has no separate declaration. An optional loan of a
-parameter type is `Optional[ReadOf[T, o]]`. An absent argument supplies a
+parameter type is `ReadOf[Maybe[T], o]`. An absent argument supplies a
 typed empty optional with static origin because it has no loan. A present
 argument supplies its actual origin. An initialized optional of a loan
 infers its type from the value.

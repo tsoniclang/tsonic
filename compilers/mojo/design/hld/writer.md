@@ -79,11 +79,7 @@ A provider binds the actual incoming, callable and result types. Use selected in
 
 ## Recursive value release
 
-The scope projection chooses **when** a typed value ends. The following three files implement what happens *inside* the consuming method for a recursively shaped value. None takes a proof body or a scope projection.
-
-- [step](../lld/src/emit/releases/step.ts) emits the iterative release driver and per-type cases that dismantle a recursive value without growing the Mojo call stack.
-- [stepped](../lld/src/emit/releases/stepped.ts) holds the tree link, current type, release stack and optional executor while appending native statements to one such case.
-- [pending](../lld/src/emit/releases/pending.ts) transfers owned fields into per-type value stacks and records their type order so each next field can be consumed without an erased address.
+The scope projection chooses **when** a typed value ends. [step](../lld/src/emit/releases/step.ts) writes what happens *inside* the consuming method for a value of any depth: one static member `step` for each such struct, which gives its parts to the traversal of the runtime one after the other. It takes no proof body and no scope projection. The form is that of [01a](01a-generic-answers.md#the-end-of-a-value-of-a-parameter-type), and the order that of [part 3 §9](03-loans-and-releases.md#9-deep-structures).
 
 ## File disposition
 

@@ -6,7 +6,7 @@ Rows follow [the forty shared decisions](../../../shared/design/hld/body-answers
 
 | Row | Shared input | Mojo decision |
 | --- | --- | --- |
-| 1 | Facts.entries, demand, index and SelectedBody.id, definition.owner, actuals, site | Give each closed copy a symbol and output module. Keep the package instance in its identity. |
+| 1 | Facts.entries, demand, index and SelectedBody.id, definition.owner, actuals, site | Give each declaration one symbol and output module. Its applications differ in their arguments. Keep the package instance in its identity. |
 | 2 | Facts.names, declared visibility and public type ids | Keep every authored spelling and case. Quote reserved spellings, qualify imports and disambiguate collisions in Mojo's namespace. |
 | 3 | Program.types, classLayout, field, contracts, optionalPayload and deliveries | Use a struct in field order, Array, List, Span, Optional or a typed tagged alternative. A move-only alternative needs a consuming projection. |
 | 4 | Facts.contents owned edges, exposure, hooks, observability and failure, Facts.ends | Hold only stored arguments. End an opaque owner once. A copied handle never owns its payload. Generate a typed consuming release for visible or fallible work. |

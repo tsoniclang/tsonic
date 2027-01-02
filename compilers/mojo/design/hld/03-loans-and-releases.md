@@ -17,7 +17,7 @@ Use the checked program and writer interface for rights, actions and storage per
 | The checked program and writer interface | control, uses, supports, flags and saved places | native layout |
 | `emit/frame/bindings` | choose a local, stable home, typed cell or frame field for each binding | lifetime, sharing, partial or conditional initialization |
 | `emit/statements/statement` | declare at the selected scope and place the source handler | moving an observation to another child |
-| `layout/step` | compile-time step identities ([section 9](#9-deep-structures)) | |
+| `layout/step` | which types can have any depth ([section 9](#9-deep-structures)) | |
 | `emit/cleanup/entries` | project once after storage, enter the supplied route | computing a route |
 | `emit/cleanup/ordered`, `emit/cleanup/entries` | emit a suffix or explicit shared joins | classifying the plan |
 | `emit/cleanup/ends`, `emit/releases/ending` | explicit consumption and native release declarations | end order |

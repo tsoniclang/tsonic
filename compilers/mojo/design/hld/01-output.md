@@ -28,20 +28,17 @@ A record has the bounds of a class. A parameter that the record only lends has t
 
 **Conditions of a method.** A condition such as `where conforms_to(Self.V, Deinitable)` is admissible only if the declared contract entails it for every legal call. A method that only reads a value cannot impose a destructor on the class. Keep the joined body and the obligations of each application. Two applications can end different values at different sites. No ordering by count of ends proves the union.
 
-**Ends.** The runtime owns one trait and one function.
+**Ends.** One function of the runtime ends a value of any type, and the caller hands it its executor:
 
-    trait Planned(Movable):
-        def release[E: Raised = Never](deinit self) raises E: ...
+    def end[T: Movable, C: AnyType, //, E: Raised](var value: T, caller: C) raises E
 
-    def end[E: Raised = Never, T: Movable](var value: T) raises E
-
-`end` uses the native destructor whenever the type is `Deinitable`. Otherwise it calls `release` of the `Planned` type. `E` is part of every `release`, also where no end inside can fail, so one trait covers all types. A list whose elements are `Deinitable` frees its block by itself and needs no loop. Our structs implement the trait themselves. `List`, `Optional`, `Array` and `Interior` get it by an extension in the runtime. A cell with a native end keeps it. For a planned end, consume the cell once with `opencell` and pass its only occupant to `end[E]`. This applies also when the cell itself is a type argument. The `release` of a type that can own itself starts the work list of [part 3 §9](03-loans-and-releases.md#9-deep-structures) and runs it to the end. A step that is already in such a list adds its parts to it and does not call `release`.
+[The end of a value of a parameter type](01a-generic-answers.md#the-end-of-a-value-of-a-parameter-type) gives its four cases and the traits `Planned`, `Called`, `Stepped` and `Deep`. `E` is part of every `release`, also where no end inside can fail, so one trait covers all types. A list whose elements are `Deinitable` frees its block by itself and needs no loop. Our structs implement the traits themselves. `List`, `Optional`, `Array` and `Interior` get them by an extension in the runtime. A cell with a native end keeps it. For a planned end, consume the cell once with `opencell` and pass its only occupant to `end`. This applies also when the cell itself is a type argument. The `release` of a type that can own itself starts the traversal of [part 3 §9](03-loans-and-releases.md#9-deep-structures) and runs it to the end. A part that such a traversal reaches adds its own parts to it and does not call `release`.
 
 **Failures of an end.** `E` is `Never` where the closed call cannot fail and `Failure` where it can. A method that ends a value of a parameter type takes `E` and hands it on:
 
     def replace[E: Raised = Never](mut self, key: ReadOf[K, _], var value: V) raises E:
         swap(self.values[at], value)
-        end[E](value^)
+        end[E](value^, NoneType())
 
 `counts.replace(key, 2)` is a total call and `files.replace[Failure](key, file^)` can fail. The caller reads which one from its selected effect. A body that fails for another reason too raises `Failure` and has no `E`. `raised[E](error)` converts a concrete error inside such a method. The case `E = Never` removes that branch at compile time.
 
@@ -141,10 +138,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           word.ts                Atomic instruction and runtime selection
         releases/             the release plan and its edges
           ending.ts              Native release declarations for selected types
-          input.ts               bind and pass the selected release function and its error type
-          pending.ts              one group of typed stacks and their release order
-          step.ts               the steps of a release of any depth
-          stepped.ts            the step that is written now, and the end of a part in it
+          step.ts               the step of a struct whose end can have any depth
         slots/                storage and liveness
           moved.ts              moves out of a place
           parts.ts              the fields of an owned record that is taken apart
@@ -181,7 +175,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           sequence.ts            A typed sequence adapter and offer storage
           struct.ts              Type declarations, consuming methods and requested structural initializers
           traversal.ts           The native producer interface and request entry
-          chooser.ts             Calls with their supplies, and the functions that every type answers
+          members.ts             the functions that every type answers, one for each member
           contracts.ts           Static trait signatures and conforming structs
           typing.ts              Native types and constrained origins for selected signatures and inputs
           variant.ts            the struct of a union with a tag
@@ -204,20 +198,20 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         class.ts              the struct of a class or a record: fields, traits
         constant.ts            Keep scalar constants in registers only for address-independent reads
         environment.ts         Storage of closed environments from supplied captures
-        contracts.ts           Static requirement projections for native methods
         changes.ts             one origin for each loan for change inside a type
-        bounds.ts              what a generic class or function asks of its parameters
-        definitions.ts         native parameters of generic definitions and the two limits of Mojo
-        exposure.ts            the parameters whose native form a body depends on
-        generic.ts             the native parameters of a generic class and the storage that they own
+        generic/              one body and one struct for each declaration
+          answers.ts            the native answer to each need, and which members are functions or traits
+          bounds.ts             the traits of each parameter, from the declared range
+          classes.ts            the parameters of a struct, and what it owns whatever they are
+          contracts.ts          the traits of own interfaces and their member types
+          open.ts               layout questions about a type with parameters
+          routines.ts           the written body of each function
         layout.ts              Mojo storage and ABI choices using selection.facts.index, contents and outside
         loan.ts                Native pointer, view and independent scalar representation
-        pending.ts              storage groups for recursive release traversal
         raising.ts             Linked native raising conventions
         release.ts             Mojo end representation and provider ownership
         shape.ts              the type of Mojo for a closed type
-        step-input.ts          typed release inputs of generic routines and their callers
-        step.ts                Choose iterative release helpers within selected type groups only
+        step.ts                which types can have any depth, so that one traversal ends them
         union.ts              tag, size and arms of a union
         view.ts                Retain native backing for demanded external views
       printer/                the only place that produces text
@@ -539,11 +533,12 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/suspension` | `resume.ts` |
 | `src/emit/frame` | `arguments.ts`, `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `origins.ts`, `returning.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `invoke.ts` |
-| `src/emit/releases` | `ending.ts`, `input.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
+| `src/emit/releases` | `ending.ts`, `step.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
-| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `carried.ts`, `chooser.ts`, `contracts.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `parameters.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
+| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `carried.ts`, `contracts.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `members.ts`, `parameters.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `captures.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `unions.ts`, `view.ts` |
-| `src/layout` | `class.ts`, `constant.ts`, `contracts.ts`, `definitions.ts`, `generic.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step-input.ts`, `step.ts`, `union.ts`, `view.ts` |
+| `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
+| `src/layout/generic` | `answers.ts`, `bounds.ts`, `classes.ts`, `contracts.ts`, `open.ts`, `routines.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |
@@ -567,9 +562,10 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 
 ## 3. What is read from Program
 
-`layout/definitions.ts` owns the settled bounds in `Families`. It builds them once and passes the chosen groups and body positions to `layout/bounds.ts` to settle them before publishing the families.
+Shared publishes one body for each declaration, with its declared types, and the needs of that body with their ranges. `layout/generic/answers.ts` answers each need, always natively ([01a](01a-generic-answers.md)). `layout/generic/routines.ts` gives the written body of a function, and `layout/generic/classes.ts` the parameters of a struct. The traits of a parameter come from the declared range in `layout/generic/bounds.ts`, never from the applications.
 
-Layout uses `Subject` and `routineSubject` from shared `program/targets/parameters/subject.ts`. Shared owns the order and identity of the parameters of each body. The Mojo layout module `generic.ts` supplies `Generics` and `class.ts` supplies `genericClass` and `openField` to selection and emission.
+The writer reads one type at each place, the declared one. It resolves a parameter in the scope of the struct or function that it writes. `layout/generic/open.ts` answers the layout questions about such a type: a parameter has a planned end and the loan form `ReadOf`, and a composed type follows from its parts. A question about an application, such as the operation that a call selects, goes to the needs of shared and not to another body.
+
 Call `select(assembly, choices)` with the original Assembly. Keep its single Selection alive for the whole project. The [writer LLD](writer.md) gives the visit order. [All forty decisions](body-answers.md) identify the exact read and the Mojo choice. Use Program for declarations, layouts, contracts, constant data and source sites. Selection.facts supplies the closed demand. The sole executable input is Selection.body(number, domain).
 
 | Consumer | Shared input | Mojo decision |
