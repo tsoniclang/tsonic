@@ -419,16 +419,12 @@ export function changeMode(): PassingMode {
     return mutablePassing;
 }
 
-export function externalHeads(assembly: Assembly, selected: Selection, settled: boolean): List<uint32> {
+export function externalHeads(assembly: Assembly, selected: Selection): List<uint32> {
     let pairs = new PairIndex();
     for (let i: uint32 = 0; i < assembly.program.externals(); i += 1) {
         pairs.insert(i, 0, 0);
     }
-    let forms = new ExternalForms(assembly.program, pairs);
-    for (let i: uint32 = 0; settled && i < assembly.program.externals(); i += 1) {
-        forms.settle(new Id<ExternalKey>(i));
-    }
-    const definitions = new Definitions(assembly.program, selected, move(forms));
+    const definitions = new Definitions(assembly.program, selected, new ExternalForms(assembly.program, pairs));
     let heads = createList<uint32>();
     for (let i: uint32 = 0; i < assembly.program.externals(); i += 1) {
         const head = definitions.external(new Id<ExternalKey>(i));
@@ -437,6 +433,10 @@ export function externalHeads(assembly: Assembly, selected: Selection, settled: 
         }
     }
     return move(heads);
+}
+
+export function externalExecutor(selected: Selection, index: uint32): boolean {
+    return selected.facts.needsExecutorExternal(new Id<ExternalKey>(index));
 }
 
 export function sharedExternal(assembly: Assembly): boolean {

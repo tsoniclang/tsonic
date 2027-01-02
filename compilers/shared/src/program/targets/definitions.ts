@@ -44,7 +44,7 @@ import type { Verified } from "../../core/bodies/verified.js";
 import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import type { BodyList } from "../rows/body-list.js";
 import type { Program, StaticContract } from "../rows/program.js";
-import { Call, Compare, type ExpressionKind } from "../../core/bodies/expressions.js";
+import { Call, Compare, FunctionValue, type ExpressionKind } from "../../core/bodies/expressions.js";
 import type { End } from "./control/cleanup.js";
 import type { Use, Suspension } from "./control/events.js";
 import {
@@ -432,14 +432,8 @@ function site(body: SelectedBody, point: Point): BranchChoice {
     return new BranchChoice(new Point(local, point.phase));
 }
 
-function choices(scope: DefinitionScope, body: SelectedBody, id: InstanceId, path: mut<Decisions>): void {
-    const instance = scope.program.instance(id);
-    const code: borrow<Body> = instance.code.body;
-    const source: borrow<TemplateTypes | null> = code.rows.template;
-    if (source === null) {
-        throw new Error("Expected a checked template");
-    }
-    const actuals = instance.application.actuals;
+function constants(scope: DefinitionScope, id: InstanceId, path: mut<Decisions>): void {
+    const actuals = scope.program.instance(id).application.actuals;
     for (let i: uint32 = 0; i < actuals.count; i += 1) {
         const actual = scope.program.at(actuals, i);
         const shape = scope.program.types.at(actual).shape;
@@ -447,6 +441,9 @@ function choices(scope: DefinitionScope, body: SelectedBody, id: InstanceId, pat
             path.add(actual.position, new UnrepresentableParameter(i));
         }
     }
+}
+
+function choices(body: SelectedBody, code: Body, source: TemplateTypes, path: mut<Decisions>): void {
     const tree = code.structure();
     const count = rowCount(source.choices);
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -537,24 +534,44 @@ function dependency(path: mut<Decisions>, known: Partition, position: uint32, si
     path.add(group, reason === null || is<BranchChoice>(reason) || is<ExitChoice>(reason) ? site : reason);
 }
 
-function calls(
+// An arrow belongs to the body that creates it, so what differs inside the arrow separates its owners.
+function decide(
     scope: DefinitionScope,
     path: mut<Decisions>,
-    body: SelectedBody,
+    number: uint32,
     prior: Partition,
     identities: mut<TypeKeys>,
 ): void {
-    const id = new Id<InstanceKey>(body.number);
-    const open: borrow<TemplateTypes | null> = scope.program.instance(id).code.body.rows.template;
+    const bodies: borrow<BodyList> = scope.selected.facts.bodies;
+    const identity = bodies.identity(number);
+    const code: borrow<Body> = is<Id<ClosureKey>>(identity)
+        ? scope.program.closure(identity).code.body
+        : scope.program.instance(new Id<InstanceKey>(number)).code.body;
+    const body = scope.selected.body(number, new Host());
+    const open: borrow<TemplateTypes | null> = code.rows.template;
     if (open === null || rowCount(open.calls) !== body.expressionCount()) {
         throw new Error("Missing open call positions");
     }
-    identities.start(scope.program, body, open);
+    choices(body, code, open, path);
+    identities.include(scope.program, body, open);
     for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
         const ref = body.expressionRef(i);
         const row = body.expression(ref);
         const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
-        if (!row.reachable || !is<Call<Use, Invocation>>(call)) {
+        if (!row.reachable) {
+            continue;
+        }
+        if (is<FunctionValue<Use>>(call)) {
+            const arrow = call.functionId;
+            if (is<Id<ClosureKey>>(arrow)) {
+                path.add(i + 1, new BranchChoice(new Point(ref, 0)));
+                identities.enter(i);
+                decide(scope, path, bodies.closure(arrow), prior, identities);
+                identities.leave();
+            }
+            continue;
+        }
+        if (!is<Call<Use, Invocation>>(call)) {
             continue;
         }
         const reason = new BranchChoice(new Point(ref, 0));
@@ -628,10 +645,10 @@ class Solver {
             const position = prior.members.at(i);
             const first = prior.groups.at(position);
             const id = new Id<InstanceKey>(position);
-            const body = this.scope.selected.body(position, new Host());
             paths.start(first);
-            choices(this.scope, body, id, paths);
-            calls(this.scope, paths, body, prior, identities);
+            constants(this.scope, id, paths);
+            identities.start();
+            decide(this.scope, paths, position, prior, identities);
             const identity = identities.key();
             selected.replace(position, identity);
             if (identity !== this.identities.at(position)) {

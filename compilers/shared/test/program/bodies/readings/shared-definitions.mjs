@@ -12,7 +12,7 @@ export function externalModes(api) {
     assert.equal(api.sharedExternal(assembly), true);
     const selected = api.textSelection(assembly, "run");
     const { nodes, marks } = selected.facts.executor;
-    assert.deepEqual(api.externalHeads(assembly, selected, false), [0, 0, 0]);
+    assert.deepEqual(api.externalHeads(assembly, selected), [0, 0, 0]);
     // Give the second and third application the same different calling convention.
     for (const modes of [
         [0, 1, 1],
@@ -21,15 +21,42 @@ export function externalModes(api) {
         for (const [index, mode] of modes.entries()) {
             marks.rows[nodes.types + index] = mode;
         }
-        assert.deepEqual(api.externalHeads(assembly, selected, false), [0, 1, 1]);
-        // An operation that only keeps its inputs is the same call in both.
-        assert.deepEqual(api.externalHeads(assembly, selected, true), [0, 0, 0]);
+        assert.deepEqual(api.externalHeads(assembly, selected), [0, 1, 1]);
     }
     // Keep the declaration, linkage and effect evidence identical. Damage
     // only the second application's return mode in this private assembly.
     const second = api.selectedExternal(assembly, 1);
     second.signature.content = api.changeMode();
     assert.equal(api.sharedExternal(assembly), false);
+}
+
+// keep holds its value and declares that it calls nothing of the program. put declares nothing about that: it can
+// end a value that it replaces, so an application whose value ends with the executor is another call.
+export function externalKeeping(api) {
+    const source = `
+        import { attr, native } from "lang:attributes";
+        attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }), { value: native({ keeps: true, calls: [] }) });
+        declare function keep<T>(value: owned<T>): int32;
+        attr(native({ fails: false, thread: "any", requires: "nothing" }), { value: native({ keeps: true, calls: [] }) });
+        declare function put<T>(value: owned<T>): int32;
+        async function step(n: int32): Task<int32> { return n; }
+        async function later(n: int32): Task<int32> { const next = await step(n); return next; }
+        class Busy { work: Task<int32>; constructor(work: owned<Task<int32>>) { this.work = move(work); } }
+        export async function run(): Task<int32> {
+            const first = keep<Busy>(new Busy(later(2))) + keep<int32>(1);
+            return first + put<Busy>(new Busy(later(2))) + put<int32>(1);
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const executors = new Map();
+    for (let index = 0; index < 4; index += 1) {
+        const { effects } = api.selectedExternal(assembly, index).rules;
+        const needs = api.externalExecutor(selected, index);
+        executors.set(effects.reenters, [...(executors.get(effects.reenters) ?? []), needs].sort());
+    }
+    assert.deepEqual(executors.get(false), [false, false]);
+    assert.deepEqual(executors.get(true), [false, true]);
 }
 
 // The work in an argument is no property of the native declaration that hands the argument back.
@@ -169,5 +196,38 @@ export function arrowDefinitions(api) {
         const pair = rows.filter(body => body.definition.name === name);
         assert.equal(pair.length, 2, name);
         assert.equal(groups[pair[0].number + 1] === groups[pair[1].number + 1], name !== "mapped", name);
+    }
+}
+
+// What an arrow reads about a parameter belongs to the body that creates the arrow, however deep it lies.
+export function arrowIdentities(api) {
+    const source = `
+        import { typeid } from "lang:ast";
+        import { has } from "lang:comptime";
+        import type { Clone } from "lang:capabilities";
+        class Sealed { n: int32; constructor(n: int32) { this.n = n; } }
+        function key<T>(): uint32 { return typeid<T>(); }
+        function direct<T>(x: T): uint32 { const read = (): uint32 => typeid<T>(); return read(); }
+        function nested<T>(x: T): uint32 { const read = (): uint32 => { const inner = (): uint32 => typeid<T>(); return inner(); }; return read(); }
+        function called<T>(x: T): uint32 { const read = (): uint32 => key<T>(); return read(); }
+        function above<T>(x: T): uint32 { return called<T>(x); }
+        function chosen<T>(x: T): uint32 { const read = (): uint32 => { if (has<Clone>(x)) { return 1; } return 2; }; return read(); }
+        function plain<T>(x: T): uint32 { const read = (): uint32 => 7; return read(); }
+        export function run(): uint32 {
+            const s = new Sealed(1);
+            const one = direct<int32>(1) + nested<int32>(1) + above<int32>(1) + chosen<int32>(1) + plain<int32>(1);
+            return one + direct<Sealed>(s) + nested<Sealed>(s) + above<Sealed>(s) + chosen<Sealed>(s) + plain<Sealed>(s);
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    for (const name of ["direct", "nested", "called", "above", "chosen", "plain"]) {
+        const pair = rows.filter(body => body.definition.name === name);
+        assert.equal(pair.length, 2, name);
+        assert.equal(groups[pair[0].number + 1] === groups[pair[1].number + 1], name === "plain", name);
     }
 }

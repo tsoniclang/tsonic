@@ -351,7 +351,6 @@ const fields = new Map([
     ["SharedShape", words("name origin parameters pattern argument")],
     ["ShapeParameter", words("type name")],
     ["Subject", words("routine owner offset count actual position alias plain names mark")],
-    ["ExternalForms", words("settle")],
     ["Dependence", words("first at refused none chosen asked")],
     ["Needs", words("mark close hide marked refuses hides")],
     ["ValueUses", words("given formed collect")],
@@ -719,8 +718,7 @@ function localBuilder(checker, expr, path, name, key) {
         path === "program/targets/parameters/dependence" &&
         name === "Needs" &&
         (key === "mark" || key === "close" || key === "hide");
-    const settled = path === "program/targets/external-forms" && name === "ExternalForms" && key === "settle";
-    return (collect || needs || settled) && freshLocal(checker, expr, name);
+    return (collect || needs) && freshLocal(checker, expr, name);
 }
 
 function checkMember(checker, node, expr, key, fail) {

@@ -601,11 +601,16 @@ export class Invocations {
             }
             for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
                 const input = program.input(program.at(signature.inputs, position));
+                const rule = external.rules.input(position);
+                // The operation keeps the value and runs nothing of the program before it returns: no end and no call.
+                const kept = rule.retained && !external.rules.effects.reenters;
                 // A new context satisfies the call edge. Rejected jobs can still end in the caller.
-                if (input.content.owned()) {
+                if (input.content.owned() && !kept) {
                     this.graph.connect(this.nodes.release(input.type), node);
                 }
-                const rule = external.rules.input(position);
+                if (kept && rule.calls.stated && !rule.calls.later) {
+                    continue;
+                }
                 const region = rule.bound;
                 if (callerDemand && (rule.executor !== null || (region !== null && region.same(boundReceiver)))) {
                     continue;

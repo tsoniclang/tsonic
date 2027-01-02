@@ -11,7 +11,14 @@ import {
     transferExits,
 } from "./readings/transfers.mjs";
 import { distinctCalls, genericCases, inferredCalls, writtenResults } from "./readings/generics.mjs";
-import { arrowDefinitions, externalModes, externalWork, writtenDefinitions } from "./readings/shared-definitions.mjs";
+import {
+    arrowDefinitions,
+    arrowIdentities,
+    externalKeeping,
+    externalModes,
+    externalWork,
+    writtenDefinitions,
+} from "./readings/shared-definitions.mjs";
 import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
 import { compare } from "../../cases/comparison/compare.mjs";
@@ -221,12 +228,16 @@ test("every admitted root publishes both cleanup projections in each reached dom
     );
     await context.test("one native link cannot join different passing modes", () => externalModes(api));
     await context.test("the work in an argument does not split a native declaration", () => externalWork(api));
+    await context.test("an operation that keeps its input and calls nothing needs no executor", () =>
+        externalKeeping(api),
+    );
     await context.test(
         "equivalent written declarations retain every closed application",
         () => writtenDefinitions(api),
         writtenResults(api),
     );
     await context.test("an arrow without a parameter keeps one body around it", () => arrowDefinitions(api));
+    await context.test("what an arrow reads about a parameter separates its owners", () => arrowIdentities(api));
     for (const check of genericCases()) {
         await context.test("written generic applications / " + check.name, () => check(api));
     }

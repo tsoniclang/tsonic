@@ -15,13 +15,34 @@ export class TypeKeys {
     private readonly prior: borrow<Uint32Vector, prior>;
     private edges: PairIndex;
     private prefix: uint32;
+    // The arrow of the routine whose inside is read, and how deep it lies.
+    private arrow: uint32;
+    private depth: uint32;
     first: uint32;
 
     constructor(prior: Uint32Vector) {
         this.prior = prior;
         this.edges = new PairIndex();
         this.prefix = 0;
+        this.arrow = 0;
+        this.depth = 0;
         this.first = 0;
+    }
+
+    start(this: mut<TypeKeys>): void {
+        this.prefix = 0;
+        this.first = 0;
+    }
+
+    enter(this: mut<TypeKeys>, expression: uint32): void {
+        if (this.depth === 0) {
+            this.arrow = expression;
+        }
+        this.depth += 1;
+    }
+
+    leave(this: mut<TypeKeys>): void {
+        this.depth -= 1;
     }
 
     private append(this: mut<TypeKeys>, word: uint32): void {
@@ -29,9 +50,14 @@ export class TypeKeys {
         this.prefix = this.edges.insert(this.prefix, word, next) ?? next;
     }
 
-    start(this: mut<TypeKeys>, program: Program, body: SelectedBody, open: TemplateTypes): void {
-        this.prefix = 0;
-        this.first = 0;
+    // A reason names an expression of the routine, for an arrow the one that creates it.
+    private found(this: mut<TypeKeys>, expression: uint32): void {
+        if (this.prefix === 0) {
+            this.first = this.depth === 0 ? expression : this.arrow;
+        }
+    }
+
+    include(this: mut<TypeKeys>, program: Program, body: SelectedBody, open: TemplateTypes): void {
         for (let i: uint32 = 0; i < rowCount(open.identities); i += 1) {
             const site = rowAt(open.identities, i);
             const row = body.expression(body.expressionRef(site.expression));
@@ -46,9 +72,7 @@ export class TypeKeys {
             if (!is<ScalarConstant>(value)) {
                 throw new Error("Unresolved selected type identity");
             }
-            if (this.prefix === 0) {
-                this.first = site.expression;
-            }
+            this.found(site.expression);
             this.append(0);
             this.append(value.value.typeKeyPosition());
         }
@@ -57,9 +81,7 @@ export class TypeKeys {
     forward(this: mut<TypeKeys>, expression: uint32, callee: uint32): void {
         const key = this.prior.at(callee);
         if (key !== 0) {
-            if (this.prefix === 0) {
-                this.first = expression;
-            }
+            this.found(expression);
             this.append(expression + 1);
             this.append(key);
         }

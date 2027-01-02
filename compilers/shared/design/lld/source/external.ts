@@ -178,12 +178,14 @@ export class OperationPlatform implements ImplicitlyCopyable {
     readonly runtime: RuntimeRole | null;
     readonly noResultCalls: boolean;
     readonly needsExecutor: boolean;
+    readonly reenters: boolean;
 
     constructor(
         device: DeviceOperation | null,
         runtime: RuntimeRole | null,
         noResultCalls: boolean,
         needsExecutor: boolean,
+        reenters: boolean,
     ) {
         design();
     }
@@ -206,6 +208,8 @@ export class OperationRule implements ImplicitlyCopyable {
     readonly fixed: boolean;
     readonly noResultCalls: boolean;
     readonly needsExecutor: boolean;
+    /** [lld] It can call the program before it returns. Unstated counts as true. The end of a value of the program is such a call, so an operation that states false ends none of its inputs before it returns. */
+    readonly reenters: boolean;
 
     constructor(
         failures: Failures,

@@ -121,7 +121,7 @@ function external(types: mut<Types>, rows: mut<ProgramRows>): TypeId {
         true,
         false,
         new OperationSupport(false, null, null, null, false),
-        new OperationPlatform(null, null, false, false),
+        new OperationPlatform(null, null, false, false, true),
     );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("endTicket", true, effects, null, move(inputs));

@@ -840,7 +840,13 @@ function operationEffects(whole: Whole, ends: boolean | null, link: ForeignLink 
         whole.fixed,
     );
     const failures = new Failures(whole.fails, whole.execution, whole.close);
-    const platform = new OperationPlatform(device, whole.runtime, whole.noResultCalls, whole.needsExecutor);
+    const platform = new OperationPlatform(
+        device,
+        whole.runtime,
+        whole.noResultCalls,
+        whole.needsExecutor,
+        whole.reenters ?? true,
+    );
     return new OperationRule(failures, ends, whole.independent ?? false, support, platform);
 }
 
