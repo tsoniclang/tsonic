@@ -22,7 +22,7 @@ import {
 import type { ResultBinding } from "@types/rows/origins";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { Type } from "../tree/type.js";
+import { Type, unionLoanType } from "../tree/type.js";
 import { kindString, kindSlice, kindCallable, kindInterface } from "@types/domains/domains";
 import { absence, nullablePayload, tagged } from "./union.js";
 
@@ -90,7 +90,7 @@ export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): 
     }
     const input = body.binding(id);
     if (
-        retainedLoan(shapes.table.definitions.groups, input.storage) ||
+        retainedLoan(shapes.table.routines.groups, input.storage) ||
         input.storage.escapes ||
         is<SequenceBody | AsyncSequence>(body.form) ||
         (is<Task>(body.form) && body.canSuspend)
@@ -104,18 +104,6 @@ export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): 
         }
     }
     return false;
-}
-
-export function memberConvention(shapes: Shapes, body: SelectedBody, group: uint32): string {
-    let forms: string[] = [`${group}`];
-    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
-        const id = rowAt(body.signature.parameters, i);
-        const input = body.binding(id);
-        if (loan(shapes.program, input.type, input.mode.read())) {
-            forms.push(`${i}` + (unionInput(shapes, body, id) ? "w" : "d"));
-        }
-    }
-    return forms.join(",");
 }
 
 function smallSources(shapes: Shapes, cells: Set<uint32>, body: uint32, position: uint32): boolean {
@@ -231,9 +219,10 @@ function customAlignment(shapes: Shapes, id: TypeId): boolean {
     return false;
 }
 
-export function selectedResult(groups: Representatives, type: Type, result: Result, supply: UnionSupply | null): Type {
+// `whole` tells that the body lends the union itself, not a loan of one alternative.
+export function selectedResult(groups: Representatives, type: Type, result: Result, whole: boolean): Type {
     const stored = groups.storedLoan(result) || groups.interfaceLoan(result);
-    if (type.union && result.mode.read() && wholeUnion(supply)) {
+    if (type.union && result.mode.read() && whole) {
         let value = type;
         value.address = true;
         if (!stored) {
@@ -244,14 +233,54 @@ export function selectedResult(groups: Representatives, type: Type, result: Resu
     return resultType(type, result.mode.read(), result.mode.owned(), stored);
 }
 
+// A loan of a union with its own descriptor keeps what it is a loan of.
+export function unionLoan(type: Type): Type {
+    let result = unionLoanType();
+    result.product = type.union ? type.product : null;
+    result.declared = type.declared;
+    result.closed = type.closed;
+    result.scope = type.scope;
+    return result;
+}
+
+// A binding is a loan itself, so it is a value, and so is an optional one.
+export function bindingLoan(type: Type): boolean {
+    return !type.argument && (type.binding || type.optionalBinding);
+}
+
+export function lendsOptional(type: Type): boolean {
+    return type.optional && !type.argument && !bindingLoan(type);
+}
+
+// A read loan of `T | null` is a reference to the T, or no reference.
+export function optionalLoan(type: Type): Type {
+    let result = new Type(type.viewItem);
+    result.declared = type.declared;
+    result.closed = type.closed;
+    result.scope = type.scope;
+    result.interior = type.interior;
+    result.itemRelease = type.itemRelease;
+    result.lentOptional = true;
+    result.nestedOptional = type.nestedOptional;
+    return result;
+}
+
 export function resultType(type: Type, read: boolean, ownedResult: boolean, descriptor: boolean): Type {
     if (read && type.union) {
-        return new Type("global::Tsonic.Runtime.UnionLoan");
+        return unionLoan(type);
+    }
+    if (read && lendsOptional(type)) {
+        let place = optionalLoan(type);
+        place.address = true;
+        place.refReturn = descriptor ? "" : "ref readonly ";
+        return place;
     }
     let result = type;
     result.writableView = type.view && !read;
-    result.borrowed = read && type.keyword === "global::Tsonic.Runtime.Binding";
-    result.address = !(read && (type.scalar || type.nullable())) && !result.borrowed && !type.view && !ownedResult;
+    result.borrowed = read && bindingLoan(type);
+    // The one body returns a number behind its type parameter as the loan that it stored.
+    const number = type.scalar && !(type.argument && descriptor);
+    result.address = !(read && (number || type.nullable())) && !result.borrowed && !type.view && !ownedResult;
     if (result.address && !descriptor) {
         result.refReturn = read && !type.interior ? "ref readonly " : "ref ";
     }
@@ -280,18 +309,20 @@ export function storedInput(shapes: Shapes, body: SelectedBody, id: BindingRef, 
     const storage: borrow<Storage> = input.storage;
     if (input.mode.read() && type.union) {
         const supply = shapes.selected.unions.binding(body.number, id.position);
-        return wholeUnion(supply) && (retainedLoan(shapes.table.definitions.groups, storage) || activation);
+        return wholeUnion(supply) && (retainedLoan(shapes.table.routines.groups, storage) || activation);
     }
     return (
         !input.mode.owned() &&
-        (retainedLoan(shapes.table.definitions.groups, storage) || activation) &&
+        (retainedLoan(shapes.table.routines.groups, storage) || activation) &&
         !type.view &&
         !(
             input.mode.read() &&
             ((type.scalar && !storage.addressRequired && !storage.escapes) ||
+                type.nullable() ||
                 type.borrowed ||
-                type.keyword === "global::Tsonic.Runtime.Binding" ||
-                type.keyword === "global::Tsonic.Runtime.UnionLoan")
+                type.binding ||
+                type.optionalBinding ||
+                type.unionLoan)
         )
     );
 }

@@ -1,11 +1,11 @@
+import { design } from "../../design.js";
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { Fill } from "@core/bodies/expressions";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Construct, Initializer, AppendRange, FieldGroup } from "@core/bodies/expressions";
-import type { Use } from "@program/targets/control/events";
+import { type Construct, Initializer, AppendRange, FieldGroup } from "@core/bodies/expressions";
+import { type Use } from "@program/targets/control/events";
 import type { BindingRef } from "@core/bodies/structure";
-import { design } from "../../../design.js";
 
 /** [lld] Apply the supplied conversion and mark this field acquired only at install. Preserve unfinished struct storage. Type the receiver from its home. For a record, select the field through fieldOf in the fieldStorage type of the destination, including Owner.Data for an identity receiver. Restore the enclosing expression type after assignment. */
 export function installField(
@@ -62,5 +62,9 @@ export function needsReceiver(frame: Frame, source: Source, node: Construct<Use>
 
 /** [lld] Use the closed extent and zero. Allocate independent mutable rows without evaluating any synthetic operand. */
 export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Fill): uint32 {
+    design();
+}
+
+export function completeParts(frame: mut<Frame>, source: Source, node: Construct<Use>): void {
     design();
 }

@@ -4,6 +4,9 @@ namespace Tsonic.Runtime;
 internal interface ReleaseItem<T>
 {
     void Release(ref T value);
+    // An end that needs the executor of its caller gets it before, with Transfer.For.
+    static virtual bool Called => false;
+    void Enter(object caller) {}
 }
 
 internal interface Items<T> : ReleaseItem<T>
@@ -12,6 +15,18 @@ internal interface Items<T> : ReleaseItem<T>
     // No copy instruction can reach a move-only policy. A violation is
     // a compiler defect and cannot be caught as a source-language failure.
     static virtual T Copy(T value) => throw new System.InvalidOperationException("Copy of a move-only element");
+}
+
+// The cleanup of a generic struct that has a body of its own for each application.
+internal interface EndHook<T> where T : struct
+{
+    static abstract void End(ref T value, object? caller = null);
+}
+
+// A body with parameters compares two values of T through their policy.
+internal interface EqualItems<T>
+{
+    static abstract bool Same(T left, T right);
 }
 
 internal readonly struct PlainItems<T> : Items<T>
@@ -23,13 +38,16 @@ internal readonly struct PlainItems<T> : Items<T>
 
 internal interface StoredValue<T> where T : struct
 {
-    static abstract T Duplicate(T value);
-    static abstract void Release(ref T value);
+    static virtual T Duplicate(T value) => throw new System.InvalidOperationException("Copy of a move-only value");
+    static abstract void Release(ref T value, object? caller = null);
 }
 
-internal readonly struct StoredItems<T> : Items<T> where T : struct, StoredValue<T>
+internal struct StoredItems<T> : Items<T> where T : struct, StoredValue<T>
 {
+    private object? caller;
     public static bool Releases => true;
+    public static bool Called => true;
+    public void Enter(object caller) => this.caller = caller;
     public static T Copy(T value) => T.Duplicate(value);
-    public void Release(ref T value) => T.Release(ref value);
+    public readonly void Release(ref T value) => T.Release(ref value, caller);
 }

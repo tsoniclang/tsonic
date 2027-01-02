@@ -6,7 +6,7 @@ import { type Symbols, typeName } from "../types.js";
 // Suspended slots are fields of the managed activation itself.
 function fields(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     if (!row.executor.isEmpty()) {
-        lines.push(`        internal ${row.executor} ${row.caller};`);
+        lines.push(`        internal ${row.executor} ${row.caller} = default!;`);
     }
     for (const id of row.inputs) {
         field(symbols, lines, row, id);
@@ -27,17 +27,35 @@ function fields(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
 function field(symbols: Symbols, lines: mut<string[]>, row: Routine, i: uint32): void {
     const slot = row.variables[i];
     const name = symbols.spelling(typeName(slot.type));
-    lines.push(`        internal ${name} ${slot.name};`);
+    const reference = slot.type.variable || name === "string" || name === "object";
+    lines.push(`        internal ${name} ${slot.name}${reference ? " = default!" : ""};`);
 }
 
-export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine, outcome: Type): void {
+// The type parameters of a function with their conditions, as they stand after a name.
+export class Generics {
+    readonly parameters: string;
+    readonly where: string;
+    constructor(parameters: string, where: string) {
+        this.parameters = parameters;
+        this.where = where;
+    }
+}
+
+export function activation(
+    symbols: Symbols,
+    lines: mut<string[]>,
+    row: Routine,
+    outcome: Type,
+    generics: Generics,
+): void {
+    const item = symbols.spelling(row.result.item);
     const form: borrow<Execution> = row.execution;
     const sequence = is<IteratorBody | GatedBody>(form);
     const asynchronous = is<IteratorBody | GatedBody>(form) && form.asyncRequest;
     const iterator = sequence && !asynchronous;
-    const policy = iterator || asynchronous ? "" : symbols.executor.policy(row.result.policy);
+    const policy = iterator || asynchronous ? "" : symbols.spelling(symbols.executor.of(row.result));
     const argument = policy.isEmpty() ? "" : row.caller;
-    lines.push(`        var flow = new A${row.method}(${argument});`);
+    lines.push(`        var flow = new A${row.method}${generics.parameters}(${argument});`);
     if (!row.executor.isEmpty()) {
         lines.push(`        flow.${row.caller} = ${row.caller};`);
     }
@@ -55,26 +73,24 @@ export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine,
         lines.push("        return flow.Attach(flow.Execute());");
     }
     lines.push("    }");
-    const base = asynchronous
-        ? `AsyncIterator<${row.result.item}>`
-        : iterator
-          ? `Iterator<${row.result.item}>`
-          : row.result.runner;
+    const base = asynchronous ? `AsyncIterator<${item}>` : iterator ? `Iterator<${item}>` : row.result.runner;
     const parameter = policy.isEmpty() ? "" : `(${row.executor} caller)`;
     const init = policy.isEmpty()
         ? ""
-        : `(new CompilerServices.Release${symbols.executor.endNames[row.result.policy ?? 0]}(caller))`;
-    lines.push(`    private sealed class A${row.method}${parameter} : ${symbols.spelling(base)}${init}`);
+        : row.result.elementEnd.isEmpty()
+          ? `(new CompilerServices.Release${symbols.executor.endNames[row.result.policy ?? 0]}(caller))`
+          : `(${symbols.spelling("global::Tsonic.Runtime.Transfer")}.For<${symbols.spelling(row.result.elementEnd)}>(caller))`;
+    lines.push(
+        `    private sealed class A${row.method}${generics.parameters}${parameter} : ${symbols.spelling(base)}${init}${generics.where}`,
+    );
     lines.push("    {");
     fields(symbols, lines, row);
     if (asynchronous) {
         lines.push(
-            `        protected override async global::System.Collections.Generic.IAsyncEnumerator<${row.result.item}> Produce()`,
+            `        protected override async global::System.Collections.Generic.IAsyncEnumerator<${item}> Produce()`,
         );
     } else if (iterator) {
-        lines.push(
-            `        protected override global::System.Collections.Generic.IEnumerator<${row.result.item}> Produce()`,
-        );
+        lines.push(`        protected override global::System.Collections.Generic.IEnumerator<${item}> Produce()`);
     } else {
         lines.push(
             `        internal async global::System.Threading.Tasks.Task<${symbols.spelling(typeName(outcome))}> Execute()`,

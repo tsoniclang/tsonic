@@ -1,11 +1,26 @@
+import { hasEnd } from "../types/declared.js";
+import { presence } from "../values/union.js";
+import { copied, ended, taken } from "../values/transfer.js";
 import { indexRole } from "@program/targets/selection/suggestions";
 import { type Frame, retainLocal } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Traversal, type Protocol, Cursor, Producer, Elements } from "@core/bodies/statements";
+import {
+    type Traversal,
+    type Protocol,
+    type Loop,
+    type StatementKind,
+    Cursor,
+    Declare as SelectedDeclare,
+    Producer,
+    Elements,
+    Store,
+    Update,
+} from "@core/bodies/statements";
 import {
     type Use,
     type Suspension,
     type ItemDelivery,
+    type Location,
     type Outcome,
     Path,
     MoveValue,
@@ -17,15 +32,16 @@ import { writeUse } from "../expressions/expression.js";
 import { protectedValue, finishValue } from "../expressions/calls.js";
 import { suspend } from "../suspension/resume.js";
 import { Type } from "../../tree/type.js";
-import { type Statement, Assign, Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
-import { type Expression, Child, Negated, Syntax, loanPlace, runtimeCall, Reference } from "../../tree/expression.js";
+import { Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
+import { Child, Negated, Syntax, loanPlace, runtimeCall, Reference } from "../../tree/expression.js";
 import { completeAt } from "../cleanup/entries.js";
 import { type List, rowCount, rowAt } from "@platform/list";
 import { signalExhausted, type Storage, signalLeft } from "@program/targets/control/bodies";
 import { depart } from "./exits.js";
-import { armType } from "../../layout/shape.js";
+import { armType } from "../../layout/typing.js";
 import { retainedLoan } from "../../layout/loan.js";
-import { indexCast, elementOf, extentOf, enumerate } from "../values/array.js";
+import { adapt } from "../values/optional.js";
+import { indexCast, elementOf, ElementUse, extentOf, enumerate } from "../values/array.js";
 import { Variable } from "../../tree/routine.js";
 import {
     Action,
@@ -112,12 +128,7 @@ export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, 
     implicitLeave(frame, source, eventAt(source.body, loop.exhausted));
 }
 
-export function close(
-    frame: mut<Frame>,
-    source: Source,
-    loop: Traversal<Use, Suspension, ItemDelivery>,
-    value: uint32,
-): void {
+function close(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>, value: uint32): void {
     const close: borrow<Use | null> = loop.close;
     if (close !== null) {
         const action = writeUse(frame, source, close);
@@ -128,7 +139,7 @@ export function close(
     } else if (is<Producer>(loop.protocol)) {
         const finish =
             loop.waiting === null
-                ? frame.add(new Syntax(["", frame.routine.expressionTypes[value].operation("End")], [value]))
+                ? ended(frame, frame.routine.expressionTypes[value], value)
                 : frame.add(new Syntax(["await ", ".DisposeAsync()"], [value]));
         frame.emit(new Evaluate(finish));
     }
@@ -147,25 +158,25 @@ export function traversalElement(
     const item = frame.routine.variables[home];
     // An iteration reads the same element as a subscript. A local union
     // view can use that place directly, without constructing a descriptor.
-    if (
-        item.type.keyword === "global::Tsonic.Runtime.UnionLoan" &&
-        !retainedLoan(source.layout.shapes.table.definitions.groups, binding.storage)
-    ) {
+    if (item.type.unionLoan && !retainedLoan(source.layout.shapes.table.routines.groups, binding.storage)) {
         let local = new Variable(armType(source.layout.shapes, binding.type), "in ", item.scope);
         local.name = item.name;
         frame.routine.variables[home] = local;
     }
     const type = frame.routine.expressionTypes[collection];
-    const union = frame.routine.variables[home].type.keyword === "global::Tsonic.Runtime.UnionLoan";
+    const union = frame.routine.variables[home].type.unionLoan;
     if (
-        !retainedLoan(source.layout.shapes.table.definitions.groups, binding.storage) ||
+        !retainedLoan(source.layout.shapes.table.routines.groups, binding.storage) ||
         (!union && frame.routine.variables[home].mode.isEmpty()) ||
         !type.inlineStorage.isEmpty() ||
         type.stackOnly ||
         type.listForm === "list"
     ) {
-        frame.type = frame.routine.variables[home].type;
-        return elementOf(frame, collection, index, is<MoveValue>(loop.deliver.access), binding.mode.mutable());
+        const use = new ElementUse(index, binding.type, is<MoveValue>(loop.deliver.access), binding.mode.mutable());
+        const wanted = frame.routine.variables[home].type;
+        frame.type = wanted;
+        const element = elementOf(frame, source, collection, use);
+        return adapt(frame, element, wanted);
     }
     frame.type = frame.routine.variables[home].type;
     // A retained union loan carries the location of its active arm.
@@ -314,9 +325,9 @@ export function cursorItem(
     const previous = frame.type;
     const type = frame.routine.variables[frame.homes.local(loop.item)].type;
     if (
-        retainedLoan(source.layout.shapes.table.definitions.groups, item.storage) &&
+        retainedLoan(source.layout.shapes.table.routines.groups, item.storage) &&
         !frame.routine.variables[frame.homes.local(loop.item)].mode.isEmpty() &&
-        frame.routine.expressionTypes[result].keyword === "global::Tsonic.Runtime.UnionLoan"
+        frame.routine.expressionTypes[result].unionLoan
     ) {
         const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
         frame.type = type;
@@ -327,21 +338,23 @@ export function cursorItem(
     }
     const payload = armOf(frame, source, result, item.type);
     const access = loop.deliver.access;
-    let suffix = "";
+    let value = payload;
     if (type.storage()) {
         if (is<MoveValue>(access)) {
-            suffix = type.operation("Take");
+            value = hasEnd(source.layout.shapes, source.body, item.type, item.declared)
+                ? taken(frame, type, payload)
+                : payload;
         } else if (is<CopyValue>(access) && type.copyMethod()) {
-            suffix = type.operation("Copy");
+            value = copied(frame, type, payload);
         }
     }
-    const value = suffix.isEmpty() ? payload : frame.add(new Syntax(["", suffix], [payload]));
     frame.type = previous;
     return value;
 }
 
-export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
-    const receiver = frame.add(new Reference(home));
+export function appendTail(frame: mut<Frame>, source: Source, base: uint32, home: BindingRef, first: uint32): void {
+    const receiver = frame.add(new Reference(frame.homes.local(home)));
+    const element = source.program.types.argument(source.body.binding(home).type, 0);
     const cursor = frame.temporary(new Type("uint"), indexRole.names(null));
     const outer = frame.type;
     frame.type = frame.routine.variables[cursor].type;
@@ -353,7 +366,7 @@ export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first:
     const step = frame.add(new Syntax(["", "++"], [index]));
     const block = frame.routine.child();
     frame.routine.enter(block);
-    const value = elementOf(frame, base, index, true, true);
+    const value = elementOf(frame, source, base, new ElementUse(index, element, true, true));
     const append = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
     frame.emit(new Evaluate(append));
     frame.routine.leave();
@@ -362,13 +375,14 @@ export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first:
     frame.emit(new For(begin, test, next, block));
 }
 
-export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+export function collectTail(frame: mut<Frame>, source: Source, base: uint32, rest: BindingRef, first: uint32): void {
+    const home = frame.homes.local(rest);
     const type = frame.routine.variables[home].type;
     const from = frame.routine.expressionTypes[base];
     if (!from.inlineStorage.isEmpty() && type.listForm.isEmpty()) {
         const empty = frame.add(new Syntax(["default"], []));
         frame.emit(new Declare(home, empty, false));
-        appendTail(frame, base, home, first);
+        appendTail(frame, source, base, rest, first);
         return;
     }
     if (type.listForm.isEmpty() && from.block && from.listForm.isEmpty()) {
@@ -400,30 +414,45 @@ export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop:
     frame.emit(new If(failed, exit, null));
 }
 
-// Only an initializer declared by the loop moves into the header.
-// An assignment to an outer variable must leave its scope unchanged.
-export function counted(frame: Frame, first: uint32, last: uint32): boolean {
-    if (frame.routine.statementNotes.containsKey(first) || frame.routine.statementNotes.containsKey(last)) {
-        return false;
+// The number that the loop declares and its step assigns can stand in the header.
+// A statement that C# admits between the semicolons of a for loop, without a comment of its own.
+export function headerPart(frame: Frame, position: uint32): boolean {
+    return frame.routine.components.contains(position) && !frame.routine.statementNotes.containsKey(position);
+}
+
+export function headerLocal(frame: Frame, source: Source, node: Loop<Use>): uint32 | null {
+    const initial = node.initial;
+    const step = node.step;
+    if (initial === null || step === null || node.testAfterBody) {
+        return null;
     }
-    const declaration: borrow<Statement> = frame.routine.statements[first];
-    const update: borrow<Statement> = frame.routine.statements[last];
-    if (!is<Declare>(declaration) || !is<Assign>(update) || declaration.usingValue || declaration.initial === null) {
-        return false;
+    const start: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(initial).kind;
+    const change: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(step).kind;
+    if (!is<SelectedDeclare<Use>>(start) || start.initial === null) {
+        return null;
     }
-    const local = frame.routine.variables[declaration.variable];
-    const target: borrow<Expression> = frame.routine.expressions[update.target];
-    return (
-        local.type.scalar &&
+    if (!is<Update<Use> | Store<Use>>(change) || (is<Store<Use>>(change) && change.condition !== null)) {
+        return null;
+    }
+    const place: borrow<Location | null> = source.body.place(change.place);
+    if (
+        place === null ||
+        !is<BindingRef>(place.root) ||
+        place.root.position !== start.binding.position ||
+        rowCount(place.path) !== 0
+    ) {
+        return null;
+    }
+    const home = frame.homes.local(start.binding);
+    const local = frame.routine.variables[home];
+    return local.type.scalar &&
         !local.conditional &&
         !local.captured &&
         local.mode.isEmpty() &&
         local.backing.isEmpty() &&
-        is<Reference>(target) &&
-        target.slot === declaration.variable &&
-        !target.constant &&
-        target.fields.len() === 0
-    );
+        !frame.predeclared.contains(home)
+        ? home
+        : null;
 }
 
 export function scalarStep(frame: mut<Frame>, source: Source, use: Use, collection: uint32, item: uint32): uint32 {
@@ -467,8 +496,73 @@ export function forEachSource(
         !element.storage.addressRequired &&
         !element.storage.escapes &&
         (frame.routine.variables[item].mode.isEmpty() ||
-            !retainedLoan(source.layout.shapes.table.definitions.groups, element.storage)) &&
+            !retainedLoan(source.layout.shapes.table.routines.groups, element.storage)) &&
         !element.mode.mutable() &&
         ((is<Elements>(protocol) && protocol.index === null) || is<Producer>(protocol));
     return each;
+}
+
+// Asks the cursor for the next item and leaves the loop without one.
+export function nextOfCursor(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    cursor: uint32,
+): void {
+    const advance = request(frame, source, loop, cursor);
+    const result = frame.once(advance, "", frame.names);
+    const empty = presence(frame, result, false);
+    const stop = frame.routine.child();
+    frame.routine.enter(stop);
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    if (is<Cursor<Use>>(protocol) && protocol.advance.decision !== null) {
+        completeAt(frame, source, protocol.advance.decision);
+    }
+    exhaust(frame, source, loop);
+    frame.emit(new Break(""));
+    frame.routine.leave();
+    frame.emit(new If(empty, stop, null));
+    completeAt(frame, source, loop.request);
+    const value = cursorItem(frame, source, loop, result);
+    deliver(frame, source, loop, value);
+}
+
+// Asks the generator for the next item and leaves the loop without one.
+export function nextOfProducer(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    producer: uint32,
+): void {
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    const more = request(frame, source, loop, producer);
+    const stop = frame.routine.child();
+    frame.routine.enter(stop);
+    exhaust(frame, source, loop);
+    frame.emit(new Break(""));
+    frame.routine.leave();
+    const missing = frame.add(new Negated(new Child(more)));
+    frame.emit(new If(missing, stop, null));
+    completeAt(frame, source, loop.request);
+    if (is<Producer>(protocol) && loop.waiting === null) {
+        completeAt(frame, source, loop.deliver.point);
+    } else {
+        const value = frame.add(new Syntax(["", ".Current"], [producer]));
+        deliver(frame, source, loop, value);
+    }
+}
+
+// The loop ends its cursor or generator on every way out.
+export function closeAfter(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    cursor: uint32,
+    scope: uint32,
+): void {
+    const finalizer = frame.routine.child();
+    frame.routine.enter(finalizer);
+    close(frame, source, loop, cursor);
+    frame.routine.leave();
+    frame.protect(scope, finalizer);
 }

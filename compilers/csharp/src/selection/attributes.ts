@@ -1,5 +1,4 @@
-import { carrierWord } from "@types/rows/carrier";
-import { Aggregate } from "../tree/expression.js";
+import { type TypeRow } from "@types/rows/type-rows";
 import { Host, Ordinary } from "@program/targets/control/bodies";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Routine } from "../tree/routine.js";
@@ -25,7 +24,7 @@ import {
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../layout/layout.js";
-import { fieldAt, fieldRun, ownStruct } from "../layout/class.js";
+import { fieldAt, fieldRun } from "../layout/class.js";
 import { scalarLiteral } from "../layout/shape.js";
 import { Argument, Attribute, Deprecation } from "../tree/attribute.js";
 import { packedTypes } from "./packed.js";
@@ -223,8 +222,8 @@ function declarations(
     layout: Layout,
     types: mut<Struct[]>,
 ): boolean {
-    for (let i: uint32 = 0; i < layout.structs.len(); i += 1) {
-        const type = layout.structs[i];
+    for (let i: uint32 = 0; i < types.len(); i += 1) {
+        const type = new Id<TypeRow>(types[i].id);
         const source: borrow<ClassLayout | null> = program.classLayout(type);
         if (source === null) {
             continue;
@@ -297,68 +296,6 @@ function declarations(
     return true;
 }
 
-// A type argument can be present in the program even when no body
-// produces a value of its type, for example the element of an empty list.
-function argumentProperties(layout: Layout, tree: Tree, types: mut<Struct[]>): void {
-    let direct = new Set<string>();
-    for (const method of tree.methods) {
-        const receiver = method.receiver;
-        if (method.constructs && receiver !== null) {
-            direct.insert(method.variables[receiver].type.keyword);
-        }
-        for (const expression of method.expressions) {
-            if (is<Aggregate>(expression)) {
-                direct.insert(expression.type.keyword);
-            }
-        }
-    }
-    for (const constant of tree.constants) {
-        direct.insert(constant.type.keyword);
-    }
-    for (let i: uint32 = 0; i < types.len(); i += 1) {
-        const type = layout.structs[i];
-        const item: borrow<Struct> = types[i];
-        if (
-            direct.contains(item.type.keyword) ||
-            item.duplicate ||
-            item.definition !== item.type.keyword ||
-            item.tags.len() !== 0 ||
-            item.attributes.len() !== 0 ||
-            item.alignment > 1 ||
-            item.type.separate ||
-            item.type.indirect ||
-            item.placement !== null ||
-            layout.shapes.table.addressed.inline.contains(type.position) ||
-            layout.shapes.table.addressed.elements.contains(type.position)
-        ) {
-            continue;
-        }
-        const program: borrow<Program> = layout.shapes.program;
-        const fields = program.fieldsOf(type);
-        if (fields === null) {
-            continue;
-        }
-        for (let j: uint32 = 0; j < types[i].fields.len() && j < fields.count; j += 1) {
-            const part = types[i].fields[j];
-            const member = fieldAt(program, type, j).type;
-            const carrier = program.types.carrier(member);
-            if (
-                (part.scalar ||
-                    part.keyword === "object" ||
-                    (carrier !== null && carrierWord.same(carrier.kind)) ||
-                    (!part.borrowed && !part.separate && part.listForm.isEmpty() && ownStruct(program, member))) &&
-                !part.cell &&
-                !part.address &&
-                !part.storage() &&
-                !types[i].fieldsOnly.contains(j) &&
-                !needsAddress(layout, type, j)
-            ) {
-                types[i].properties.insert(j);
-            }
-        }
-    }
-}
-
 export function applyAttributes(
     program: Program,
     options: CSharpOptions,
@@ -423,9 +360,5 @@ export function applyAttributes(
             );
         }
     }
-    const problem = packedTypes(program, layout, types);
-    if (problem === null) {
-        argumentProperties(layout, tree, types);
-    }
-    return problem;
+    return packedTypes(program, layout, types);
 }

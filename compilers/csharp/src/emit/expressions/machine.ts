@@ -1,11 +1,19 @@
+import type { Generics } from "../../layout/generic/classes.js";
+import { expressionType, itemSlot } from "../types/declared.js";
+import { type Shapes } from "../../layout/size.js";
+import { elementEnd } from "../../layout/typing.js";
+import { adapt, optionalForm } from "../values/optional.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Call } from "@core/bodies/expressions";
 import type { Location, Use, Event } from "@program/targets/control/events";
 import type { Invocation, Target } from "@program/targets/control/bodies";
-import { MachineTarget, ListAction, SliceAction, projection } from "@core/operations/machine";
+import { MachineTarget, ListAction, ReplaceValue, SliceAction, projection } from "@core/operations/machine";
 import {
+    CheckedElement,
     type Expression,
+    FieldAccess,
+    Syntax,
     Reference,
     OptionalElement,
     CollectionCall,
@@ -19,9 +27,97 @@ import { indexedMethod, machineMethod } from "../../selection/machine.js";
 import { armTag, tagged } from "../../layout/union.js";
 import { outsideHolder } from "./places.js";
 import { spanType } from "../frame/bindings.js";
-import { carrierValue, storage } from "../../layout/shape.js";
+import { storage } from "../../layout/shape.js";
 import { kindBoolean } from "@types/domains/domains";
 import { rolePointer } from "@source/facts";
+
+// The local through which an operation of a list reaches it.
+function listPlace(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, list: uint32): uint32 {
+    const receiver: borrow<Expression> = frame.routine.expressions[list];
+    if (is<Reference>(receiver) && !receiver.constant) {
+        return receiver.slot;
+    }
+    const use = rowAt(call.inputs, 0);
+    const names = source.body.expression(use.expression).names;
+    const type = frame.routine.expressionTypes[list];
+    if (!use.mode.mutable() || type.view) {
+        const home = frame.temporary(type, names);
+        frame.emit(new Declare(home, list, false));
+        return home;
+    }
+    const held = frame.hold(list, "ref ", names);
+    const reference: borrow<Expression> = frame.routine.expressions[held];
+    if (!is<Reference>(reference)) {
+        throw new Error("Missing managed list location");
+    }
+    return reference.slot;
+}
+
+// The call can name the list itself. A list that is read twice needs a place without work, a change or a view needs a place.
+function reachable(frame: Frame, list: uint32, repeated: boolean, place: boolean): boolean {
+    const receiver: borrow<Expression> = frame.routine.expressions[list];
+    if (is<Reference>(receiver)) {
+        return true;
+    }
+    if (is<FieldAccess>(receiver)) {
+        return !repeated || reachable(frame, receiver.receiver, true, true);
+    }
+    return !repeated && (!place || is<CheckedElement>(receiver) || (is<Syntax>(receiver) && receiver.projection));
+}
+
+// items.Add(value), items.Pop() and the other steps of a list or of a part of one.
+function emitListStep(
+    frame: mut<Frame>,
+    source: Source,
+    call: Call<Use, Invocation>,
+    values: uint32[],
+    op: ListAction | SliceAction,
+): uint32 {
+    const target: borrow<Target> = call.target.target;
+    if (!is<MachineTarget>(target)) {
+        throw new Error("Expected a selected machine operation");
+    }
+    const action = indexedMethod(op);
+    if (action.name === "Pop") {
+        const home = listPlace(frame, source, call, values[0]);
+        const element = source.program.types.argument(target.type, 0);
+        const generics: borrow<Generics> = source.layout.shapes.table.generics;
+        let item = new OptionalElement(home, null, frame.type, armTag(source.program, generics, element, element));
+        if (tagged(source.program, element)) {
+            for (let i: uint32 = 0; i < source.program.types.memberCount(element); i += 1) {
+                item.tags.push(armTag(source.program, generics, element, source.program.types.member(element, i)));
+            }
+        }
+        return frame.add(move(item));
+    }
+    const slice = is<SliceAction>(op);
+    const repeated =
+        action.name === "Reserve" || (slice && frame.routine.expressionTypes[values[0]].listForm === "array");
+    let receiver = values[0];
+    if (!reachable(frame, receiver, repeated, slice || rowAt(call.inputs, 0).mode.mutable())) {
+        const home = listPlace(frame, source, call, receiver);
+        const outer = frame.type;
+        frame.type = frame.routine.variables[home].type;
+        receiver = frame.add(new Reference(home));
+        frame.type = outer;
+    }
+    let methodCall = new CollectionCall(action, receiver);
+    const list = frame.routine.expressionTypes[values[0]];
+    if (list.listForm === "array" || !list.inlineStorage.isEmpty()) {
+        methodCall.view = list.viewItem;
+    }
+    for (let i: uint32 = 1; i < values.len(); i += 1) {
+        methodCall.arguments.push(new Child(values[i]));
+    }
+    if (slice && (!list.inlineStorage.isEmpty() || list.stackOnly)) {
+        const outer = frame.type;
+        frame.type = spanType(list, action.name === "Part");
+        const result = frame.add(move(methodCall));
+        frame.type = outer;
+        return result;
+    }
+    return frame.add(move(methodCall));
+}
 
 export function emitMachine(
     frame: mut<Frame>,
@@ -36,62 +132,18 @@ export function emitMachine(
     }
     const op = target.operation;
     if (is<ListAction | SliceAction>(op)) {
-        const receiver: borrow<Expression> = frame.routine.expressions[values[0]];
-        const slot = is<Reference>(receiver) && !receiver.constant ? receiver.slot : null;
-        let home: uint32;
-        if (slot !== null) {
-            home = slot;
-        } else {
-            const type = frame.routine.expressionTypes[values[0]];
-            const mutable = rowAt(call.inputs, 0).mode.mutable();
-            if (mutable && !type.view) {
-                const held = frame.hold(
-                    values[0],
-                    "ref ",
-                    source.body.expression(rowAt(call.inputs, 0).expression).names,
-                );
-                const reference: borrow<Expression> = frame.routine.expressions[held];
-                if (!is<Reference>(reference)) {
-                    throw new Error("Missing managed list location");
-                }
-                home = reference.slot;
-            } else {
-                home = frame.temporary(type, source.body.expression(rowAt(call.inputs, 0).expression).names);
-                frame.emit(new Declare(home, values[0], false));
-            }
-        }
-        const action = indexedMethod(op);
-        if (action.name === "Pop") {
-            const element = source.program.types.argument(target.type, 0);
-            let item = new OptionalElement(home, null, frame.type, armTag(source.program, element));
-            if (tagged(source.program, element)) {
-                for (let i: uint32 = 0; i < source.program.types.memberCount(element); i += 1) {
-                    item.tags.push(armTag(source.program, source.program.types.member(element, i)));
-                }
-            }
-            return frame.add(move(item));
-        }
-        let methodCall = new CollectionCall(home, "", "");
-        methodCall.indexed = action;
-        const list = frame.routine.variables[home].type;
-        if (list.listForm === "array" || !list.inlineStorage.isEmpty()) {
-            methodCall.view = list.viewItem;
-        }
-        for (let i: uint32 = 1; i < values.len(); i += 1) {
-            methodCall.arguments.push(new Child(values[i]));
-        }
-        if (is<SliceAction>(op) && (!list.inlineStorage.isEmpty() || list.stackOnly)) {
-            const outer = frame.type;
-            frame.type = spanType(list, action.name === "Part");
-            const result = frame.add(move(methodCall));
-            frame.type = outer;
-            return result;
-        }
-        return frame.add(move(methodCall));
+        return emitListStep(frame, source, call, values, op);
     }
     const method = machineMethod(op);
     const carrier = source.program.types.carrier(target.type);
-    const owner = carrier === null ? null : carrierValue(source.layout.shapes, carrier);
+    const created = method.name === "Create";
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const owner =
+        carrier === null
+            ? null
+            : created
+              ? frame.type
+              : expressionType(shapes, frame.scopes, source.body, rowAt(call.inputs, 0).expression);
     // A stored loan reaches the slot again at each use, with the index of now.
     const reached = frame.storedResult !== null && projection(target) !== null;
     const place: borrow<Location | null> = source.body.place(rowAt(call.inputs, 0));
@@ -116,13 +168,24 @@ export function emitMachine(
             method.name === "End" &&
             (source.layout.shapes.selected.facts.hasDuty(element) || storage(source.layout.shapes, element))
         ) {
-            code.release = element.position;
-            frame.routine.endPolicies.push(element.position);
+            const item = owner === null ? null : itemSlot(shapes, frame.scopes, owner, element);
+            if (item !== null && !item.itemRelease.isEmpty()) {
+                code.endWith = elementEnd(shapes, item);
+            } else {
+                code.release = element.position;
+                frame.routine.endPolicies.push(element.position);
+            }
         }
     }
     const result = frame.type;
+    // The exchange has the form of the place: Maybe<string> behind the guard of a Mutex<string | null>.
+    const held = values.len() === 0 ? result : frame.routine.expressionTypes[base];
+    const exchanged = is<ReplaceValue>(op) && optionalForm(held) && held.optional !== result.optional;
     for (let i: uint32 = 0; i < values.len(); i += 1) {
         let value = i === 0 ? base : values[i];
+        if (exchanged && i !== 0) {
+            value = adapt(frame, value, held);
+        }
         if (reached && i !== 0) {
             frame.type = frame.routine.expressionTypes[value];
             value = frame.keep(value);
@@ -130,5 +193,12 @@ export function emitMachine(
         code.arguments.push(new Child(value));
     }
     frame.type = result;
-    return frame.add(move(code));
+    if (!exchanged) {
+        return frame.add(move(code));
+    }
+    frame.type = held;
+    frame.type.refReturn = "";
+    const old = frame.add(move(code));
+    frame.type = result;
+    return adapt(frame, old, result);
 }

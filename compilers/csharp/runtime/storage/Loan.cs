@@ -30,6 +30,13 @@ internal readonly struct Loan<T>
     internal Loan(Location<T> source) => Source = source;
     internal Loan(Getter<T> read) => Source = new Projection(read);
     internal ref T Value => ref Source.Value;
+
+    // The place of a stored loan of `T | null`.
+    internal ref readonly T OrAbsent()
+    {
+        if (Source is null) return ref Absent.Of<T>();
+        return ref Source.Value;
+    }
 }
 
 internal delegate ref T Project<in P, T>(P owner);
@@ -66,6 +73,7 @@ internal readonly partial struct UnionLoan
     private UnionLoan(uint tag, object value) { Tag = tag; payload = value; }
     internal static UnionLoan Of<T>(uint tag, Loan<T> place) => new(tag, place.Source);
     internal static UnionLoan Scalar<T>(uint tag, T value) => new(tag, value!);
+    internal UnionLoan Renumber(uint from, uint to) => Tag == from ? new(to, payload) : this;
     internal T Read<T>() => payload is Location<T> location ? location.Value : (T)payload;
     internal Loan<T> Place<T>() => new((Location<T>)payload);
     internal ref T As<T>() => ref ((Location<T>)payload).Value;
@@ -87,4 +95,19 @@ internal struct Owner
         return value;
     }
     internal void End() => this = default;
+}
+
+// The struct with the fields of a shared object ends it through its handle.
+internal interface OwnedValue
+{
+    static abstract void Release(ref Owner value, object? caller = null);
+}
+
+internal struct OwnedItems<T> : Items<Owner> where T : struct, OwnedValue
+{
+    private object? caller;
+    public static bool Releases => true;
+    public static bool Called => true;
+    public void Enter(object caller) => this.caller = caller;
+    public readonly void Release(ref Owner value) => T.Release(ref value, caller);
 }

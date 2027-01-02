@@ -2,17 +2,83 @@ import type { ImplicitlyCopyable } from "@platform/core";
 
 export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
+    // A loan of a union with the place of its value, UnionLoan.
+    unionLoan: boolean;
+    // A function or interface value, Binding, and a value of that type or null.
+    binding: boolean;
+    optionalBinding: boolean;
+    // The runtime types that hold a place of their own: Block<T>, Interior<T> and the word of an atomic value.
+    memoryBlock: boolean;
+    cellPlace: boolean;
+    atomicWord: boolean;
     storageSuffix: string;
     nullable(): boolean {
         return this.keyword.endsWith("?");
     }
     nullableReference: boolean;
+    // The policy of a parameter knows how its values are copied and ended.
+    private throughPolicy(): boolean {
+        return this.variable || this.optional;
+    }
+    // KItems.Copy(key), or key.Copy().
+    copyOf(place: string): string {
+        return this.throughPolicy() ? `${this.itemRelease}.Copy(${place})` : place + this.operation("Copy");
+    }
+    takeOf(place: string): string {
+        return this.throughPolicy()
+            ? `global::Tsonic.Runtime.Transfer.Take(ref ${place})`
+            : place + this.operation("Take");
+    }
+    // The caller is the executor where the end runs in a body that has one.
+    endOf(place: string, caller: string): string {
+        const passed = this.called ? caller : "";
+        const shared = this.indirect && !this.itemRelease.isEmpty();
+        if (this.throughPolicy() || shared) {
+            const type = shared ? "global::Tsonic.Runtime.Owner" : this.keyword;
+            const input = passed.isEmpty() ? "" : ", " + passed;
+            return `global::Tsonic.Runtime.Transfer.End<${type}, ${this.itemRelease}>(ref ${place}${input})`;
+        }
+        // A task keeps the policy of its result from its start. A list gets the one of its elements here.
+        if (this.block && !this.elementEnd.isEmpty() && !caller.isEmpty()) {
+            return `${place}.End(global::Tsonic.Runtime.Transfer.For<${this.elementEnd}>(${caller}))`;
+        }
+        return `${place}.End${this.storageSuffix}(${passed})`;
+    }
     operation(name: string): string {
         return "." + name + this.storageSuffix + "()";
     }
-    parameter: string;
-    origin: uint32 | null;
-    application: uint32 | null;
+    // The type as the declaration writes it, as it is in this body, and the scope of its parameters. Null outside of a
+    // generic body.
+    declared: uint32 | null;
+    closed: uint32 | null;
+    scope: uint32;
+    // The struct that declares it, shared by all its applications.
+    product: uint32 | null;
+    // The number of the struct whose fields a value of this type has.
+    struct(): uint32 {
+        const number = this.product;
+        if (number === null) {
+            throw new Error("Expected a type with a struct of its own");
+        }
+        return number;
+    }
+    // Its end can need the executor of the caller.
+    called: boolean;
+    // For a list: the type and the policy of its elements if their end can need the executor.
+    elementEnd: string;
+    // The type that an application gives to a parameter. The declaration lends it as a whole: Loan<Maybe<T>>.
+    argument: boolean;
+    // A parameter of the declaration that is written. Its values are taken, copied and ended through its policy.
+    variable: boolean;
+    itemRelease: string;
+    // For an application of a class that answers for an interface: the one policy of the class with the same arguments.
+    appliedPolicy: string;
+    // Maybe<T>.
+    optional: boolean;
+    // A read loan of `T | null`: a reference to the T that can be absent. The keyword is that of the T.
+    lentOptional: boolean;
+    // One of the two, and the T has a null or a tag for null of its own.
+    nestedOptional: boolean;
     runner: string;
     item: string;
     itemPolicy: string;
@@ -31,6 +97,8 @@ export class Type implements ImplicitlyCopyable {
     nestedTask: boolean;
     nestedSequence: boolean;
     nestedBinding: boolean;
+    // It contains a Maybe<T>.
+    nestedMaybe: boolean;
     policy: uint32 | null;
     retainedElement: boolean;
     ownsElements(): boolean {
@@ -47,11 +115,7 @@ export class Type implements ImplicitlyCopyable {
     // A CLR readonly receiver would copy a nested Word or Interior.
     interior: boolean;
     copyMethod(): boolean {
-        return (
-            this.borrowed ||
-            this.address ||
-            (!this.moveOnly && !this.indirect && !this.block && this.keyword !== "global::Tsonic.Runtime.Binding")
-        );
+        return this.borrowed || this.address || (!this.moveOnly && !this.indirect && !this.block && !this.binding);
     }
     storage(): boolean {
         if (this.address || this.borrowed || !this.listForm.isEmpty()) {
@@ -61,9 +125,12 @@ export class Type implements ImplicitlyCopyable {
     }
     // A struct with an end stays inline. A class with an end stands behind Foreign.
     foreignValue: boolean;
+    foreignObject: boolean;
     foreign(): boolean {
-        return this.foreignValue || this.keyword === "global::Tsonic.Runtime.Foreign";
+        return this.foreignValue || this.foreignObject;
     }
+    // The type of a caught failure, ErrorValue.
+    failure: boolean;
     indirect: boolean;
     separate: boolean;
     cell: boolean;
@@ -73,7 +140,11 @@ export class Type implements ImplicitlyCopyable {
         return this.keyword === "global::System.Int128" || this.keyword === "global::System.UInt128";
     }
     small(): boolean {
-        return this.keyword === "global::Tsonic.Runtime.BFloat" || this.keyword === "global::System.Half";
+        return this.brain() || this.keyword === "global::System.Half";
+    }
+    // The number type that .NET lacks.
+    brain(): boolean {
+        return this.keyword === "global::Tsonic.Runtime.BFloat";
     }
     // Carry the dependencies of the entire argument even when the only
     // occurrence is in a field of another closed type.
@@ -81,18 +152,50 @@ export class Type implements ImplicitlyCopyable {
         this.nestedBlock = this.nestedBlock || part.nestedBlock || part.block || part.view;
         this.nestedTask = this.nestedTask || part.nestedTask || part.runner !== "";
         this.nestedSequence = this.nestedSequence || part.nestedSequence || part.item !== "";
-        this.nestedBinding =
-            this.nestedBinding || part.nestedBinding || part.keyword === "global::Tsonic.Runtime.Binding";
+        this.nestedBinding = this.nestedBinding || part.nestedBinding || part.binding;
+        this.nestedMaybe = this.nestedMaybe || part.nestedMaybe || part.optional || part.lentOptional;
         this.smallElement = this.smallElement || part.smallElement || part.small();
+    }
+
+    // The same type under another name.
+    named(keyword: string): Type {
+        let result = new Type(keyword);
+        result.called = this.called;
+        result.storageSuffix = this.storageSuffix;
+        result.retained = this.retained;
+        result.moveOnly = this.moveOnly;
+        result.interior = this.interior;
+        result.union = this.union;
+        result.indirect = this.indirect;
+        result.separate = this.separate;
+        result.product = this.product;
+        result.include(this);
+        return result;
     }
 
     constructor(keyword: string) {
         this.keyword = keyword;
+        this.unionLoan = false;
+        this.binding = false;
+        this.optionalBinding = false;
+        this.memoryBlock = false;
+        this.cellPlace = false;
+        this.atomicWord = false;
+        this.called = false;
+        this.elementEnd = "";
         this.storageSuffix = "";
         this.nullableReference = false;
-        this.parameter = "";
-        this.origin = null;
-        this.application = null;
+        this.declared = null;
+        this.closed = null;
+        this.scope = 0;
+        this.product = null;
+        this.variable = false;
+        this.itemRelease = "";
+        this.appliedPolicy = "";
+        this.argument = false;
+        this.optional = false;
+        this.lentOptional = false;
+        this.nestedOptional = false;
         this.runner = "";
         this.item = "";
         this.itemPolicy = "";
@@ -118,10 +221,25 @@ export class Type implements ImplicitlyCopyable {
         this.retainedElement = false;
         this.smallElement = false;
         this.foreignValue = false;
+        this.foreignObject = false;
+        this.failure = false;
+        this.nestedMaybe = false;
         this.indirect = false;
         this.separate = false;
         this.cell = false;
         this.address = false;
         this.refReturn = "";
     }
+}
+
+export function unionLoanType(): Type {
+    let type = new Type("global::Tsonic.Runtime.UnionLoan");
+    type.unionLoan = true;
+    return type;
+}
+
+export function bindingType(): Type {
+    let type = new Type("global::Tsonic.Runtime.Binding");
+    type.binding = true;
+    return type;
 }

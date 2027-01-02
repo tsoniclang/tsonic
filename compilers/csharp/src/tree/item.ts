@@ -1,3 +1,5 @@
+import { Notes } from "./notes.js";
+import { type Routine } from "./routine.js";
 import { numberedName } from "@base/text/digits";
 import type { Attribute } from "./attribute.js";
 import type { Type } from "./type.js";
@@ -18,42 +20,33 @@ export class Placement {
     }
 }
 
-export class Remark {
-    readonly doc: boolean;
-    readonly text: string;
-    constructor(doc: boolean, text: string) {
-        this.doc = doc;
-        this.text = text;
-    }
-}
-
-export class Notes {
-    blankBefore: boolean;
-    before: Remark[];
-    after: Remark[];
-    constructor() {
-        this.blankBefore = false;
-        this.before = [];
-        this.after = [];
-    }
-}
-
 export class Struct {
-    storageHome: uint32 | null;
-    storageName: string;
-    storedFields: Map<uint32, string>;
-    familyHome: uint32 | null;
-    definition: string;
+    // The module of a generic declaration.
+    home: uint32 | null;
+    // The name without the parameters, which follow in their own text: Map, <K, V, KItems, VItems>.
+    stem: string;
+    parameters: string[];
     constraints: string;
-    duplicate: boolean;
+    // The handle of the shared object whose fields a generic struct holds.
+    handle: Type | null;
+    // What the struct of a generic declaration does at its end.
+    end: Routine | null;
     notes: Notes;
     fieldNotes: Map<uint32, Notes>;
     placement: Placement | null;
+    // A class, whose fields get their values in its constructor.
+    constructs: boolean;
+    // The fields or alternatives that the steps before the end of the storage have ended.
+    ended: Set<uint32>;
     readonly type: Type;
     attributes: Attribute[];
     properties: Set<uint32>;
     alignment: uint32;
     fieldsOnly: Set<uint32>;
+    // The name with the parameters: Map<K, V, KItems, VItems>.
+    definition(): string {
+        return this.parameters.len() === 0 ? this.stem : this.stem + "<" + this.parameters.join(", ") + ">";
+    }
     id: uint32;
     names: string[];
     fields: Type[];
@@ -62,15 +55,16 @@ export class Struct {
     unionPattern: boolean;
 
     constructor(type: Type) {
-        this.storageHome = null;
-        this.storageName = "";
-        this.storedFields = new Map<uint32, string>();
-        this.familyHome = null;
-        this.definition = type.keyword;
+        this.home = null;
+        this.stem = type.keyword;
+        this.parameters = [];
         this.constraints = "";
-        this.duplicate = false;
+        this.end = null;
+        this.handle = null;
         this.type = type;
         this.placement = null;
+        this.constructs = false;
+        this.ended = new Set<uint32>();
         this.notes = new Notes();
         this.fieldNotes = new Map<uint32, Notes>();
         this.alignment = 1;

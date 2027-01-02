@@ -1,16 +1,18 @@
-import { ConstructorBody, Host } from "@program/targets/control/bodies";
-import type { Storage } from "@program/targets/control/bodies";
+import { armType } from "../../layout/typing.js";
 import {
     type Frame,
     callOnly,
     discard,
     factoryHome,
+    formalInput,
     loaded,
     ordinaryLoan,
     stableHome,
     retainLocal,
+    settle,
 } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
+import { retained } from "../frame/bindings.js";
 import {
     type Location,
     type Use,
@@ -19,27 +21,27 @@ import {
     CopyValue,
     MoveValue,
     FieldPath,
-    ArmPath,
     type Suspension,
 } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
+import { copied, taken } from "../values/transfer.js";
+import { adapt, optionalForm, Conversion } from "../values/optional.js";
+import { expressionEnds, expressionType } from "../types/declared.js";
 import { rowCount, rowAt } from "@platform/list";
 import { projection, armOf, partLoan } from "../values/place.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { tagged, absence } from "../../layout/union.js";
-import { armType } from "../../layout/shape.js";
+import { absence, tagged } from "../../layout/union.js";
 import {
-    type Operand,
-    Child,
     Conditional as NativeConditional,
-    Aggregate,
-    FieldAccess,
+    DefaultValue,
+    Literal as LiteralValue,
     Syntax,
     runtimeCall,
     readUnion,
     type Expression,
     Invoke,
     Reference,
+    FieldAccess,
 } from "../../tree/expression.js";
 import {
     type ExpressionKind,
@@ -58,13 +60,13 @@ import {
     Literal,
     FunctionValue,
 } from "@core/bodies/expressions";
-import type { Invocation, Target } from "@program/targets/control/bodies";
+import type { Binding, Invocation, Target } from "@program/targets/control/bodies";
 import { CallSignature } from "@core/storage/signature";
 import { MachineTarget, projection as lentPart } from "@core/operations/machine";
 import { Variable } from "../../tree/routine.js";
 import { unionRead, deliverValue, tagSource } from "../values/union.js";
-import { Declare, type Statement } from "../../tree/statement.js";
-import { carried, retainedLoan } from "../../layout/loan.js";
+import { Declare } from "../../tree/statement.js";
+import { carried, retainedLoan, unionLoan } from "../../layout/loan.js";
 
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
     let value = root;
@@ -94,255 +96,16 @@ export function requireLocation(frame: mut<Frame>, source: Source, use: Use): vo
     }
 }
 
-function fieldPlace(frame: Frame, index: uint32): boolean {
-    let cursor = index;
-    while (true) {
-        const part: borrow<Expression> = frame.routine.expressions[cursor];
-        if (is<FieldAccess>(part)) {
-            cursor = part.receiver;
-        } else if (is<Syntax>(part) && part.projection && part.children.len() === 1 && part.typeArgument.isEmpty()) {
-            cursor = part.children[0];
-        } else {
-            return (
-                is<Reference>(part) && !part.lend && !part.descriptor && part.arm === null && part.materialize === null
-            );
-        }
-    }
-}
-
-function confinedInput(source: Source, use: Use, field: boolean, converted: boolean): boolean {
-    const saved = use.save;
-    if (
-        saved === null ||
-        (use.convert !== null) !== converted ||
-        use.separated !== null ||
-        use.activation !== null ||
-        use.wholeBacking !== null ||
-        rowCount(use.support) !== 0 ||
-        rowCount(use.selectors) !== 0 ||
-        (converted ? !is<MoveValue>(use.access) : !is<Lend | CopyValue>(use.access))
-    ) {
-        return false;
-    }
-    const expression = source.body.expression(use.expression);
-    const binding = source.body.binding(saved);
-    const storage: borrow<Storage> = binding.storage;
-    if (
-        !binding.temporary ||
-        (binding.mutable && !field) ||
-        (!converted && binding.type.position !== expression.type.position) ||
-        (storage.addressRequired && !field) ||
-        storage.conditional ||
-        storage.captured ||
-        storage.partial ||
-        storage.suspended ||
-        storage.escapes ||
-        storage.requiresBacking ||
-        storage.sharedCell ||
-        retainedLoan(source.layout.shapes.table.definitions.groups, storage) ||
-        rowCount(storage.support) !== 0 ||
-        (!field && source.layout.shapes.selected.facts.hasDuty(binding.type))
-    ) {
-        return false;
-    }
-    return true;
-}
-
-// A later extracted statement would have to run after this constructor.
-// Work backwards only over a suffix that is still adjacent to its call.
-export function presentArguments(
-    frame: mut<Frame>,
-    source: Source,
-    call: Call<Use, Invocation>,
-    values: mut<uint32[]>,
-): void {
-    const count = rowCount(call.inputs);
-    if (values.len() < count || !is<CallSignature>(call.target.signature) || call.bounds !== null) {
-        return;
-    }
-    const block = frame.routine.current;
-    let i = count;
-    while (i !== 0) {
-        i -= 1;
-        const use = rowAt(call.inputs, i);
-        const saved = use.save;
-        if (saved === null) {
-            continue;
-        }
-        const remaining = frame.routine.blocks[block].nodes.len();
-        if (remaining === 0 || !use.mode.owned() || !confinedInput(source, use, false, true)) {
-            break;
-        }
-        const index = values.len() - count + i;
-        const slot = frame.homes.local(saved);
-        const supplied: borrow<Expression> = frame.routine.expressions[values[index]];
-        if (!is<Reference>(supplied) || !supplied.plainLocal() || supplied.slot !== slot) {
-            break;
-        }
-        const last = frame.routine.blocks[block].nodes[remaining - 1];
-        const row: borrow<Statement> = frame.routine.statements[last];
-        if (
-            !is<Declare>(row) ||
-            !row.savedOperand ||
-            row.variable !== slot ||
-            row.initial === null ||
-            row.materialized ||
-            row.usingValue ||
-            row.lendInitial ||
-            frame.routine.statementNotes.containsKey(last)
-        ) {
-            break;
-        }
-        const initial: uint32 = row.initial;
-        const payload: borrow<Expression> = frame.routine.expressions[initial];
-        if (
-            !is<Aggregate>(payload) ||
-            payload.armIndex === null ||
-            payload.armIndex === 0 ||
-            payload.type.keyword !== frame.routine.variables[slot].type.keyword
-        ) {
-            break;
-        }
-        const item: borrow<Operand> = payload.items[0];
-        if (!is<Child>(item)) {
-            break;
-        }
-        const produced: borrow<Expression> = frame.routine.expressions[item.index];
-        if (is<Invoke>(produced)) {
-            if (
-                produced.native ||
-                !produced.direct ||
-                produced.callee !== null ||
-                !is<ConstructorBody>(source.layout.shapes.selected.body(produced.method, new Host()).form)
-            ) {
-                break;
-            }
-        } else if (!is<Aggregate>(produced)) {
-            break;
-        }
-        frame.routine.blocks[block].nodes.pop();
-        values[index] = initial;
-    }
-}
-
-export function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 | null {
-    const saved = use.save;
-    const expression = source.body.expression(use.expression);
-    const field = is<Projection<Use>>(expression.kind) && is<Field>(expression.kind.part) && is<Lend>(use.access);
-    if (saved === null || !confinedInput(source, use, field, false)) {
-        return null;
-    }
-    if (!field && (!is<Read>(expression.kind) || (!use.mode.read() && is<BindingRef>(expression.kind.root)))) {
-        return null;
-    }
-    const result: borrow<Expression> = frame.routine.expressions[value];
-    if (
-        !is<Reference>(result) ||
-        result.constant ||
-        result.slot !== frame.homes.local(saved) ||
-        result.fields.len() !== 0 ||
-        result.arm !== null ||
-        result.lend ||
-        result.descriptor
-    ) {
-        return null;
-    }
-    const slot = result.slot;
-    const local = frame.routine.variables[slot];
-    if (
-        (local.type.storage() && !field) ||
-        local.type.union ||
-        local.type.view ||
-        local.type.address ||
-        local.type.interior ||
-        local.captured ||
-        local.conditional ||
-        !local.backing.isEmpty() ||
-        (field ? local.mode.isEmpty() : local.mode === "ref ")
-    ) {
-        return null;
-    }
-    const block = frame.routine.current;
-    const count = frame.routine.blocks[block].nodes.len();
-    if (count === 0) {
-        return null;
-    }
-    const last = frame.routine.blocks[block].nodes[count - 1];
-    const declaration: borrow<Statement> = frame.routine.statements[last];
-    if (
-        !is<Declare>(declaration) ||
-        declaration.variable !== slot ||
-        declaration.initial === null ||
-        declaration.usingValue ||
-        frame.routine.statementNotes.containsKey(last)
-    ) {
-        return null;
-    }
-    const initial: uint32 = declaration.initial;
-    if (field) {
-        if (
-            declaration.materialized ||
-            frame.routine.expressionTypes[initial].keyword !== local.type.keyword ||
-            !fieldPlace(frame, initial)
-        ) {
-            return null;
-        }
-        frame.routine.blocks[block].nodes.pop();
-        return initial;
-    }
-    if (!is<Read>(expression.kind)) {
-        return null;
-    }
-    const original: borrow<Expression> = frame.routine.expressions[initial];
-    if (
-        !is<Reference>(original) ||
-        original.fields.len() !== 0 ||
-        original.arm !== null ||
-        original.lend ||
-        original.descriptor ||
-        original.materialize !== null ||
-        frame.routine.expressionTypes[initial].keyword !== local.type.keyword
-    ) {
-        return null;
-    }
-    const root = expression.kind.root;
-    if (is<BindingRef>(root)) {
-        const input = source.body.binding(root);
-        if (
-            original.constant ||
-            original.slot !== frame.homes.local(root) ||
-            input.mutable ||
-            input.storage.captured ||
-            input.storage.replacesInput ||
-            input.storage.sharedCell ||
-            (!local.type.scalar && !is<Lend>(use.access))
-        ) {
-            return null;
-        }
-    } else if (!original.constant) {
-        return null;
-    }
-    frame.routine.blocks[block].nodes.pop();
-    return initial;
-}
-
 export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: TypeId, value: uint32): uint32 {
     if (use.mode.read() && tagged(source.program, type)) {
         const original =
             use.save === null && tagged(source.program, source.body.expression(use.expression).type)
                 ? tagSource(frame, value)
                 : value;
-        return unionRead(frame, source, use, original);
-    }
-    const immediate = directInput(frame, source, use, value);
-    if (immediate !== null) {
-        return immediate;
+        return unionRead(frame, source, use, original, unionLoan(armType(source.layout.shapes, type)));
     }
     const native = frame.routine.expressionTypes[value];
-    if (
-        use.mode.read() &&
-        (native.union || native.nullable() || native.keyword === "global::Tsonic.Runtime.UnionLoan")
-    ) {
+    if (use.mode.read() && (native.union || optionalForm(native) || native.unionLoan)) {
         const outer = frame.type;
         const arm = armOf(frame, source, value, type);
         frame.type = outer;
@@ -354,10 +117,9 @@ export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: Ty
         use.mode.read() &&
         is<CopyValue>(use.access) &&
         source.body.place(use) !== null &&
-        !native.scalar &&
-        !native.view &&
-        !native.borrowed &&
-        !(native.storage() && native.copyMethod())
+        native.storage() &&
+        !native.copyMethod() &&
+        !native.view
     ) {
         return frame.hold(value, "", source.body.expression(use.expression).names);
     }
@@ -370,9 +132,9 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     }
     const item = loaded(frame, value);
     const type = frame.routine.expressionTypes[item];
-    if (type.keyword === "global::Tsonic.Runtime.UnionLoan" && is<CopyValue>(use.access)) {
+    if (type.unionLoan && is<CopyValue>(use.access)) {
         const supplied = source.body.expression(use.expression).type;
-        const owner = armType(source.layout.shapes, supplied);
+        const owner = expressionType(source.layout.shapes, frame.scopes, source.body, use.expression);
         if (!owner.union) {
             return armOf(frame, source, item, supplied);
         }
@@ -382,19 +144,36 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     if (use.sourceUnchanged && use.mode.read()) {
         return item;
     }
+    if (type.lentOptional && is<CopyValue>(use.access)) {
+        return adapt(frame, item, expressionType(source.layout.shapes, frame.scopes, source.body, use.expression));
+    }
     if (type.storage() && is<CopyValue>(use.access) && type.copyMethod()) {
-        return frame.add(new Syntax(["", type.operation("Copy")], [item]));
+        return copied(frame, type, item);
     }
     if (type.storage() && is<MoveValue>(use.access) && source.body.place(use) !== null) {
-        let transfer = new Syntax(["", type.operation("Take")], [item]);
-        transfer.transfer = true;
-        return frame.add(move(transfer));
+        return expressionEnds(source.layout.shapes, source.body, use.expression) ? taken(frame, type, item) : item;
     }
     return item;
 }
 
+// The local of a result that nobody takes and that only C# has to end: exchange(rows, at, x); with an old element of type T.
+// Shared selects no home for it, because its end does nothing that the program can observe.
+export function droppedHome(frame: Frame, use: Use): BindingRef | null {
+    const dropped = use.dropped;
+    if (dropped === null) {
+        return null;
+    }
+    const releases = retained(frame.homes);
+    for (let i: uint32 = 0; i < rowCount(releases); i += 1) {
+        if (rowAt(releases, i).position === dropped.position) {
+            return dropped;
+        }
+    }
+    return null;
+}
+
 function selectedSave(source: Source, frame: Frame, use: Use, value: uint32): BindingRef | null {
-    let saved = use.save;
+    let saved = use.save ?? droppedHome(frame, use);
     if (saved === null && is<Lend>(use.access)) {
         const place: borrow<Location | null> = source.body.place(use);
         const expression = source.body.expression(use.expression);
@@ -422,31 +201,6 @@ function selectedSave(source: Source, frame: Frame, use: Use, value: uint32): Bi
     return saved;
 }
 
-export function absentInput(source: Source, use: Use, saved: BindingRef, declaration: boolean): boolean {
-    const destination = source.body.binding(saved);
-    const expression = source.body.expression(use.expression);
-    return (
-        absence(source.program, expression.type) &&
-        is<Literal>(expression.kind) &&
-        destination.temporary &&
-        (declaration ? absence(source.program, destination.type) : !destination.mutable) &&
-        !destination.storage.captured &&
-        !destination.storage.conditional &&
-        !destination.storage.addressRequired &&
-        !destination.storage.requiresBacking &&
-        !destination.storage.escapes &&
-        !destination.storage.sharedCell &&
-        !destination.storage.suspended &&
-        !retainedLoan(source.layout.shapes.table.definitions.groups, destination.storage) &&
-        rowCount(destination.storage.support) === 0 &&
-        rowCount(use.support) === 0 &&
-        use.wholeBacking === null &&
-        use.activation === null &&
-        use.separated === null &&
-        (absence(source.program, destination.type) || (use.mode.read() && tagged(source.program, destination.type)))
-    );
-}
-
 export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const saved = selectedSave(source, frame, use, value);
     if (saved === null) {
@@ -468,9 +222,6 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         }
     }
     const destination = source.body.binding(saved);
-    if (absentInput(source, use, saved, false)) {
-        return value;
-    }
     const stackOnly = frame.routine.variables[index].type.stackOnly;
     const transientRange = stackOnly && is<Invoke>(actual) && actual.native;
     if (stackOnly) {
@@ -482,12 +233,12 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         !transientRange &&
         input.view &&
         frame.routine.variables[index].type.view &&
-        (!input.stackOnly || !retainedLoan(source.layout.shapes.table.definitions.groups, destination.storage));
-    const keepUnion = input.keyword === "global::Tsonic.Runtime.UnionLoan" && frame.routine.variables[index].type.union;
+        (!input.stackOnly || !retainedLoan(source.layout.shapes.table.routines.groups, destination.storage));
+    const keepUnion = input.unionLoan && frame.routine.variables[index].type.union;
     if (
         (input.address || keepSlice || keepUnion) &&
         !destination.mode.owned() &&
-        frame.routine.variables[index].type.keyword !== "global::Tsonic.Runtime.UnionLoan"
+        !frame.routine.variables[index].type.unionLoan
     ) {
         const existing = frame.routine.variables[index];
         let descriptor = new Variable(input, "", existing.scope);
@@ -496,37 +247,23 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         descriptor.localStorage = false;
         frame.routine.variables[index] = descriptor;
     }
+    writtenForm(frame, destination, index, value);
     const target = frame.routine.variables[index].type;
-    if (target.keyword === "global::Tsonic.Runtime.UnionLoan") {
-        initial = unionRead(frame, source, use, value);
-    } else if (target.nullable() || (target.union && destination.mode.owned())) {
+    if (target.unionLoan) {
+        initial = unionRead(frame, source, use, value, target);
+    } else if (optionalForm(target) || (target.union && destination.mode.owned())) {
         const original = source.body.expression(use.expression).type;
-        initial = deliverValue(frame, source, original, destination.type, value);
+        initial = deliverValue(frame, source, new Conversion(original, destination.type), value, target);
     }
-    const delivered: borrow<Expression> = frame.routine.expressions[initial];
-    if (
-        (target.union || target.nullable()) &&
-        use.mode.read() &&
-        is<Aggregate>(delivered) &&
-        delivered.armIndex !== null &&
-        delivered.armIndex === 0 &&
-        !destination.mutable &&
-        !destination.storage.addressRequired &&
-        !destination.storage.requiresBacking &&
-        !retainedLoan(source.layout.shapes.table.definitions.groups, destination.storage) &&
-        !destination.storage.escapes &&
-        !target.storage() &&
-        !source.layout.shapes.selected.facts.hasDuty(destination.type)
-    ) {
-        return initial;
+    if (settle(frame, index, initial)) {
+        return frame.add(new Reference(index));
     }
     let declaration = new Declare(index, initial, false);
-    declaration.savedOperand = use.save !== null;
     const address = addressable(frame, source, use, initial);
     declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
     if (
         address &&
-        retainedLoan(source.layout.shapes.table.definitions.groups, destination.storage) &&
+        retainedLoan(source.layout.shapes.table.routines.groups, destination.storage) &&
         !frame.routine.variables[index].mode.isEmpty()
     ) {
         frame.type = target;
@@ -565,6 +302,21 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     }
     frame.type = frame.routine.variables[index].type;
     return frame.add(new Reference(index));
+}
+
+// A place to write keeps the form in which its owner holds the value: ref Maybe<object> from a Mutex<Endpoint | null>.
+function writtenForm(frame: mut<Frame>, destination: Binding, index: uint32, value: uint32): void {
+    let supplied = frame.routine.expressionTypes[value];
+    const wanted = frame.routine.variables[index].type;
+    if (
+        destination.mode.mutable() &&
+        optionalForm(supplied) &&
+        optionalForm(wanted) &&
+        supplied.optional !== wanted.optional
+    ) {
+        supplied.refReturn = "";
+        frame.routine.variables[index].type = supplied;
+    }
 }
 
 // C# has no lambda over a member of a struct, or over an input that is a reference. A loan that is stored
@@ -622,7 +374,8 @@ function builtHome(frame: mut<Frame>, place: Location, value: uint32): uint32 | 
     return frame.add(new Syntax([backing], []));
 }
 
-// A lambda cannot name an input that is a reference, or the receiver of a struct.
+// A lambda cannot name an input that is a reference, or the receiver of a struct. It cannot give the place of an input
+// that is a value either.
 function unnamedHolder(frame: Frame, place: Location): boolean {
     const root = place.root;
     if (!is<BindingRef>(root)) {
@@ -632,7 +385,10 @@ function unnamedHolder(frame: Frame, place: Location): boolean {
     const holder = frame.routine.variables[index];
     const member = frame.routine.receiver !== null && frame.routine.receiver === index && holder.type.storage();
     return (
-        !holder.type.address && !holder.localStorage && holder.backing.isEmpty() && (holder.mode === "in " || member)
+        !holder.type.address &&
+        !holder.localStorage &&
+        holder.backing.isEmpty() &&
+        (holder.mode === "in " || member || (holder.mode.isEmpty() && formalInput(frame, index)))
     );
 }
 
@@ -661,40 +417,17 @@ export function sameLayout(frame: Frame, first: uint32, second: uint32): boolean
     );
 }
 
-export function convertedPlace(source: Source, use: Use): boolean {
-    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
-    if (is<Projection<Use>>(node) && is<ArmValue>(node.part)) {
-        const product = source.layout.shapes.table.products.get(node.part.type.position);
-        if (product !== null && product.storedIn.contains(source.body.expression(node.base.expression).type.position)) {
-            return true;
-        }
-    }
-    const place: borrow<Location | null> = source.body.place(use);
-    if (place === null || rowCount(place.path) === 0) {
-        return false;
-    }
-    const origin = place.root;
-    let owner = is<BindingRef>(origin) ? source.body.binding(origin).type : source.program.constant(origin).type;
-    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
-        const part = rowAt(place.path, i);
-        if (is<FieldPath | ArmPath>(part)) {
-            const product = source.layout.shapes.table.products.get(part.type.position);
-            if (product !== null && product.storedIn.contains(owner.position)) {
-                return true;
-            }
-        }
-        owner = part.type;
-    }
-    return false;
-}
-
 export function addressable(frame: Frame, source: Source, use: Use, value: uint32): boolean {
-    if (!is<Lend | SelectOnly>(use.access) || convertedPlace(source, use)) {
+    if (!is<Lend | SelectOnly>(use.access)) {
         return false;
     }
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
     if (is<Call<Use, Invocation>>(node)) {
         const signature = node.target.signature;
+        const native = frame.routine.expressionTypes[value];
+        if (native.lentOptional || native.variable) {
+            return is<CallSignature>(signature) && !signature.content.owned();
+        }
         return (
             is<CallSignature>(signature) &&
             !signature.content.owned() &&
@@ -763,10 +496,46 @@ function constantLoan(frame: mut<Frame>, slot: uint32): uint32 {
     return frame.add(move(lent));
 }
 
+// null where a loan is stored. The destination gives the type of the empty loan.
+function noLoan(source: Source, use: Use): boolean {
+    return absence(source.program, source.body.expression(use.expression).type);
+}
+
+// The loan of a place that no cell and no owner supplies.
+function holderLoan(frame: mut<Frame>, source: Source, base: Location | null, place: uint32, read: boolean): uint32 {
+    let selected = place;
+    let fixed = false;
+    if (base !== null) {
+        const outside = outsideHolder(frame, source, base, selected);
+        fixed = outside === selected && read && unnamedHolder(frame, base);
+        if (outside === selected && !fixed) {
+            const built = builtHome(frame, base, selected);
+            if (built !== null) {
+                return built;
+            }
+        }
+        selected = outside;
+    }
+    // Nothing can write behind this read loan while it lives, so a copy of the value is the same loan.
+    const form = fixed ? "Snapshot(" : "Of(() => ref ";
+    return frame.add(runtimeCall("Loan", ["." + form, ")"], [selected]));
+}
+
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const native = frame.routine.expressionTypes[value];
     if (native.address) {
         return ordinaryLoan(frame, value);
+    }
+    if (noLoan(source, use)) {
+        if (!is<LiteralValue | DefaultValue | Reference | FieldAccess>(frame.routine.expressions[value])) {
+            discard(frame, value);
+        }
+        const around = frame.type;
+        frame.type = native;
+        frame.type.address = true;
+        const empty = frame.add(new DefaultValue());
+        frame.type = around;
+        return empty;
     }
     requireLocation(frame, source, use);
     const outer = frame.type;
@@ -775,8 +544,10 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     frame.requests.runtime.addresses = true;
     const row: borrow<Expression> = frame.routine.expressions[value];
     const named = is<Reference>(row);
-    const whole: borrow<Location | null> = use.wholeBacking;
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    // A call makes this value, and no local holds it, because nothing happens at its end. The loan holds it.
+    const made = !named && ownedCall(source, use);
+    const whole: borrow<Location | null> = made ? null : use.wholeBacking;
     let temporary = is<Construct<Use> | Fill | Literal | FunctionValue<Use>>(kind);
     // The access to a cell or a block gives a reference. The value behind it stays where it is.
     let referred = false;
@@ -784,7 +555,8 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         const target: borrow<Target> = kind.target.target;
         referred = is<MachineTarget>(target) && lentPart(target) !== null;
         const signature = kind.target.signature;
-        temporary = source.body.place(use) === null && is<CallSignature>(signature) && signature.content.owned();
+        temporary =
+            made || (source.body.place(use) === null && is<CallSignature>(signature) && signature.content.owned());
     }
     // A local that holds its value through a location already has the answer.
     const saved = use.save;
@@ -857,23 +629,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         frame.type = outer;
         return part;
     }
-    const base: borrow<Location | null> = whole !== null ? whole : place;
-    let fixed = false;
-    if (base !== null) {
-        const outside = outsideHolder(frame, source, base, selected);
-        fixed = outside === selected && use.mode.read() && unnamedHolder(frame, base);
-        if (outside === selected && !fixed) {
-            const built = builtHome(frame, base, selected);
-            if (built !== null) {
-                frame.type = outer;
-                return built;
-            }
-        }
-        selected = outside;
-    }
-    // Nothing can write behind this read loan while it lives, so a copy of the value is the same loan.
-    const form = fixed ? "Snapshot(" : "Of(() => ref ";
-    const result = frame.add(runtimeCall("Loan", ["." + form, ")"], [selected]));
+    const result = holderLoan(frame, source, whole !== null ? whole : place, selected, use.mode.read());
     frame.type = outer;
     return result;
 }
@@ -888,4 +644,33 @@ export function readPlace(frame: mut<Frame>, source: Source, node: Read): uint32
     let value = new Reference(source.program.constant(root).value.position);
     value.constant = true;
     return frame.add(move(value));
+}
+
+// Whether the place comes from a property or a call that returns a reference.
+export function projected(frame: Frame, value: uint32): boolean {
+    let at = value;
+    while (true) {
+        const row: borrow<Expression> = frame.routine.expressions[at];
+        if (is<Reference>(row) && !row.constant) {
+            const local = frame.routine.variables[row.slot];
+            return !local.backing.isEmpty() || local.type.address;
+        }
+        if (!is<FieldAccess>(row)) {
+            return is<Syntax>(row) && row.projection;
+        }
+        at = row.receiver;
+    }
+}
+
+// A call whose result belongs to the caller.
+export function ownedCall(source: Source, use: Use): boolean {
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    const signature = is<Call<Use, Invocation>>(node) ? node.target.signature : null;
+    return signature !== null && is<CallSignature>(signature) && signature.content.owned();
+}
+
+// A place, or the call that returns a reference to one.
+export function lentPlace(source: Source, use: Use): boolean {
+    const call = is<Call<Use, Invocation>>(source.body.expression(use.expression).kind);
+    return source.body.place(use) !== null || (call && is<Lend>(use.access) && !ownedCall(source, use));
 }

@@ -1,23 +1,18 @@
-import type { Type } from "../../tree/type.js";
-import type { Frame } from "../frame/frame.js";
+import { save } from "./places.js";
+import { mode } from "../frame/bindings.js";
+import { Invoke } from "../../tree/expression.js";
+import { type Target } from "@program/targets/control/bodies";
+import { MeasuredLength } from "@program/targets/control/events";
+import { Type } from "../../tree/type.js";
+import { design } from "../../design.js";
+import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Call } from "@core/bodies/expressions";
-import type { Use, Event, Suspension, MeasuredLength } from "@program/targets/control/events";
-import type { Invocation, Target } from "@program/targets/control/bodies";
-import { design } from "../../../design.js";
-import type { Invoke } from "../../tree/expression.js";
-import type { ExpressionRef, Point } from "@core/bodies/structure";
-
-/** [lld] Attach the shared open expression identity to the chosen value before saving its type on a temporary. */
-/** [lld] At the original occurrence retain only the selected receiver, interface and member positions for requirement planning. Never synthesize a shared expression reference. */
-export function recordOrigin(frame: mut<Frame>, source: Source, id: ExpressionRef, value: uint32): void {
-    design();
-}
-
-/** [lld] Apply exact loan groups to direct and indirect results. Only a direct body supplies whole union provenance. */
-function invocationResult(source: Source, target: Target, type: Type, method: uint32): Type {
-    design();
-}
+import { Call, type Coalesce, type Start } from "@core/bodies/expressions";
+import { type Use, type Event, Suspension } from "@program/targets/control/events";
+import { type Invocation, type SelectedBody } from "@program/targets/control/bodies";
+import { type ElementUse } from "../values/array.js";
+import { Syntax } from "../../tree/expression.js";
+import { BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
 
 /** [lld] Use the prepared callee, receiver and inputs. Apply the shared transfer point once after all children succeed. Select each formal callback from its suppliers and distinct call and end executor needs. For Call.bounds use the already evaluated list and position of the insertion. Read the bound policy and the selected measurement. Check the inclusive end position before transfer and leave all preparations with the caller on failure. Omit the comparison for proven or disabled test-only checks. */
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: mut<uint32[]>): void {
@@ -35,9 +30,12 @@ export function invoke(
     design();
 }
 
+export function memberCall(method: string, values: uint32[]): Syntax {
+    design();
+}
+
 /** [lld] At every invoke event follow replacement, independently of invocation.fails. Supply ContentCall for an effective range end. Respect the direct failed entry separately. Only a nonempty unprotected cleanup needs a local catch and bare rethrow. Evaluate the result inside that protection, after handoff. Emit the supplied range replacement in its active group. Keep the prepared operation single and separate the direct failure path from a removed item’s end failure. Record signalReplacement at its own group, independently of signalFailed, including a range with no residual work. Use the same operation boundary for a failing Observe, a pending wait and a request. Only the selected event may protect that evaluation. Leave earlier operands and successful handoff outside its catch. For a native await attach closePaused at the same operation. Use one protected evaluation even with both handlers. An empty failed block requires no Fault catch. A suspension names its own event and supplies the single outstanding child in each context. Ordinary operations have no such child. Record native propagation and impossible failures at the call or suspension. Explicit local work remains with the fault handler. */
 /** [lld] Offer the exact private result of the protected value assignment to the next native declaration. Ref calls, suspensions and void calls make no offer. */
-// Preserve the effective shared failure entry of an ordinary protected invocation only when a single rethrow handler covers it.
 /** [lld] Give a protected reference result a typed temporary reservation before binding the returned reference. */
 export function protectedValue(
     frame: mut<Frame>,
@@ -49,40 +47,41 @@ export function protectedValue(
     design();
 }
 
-/** [lld] A directCallOnly binding can have a lexical routine or a moved environment. For a known closure with that binding call the selected routine directly, passing the evaluated Binding when it carries captures. This preserves Invocation.requiresExecutor even when other functions of the same signature need a different executor. Otherwise use the value table with the evaluated callee. */
-function bindCallable(
-    frame: Frame,
-    source: Source,
-    call: Call<Use, Invocation>,
-    code: mut<Invoke>,
-    argument: uint32,
-): void {
-    design();
-}
-
 /** [lld] After evaluating the operand, restore the caller's destination. Use the selected observation, address and save, finish a distinct completion exactly once and apply any conversion. Use Use.discarded to suppress a second evaluation of a saved result. Only the observation point decides whether its completion is already handled by invoke. */
 /** [lld] After restoring the enclosing storage demand, leave a retained projection rooted at the original place. A direct, unsaved read of a narrowed arm can share a typed address at its first read. A converted storage arm or scalar descriptor yields a value. Keep its narrowed local by value. Require the same selected statement decision, outcome, subject and arm as the dominating local. Keep stored loans, transfers, expression-only branches and effects in their own extents. */
 export function finishObservation(frame: mut<Frame>, source: Source, use: Use, value: uint32, stored: boolean): uint32 {
     design();
 }
 
-/** [lld] For an independent check at a handoff or projection, obey its selected policy and evaluate a measured length only when required. */
-function separateBound(frame: mut<Frame>, source: Source, event: Event, receiver: uint32, index: uint32): void {
+export function inputOf(body: SelectedBody, listed: boolean, index: uint32): BindingRef {
     design();
 }
 
-/** [lld] Check the private measurement for work on completion. The bound must have no replacement, but its failure can have a route already implemented by the enclosing C# handlers. */
-function nativeBound(source: Source, event: Event, measurement: boolean): boolean {
+export function madeForPlace(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Call<Use, Invocation>,
+    index: uint32,
+): boolean {
     design();
 }
 
-/** [lld] Project all failure groups exactly once under the current scopes. An empty body permits the inline accessor only for a checked element. Otherwise emit the selected work followed by a bounds fault at the original site. */
-function boundFailure(frame: mut<Frame>, source: Source, event: Event, element: boolean): uint32 | null {
+export function changingPlace(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }
 
-/** [lld] Guard the explicit failure block with the selected unsigned comparison. Retain signed conversions, and reuse a uint index as it stands. */
-function guardBound(frame: mut<Frame>, index: uint32, length: uint32, inclusive: boolean, fault: uint32): void {
+export function settleEarlier(frame: mut<Frame>, values: mut<uint32[]>): void {
+    design();
+}
+
+/** [lld] Read the selected target number for a direct method or direct-only closure. An indirect call uses its callable convention and has no single formal body. */
+export function argumentBody(source: Source, node: Call<Use, Invocation>): uint32 | null {
+    design();
+}
+
+/** [lld] Without a selected body, use the same callable or interface dispatch key as its signature to decide whether the indexed input carries a stable location. A missing receiver, callee or requirement has no dispatch storage. */
+export function dispatchLocation(source: Source, node: Call<Use, Invocation>, index: uint32): boolean {
     design();
 }
 
@@ -92,18 +91,13 @@ export function checkedElement(
     source: Source,
     event: Event,
     receiver: uint32,
-    index: uint32,
+    use: ElementUse,
 ): uint32 | null {
     design();
 }
 
 /** [lld] Check the evaluated operands at the original fault site only for the selected policy. Preserve the unsigned boundary and inclusion rule. A split with its own possible failure checks through the end. Record a native or impossible failure at the bound itself, even when a proof removes the check. */
 export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {
-    design();
-}
-
-/** [lld] A fused At reads its own live count. For separate checks save the extent of the already evaluated collection in the measured home, after the selected index and before comparison. */
-function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, receiver: uint32): uint32 {
     design();
 }
 
@@ -118,17 +112,62 @@ export function finishValue(
     design();
 }
 
-/** [lld] Read the selected target number for a direct method or direct-only closure. An indirect call uses its callable convention and has no single formal body. */
-export function argumentBody(source: Source, node: Call<Use, Invocation>): uint32 | null {
+export function presentLeft(
+    frame: mut<Frame>,
+    source: Source,
+    node: Coalesce<Use>,
+    first: uint32,
+    reference: string,
+): uint32 {
     design();
 }
 
-/** [lld] Without a selected body, use the same callable or interface dispatch key as its signature to decide whether the indexed input carries a stable location. A missing receiver, callee or requirement has no dispatch storage. */
-export function dispatchLocation(source: Source, node: Call<Use, Invocation>, index: uint32): boolean {
+export function startBackground(frame: mut<Frame>, source: Source, node: Start<Use>, task: uint32): uint32 {
     design();
 }
 
 /** [lld] Pass address, view and dispatch receivers as values. A read with no addressable place or a direct value representation needs no byref. Otherwise follow the formal access mode. */
-function receiverMode(receiver: Use, type: Type, dispatch: boolean): string {
+function receiverMode(source: Source, receiver: Use, type: Type, dispatch: boolean): string {
+    design();
+}
+
+/** [lld] A fused At reads its own live count. For separate checks save the extent of the already evaluated collection in the measured home, after the selected index and before comparison. */
+function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, receiver: uint32): uint32 {
+    design();
+}
+
+/** [lld] Guard the explicit failure block with the selected unsigned comparison. Retain signed conversions, and reuse a uint index as it stands. */
+function guardBound(frame: mut<Frame>, index: uint32, length: uint32, inclusive: boolean, fault: uint32): void {
+    design();
+}
+
+/** [lld] Project all failure groups exactly once under the current scopes. An empty body permits the inline accessor only for a checked element. Otherwise emit the selected work followed by a bounds fault at the original site. */
+function boundFailure(frame: mut<Frame>, source: Source, event: Event, element: boolean): uint32 | null {
+    design();
+}
+
+/** [lld] Check the private measurement for work on completion. The bound must have no replacement, but its failure can have a route already implemented by the enclosing C# handlers. */
+function nativeBound(source: Source, event: Event, measurement: boolean): boolean {
+    design();
+}
+
+/** [lld] For an independent check at a handoff or projection, obey its selected policy and evaluate a measured length only when required. */
+function separateBound(frame: mut<Frame>, source: Source, event: Event, receiver: uint32, index: uint32): void {
+    design();
+}
+
+/** [lld] A directCallOnly binding can have a lexical routine or a moved environment. For a known closure with that binding call the selected routine directly, passing the evaluated Binding when it carries captures. This preserves Invocation.requiresExecutor even when other functions of the same signature need a different executor. Otherwise use the value table with the evaluated callee. */
+function bindCallable(
+    frame: Frame,
+    source: Source,
+    call: Call<Use, Invocation>,
+    code: mut<Invoke>,
+    argument: uint32,
+): void {
+    design();
+}
+
+/** [lld] Apply exact loan groups to direct and indirect results. Only a direct body supplies whole union provenance. */
+function invocationResult(source: Source, target: Target, type: Type, method: uint32): Type {
     design();
 }

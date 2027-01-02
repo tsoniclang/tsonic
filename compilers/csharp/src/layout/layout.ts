@@ -1,3 +1,5 @@
+import { blockKind, nativeBlock, wide } from "./backing.js";
+import { typed, payloadOf } from "./generic/spelling.js";
 import type { Routine } from "../tree/routine.js";
 import { Requirements } from "./requirements.js";
 import { rolePointer } from "@source/facts";
@@ -12,21 +14,23 @@ import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { storedHandle, opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
-import { nullablePayload, tagged } from "./union.js";
+import { tagged } from "./union.js";
+import { argumentsOf } from "./application.js";
+import { Written } from "./scopes.js";
 import {
-    wide,
+    aggregateType,
+    armType,
     carrierValue,
-    handleValue,
-    blockKind,
     foreignType,
+    handleValue,
+    plainType,
+    sequenceType,
     taskType,
     workType,
-    aggregateType,
-    nativeBlock,
-    sequenceType,
-    plainType,
-    selectedPlain,
-} from "./shape.js";
+    WorkForm,
+    plainBinding,
+    itemType,
+} from "./typing.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -40,6 +44,8 @@ export class Layout {
     locals: Map<uint32, string[]>;
     executor: string;
     locations: Map<string, Set<uint32>>;
+    // The members of policies with an answer that keeps a loan of its receiver. Every caller supplies that loan.
+    keptReceivers: Set<uint32>;
     detached: Set<uint32>;
     members: Map<string, uint32>;
     symbols: Set<string>;
@@ -48,8 +54,6 @@ export class Layout {
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];
-    // The selected unions with null that have the struct of the union without null.
-    nullable: Set<uint32>;
     widths: Set<uint32>;
     rawAddress: boolean;
 
@@ -77,6 +81,7 @@ export class Layout {
         this.locals = new Map<uint32, string[]>();
         this.executor = "";
         this.locations = new Map<string, Set<uint32>>();
+        this.keptReceivers = new Set<uint32>();
         this.detached = new Set<uint32>();
         this.members = new Map<string, uint32>();
         this.symbols = new Set<string>();
@@ -85,7 +90,6 @@ export class Layout {
         this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
         this.structs = [];
-        this.nullable = new Set<uint32>();
         this.widths = new Set<uint32>();
         this.rawAddress = false;
     }
@@ -101,6 +105,9 @@ export class Layout {
             const kind = program.types.kind(type);
             if (!blockKind(kind)) {
                 return false;
+            }
+            if (this.shapes.table.generics.number(program.types.argument(type, 0)) !== null) {
+                return true;
             }
             this.containers.insert(type.position);
         }
@@ -118,16 +125,15 @@ export class Layout {
     private arguments(this: mut<Layout>, program: Program, start: uint32): boolean {
         for (let next = start; next < this.structs.len(); next += 1) {
             const owner = this.structs[next];
-            if (!this.shapes.table.products.containsKey(owner.position)) {
-                continue;
-            }
-            for (let i: uint32 = 0; i < this.shapes.table.products[owner.position].sources.len(); i += 1) {
-                if (this.shapes.table.products[owner.position].fixed.contains(i)) {
-                    continue;
-                }
-                const arg = this.shapes.table.products[owner.position].sources[i];
-                if (this.shapes.table.indices.at(arg.position) !== 0 && this.physical(program, arg) === null) {
+            const use = argumentsOf(program, this.shapes.table.definitions, new Written(null, owner, 0));
+            for (const argument of use) {
+                const arg = argument.actual.type;
+                const named = typed(program, arg) && this.shapes.table.indices.at(arg.position) !== 0;
+                if (named && this.physical(program, arg) === null) {
                     return false;
+                }
+                if (this.shapes.table.generics.policies.has(argument.declaration, argument.position)) {
+                    this.policy(itemType(this.shapes, null, argument.actual));
                 }
             }
         }
@@ -142,20 +148,19 @@ export class Layout {
             return null;
         }
         const recursive = this.releasing.group(type) !== null;
-        const scalar = selectedPlain(this.shapes, type);
+        const inside = payloadOf(program, new Written(null, type, 0));
+        if (inside !== null) {
+            this.policy(itemType(this.shapes, null, inside));
+            return this.physical(program, inside.type) === null ? null : armType(this.shapes, type);
+        }
+        const scalar = plainBinding(this.shapes, type);
         if (scalar !== null) {
-            if (scalar.nullable()) {
-                const payload = nullablePayload(program, type);
-                if (payload === null || this.physical(program, payload) === null) {
-                    return null;
-                }
-            }
             return scalar;
         }
         const task = taskType(this.shapes, type);
         if (task !== null) {
-            const inside = program.types.argument(type, 0);
-            if (!program.types.kind(inside).same(kindNever) && !this.element(program, task, inside)) {
+            const payload = program.types.argument(type, 0);
+            if (!program.types.kind(payload).same(kindNever) && !this.element(program, task, payload)) {
                 return null;
             }
             return task;
@@ -193,9 +198,6 @@ export class Layout {
             return null;
         }
         const own = program.types.withoutAbsence(type);
-        if (!own.same(type)) {
-            this.nullable.insert(type.position);
-        }
         if (this.done.contains(own.position)) {
             return aggregateType(this.shapes, own);
         }
@@ -255,10 +257,8 @@ export class Layout {
 
     worker(this: mut<Layout>, program: Program, payload: TypeId, pooled: boolean): Type | null {
         const start = this.structs.len();
-        const entry = workType(this.shapes, payload, pooled ? "Entry" : "Dedicated");
-        if (entry === null) {
-            return null;
-        }
+        const form = new WorkForm(pooled ? "Entry" : "Dedicated", "");
+        const entry = workType(this.shapes, null, new Written(null, payload, 0), form);
         if (!program.types.kind(payload).same(kindNever) && !this.element(program, entry, payload)) {
             return null;
         }
@@ -269,12 +269,16 @@ export class Layout {
         if (!this.active.contains(type.position) && this.physical(program, type) === null) {
             return false;
         }
-        const policy = container.policy;
-        if (policy === null) {
-            return true;
-        }
-        this.policies.insert(policy);
+        this.policy(container);
         return true;
+    }
+
+    // The name of a container contains the policy of its elements.
+    private policy(this: mut<Layout>, item: Type): void {
+        const policy = item.policy;
+        if (policy !== null) {
+            this.policies.insert(policy);
+        }
     }
 
     private fields(this: mut<Layout>, program: Program, type: TypeId): boolean {

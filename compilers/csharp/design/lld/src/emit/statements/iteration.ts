@@ -1,8 +1,9 @@
-import type { Frame } from "../frame/frame.js";
+import { design } from "../../design.js";
+import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Traversal } from "@core/bodies/statements";
-import type { Use, Suspension, ItemDelivery, Event } from "@program/targets/control/events";
-import { design } from "../../../design.js";
+import { type Traversal, type Loop } from "@core/bodies/statements";
+import { type Use, type Suspension, type ItemDelivery, type Event } from "@program/targets/control/events";
+import { BindingRef } from "@core/bodies/structure";
 
 /** [lld] Use the selected elements, scalars, cursor call or producer request once. Await only the named waiting request. Protect the request at its own event. Keep the bool of a native advance distinct from the item. Reuse the out slot reserved at routine entry for a conditionally occupied item. Declare only the other out slots at the request, in scope after a protected call. An async cursor protects the await once. The expression that starts the advance has its own boundaries. The cursor advance supplies the test, distinct from the request. Its null observation is evaluated once. Keep the out argument as the same slot reference as its declaration until final name selection. */
 export function request(
@@ -26,16 +27,6 @@ export function deliver(
 
 /** [lld] Take the named exhausted outcome without reading a nonexistent item. Follow each selected native group’s exhausted path. Read exhausted on request even when the advance waits. Then follow left at the named exhaustion point. The two events can have different work. */
 export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
-    design();
-}
-
-/** [lld] Run the selected early source close after the current item. Preserve failed-request consumption and failure precedence. Follow onBreak at the common close. When that point owns a producer end the checked guard and end replace an additional unconditional Dispose. */
-export function close(
-    frame: mut<Frame>,
-    source: Source,
-    loop: Traversal<Use, Suspension, ItemDelivery>,
-    value: uint32,
-): void {
     design();
 }
 
@@ -69,11 +60,6 @@ export function nativeRequest(source: Source, loop: Traversal<Use, Suspension, I
     design();
 }
 
-/** [lld] Read only the native residual work of the request or close point. Never infer a lifetime from its place. */
-function requestWork(source: Source, event: Event): boolean {
-    design();
-}
-
 /** [lld] Select the payload after the cursor’s presence test. For a borrowed structured item with a retained address use UnionLoan.Place<T> before suspension. For an immediate use, project the arm directly. Copy or take only as directed by delivery. A receiver supplied to an interface also requires this location. */
 export function cursorItem(
     frame: mut<Frame>,
@@ -84,13 +70,13 @@ export function cursorItem(
     design();
 }
 
-/** [lld] Transfer a rest pattern from its first remaining position into independent list storage. */
-export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+/** [lld] Append remaining elements starting at first, moving each exactly once into the existing receiver. The same ordered loop handles a fixed rest and a skipped suffix. The destructuring writer also calls this directly to collect the remaining elements into the skipped owner when a rest value is discarded. Use a declaration and references to one unsigned counter slot in the loop header. */
+export function appendTail(frame: mut<Frame>, source: Source, base: uint32, home: BindingRef, first: uint32): void {
     design();
 }
 
-/** [lld] Append remaining elements starting at first, moving each exactly once into the existing receiver. The same ordered loop handles a fixed rest and a skipped suffix. The destructuring writer also calls this directly to collect the remaining elements into the skipped owner when a rest value is discarded. Use a declaration and references to one unsigned counter slot in the loop header. */
-export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+/** [lld] Transfer a rest pattern from its first remaining position into independent list storage. */
+export function collectTail(frame: mut<Frame>, source: Source, base: uint32, rest: BindingRef, first: uint32): void {
     design();
 }
 
@@ -99,8 +85,15 @@ export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop:
     design();
 }
 
-/** [lld] A counted header requires an uncommented declaration and an update of that same plain uncaptured scalar slot. Do not narrow an outer declaration scope. */
-export function counted(frame: Frame, first: uint32, last: uint32): boolean {
+/** [lld]
+ * True if C# admits the statement in the head of a for loop: a declaration, an expression or an assignment without a
+ * comment. A first value that needs its own if statement stands before a while loop instead.
+ */
+export function headerPart(frame: Frame, position: uint32): boolean {
+    design();
+}
+
+export function headerLocal(frame: Frame, source: Source, node: Loop<Use>): uint32 | null {
     design();
 }
 
@@ -116,5 +109,43 @@ export function forEachSource(
     node: Traversal<Use, Suspension, ItemDelivery>,
     span: boolean,
 ): boolean {
+    design();
+}
+
+export function nextOfCursor(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    cursor: uint32,
+): void {
+    design();
+}
+
+export function nextOfProducer(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    producer: uint32,
+): void {
+    design();
+}
+
+export function closeAfter(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    cursor: uint32,
+    scope: uint32,
+): void {
+    design();
+}
+
+/** [lld] Read only the native residual work of the request or close point. Never infer a lifetime from its place. */
+function requestWork(source: Source, event: Event): boolean {
+    design();
+}
+
+/** [lld] Run the selected early source close after the current item. Preserve failed-request consumption and failure precedence. Follow onBreak at the common close. When that point owns a producer end the checked guard and end replace an additional unconditional Dispose. */
+function close(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>, value: uint32): void {
     design();
 }

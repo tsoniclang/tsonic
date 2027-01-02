@@ -6,20 +6,11 @@
 
 Follow [shared rule 62](../../../shared/design/hld/definitions.md). Emit one struct per generic class, for example `struct Map[K: Movable, V: Movable]`. Every field, binding, call and result keeps the binder of its declaration. Decide each operation on the declared range, including unused implementations and native bindings. The first application, an extra caller or another file order cannot change a decision.
 
-| Need | Native Mojo form and limits |
-| --- | --- |
-| `Call` | Use native traits for member constraints, direct routines for ordinary calls, admitted operations for external links and the actual function convention for values. Match methods with their own parameters, associated inputs and borrowed or optional results under [part 4](04-functions.md#static-requirements). |
-| `Operate` | Keep the operator, operand conversions, arithmetic mode, check and exit together. Equality on a floating value must keep NaN unequal to itself. |
-| `Copy` | Copy at the checked site with the required conformance and result ownership. A move of an owned argument stays a move. |
-| `End` | Use the native destructor or the typed consuming end below. Retain each independent operation, the receiver, its executor, order and failure successor. |
-| `Lend` | Carry each origin with its own place and access. A returned projection can use `ref[o]` or `Pointer[T, o]`. A borrowed view can have a different shape from storage. |
-| `Constant` | Use a native value parameter for each source constant. Preserve its type and its role in an expression or extent. The program assigns numeric type identities. |
-| `Shape` | Preserve declared parameters, associated projections, origins and carrier arguments in fields, signatures and bodies. Retain distinct positions even with coincident actuals. |
-| `Choice` | Try a native compile-time predicate when it expresses the verified source predicate and both selected forms. An ordinary condition on `N` keeps both checked sides. |
+[Answers for generic definitions](01a-generic-answers.md) has one answer for each need and range.
 
-Shared carries requirements through calls and recursion, supplies each occurrence and groups applications within the verified forms. Mojo consumes that result for routines and arrows in the indicated domain. An additional static operand needs an agreed rule explaining the native obstruction. Another body requires an independent rule showing why supplying and forwarding the operand also fail. Apply this to helpers, entry wrappers and bridges too.
+Shared carries requirements through calls and recursion, supplies each occurrence and groups applications within the verified forms. Mojo consumes that result for routines and arrows in the indicated domain. An additional parameter has a heading there with the native obstruction. Helpers, entry wrappers and bridges follow the same page.
 
-**Header.** The parameters are those of the declaration, in their order and with their names, also with a single application. Represent an application of a type function by the corresponding native shape wherever the projection is expressible. Adding storage for an otherwise unspellable `F<int32>` as an extra type argument is a level 2 decision. A source value parameter uses its declared domain, such as `Int`, `Bool` or `StaticString`.
+**Header.** The parameters are those of the declaration, in their order and with their names, also with a single application. A parameter that stands for a type function has a trait with a generic member type as its bound. A source value parameter uses its declared domain, such as `Int`, `Bool` or `StaticString`.
 
 Each parameter has one of two bounds: `Movable` if the declared range admits a planned end, otherwise `Movable & Deinitable`. A class that stands in a field, an input or a body of another class asks no more of a parameter than that class does: `Entries[K, V]` has `V: Movable` because `Map` has it. Only the checked copy or the representation it requires can demand copy support. A bound never splits a struct. The struct is `Copyable where conforms_to(T, Copyable)` if the class has a copy whenever its arguments have one. It is `Deinitable where conforms_to(T, Deinitable)` if only its arguments can require an end. If the class itself has an end, it is `Planned, not Deinitable`. Otherwise it is `Planned` and `Deinitable where …` at the same time. Only a parameter that an object of the class owns appears in these conditions. The origins of its own loans follow the type parameters ([part 3 §2](03-loans-and-releases.md#2-the-forms-of-a-loan)). An argument brings its own origins along.
 
@@ -73,7 +64,7 @@ The distinct origin parameters of two mutable loans in Mojo express their separa
 
 **Failures in a group.** Use the joined verified routes. At a total call supply the proven total operation. Do not invent a handler or replace an unrelated cleanup. An executor is available only along an edge that supplies it. A type selected for a native error parameter must preserve the exact error on that edge. Adding a parameter to distinguish effects is subject to the same rule as any other addition.
 
-**Methods and constructors.** Keep one class. A method beside a struct names its receiver and carries its origins. A constructor uses `__init__` with the original installation order. A selector introduced to distinguish native signatures is an added operand. An executor-dependent end or a loan outside `ReadOf` requires a separate check of the native alternatives and of a forwarded operation before another body can be considered.
+**Methods and constructors.** Keep one class. A method beside a struct names its receiver and carries its origins. A constructor uses `__init__` with the original installation order. A closed application is distinguished by the type of `self`.
 
 **Names.** Each parameter keeps its name from the declaration with the type style applied. Local conflicts are resolved once. Inside the struct a parameter belongs to `Self`, in a function to the function.
 
@@ -190,7 +181,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           sequence.ts            A typed sequence adapter and offer storage
           struct.ts              Type declarations, consuming methods and requested structural initializers
           traversal.ts           The native producer interface and request entry
-          chooser.ts             Static arguments and calls from the published supplies
+          chooser.ts             Calls with their supplies, and the functions that every type answers
           contracts.ts           Static trait signatures and conforming structs
           typing.ts              Native types and constrained origins for selected signatures and inputs
           variant.ts            the struct of a union with a tag

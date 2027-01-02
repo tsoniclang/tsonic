@@ -1,10 +1,10 @@
-import type { Suggestion } from "@program/targets/selection/suggestions";
-import { type Use } from "@program/targets/control/events";
-import { design } from "../../../design.js";
+import { design } from "../../design.js";
+import { type Suggestion } from "@program/targets/selection/suggestions";
 import { type SelectedBody, type Binding } from "@program/targets/control/bodies";
 import { BindingRef } from "@core/bodies/structure";
 import type { Layout } from "../../layout/layout.js";
 import { Type } from "../../tree/type.js";
+import type { Scopes } from "../../layout/scopes.js";
 import { type List } from "@platform/list";
 import type { Refusal } from "@program/targets/refusal";
 import { type Routine, Variable } from "../../tree/routine.js";
@@ -17,12 +17,6 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
 
 /** [lld] Choose a CLR list, private array or borrowed range from storage.list and requiresBacking. The representative group’s stored-loan obligation excludes a transient span. A null list answer keeps the standard representation. A slice with requiresBacking keeps its managed descriptor, even if the caller itself does not return the full input. Keep the range descriptor for a borrowed interface delivery just as for a stored field. A Span cannot be the receiver in a retained Binding. */
 export function listHome(layout: Layout, binding: Binding, type: Type): Type {
-    design();
-}
-
-/** [lld] Native local, parameter, retained owner or cell at each binding. Treat an escaping struct receiver like any other retained input. Give its static helper an explicit Loan<T> parameter so projections retain the original owner without capturing a struct this or a byref. For a direct closure refer to each captured field through the context parameter. A nested local function can capture this parameter safely. Use the field as backing for a borrowed capture. Lexical routines already have the selected spelling in their caller. */
-/** [lld] Emit the shared authored spelling exactly, or join the ordered words in camel case. Escape the resulting C# identifier once. */
-function localName(names: Suggestion, position: uint32): string {
     design();
 }
 
@@ -45,27 +39,12 @@ export class Homes {
     issue: Refusal | null;
 
     /** [lld] Reserve names and representations in SelectedBody.bindings order. Read actual storage and support requirements, including captured and suspended places. Reserve the iterator activation names Produce, Interrupted and CloseUnopened before allocating user fields. Only an iterator or a task with suspension carries its receiver as the first activation input. The presence of an outcome type alone says nothing about suspension. */
-    constructor(body: SelectedBody, layout: mut<Layout>, routine: mut<Routine>) {
-        design();
-    }
-
-    /** [lld] Assign capture names after allocating all variables. Use lexical names for local functions and context fields for ordinary closures. */
-    private nameCaptures(body: SelectedBody, layout: Layout, routine: mut<Routine>): void {
+    constructor(body: SelectedBody, layout: mut<Layout>, routine: mut<Routine>, scopes: Scopes) {
         design();
     }
 
     /** [lld] Native variable index for the selected binding. */
     local(id: BindingRef): uint32 {
-        design();
-    }
-
-    /** [lld] Reserve a local function for a directCallOnly initializer whose captures can use the original C# locals. Retain all other callable storage. Use the environment form if a nested capture needs a stored loan. A local function cannot expose the address of a stack capture to an inner environment. Use a managed capture for an interface loan as well as a stored field loan. A byref cannot be captured in an interface getter. Read the selected binding name through this.local(id). Only binding positions index Homes.functions. */
-    private reserveLocal(body: SelectedBody, layout: mut<Layout>, row: Routine, id: BindingRef): uint32 | null {
-        design();
-    }
-
-    /** [lld] Read the precise borrowed capture, excluding stack-only values, byref parameters, projections, saved or transferred values and temporaries. Only capture a local directly if the lexical function will use the same representation as its caller. A concrete union cannot stand in for a UnionLoan capture. Use the normal closure environment when representations differ. Translate the captured binding with this.local before reading its native variable. */
-    private capturedName(body: SelectedBody, row: Routine, use: Use): string | null {
         design();
     }
 
@@ -99,14 +78,14 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>, body: Sele
     design();
 }
 
-/** [lld] CLR name and parameter signature after erasure, excluding the result. Use one separator before ctor so the reservation of empty backing constructors uses the same key. */
-function memberKey(row: Routine, receiver: uint32): string {
+/** [lld] Select the concrete binding by its host ordinal. A read approved by the whole input or temporary input rule uses a readonly ref before ordinary retained-loan and input handling. Capture creation uses the same binding as the body. Keep shared storage, authored identity, conditional and release facts. An input that only reads its list is a Slice for every type of element. An owned list becomes an array or a List only if its elements have no end and no body with an open element type belongs to its storage group (`ShapeTable.openLists`). */
+/** [lld] Retain the selected open origin on each local so its departure and staging copies keep the same type. */
+export function bindingSlot(layout: Layout, body: SelectedBody, id: BindingRef, type: Type): Variable {
     design();
 }
 
-/** [lld] Select the concrete binding by its host ordinal. A read approved by the whole input or temporary input rule uses a readonly ref before ordinary retained-loan and input handling. Capture creation uses the same binding as the body. Keep shared storage, authored identity, conditional and release facts. */
-/** [lld] Retain the selected open origin on each local so its departure and staging copies keep the same type. */
-export function bindingSlot(layout: Layout, body: SelectedBody, id: BindingRef, type: Type): Variable {
+/** [lld] One CLR span representation for read and write projections from fixed storage, stack-only parameters and local ranges. */
+export function spanType(type: Type, mutable: boolean): Type {
     design();
 }
 
@@ -121,7 +100,13 @@ function installInput(
     design();
 }
 
-/** [lld] One CLR span representation for read and write projections from fixed storage, stack-only parameters and local ranges. */
-export function spanType(type: Type, mutable: boolean): Type {
+/** [lld] CLR name and parameter signature after erasure, excluding the result. Use one separator before ctor so the reservation of empty backing constructors uses the same key. */
+function memberKey(row: Routine, receiver: uint32): string {
+    design();
+}
+
+/** [lld] Native local, parameter, retained owner or cell at each binding. Treat an escaping struct receiver like any other retained input. Give its static helper an explicit Loan<T> parameter so projections retain the original owner without capturing a struct this or a byref. For a direct closure refer to each captured field through the context parameter. A nested local function can capture this parameter safely. Use the field as backing for a borrowed capture. Lexical routines already have the selected spelling in their caller. */
+/** [lld] Emit the shared authored spelling exactly, or join the ordered words in camel case. Escape the resulting C# identifier once. */
+function localName(names: Suggestion, position: uint32, style: boolean): string {
     design();
 }

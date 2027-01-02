@@ -46,7 +46,9 @@ export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, val
     }
     const awaited = frame.add(new Await(value, job));
     const result = protectedValue(frame, source, wait, awaited, "");
-    return resume(frame, source, wait, result);
+    const ready = resume(frame, source, wait, result);
+    // C# keeps no reference across a wait: Add(ref total.Value, await next).
+    return frame.places === 0 ? ready : frame.keep(ready);
 }
 
 export function resume(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32): uint32 {

@@ -1,11 +1,12 @@
-import { openField } from "./application.js";
-import { Graph } from "@base/order/graph";
-import { Circles } from "@base/order/circles";
-import type { Product } from "./products.js";
+import { PairIndex } from "@base/identity/pair-index";
+import type { SelectedBody } from "@program/targets/control/bodies";
+import { Generics } from "./generic/classes.js";
+import { Operations } from "./generic/operation.js";
+import { Routines } from "./generic/routines.js";
 import { Definitions } from "@program/targets/definitions";
 import type { Facts } from "@program/targets/selection/facts";
 import { Addressed } from "./address.js";
-import { rowCount } from "@platform/list";
+import { rowAt, rowCount } from "@platform/list";
 import { BindingRef } from "@core/bodies/structure";
 import { Host } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/publication/select";
@@ -18,7 +19,7 @@ import { type Declarations, title, valueName } from "./platform.js";
 import type { Field } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindUnion, kindArray, kindChar, kindBoolean } from "@types/domains/domains";
+import { kindUnion, kindArray } from "@types/domains/domains";
 import { identity, fieldAt, ownStruct, platformOwner } from "./class.js";
 
 // All product fields and union data arms coexist. A managed link cuts
@@ -188,179 +189,55 @@ function joinNullable(
     }
 }
 
-// The CLR also loads the actuals of a generic value, including phantom
-// parameters. A cycle here is a constraint on the declaration, not its size.
-function loading(shapes: Shapes, candidates: Map<uint32, Product>): Circles {
-    const program: borrow<Program> = shapes.program;
-    let links = new Graph(program.types.count());
-    // A layout with no source name can still close the loading path.
+// A large payload or a cycle puts the fields of a struct behind a managed box. One declaration has one placement.
+function joinForms(program: Program, generics: Generics, flags: mut<Uint32Vector>, sizes: mut<Uint32Vector>): void {
+    let placed = zeros(generics.count());
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
-        if (program.types.open(type) || separate(shapes, type) || identity(program, type)) {
-            continue;
-        }
-        const kind = program.types.kind(type);
-        if (!kind.same(kindUnion) && !kind.same(kindArray) && !ownStruct(program, type)) {
-            continue;
-        }
-        let value = new Measure(program, type);
-        while (value.next < value.count) {
-            const child = value.child(program);
-            if (child !== null) {
-                const target = program.types.withoutAbsence(child);
-                const product = candidates.get(target.position);
-                if (product === null || !product.storedIn.contains(i)) {
-                    links.connect(i, target.position);
-                }
-            }
-            value.next += 1;
-        }
-        const product = candidates.get(type.position);
-        if (product !== null) {
-            for (let i: uint32 = 0; i < product.sources.len(); i += 1) {
-                if (product.fixed.contains(i)) {
-                    continue;
-                }
-                const arg = product.sources[i];
-                links.connect(type.position, program.types.withoutAbsence(arg).position);
-            }
+        const form = generics.number(new Id<TypeRow>(i));
+        if (form !== null && flags.at(i) !== 0 && placed.at(form) !== 1) {
+            placed.replace(form, flags.at(i));
         }
     }
-    return new Circles(links);
-}
-
-function cycleKeys(program: Program, candidates: Map<uint32, Product>, cycles: Circles): Set<uint32> {
-    let closed = new Set<uint32>();
-    for (const candidate of candidates) {
-        const group = cycles.of(candidate.key);
-        if (group === null) {
-            continue;
-        }
-        for (let i: uint32 = 0; i < candidate.value.sources.len(); i += 1) {
-            if (candidate.value.fixed.contains(i)) {
-                continue;
-            }
-            const arg = candidate.value.sources[i];
-            const other = cycles.of(program.types.withoutAbsence(arg).position);
-            if (other !== null && other === group) {
-                closed.insert(candidate.key);
-                break;
-            }
-        }
-    }
-    return move(closed);
-}
-
-// A closed field can stand for a constructed value only when stripping
-// the argument list changes neither the bits nor the lifetime of a field.
-function fixedRecord(shapes: Shapes, type: TypeId): boolean {
-    const program: borrow<Program> = shapes.program;
-    const fields = program.fieldsOf(type);
-    if (
-        fields === null ||
-        fields.count === 0 ||
-        program.packed(type) !== null ||
-        shapes.table.addressed.inline.contains(type.position) ||
-        shapes.selected.facts.hasDuty(type) ||
-        shapes.selected.facts.contents.hasExplicitHook(type)
-    ) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const field = fieldAt(program, type, i);
-        const declared = openField(program, shapes.table.definitions, type, i);
-        const kind = program.types.kind(field.type);
-        if (
-            !field.content.owned() ||
-            (declared !== null && program.types.open(declared)) ||
-            !(kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean))
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function convertible(shapes: Shapes, owner: TypeId, field: uint32, member: TypeId): boolean {
-    const program: borrow<Program> = shapes.program;
-    if (program.types.kind(owner).same(kindUnion)) {
-        return !shapes.selected.armNeedsPlace(owner, member);
-    }
-    const declared = openField(program, shapes.table.definitions, owner, field);
-    return (declared === null || !program.types.open(declared)) && !shapes.selected.fieldNeedsPlace(owner, field);
-}
-
-function storedOwners(
-    shapes: Shapes,
-    candidates: mut<Map<uint32, Product>>,
-    cycles: Circles,
-    keys: Set<uint32>,
-): boolean {
-    const program: borrow<Program> = shapes.program;
-    let eligible = new Set<uint32>();
-    for (const key of keys) {
-        const type = new Id<TypeRow>(key);
-        if (fixedRecord(shapes, type) && shapes.selected.facts.names.home(candidates[key].sources[0]) !== null) {
-            eligible.insert(key);
-        }
-    }
-    if (eligible.len() === 0) {
-        return false;
-    }
-    let changed = false;
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const group = cycles.of(i);
-        const owner = new Id<TypeRow>(i);
-        if (
-            group === null ||
-            program.packed(owner) !== null ||
-            shapes.table.addressed.inline.contains(i) ||
-            (!program.types.kind(owner).same(kindUnion) && !ownStruct(program, owner))
-        ) {
-            continue;
-        }
-        // All occurrences of one physical type in this owner must be
-        // substitutable. A single addressable sibling keeps the edge.
-        let possible = new Set<uint32>();
-        let pinned = new Set<uint32>();
-        let row = new Measure(program, owner);
-        while (row.next < row.count) {
-            const child = row.child(program);
-            const component = child === null ? null : cycles.of(child.position);
-            if (child !== null && eligible.contains(child.position) && component !== null && component === group) {
-                if (convertible(shapes, owner, row.next, child)) {
-                    possible.insert(child.position);
-                } else {
-                    pinned.insert(child.position);
-                }
-            }
-            row.next += 1;
-        }
-        for (const key of possible) {
-            if (!pinned.contains(key)) {
-                candidates[key].storedIn.insert(i);
-                changed = true;
-            }
+        const form = generics.number(new Id<TypeRow>(i));
+        if (form !== null && placed.at(form) !== 0) {
+            flags.replace(i, placed.at(form));
+            sizes.replace(i, 2);
         }
     }
-    return changed;
 }
 
-export function circularApplications(shapes: Shapes, candidates: mut<Map<uint32, Product>>): Set<uint32> {
-    const cycles = loading(shapes, candidates);
-    let closed = cycleKeys(shapes.program, candidates, cycles);
-    if (!storedOwners(shapes, candidates, cycles, closed)) {
-        return move(closed);
+function openLists(program: Program, selected: Selection, routines: Routines): Set<uint32> {
+    let result = new Set<uint32>();
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        if (!selected.facts.index.body(i) || !routines.open(i)) {
+            continue;
+        }
+        const body = selected.body(i, new Host());
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            const row = rowAt(body.bindings, j);
+            const needs = row.storage.list;
+            if (needs !== null && row.declared !== null && program.types.open(row.declared)) {
+                result.insert(needs.group);
+            }
+        }
     }
-    const remaining = loading(shapes, candidates);
-    return cycleKeys(shapes.program, candidates, remaining);
+    return move(result);
 }
 
 export class ShapeTable {
     loanCells: Set<uint32>;
     endNames: Map<uint32, string>;
-    products: Map<uint32, Product>;
+    // By generic declaration: the name of its one policy, if it has one.
+    formNames: Map<uint32, string>;
+    generics: Generics;
+    // The parameters that stand for a value with an atomic word or an interior cell in one of the applications, by
+    // declaration and position. Such a value is read through `ref`.
+    interiors: PairIndex;
+    readonly routines: origins<Routines, program | selected>;
     readonly definitions: origins<Definitions, program | selected>;
+    // The storage groups of lists that a body for several applications keeps: it knows the type of an element only as T.
+    readonly openLists: Set<uint32>;
     styleNames: boolean;
     readonly addressed: Addressed;
     readonly placement: Uint32Vector;
@@ -372,14 +249,19 @@ export class ShapeTable {
     aggregates: Type[];
     payloads: Map<uint32, string>;
 
-    constructor(program: Program, selected: Selection) {
+    constructor(program: Program, selected: Selection, style: boolean) {
         this.loanCells = new Set<uint32>();
         this.endNames = new Map<uint32, string>();
+        this.formNames = new Map<uint32, string>();
         let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
-        this.definitions = new Definitions(program, selected, null);
+        const operations = new Operations(program);
+        this.definitions = new Definitions(program, selected, operations.forms(program));
         this.addressed = new Addressed(program, selected);
-        this.styleNames = true;
+        this.styleNames = style;
+        this.routines = new Routines(program, selected, this.definitions, move(operations));
+        this.openLists = openLists(program, selected, this.routines);
+        const generics = new Generics(program, selected, this.definitions, this.routines, style);
         lastingRows(program, selected, flags);
         let pending: Measure[] = [];
         let sizes = zeros(program.types.count());
@@ -414,6 +296,9 @@ export class ShapeTable {
             }
         }
         joinNullable(program, this.addressed, flags, sizes);
+        joinForms(program, generics, flags, sizes);
+        this.generics = move(generics);
+        this.interiors = new PairIndex();
         selected.facts.contents.owned().spread(platform);
         let released = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -428,7 +313,6 @@ export class ShapeTable {
         this.indices = zeros(0);
         this.aggregates = [];
         this.payloads = new Map<uint32, string>();
-        this.products = new Map<uint32, Product>();
     }
 }
 
@@ -451,6 +335,11 @@ export class Shapes {
         this.program = program;
         this.table = table;
     }
+
+    // The body that is written for a function: the shared one, or the one of this application.
+    body(number: uint32): borrow<SelectedBody, this> {
+        return this.table.routines.body(this.selected, number);
+    }
 }
 
 export function separate(shapes: Shapes, root: TypeId): boolean {
@@ -467,9 +356,9 @@ export function fits(shapes: Shapes, element: TypeId, count: uint32): boolean {
     return count <= inlinePlaces / width;
 }
 
-function storageOwner(table: ShapeTable, type: uint32): uint32 {
-    const product = table.products.get(type);
-    return product === null ? type : product.primary;
+function storageOwner(program: Program, table: ShapeTable, type: TypeId): uint32 {
+    const form = table.generics.number(type);
+    return form === null ? type.position : program.types.count() + form;
 }
 
 function storageSuffix(owner: string, names: Set<string> | null, copy: boolean): string {
@@ -518,7 +407,7 @@ export function nameStorage(program: Program, selected: Selection, table: mut<Sh
         if (!name.startsWith("Take") && !name.startsWith("End") && !name.startsWith("Copy")) {
             continue;
         }
-        const id = storageOwner(table, owner.position);
+        const id = storageOwner(program, table, owner);
         if (!names.containsKey(id)) {
             names.set(id, new Set<string>());
         }
@@ -533,9 +422,9 @@ export function nameStorage(program: Program, selected: Selection, table: mut<Sh
         if (!value.storage()) {
             continue;
         }
-        const methods = names.get(storageOwner(table, p));
-        const stem = value.keyword.split("<")[0];
         const type = new Id<TypeRow>(p);
+        const methods = names.get(storageOwner(program, table, type));
+        const stem = value.keyword;
         const name =
             selected.facts.names.home(type) === null
                 ? stem

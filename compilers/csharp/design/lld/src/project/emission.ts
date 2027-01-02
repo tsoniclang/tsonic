@@ -1,8 +1,10 @@
-import type { Symbols } from "../printer/types.js";
 import type { TypeNames } from "@program/types/public-names";
-import type { Tree, SourceFiles } from "../tree/tree.js";
 import type { Struct } from "../tree/item.js";
-import { design } from "../../design.js";
+import type { Member } from "../tree/tree.js";
+import type { Tree } from "../tree/tree.js";
+import type { SourceFiles } from "../tree/tree.js";
+import type { Symbols } from "../printer/types.js";
+import { design } from "../design.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Adapter } from "../tree/binding.js";
 import type { PublicType, Publication } from "../tree/publication.js";
@@ -54,26 +56,8 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     design();
 }
 
-/** [lld] Keep logical components while preventing absolute paths and directory traversal in generated paths. */
-function safePath(path: string): string {
-    design();
-}
-
-/** [lld] Collect reached files including type-only homes. Reserve directory namespaces, authored products and free host stems before allocating Functions names. Give the first free declaration in each namespace its unqualified stem. Disambiguate with the nearest parent word before numbering. Resolve class and type collisions in the declaring namespace, distinguish paths by source component and preserve the defining home of each type. Allocate module identifiers before escaping them for type positions. */
-/** [lld] Assign an instance method emitted in the product declaration to the product file before planning any import. Extension and free calls remain in the declaring file. Register every product by its declaring namespace. A layout with no file exposes its type from Tsonic.Generated without acquiring an authored home or a host. */
-/** [lld] Include the argument module of a closed storage declaration and register its name in that namespace for imports. */
-function sourceFiles(
-    tree: mut<Tree>,
-    types: Struct[],
-    naming: TypeNames,
-    library: string,
-    style: boolean,
-): SourceFiles {
-    design();
-}
-
-/** [lld] Use the shared component boundaries and apply one C# spelling per path segment. Preserve the synthetic project root. */
-function sourcePath(path: string, style: boolean): string {
+/** [lld] Resolve a member whose spelling collides with the declaring type after the final namespace-local and generic names are known. Reserve the other members before selecting the Func suffix for its overload set. */
+function memberNames(members: Member[], modules: mut<SourceFiles>): void {
     design();
 }
 
@@ -84,12 +68,19 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
     design();
 }
 
-/** [lld] Prove array-backed ref returns for the completed native bodies before grouping signatures. Follow single-definition byref locals without rebindings. Close direct forwarding over already proven callees. Scope the inputs of those methods and require explicit receivers for the remaining receiver-borrowing signatures. */
-function scopeReturns(tree: mut<Tree>): void {
+/** [lld] Use the shared component boundaries and apply one C# spelling per path segment. Preserve the synthetic project root. */
+function sourcePath(path: string, style: boolean): string {
     design();
 }
 
-/** [lld] Resolve a member whose spelling collides with the declaring type after the final namespace-local and generic names are known. Reserve the other members before selecting the Func suffix for its overload set. */
-function memberNames(tree: mut<Tree>, modules: SourceFiles): void {
+/** [lld] Collect reached files including type-only homes. Reserve directory namespaces, authored products and free host stems before allocating Functions names. Give the first free declaration in each namespace its unqualified stem. Disambiguate with the nearest parent word before numbering. Resolve class and type collisions in the declaring namespace, distinguish paths by source component and preserve the defining home of each type. Allocate module identifiers before escaping them for type positions. */
+/** [lld] Assign an instance method emitted in the product declaration to the product file before planning any import. Extension and free calls remain in the declaring file. Register every product by its declaring namespace. A layout with no file exposes its type from Tsonic.Generated without acquiring an authored home or a host. */
+/** [lld] Include the argument module of a closed storage declaration and register its name in that namespace for imports. */
+function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: string, style: boolean): SourceFiles {
+    design();
+}
+
+/** [lld] Keep logical components while preventing absolute paths and directory traversal in generated paths. */
+function safePath(path: string): string {
     design();
 }

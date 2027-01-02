@@ -57,10 +57,11 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.small) {
         files.push("numbers/SmallFloat.cs");
     }
+    const loans = used.tasks || used.addresses || used.bindings || used.objects || used.records || used.foreign;
     if (used.readJoin) {
         files.push("storage/Ref.cs");
     }
-    if (used.tasks || used.addresses || used.bindings || used.objects || used.records || used.foreign) {
+    if (loans) {
         files.push("storage/Loan.cs");
     }
     if (used.bindings || used.tasks) {
@@ -76,8 +77,9 @@ export function runtimeFiles(used: Runtime): string[] {
         files.push("text/Format.cs");
         files.push("numbers/NumberText.cs");
     }
-    if (used.policies || used.managed || used.message || used.tasks || used.records || used.collections) {
+    if (loans || used.policies || used.managed || used.message || used.collections) {
         files.push("collections/Items.cs");
+        files.push("collections/Maybe.cs");
     }
     if (used.blocks || used.collections) {
         files.push("storage/Capacity.cs");
@@ -86,6 +88,9 @@ export function runtimeFiles(used: Runtime): string[] {
         files.push("collections/Fixed.cs");
         files.push("collections/List.cs");
         files.push("collections/Slice.cs");
+        if (used.pending) {
+            files.push("collections/ListStep.cs");
+        }
     }
     return move(files);
 }

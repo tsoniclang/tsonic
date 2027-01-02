@@ -6,10 +6,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decisions, verifyDecisions, pending, shrink, inspectManaged, inspectOutput, remaining } from "./managed.mjs";
 
-test("the ordinary printer and runtime have no native access sites except the checked places of ForeignValue", () => {
+test("the ordinary printer and runtime have no native access sites except the checked places of ForeignValue and Maybe", () => {
     // The C# compiler checks the lifetime of both references. Claude and Ada A-3441.
     const file = "runtime/storage/ForeignValue.cs";
+    // The places of the item of a struct, and the null reference of an absent read loan. Claude and Ada A-4163.
+    const maybe = "runtime/collections/Maybe.cs";
     assert.deepEqual(remaining(), [
+        maybe + "\t[UnscopedRef]",
+        maybe + "\t[UnscopedRef]",
+        maybe + "\t[UnscopedRef]",
+        maybe + "\tinternal static bool Is<T>(in T value) => Unsafe.IsNullRef(in value);",
+        maybe + "\tinternal static ref readonly T Of<T>() => ref Unsafe.NullRef<T>();",
+        maybe + "\treturn ref Unsafe.NullRef<T>();",
         file + "\t[UnscopedRef] internal readonly ref readonly T Read => ref item;",
         file + "\t[UnscopedRef] internal ref T Value => ref item;",
     ]);
@@ -66,19 +74,19 @@ test("only an isolated Cdecl scalar bridge may carry the fixed entry name", () =
     const stub = [
         '    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = "twice_i32",',
         "        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]",
-        "    public static int Symbol3(int n) => main.twice(n);",
+        "    public static int Symbol3(int n) => global::App.Main.Twice(n);",
     ].join("\n");
     const file = "generated/NativeSymbols.cs";
-    const expected = { entry: "twice_i32", owner: "main", method: "twice" };
+    const expected = { entry: "twice_i32", owner: "global::App.Main", method: "Twice" };
     inspectOutput(file, stub, expected);
     assert.throws(() => inspectOutput(file, stub), /forbidden/);
     assert.throws(() => inspectOutput("generated/main.cs", stub), /forbidden/);
     for (const code of [
         stub.replace("Cdecl", "Stdcall"),
         stub.replace("int n", "nint n"),
-        stub.replace("main.twice", "main.other"),
-        stub.replace("main.twice", "other.twice"),
-        stub.replace("main.twice", "F3"),
+        stub.replace("Main.Twice", "Main.Other"),
+        stub.replace("Main.Twice", "Other.Twice"),
+        stub.replace("global::App.Main.Twice", "F3"),
         stub.replace("twice_i32", "twice_i64"),
         stub.replace("n);", "other);"),
         stub + "\n" + stub,

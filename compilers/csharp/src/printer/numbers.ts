@@ -12,7 +12,7 @@ export function numberText(value: Literal, symbols: Symbols | null): string {
         const raw = `(((global::System.UInt128)${upper} << 64) | ${lower})`;
         return name === "global::System.Int128" ? `unchecked((global::System.Int128)${raw})` : raw;
     }
-    if (name === "global::Tsonic.Runtime.Binding") {
+    if (value.type.binding) {
         const binding = symbols === null ? name : symbols.support("Binding");
         return value.bits.word2 === 0
             ? `new ${binding}(${value.bits.word3}U)`
@@ -21,7 +21,7 @@ export function numberText(value: Literal, symbols: Symbols | null): string {
     if (name === "global::System.Half") {
         return `global::System.BitConverter.UInt16BitsToHalf(${value.bits.word3})`;
     }
-    if (name === "global::Tsonic.Runtime.BFloat") {
+    if (value.type.brain()) {
         return `new ${symbols === null ? name : symbols.support("BFloat")}(${value.bits.word3})`;
     }
     if (name === "bool") {

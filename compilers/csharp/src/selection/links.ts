@@ -1,9 +1,10 @@
+import { uniformAdapter } from "./uniform.js";
 import { scalarName } from "../layout/class.js";
 import { adapterInputs } from "./runtime/executor.js";
 import type { Shapes } from "../layout/size.js";
 import { Id } from "@base/identity/id";
 import { kindArray } from "@types/domains/domains";
-import { sequenceType } from "../layout/shape.js";
+import { sequenceType } from "../layout/typing.js";
 import { separate } from "../layout/size.js";
 import { IdList } from "@base/identity/list";
 import type { ExternalKey } from "@core/storage/key";
@@ -284,6 +285,7 @@ export function buildAdapters(
     bindings: Link[],
 ): Adapter[] | Refusal {
     let result: Adapter[] = [];
+    let written = new Set<uint32>();
     for (const binding of bindings) {
         const key = binding.key;
         const external = program.external(key);
@@ -293,7 +295,7 @@ export function buildAdapters(
             if (call === null) {
                 return new Refusal("CSHARP_LINK", "Cannot bind foreign operation " + external.name, binding.site);
             }
-            adapterInputs(program, selected, layout.executor, call);
+            adapterInputs(layout.shapes, layout.executor, call);
             layout.requests.adapter(call, binding.site);
             result.push(move(call));
             continue;
@@ -308,7 +310,7 @@ export function buildAdapters(
                     binding.site,
                 );
             }
-            adapterInputs(program, selected, layout.executor, runtime);
+            adapterInputs(layout.shapes, layout.executor, runtime);
             layout.requests.adapter(runtime, binding.site);
             result.push(move(runtime));
             continue;
@@ -339,9 +341,14 @@ export function buildAdapters(
                 );
             }
         }
-        adapterInputs(program, selected, layout.executor, adapter);
+        adapterInputs(layout.shapes, layout.executor, adapter);
         layout.requests.adapter(adapter, binding.site);
-        result.push(move(adapter));
+        const first = layout.shapes.table.routines.operation(key);
+        if (first === null) {
+            result.push(move(adapter));
+        } else if (written.insert(first)) {
+            result.push(uniformAdapter(layout.shapes, external, first, adapter));
+        }
     }
     return move(result);
 }

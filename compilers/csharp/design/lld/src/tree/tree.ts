@@ -1,4 +1,6 @@
-import { design } from "../../design.js";
+import { design } from "../design.js";
+import { type Choice, type ItemPolicy, type HookPolicy } from "./choice.js";
+import { Applied } from "./applied.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Adapter, Transport } from "./binding.js";
 import type { Deprecation } from "./attribute.js";
@@ -47,13 +49,13 @@ export class Data {
 }
 
 export class RootRights implements ImplicitlyCopyable {
-    readonly name: string;
+    readonly type: Type;
     readonly stop: uint32;
     readonly cancel: uint32;
     readonly wake: uint32;
     readonly notify: uint32;
 
-    constructor(name: string, stop: uint32, cancel: uint32, wake: uint32, notify: uint32) {
+    constructor(type: Type, stop: uint32, cancel: uint32, wake: uint32, notify: uint32) {
         design();
     }
 }
@@ -71,30 +73,38 @@ export class RootCalls implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] One selected interface. Members map requirement declarations to sample routines. Witnesses map each concrete method to its requirement. A static member requires a self parameter on the interface. */
-export class Contract {
-    readonly name: string;
-    exact: boolean;
-    members: Map<uint32, uint32>;
-    witnesses: Map<uint32, uint32>;
-    constructor(name: string) {
+export class Member {
+    readonly method: uint32;
+    readonly owner: string;
+    readonly authored: string;
+    constructor(method: uint32, owner: string, authored: string) {
         design();
     }
 }
 
 export class Tree {
-    contracts: Map<uint32, Contract>;
+    modules: Set<uint32>;
+    members: Member[];
+    applied: Map<uint32, Applied>;
+    structs: Map<uint32, Type>;
     root: RootCalls | null;
     hosts: Map<uint32, Transport>;
     adapters: Adapter[];
     notes: Deprecation[];
     policies: Routine[];
+    choices: Choice[];
+    items: ItemPolicy[];
+    hooks: HookPolicy[];
     environments: Routine[];
     unwind: Routine[];
     constants: Data[];
     methods: Routine[];
     dispatches: Dispatch[];
     constructor() {
+        design();
+    }
+
+    enter(this: mut<Tree>, bodies: owned<Routine[]>): void {
         design();
     }
 }
@@ -109,7 +119,14 @@ export class SourceFiles {
     /** [lld] Namespace of each generic head, also needed when nested in an argument. */
     families: Map<string, string>;
     owners: Map<uint32, string>;
+    renamed: Map<uint32, string>;
     readonly homes: Map<uint32, uint32>;
+    authored(row: Routine): string {
+        design();
+    }
+    qualified(type: string): string {
+        design();
+    }
     constructor(
         files: owned<Map<uint32, string>>,
         owners: owned<Map<uint32, string>>,

@@ -20,14 +20,12 @@ export class Declare {
     readonly initial: uint32 | null;
     readonly usingValue: boolean;
     materialized: boolean;
-    savedOperand: boolean;
     lendInitial: boolean;
     constructor(variable: uint32, initial: uint32 | null, usingValue: boolean) {
         this.variable = variable;
         this.initial = initial;
         this.usingValue = usingValue;
         this.materialized = false;
-        this.savedOperand = false;
         this.lendInitial = false;
     }
 }
@@ -139,7 +137,6 @@ export class Reader {
 }
 
 export class Try {
-    residual: uint32 | null;
     closing: uint32 | null;
     delayed: string;
     reader: Reader | null;
@@ -151,7 +148,6 @@ export class Try {
         this.body = body;
         this.fault = fault;
         this.handler = handler;
-        this.residual = null;
         this.closing = null;
         this.delayed = "";
         this.reader = null;
@@ -229,9 +225,17 @@ export class BlockStatement {
 export class ReleaseValue {
     storedReceiver: Type | null;
     caller: boolean;
-    element: uint32 | null;
+    // The list whose elements end with it.
+    list: Type | null;
     block: boolean;
     retire: uint32 | null;
+    // The type and the policy of the value in a cell, or the type of the place, where the parameters of a declaration write them.
+    retireWith: string;
+    slot: Type | null;
+    // The type parameter that forwards to the cleanup of each application.
+    forwarded: string;
+    // The pending action of a part that contains itself, as the parameters write it.
+    action: string;
     policy: uint32 | null;
     group: uint32 | null;
     push: boolean;
@@ -244,8 +248,12 @@ export class ReleaseValue {
         this.place = move(place);
         this.block = false;
         this.retire = null;
+        this.retireWith = "";
+        this.action = "";
+        this.forwarded = "";
+        this.slot = null;
         this.caller = false;
-        this.element = null;
+        this.list = null;
         this.policy = null;
         this.group = null;
         this.binding = false;

@@ -41,7 +41,7 @@ export function environmentMethod(source: Source, node: FunctionValue<Use>, forw
     return forward !== null
         ? forward.number
         : is<Id<ClosureKey>>(id)
-          ? bodies.closure(id)
+          ? source.layout.shapes.table.routines.first(bodies.closure(id))
           : is<Id<InstanceKey>>(id)
             ? bodies.instance(id)
             : id.position;

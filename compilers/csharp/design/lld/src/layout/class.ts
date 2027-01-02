@@ -1,9 +1,9 @@
-import type { Kind } from "@types/domains/domains";
-import { design } from "../../design.js";
+import { design } from "../design.js";
+import { type Kind } from "@types/domains/domains";
 import type { Field } from "@core/storage/layout";
 import type { Run, ProgramPool } from "@core/storage/run";
 import type { Program } from "@program/rows/program";
-import type { TypeId } from "@types/rows/type-rows";
+import { type TypeId } from "@types/rows/type-rows";
 
 export function fieldRun(program: Program, type: TypeId): Run<Field, ProgramPool> {
     design();
@@ -55,5 +55,9 @@ export function scalarName(kind: Kind): string | null {
 }
 
 export function scalarWidth(kind: Kind): uint32 {
+    design();
+}
+
+export function applied(program: Program, type: TypeId): boolean {
     design();
 }

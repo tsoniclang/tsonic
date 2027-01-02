@@ -56,7 +56,7 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const base = join(cwd, "out/csharp");
-    assert.match(moduleSource(cwd), /internal int left;\s+internal int right;/);
+    assert.match(moduleSource(cwd), /internal int _left;\s+internal int _right;/);
     execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
         cwd,
         timeout: 30000,
@@ -261,21 +261,21 @@ test("positions, scalar decoding and UTF-8 through optional values", () => {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `import { trim, toBytes, fromBytes, find, offset16, offset8, at8, slice, end as last } from "common:text";
+        `import { trim, toBytes, fromBytes, find, code, offset16, offset8, at8, slice, end as last } from "common:text";
 export function main(): void {
     const source = " β𐀀 ".trim();
     const bytes = source.toBytes();
     const roundtrip = fromBytes(bytes.slice(0));
     const at = source.find("𐀀");
-    while (roundtrip === null || roundtrip !== source || at === null || source.offset16(at) !== 1 || (at.code() ?? 0) !== 65536) {}
+    while (roundtrip === null || roundtrip !== source || at === null || source.offset16(at) !== 1 || (source.code(at) ?? 0) !== 65536) {}
     const text = " a😀b ".trim();
     const b = text.at8(5);
     const end = text.at8(6);
     if (b === null || end === null || text.offset8(b) !== 5 || text.offset16(b) !== 3 || text.offset8(end) !== text.offset8(text.last())) throw new Error("boundary");
     if (text.offset8(end) !== 6 || text.slice(b) !== "b" || "".at8(0) === null || text.at8(7) !== null) throw new Error("end");
     if (text.at8(2) !== null || text.at8(3) !== null || text.at8(4) !== null || text.at8(4294967295) !== null) throw new Error("interior");
-    try { const foreign = text.offset8(source.last()); } catch (e) { return; }
-    throw new Error("foreign offset accepted");
+    // A position is only an offset. The end of the other text is 3, and that is the place of "b" here.
+    if (text.slice(source.last()) !== "b" || text.offset8(source.last()) !== 5) throw new Error("offset");
 }
 `,
     );
@@ -515,11 +515,11 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const source = moduleSource(cwd);
-    const body = source.split(" int next(")[1]?.split("\n    }")[0];
+    const body = source.split(" int Next(")[1]?.split("\n    }")[0];
     assert.ok(body);
-    assert.equal(body.match(/Messages\.Bounds\)/g)?.length, 1);
-    assert.equal(body.match(/\.Element\(/g)?.length, 1);
-    assert.ok(body.indexOf("Messages.Bounds)") < body.indexOf(".Element("));
+    // At tests the index and loads the element.
+    assert.equal(body.match(/\bxs\.At\(i\)/g)?.length, 1);
+    assert.doesNotMatch(body, /\.Element\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 

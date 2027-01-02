@@ -1,5 +1,5 @@
-import { design } from "../../design.js";
-import type { Notes } from "../tree/item.js";
+import { design } from "../design.js";
+import type { Notes } from "../tree/notes.js";
 
 /** [lld] Use documentation delimiters only where C# accepts a documentation comment. Indent each line. */
 export function leading(lines: mut<string[]>, notes: Notes, indent: string, declaration: boolean): void {

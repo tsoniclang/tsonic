@@ -1,19 +1,20 @@
-import type { Suggestion } from "@program/targets/selection/suggestions";
-import { design } from "../../../design.js";
+import { design } from "../../design.js";
+import { type Suggestion } from "@program/targets/selection/suggestions";
 import type { TypeId } from "@types/rows/type-rows";
 import { Requirements } from "../../layout/requirements.js";
-import type { SourceSite, Program } from "@program/rows/program";
-import type { Homes } from "./bindings.js";
+import type { Program } from "@program/rows/program";
+import { type Homes } from "./bindings.js";
 import type { Source } from "./source.js";
 import { type Routine } from "../../tree/routine.js";
 import type { Emission } from "@program/targets/control/bodies";
-import type { Refusal } from "@program/targets/refusal";
+import type { Refusal, SourceSite } from "@program/targets/refusal";
 import { Line, type Statement } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import { type Expression } from "../../tree/expression.js";
 import type { Layout } from "../../layout/layout.js";
+import type { Scopes } from "../../layout/scopes.js";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { BindingRef, StatementRef, Point } from "@core/bodies/structure";
+import type { BindingRef, ExpressionRef, StatementRef, Point } from "@core/bodies/structure";
 
 /** [lld] A retained result carries a location, or a payload view when required by a union destination. No request means immediate use. */
 export class StoredResult implements ImplicitlyCopyable {
@@ -24,7 +25,24 @@ export class StoredResult implements ImplicitlyCopyable {
     }
 }
 
-// For the load of a concrete borrowed field use its cell payload. Clear the physical representation marker when projecting the value.
+export class ResultHome implements ImplicitlyCopyable {
+    readonly local: uint32;
+    readonly selected: boolean;
+
+    constructor(local: uint32, selected: boolean) {
+        design();
+    }
+}
+
+export class Initializing implements ImplicitlyCopyable {
+    readonly expression: ExpressionRef;
+    readonly local: uint32;
+
+    constructor(expression: ExpressionRef, local: uint32) {
+        design();
+    }
+}
+
 /** [lld] The store that is written now, and what already belongs to its place. */
 export class Growing implements ImplicitlyCopyable {
     readonly store: StatementRef;
@@ -63,6 +81,7 @@ export class Frame {
     branchDecisions: Point[];
     narrowed: ArmBinding[];
     requests: Requirements;
+    scopes: Scopes;
     /** [lld] Current expression or statement origin, saved across recursive calls for accurate dispatch diagnostics. */
     site: SourceSite;
     homes: Homes;
@@ -76,14 +95,14 @@ export class Frame {
     loops: uint32[];
     loopBlocks: uint32[];
     guards: Map<string, uint32>;
-    /** [lld] Guard slots read by the actual native cleanup edges. A store never demands its own guard. */
-    guardReads: Set<uint32>;
     /** [lld] Binding position of an item already transferred by native yield during the closed path. */
     /** [lld] The consumer took this offer or the task gate already closed this child. Scope the binding to the selected close transfer. */
     claimed: uint32 | null;
     samples: Map<string, uint32>;
+    places: uint32;
     /** [lld] A void call already emitted by its failure region. The enclosing Evaluate consumes the same expression once. */
     performed: uint32 | null;
+    copies: Map<uint32, uint32>;
     nextLabel: uint32;
     /** [lld] Shared impossible destination for a permanently displaced value that cannot be a CLR return. Allocated only on first use. */
     displacedExit: uint32 | null;
@@ -98,12 +117,29 @@ export class Frame {
     /** [lld] The outer expression of a by-reference return during its evaluation. A conditional with arm-local statements consumes it by returning from each selected arm. */
     returnPlace: uint32 | null;
     storedResult: StoredResult | null;
-    resultHome: uint32 | null;
-    protectedResult: uint32 | null;
+    resultHome: ResultHome | null;
+    /** [lld] The block in front of the choice between two places that is written now. Null elsewhere, also in the sides of a choice between values. */
+    lead: uint32 | null;
+    initializing: Initializing | null;
+    received: uint32 | null;
+
+    protect(this: mut<Frame>, body: uint32, finalizer: uint32): void {
+        design();
+    }
 
     /** [lld] Append to the current block with the selected range. */
     /** [lld] Consume a private protected result only in an immediately adjacent declaration of the same value representation. Retarget the declaration and the single assignment together. Keep both source sites and every cleanup path. */
     emit(this: mut<Frame>, item: owned<Statement>): void {
+        design();
+    }
+
+    /** [lld] Write a declaration into the lead of the current choice, or here if there is none. The current block stays current. */
+    before(this: mut<Frame>, item: owned<Statement>): void {
+        design();
+    }
+
+    /** [lld] Both sides of a choice are written. Put its lead in front of it, or into the lead of the choice around it. */
+    joined(this: mut<Frame>, around: uint32 | null, lead: uint32): void {
         design();
     }
 
@@ -122,8 +158,8 @@ export class Frame {
         routine: owned<Routine>,
         homes: owned<Homes>,
         requests: owned<Requirements>,
-        site: SourceSite,
-        emission: owned<Emission>,
+        scopes: owned<Scopes>,
+        source: Source,
     ) {
         design();
     }
@@ -157,10 +193,31 @@ export class Frame {
         design();
     }
 
+    /** [lld] For a value that the written code reads more than once. A plain local, neither captured nor a reference, already is such a value and is returned as it is. Whether its content has to be saved first is decided by Use.save alone. Any other value is held. */
+    once(this: mut<Frame>, value: uint32, mode: string, names: Suggestion | null): uint32 {
+        design();
+    }
+
     /** [lld] Consume the whole frame and extract its routine, or return the first capability refusal. Require emission.check before accepting the body. */
     finish(this: owned<Frame>, layout: mut<Layout>, program: Program): Routine | Refusal {
         design();
     }
+
+    receives(home: uint32): boolean {
+        design();
+    }
+}
+
+export function directHome(frame: Frame, type: Type): uint32 | null {
+    design();
+}
+
+export function receive(frame: mut<Frame>, home: uint32): uint32 {
+    design();
+}
+
+export function settle(frame: mut<Frame>, home: uint32, value: uint32): boolean {
+    design();
 }
 
 /** [lld] Map the supplied module and half-open range to its line and column. The path is the one of the module, so an uncaught error prints `src/main.ts:1:32`. Use Program.driverModule to hide the synthetic source, including worker wrappers reached without the start entry. */
@@ -188,8 +245,29 @@ export class OpenReader {
     }
 }
 
+/** [lld] Execute a discarded value exactly once. A Boolean literal has no effect left to evaluate. Use a discard assignment for a value and a call statement for void, respecting already performed calls. */
+export function discard(frame: mut<Frame>, value: uint32): void {
+    design();
+}
+
+/** [lld] Complete a never-typed use for C# control flow after its required evaluation. No language failure or result is created. */
+export function finishNever(frame: mut<Frame>, value: uint32): void {
+    design();
+}
+
 /** [lld] Mark a call whose raw range stays in its statement or in a ref struct local. Every unmarked range of the same provider is kept, and its adapter then lends through a memory manager. */
 export function callOnly(frame: mut<Frame>, value: uint32): void {
+    design();
+}
+
+/** [lld]
+ * Preserve a retained address when passing from physical field storage to an
+ * ordinary descriptor. For a stored cell use Loan.Of on the cell once, and
+ * record a Loan expression with the same referent. Leave every other value
+ * alone. Apply before holding a descriptor in an ordinary local. Direct
+ * loads of field payloads and stores into physical cells need no conversion.
+ */
+export function ordinaryLoan(frame: mut<Frame>, value: uint32): uint32 {
     design();
 }
 
@@ -198,13 +276,8 @@ export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     design();
 }
 
-/** [lld] Execute a discarded value exactly once. A Boolean literal has no effect left to evaluate. Use a discard assignment for a value and a call statement for void, respecting already performed calls. */
-export function discard(frame: mut<Frame>, value: uint32): void {
-    design();
-}
-
-/** [lld] Complete a never-typed use for C# control flow after its required evaluation. No language failure or result is created. */
-export function finishNever(frame: mut<Frame>, value: uint32): void {
+/** [lld] Whether the local is an input of this function. Its value cannot be given by reference from a lambda. */
+export function formalInput(frame: Frame, slot: uint32): boolean {
     design();
 }
 
@@ -228,18 +301,11 @@ export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32)
     design();
 }
 
-/** [lld]
- * Preserve a retained address when passing from physical field storage to an
- * ordinary descriptor. For a stored cell use Loan.Of on the cell once, and
- * record a Loan expression with the same referent. Leave every other value
- * alone. Apply before holding a descriptor in an ordinary local. Direct
- * loads of field payloads and stores into physical cells need no conversion.
- */
-export function ordinaryLoan(frame: mut<Frame>, value: uint32): uint32 {
+/** [lld] Record each branch result into the same temporary of the current type. Keep all work inside the producing branch. */
+export function chosen(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32, second: uint32): uint32 {
     design();
 }
 
-/** [lld] Record each branch result into the same temporary of the current type. Keep all work inside the producing branch. */
-export function chosen(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32, second: uint32): uint32 {
+export function joinReads(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32, second: uint32): uint32 {
     design();
 }

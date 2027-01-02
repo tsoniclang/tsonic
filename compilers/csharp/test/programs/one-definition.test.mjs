@@ -4,7 +4,7 @@ import { run } from "../support/generated-program.mjs";
 
 // The names of all definitions that come from one authored class.
 function definitions(code, name) {
-    const found = code.matchAll(new RegExp(`\\b(?:class|struct) (${name}(?:_\\d+|[A-Z]\\w*)?)(?=[<\\s:])`, "g"));
+    const found = code.matchAll(new RegExp(`\\bstruct (${name}(?:_\\d+|[A-Z]\\w*)?)(?=[<\\s:])`, "g"));
     return [...new Set([...found].map(match => match[1]))];
 }
 
@@ -20,7 +20,7 @@ class Plain {
 }
 `;
 
-test("a map has one definition for values without an end and one for values with an end", () => {
+test("a map has one definition for all its applications", () => {
     const code = run(`import { Map, Set } from "common:collections";
 ${planned}
 export function main(): void {
@@ -50,7 +50,7 @@ export function main(): void {
 }`);
     for (const name of ["Rows", "Order", "Map"]) {
         const found = definitions(code, name);
-        assert.ok(found.length <= 2, `${name}: ${found.join(", ")}`);
+        assert.equal(found.length, 1, `${name}: ${found.join(", ")}`);
     }
 });
 

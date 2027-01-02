@@ -1,20 +1,10 @@
 import { initializer } from "./numbers.js";
+import type { Type } from "../tree/type.js";
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
+import { releaseHome } from "./runtime/items.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
-import {
-    Aggregate,
-    DefaultValue,
-    Syntax,
-    Reference,
-    Literal,
-    FieldAccess,
-    Binary,
-    Child,
-    Invoke,
-    Cast,
-    type Operand,
-} from "../tree/expression.js";
+import { Aggregate, DefaultValue, Syntax, Reference, Literal, FieldAccess, Invoke, Cast } from "../tree/expression.js";
 import { typeName } from "./types.js";
 import { referenceCode } from "./loan.js";
 import { construction, childCode, directCode, declarationCode, initialAddress, invocation, lineValue } from "./code.js";
@@ -152,6 +142,28 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     if (value.block) {
         return place + ".Free();";
     }
+    if (!value.retireWith.isEmpty()) {
+        return collect(
+            symbols,
+            `${place}.Retire(${symbols.spelling(symbols.executor.ending(value.retireWith))});`,
+            value.collect,
+        );
+    }
+    if (!value.action.isEmpty()) {
+        return `${symbols.support("Work")}<${symbols.spelling(value.action)}>.Push(ref pending, ref ${place});`;
+    }
+    if (!value.forwarded.isEmpty()) {
+        const caller = symbols.executor.demanded ? ", " + symbols.executor.caller : "";
+        return collect(symbols, `${value.forwarded}.End(ref ${place}${caller});`, value.collect);
+    }
+    const slot = value.slot;
+    if (slot !== null) {
+        return collect(
+            symbols,
+            symbols.spelling(slot.endOf(place, symbols.executor.demanded ? symbols.executor.caller : "")) + ";",
+            value.collect,
+        );
+    }
     const retire = value.retire;
     if (retire !== null) {
         return collect(symbols, `${place}.Retire(${symbols.executor.delegate(retire)});`, value.collect);
@@ -169,20 +181,19 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     const hook = value.hook;
     let call = "";
     if (hook !== null) {
-        const member = symbols.members.contains(hook);
+        const member = symbols.members.contains(symbols.body(hook));
         const stored = value.storedReceiver;
         const receiver = stored !== null ? "__releaseHome" : "ref " + place;
-        const args = withCaller(
-            symbols.executor.caller,
-            symbols.executor.methods.contains(hook),
-            member ? "" : receiver,
-        );
-        const target = member ? place + "." + symbols.method(hook) : symbols.qualified(hook);
+        const args = symbols.passed(hook, member ? "" : receiver);
+        // The type of the receiver names every type parameter of the class.
+        const target = member
+            ? place + "." + symbols.method(symbols.body(hook))
+            : stored !== null
+              ? symbols.qualified(symbols.body(hook))
+              : symbols.applied(hook);
         call = `${target}(${args});`;
         if (!member && stored !== null) {
-            const type = symbols.spelling(typeName(stored));
-            const home = `${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(__releasePlace))`;
-            call = `{ ref var __releasePlace = ref ${place}; var __releaseHome = ${home}; __releasePlace = default!; try { ${call} } finally { __releasePlace = __releaseHome.Value; } }`;
+            call = releaseHome(symbols, stored, place, call);
         }
     }
     if (group !== null) {
@@ -190,12 +201,14 @@ function release(symbols: Symbols, value: ReleaseValue): string {
             ? symbols.support("Binding")
             : `CompilerServices.Unwind${symbols.executor.endNames[group]}`;
         if (value.push) {
-            return `Work<${action}>.Push(ref pending, ref ${place});`;
+            return `${symbols.support("Work")}<${action}>.Push(ref pending, ref ${place});`;
         }
-        call = `Work<${action}>.Run(${withCaller(symbols.executor.caller, value.caller, "ref " + place)});`;
+        call = `${symbols.support("Work")}<${action}>.Run(${withCaller(symbols.executor.caller, value.caller, "ref " + place)});`;
     }
     if (!value.endMethod.isEmpty()) {
-        call += place + "." + value.endMethod + "(" + symbols.executor.policy(value.element) + ");";
+        const list: borrow<Type | null> = value.list;
+        const policy = list === null ? "" : symbols.spelling(symbols.executor.of(list));
+        call += `${place}.${value.endMethod}(${policy});`;
     }
     return collect(symbols, call, value.collect);
 }
@@ -231,7 +244,7 @@ function component(symbols: Symbols, row: Routine, value: Statement, indent: str
         const variable = row.variables[value.variable];
         const type = symbols.spelling(typeName(variable.type));
         const name = symbols.slots[value.variable];
-        const initial = value.initial;
+        const initial = variable.descriptor ?? value.initial;
         if (variable.conditional) {
             const cell = variable.backing;
             if (initial === null) {
@@ -301,61 +314,21 @@ function component(symbols: Symbols, row: Routine, value: Statement, indent: str
         if (type.cell && type.address && is<FieldAccess>(target)) {
             return `${left} = (${symbols.support("Cell")}<${symbols.spelling(type.keyword)}>)(${right}).Source`;
         }
-        if (value.operator === "=" && is<Reference>(target) && target.plainLocal()) {
-            const change = update(symbols, row, target.slot, left, value.value);
-            if (!change.isEmpty()) {
-                return change;
-            }
+        if ((value.operator === "+=" || value.operator === "-=") && one(type.keyword, row.expressions[value.value])) {
+            return left + (value.operator === "+=" ? "++" : "--");
         }
         return assignment(left, value.operator, right, indent);
     }
     throw new Error("Invalid C# statement component");
 }
 
-function update(symbols: Symbols, row: Routine, slot: uint32, name: string, index: uint32): string {
-    const binary: borrow<Expression> = row.expressions[index];
-    if (!is<Binary>(binary) || binary.modular || binary.text || binary.pointerIdentity || slot >= row.variables.len()) {
-        return "";
-    }
-    const cast = binary.cast;
-    const lhs: borrow<Operand> = binary.left;
-    const rhs: borrow<Operand> = binary.right;
-    if (cast === null || !is<Child>(lhs) || !is<Child>(rhs)) {
-        return "";
-    }
-    const local = row.variables[slot];
-    const keyword = local.type.keyword;
+function one(keyword: string, value: Expression): boolean {
     const integer = keyword === "int" || keyword === "uint" || keyword === "long" || keyword === "ulong";
-    if (
-        (!integer && keyword !== "double" && keyword !== "float") ||
-        cast.keyword !== keyword ||
-        !local.backing.isEmpty() ||
-        local.type.address ||
-        local.captured ||
-        !local.mode.isEmpty()
-    ) {
-        return "";
-    }
-    const source: borrow<Expression> = row.expressions[lhs.index];
-    const sign = binary.operator;
-    if (
-        !is<Reference>(source) ||
-        !source.plainLocal() ||
-        source.slot !== slot ||
-        (sign !== "+" && sign !== "-" && sign !== "*" && sign !== "&" && sign !== "|" && sign !== "^")
-    ) {
-        return "";
-    }
-    const other: borrow<Expression> = row.expressions[rhs.index];
-    if (
+    return (
         integer &&
-        (sign === "+" || sign === "-") &&
-        is<Literal>(other) &&
-        other.type.keyword === keyword &&
-        other.bits.word2 === 0 &&
-        other.bits.word3 === 1
-    ) {
-        return name + sign + sign;
-    }
-    return name + " " + sign + "= " + directCode(symbols, row, rhs.index);
+        is<Literal>(value) &&
+        value.type.keyword === keyword &&
+        value.bits.word2 === 0 &&
+        value.bits.word3 === 1
+    );
 }

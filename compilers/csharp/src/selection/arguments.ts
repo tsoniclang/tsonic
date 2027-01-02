@@ -1,3 +1,4 @@
+import { structOwner } from "../layout/backing.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Cleanup } from "@core/storage/layout";
 import type { Field, ClassLayout } from "@core/storage/layout";
@@ -8,10 +9,10 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
 import { clrHandle, opaqueValue, ownStruct, fieldAt, nativeHandle, platformOwner } from "../layout/class.js";
 import { identifier, qualified } from "../layout/platform.js";
-import { armType, managedType, plainType, foreignType, structOwner } from "../layout/shape.js";
+import { armType, managedType, plainType, foreignType } from "../layout/typing.js";
 import type { Layout } from "../layout/layout.js";
 import { tagged, armTag } from "../layout/union.js";
-import { Type } from "../tree/type.js";
+import { Type, unionLoanType } from "../tree/type.js";
 import { Transport } from "../tree/binding.js";
 
 export function transport(program: Program, id: TypeId): Type | null {
@@ -20,7 +21,7 @@ export function transport(program: Program, id: TypeId): Type | null {
         return null;
     }
     const type = plainType(kind);
-    if (type === null || kind.same(kindError) || type.keyword === "global::Tsonic.Runtime.BFloat") {
+    if (type === null || kind.same(kindError) || type.brain()) {
         return null;
     }
     return type.storage() && type.keyword !== "string" ? null : type;
@@ -201,9 +202,9 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
             return null;
         }
         let part = new Transport(
-            access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : union,
+            access.read() ? unionLoanType() : union,
             list.type,
-            armTag(program, actual),
+            armTag(program, layout.shapes.table.generics, id, actual),
             list.native,
         );
         part.conversion = list.conversion;
@@ -226,9 +227,9 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
             return null;
         }
         return new Transport(
-            access.read() && type.union ? new Type("global::Tsonic.Runtime.UnionLoan") : type,
+            access.read() && type.union ? unionLoanType() : type,
             clrHandle(program, actual) ? managedType() : foreignType(layout.shapes, actual),
-            armTag(program, actual),
+            armTag(program, layout.shapes.table.generics, id, actual),
             owner,
         );
     }
@@ -252,9 +253,9 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
             ? "System.String"
             : "System.Nullable\u00601<" + (plain === null ? scalar.keyword : metadata(scalar)) + ">";
     return new Transport(
-        access.read() && type.union ? new Type("global::Tsonic.Runtime.UnionLoan") : type,
+        access.read() && type.union ? unionLoanType() : type,
         scalar,
-        armTag(program, actual),
+        armTag(program, layout.shapes.table.generics, id, actual),
         name,
     );
 }

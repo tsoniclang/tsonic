@@ -7,14 +7,15 @@ namespace Tsonic.Runtime;
 // CLR array with managed identity uses its own provider type.
 internal static class Arrays
 {
-    internal readonly ref struct Input(ListBlock<byte, PlainItems<byte>> source)
+    internal readonly ref struct Input(Slice<byte> source)
     {
-        private readonly ListBlock<byte, PlainItems<byte>> value = source;
+        private readonly Slice<byte> value = source;
         public static implicit operator byte[](Input input) => Export(input.value);
-        public static implicit operator ReadOnlySpan<byte>(Input input) => input.value.Part().ReadOnlySpan();
+        public static implicit operator ReadOnlySpan<byte>(Input input) => input.value.ReadOnlySpan();
     }
 
-    internal static T[][] Export<T>(Slice<ListBlock<T, PlainItems<T>>> source) where T : struct
+    internal static T[][] Export<T, Policy>(Slice<ListBlock<T, Policy>> source)
+        where T : struct where Policy : struct, Items<T>
     {
         var parts = source.ReadOnlySpan();
         var result = new T[parts.Length][];
@@ -22,19 +23,20 @@ internal static class Arrays
         return result;
     }
 
-    internal static T[] Export<T>(ListBlock<T, PlainItems<T>> source) where T : struct =>
-        source.Part().ReadOnlySpan().ToArray();
+    internal static T[] Export<T, Policy>(ListBlock<T, Policy> source)
+        where T : struct where Policy : struct, Items<T> => Export(source.Part());
 
-    internal static ListBlock<T, PlainItems<T>>? ImportOptional<T>(T[]? input, uint? extent = null) where T : struct =>
-        input is null ? null : Import(input, extent);
+    private static T[] Export<T>(Slice<T> source) where T : struct => source.ReadOnlySpan().ToArray();
 
-    internal static ListBlock<T, PlainItems<T>> Import<T>(T[] input, uint? extent = null) where T : struct
+    internal static T[]? CopyOptional<T>(T[]? input, uint? extent = null) where T : struct =>
+        input is null ? null : Copy(input, extent);
+
+    // The list that adopts the copy is its only owner.
+    internal static T[] Copy<T>(T[] input, uint? extent = null) where T : struct
     {
         ArgumentNullException.ThrowIfNull(input);
         if (extent.HasValue && input.Length != extent.Value)
             throw new InvalidOperationException("Native array length differs from declared extent");
-        var result = ListBlock<T, PlainItems<T>>.Create((uint)input.Length);
-        input.AsSpan().CopyTo(result.Part().Span());
-        return result;
+        return input.AsSpan().ToArray();
     }
 }

@@ -1,9 +1,12 @@
+import { type Choice, type ItemPolicy, type HookPolicy } from "./choice.js";
+import { Applied } from "./applied.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Adapter, Transport } from "./binding.js";
 import type { Deprecation } from "./attribute.js";
 import type { Operand } from "./expression.js";
 import type { Routine, Variable } from "./routine.js";
 import type { Type } from "./type.js";
+import { nameParts } from "./names.js";
 
 export class Receiver {
     readonly armIndex: uint32;
@@ -62,14 +65,14 @@ export class Data {
 }
 
 export class RootRights implements ImplicitlyCopyable {
-    readonly name: string;
+    readonly type: Type;
     readonly stop: uint32;
     readonly cancel: uint32;
     readonly wake: uint32;
     readonly notify: uint32;
 
-    constructor(name: string, stop: uint32, cancel: uint32, wake: uint32, notify: uint32) {
-        this.name = name;
+    constructor(type: Type, stop: uint32, cancel: uint32, wake: uint32, notify: uint32) {
+        this.type = type;
         this.stop = stop;
         this.cancel = cancel;
         this.wake = wake;
@@ -95,43 +98,62 @@ export class RootCalls implements ImplicitlyCopyable {
     }
 }
 
-export class Contract {
-    readonly name: string;
-    exact: boolean;
-    members: Map<uint32, uint32>;
-    witnesses: Map<uint32, uint32>;
-    constructor(name: string) {
-        this.name = name;
-        this.exact = false;
-        this.members = new Map<uint32, uint32>();
-        this.witnesses = new Map<uint32, uint32>();
+// A function that C# writes inside its struct.
+export class Member {
+    readonly method: uint32;
+    readonly owner: string;
+    readonly authored: string;
+    constructor(method: uint32, owner: string, authored: string) {
+        this.method = method;
+        this.owner = owner;
+        this.authored = authored;
     }
 }
 
 export class Tree {
-    contracts: Map<uint32, Contract>;
+    // The source files that get a function or a constant.
+    modules: Set<uint32>;
+    members: Member[];
+    applied: Map<uint32, Applied>;
+    // Every closed type that has a struct, with its spelling.
+    structs: Map<uint32, Type>;
     root: RootCalls | null;
     hosts: Map<uint32, Transport>;
     adapters: Adapter[];
     notes: Deprecation[];
     policies: Routine[];
+    // The functions chosen by a type, and the policies with a member for each.
+    choices: Choice[];
+    items: ItemPolicy[];
+    hooks: HookPolicy[];
     environments: Routine[];
     unwind: Routine[];
     constants: Data[];
     methods: Routine[];
     dispatches: Dispatch[];
     constructor() {
-        this.contracts = new Map<uint32, Contract>();
+        this.modules = new Set<uint32>();
+        this.members = [];
+        this.applied = new Map<uint32, Applied>();
+        this.structs = new Map<uint32, Type>();
         this.root = null;
         this.hosts = new Map<uint32, Transport>();
         this.adapters = [];
         this.notes = [];
         this.policies = [];
+        this.choices = [];
+        this.items = [];
+        this.hooks = [];
         this.environments = [];
         this.unwind = [];
         this.constants = [];
         this.methods = [];
         this.dispatches = [];
+    }
+
+    // All functions at once, since the signature of one can depend on the others.
+    enter(this: mut<Tree>, bodies: owned<Routine[]>): void {
+        this.methods = move(bodies);
     }
 }
 
@@ -140,9 +162,28 @@ export class SourceFiles {
     spaces: Map<uint32, string>;
     declared: Map<string, string>;
     products: Map<string, string>;
+    // The generic structs by their name without parameters. C# has no alias for one of them.
     families: Map<string, string>;
     owners: Map<uint32, string>;
+    // A member that would have the name of its struct.
+    renamed: Map<uint32, string>;
     readonly homes: Map<uint32, uint32>;
+    authored(row: Routine): string {
+        return this.renamed.get(row.method) ?? row.authored;
+    }
+    // A type for a place that imports no namespace of the program.
+    qualified(type: string): string {
+        let result = "";
+        for (const part of nameParts(type)) {
+            const space = this.products.get(part) ?? this.families.get(part);
+            if (space !== null) {
+                result += `global::${space}.${this.declared.get(part) ?? part}`;
+            } else {
+                result += part.startsWith("CompilerServices.") ? "global::Tsonic.Generated." + part : part;
+            }
+        }
+        return result;
+    }
     constructor(
         files: owned<Map<uint32, string>>,
         owners: owned<Map<uint32, string>>,
@@ -153,6 +194,7 @@ export class SourceFiles {
         this.declared = new Map<string, string>();
         this.products = new Map<string, string>();
         this.families = new Map<string, string>();
+        this.renamed = new Map<uint32, string>();
         this.owners = move(owners);
         this.homes = move(homes);
     }

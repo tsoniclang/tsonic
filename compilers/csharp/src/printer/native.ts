@@ -1,9 +1,26 @@
+import { type Type } from "../tree/type.js";
 import { printRawCall } from "./machine/pointer.js";
 import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
 import { printForeign } from "./foreign.js";
 import { printRuntime } from "./runtime/operations.js";
 import { typeName } from "./types.js";
+
+function absentTest(type: Type, name: string): string {
+    return type.optional
+        ? `!${name}.HasValue`
+        : type.lentOptional
+          ? `global::Tsonic.Runtime.Absent.Is(in ${name})`
+          : `${name}.Tag == 0`;
+}
+
+function presentPart(symbols: Symbols, input: Transport, name: string): string {
+    return input.type.optional
+        ? `${name}.Item`
+        : input.type.lentOptional
+          ? name
+          : `${name}.Data.${symbols.arm(input.armIndex)}`;
+}
 
 export function converted(symbols: Symbols, input: Transport, name: string): string {
     if (input.conversion === "Transfer") {
@@ -22,13 +39,13 @@ export function converted(symbols: Symbols, input: Transport, name: string): str
         if (input.armIndex === 0) {
             return `${name}.Export()`;
         }
-        return `(${name}.Tag == 0 ? null : ${name}.Data.${symbols.arm(input.armIndex)}.Export())`;
+        return `(${absentTest(input.type, name)} ? null : ${presentPart(symbols, input, name)}.Export())`;
     }
     if (input.conversion === "TextInput") {
         return name;
     }
     if (input.conversion === "ByteInput") {
-        return `new ${symbols.support("Arrays")}.Input(${name})`;
+        return `new ${symbols.support("Arrays")}.Input(${name}.Part())`;
     }
     if (input.conversion === "Exception") {
         return `${name}.Exception`;
@@ -39,7 +56,7 @@ export function converted(symbols: Symbols, input: Transport, name: string): str
     if (input.conversion === "Enumerator") {
         return `${name}.Publish()`;
     }
-    if (input.type.keyword === "global::Tsonic.Runtime.BFloat") {
+    if (input.type.brain()) {
         return `(float)(double)${name}`;
     }
     const keyword = input.scalar.keyword;
@@ -75,19 +92,16 @@ export function converted(symbols: Symbols, input: Transport, name: string): str
         return input.conversion + name;
     }
     const read = input.scalar.scalar ? "Read" : "As";
-    const arm =
-        input.type.keyword === "global::Tsonic.Runtime.UnionLoan"
-            ? `${name}.${read}<${keyword}>()`
-            : `${name}.Data.${symbols.arm(input.armIndex)}`;
+    const arm = input.type.unionLoan ? `${name}.${read}<${keyword}>()` : presentPart(symbols, input, name);
     if (input.scalar.block) {
-        return `(${name}.Tag == 0 ? null : ${symbols.support(input.conversion)}.Export(${arm}))`;
+        return `(${absentTest(input.type, name)} ? null : ${symbols.support(input.conversion)}.Export(${arm}))`;
     }
     if (input.scalar.foreign()) {
         const owned = input.scalar.foreignValue ? `(${input.native}?)${arm}.Value` : `${arm}.As<${input.native}>()`;
-        return `(${name}.Tag == 0 ? null : ${owned})`;
+        return `(${absentTest(input.type, name)} ? null : ${owned})`;
     }
     const present = keyword === "string" ? arm : `(${keyword}?)${arm}`;
-    return `(${name}.Tag == 0 ? null : ${present})`;
+    return `(${absentTest(input.type, name)} ? null : ${present})`;
 }
 
 export function returned(symbols: Symbols, output: Transport, call: string): string {
@@ -104,7 +118,7 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
         if (output.armIndex === 0) {
             return `${symbols.support("ErrorValue")}.Import(${call} ?? throw new global::System.ArgumentNullException())`;
         }
-        return `${symbols.spelling(output.type.keyword)}.From(${symbols.support("ErrorValue")}.Optional(${call}))`;
+        return `${presentFrom(symbols, output.type)}(${symbols.support("ErrorValue")}.Optional(${call}))`;
     }
     if (output.conversion === "TextLoan") {
         return `a0.Borrow(${call})`;
@@ -115,7 +129,7 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
     if (output.conversion === "Enumerator") {
         return `${symbols.spelling(output.type.keyword)}.Import(${call})`;
     }
-    if (output.type.keyword === "global::Tsonic.Runtime.BFloat") {
+    if (output.type.brain()) {
         return `${symbols.support("SmallFloat")}.ToBFloat((double)${call})`;
     }
     if (output.conversion === "Range") {
@@ -127,7 +141,7 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
         return `${typeName(output.type)}.${output.conversion}(${call}${extent})`;
     }
     if (output.conversion === "Inline") {
-        return `${symbols.spelling(output.type.keyword)}.From(${call})`;
+        return `${presentFrom(symbols, output.type)}(${call})`;
     }
     if (output.type.emptyArray && output.conversion === "TextArrays") {
         return `${symbols.support("TextArrays")}.Empty(${call})`;
@@ -144,15 +158,18 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
     if (output.type.block) {
         const extent = output.extent;
         const count = extent === null ? "" : `, ${extent}U`;
-        return `${symbols.support(output.conversion)}.Import(${call}${count})`;
+        const managed = output.conversion === "ManagedArrays";
+        const copy = `${symbols.support(output.conversion)}.${managed ? "Import" : "Copy"}(${call}${count})`;
+        return managed ? copy : `${symbols.spelling(output.type.keyword)}.Adopt(${copy})`;
     }
     if (output.armIndex !== 0 && !output.scalar.inlineStorage.isEmpty()) {
-        return `${symbols.spelling(output.type.keyword)}.From(${symbols.spelling(output.scalar.keyword)}.ImportOptional(${call}))`;
+        return `${presentFrom(symbols, output.type)}(${symbols.spelling(output.scalar.keyword)}.ImportOptional(${call}))`;
     }
     if (output.armIndex !== 0 && output.scalar.block) {
         const count = output.extent;
         const extent = count === null ? "" : `, ${count}U`;
-        return `${symbols.spelling(output.type.keyword)}.From(${symbols.support(output.conversion)}.ImportOptional(${call}${extent}))`;
+        const copy = `${symbols.support(output.conversion)}.CopyOptional(${call}${extent})`;
+        return `${presentFrom(symbols, output.type)}(${symbols.spelling(output.scalar.keyword)}.AdoptOptional(${copy}))`;
     }
     if (output.scalar.keyword === "object") {
         if (output.armIndex === 0) {
@@ -165,7 +182,7 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
         if (output.armIndex === 0) {
             return `${symbols.spelling(output.scalar.keyword)}.Create(${call})`;
         }
-        return `${symbols.spelling(output.type.keyword)}.From(${symbols.spelling(output.scalar.keyword)}.Optional(${call}))`;
+        return `${presentFrom(symbols, output.type)}(${symbols.spelling(output.scalar.keyword)}.Optional(${call}))`;
     }
     if (output.type.nullable()) {
         return output.type.keyword === "string?"
@@ -176,13 +193,13 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
     if (output.armIndex === 0) {
         return text ? `${symbols.support("StringBoundary")}.Import(${call})` : call;
     }
-    return `${symbols.spelling(output.type.keyword)}.From(${call})`;
+    return `${presentFrom(symbols, output.type)}(${call})`;
 }
 
 // Do all potentially failing argument conversions before releasing a
 // provider handle. From that point the callee owns it, even on failure.
 function transfer(input: Transport): boolean {
-    return input.scalar.foreign() && input.mode === "" && input.type.keyword !== "global::Tsonic.Runtime.UnionLoan";
+    return input.scalar.foreign() && input.mode === "" && !input.type.unionLoan;
 }
 
 function argument(symbols: Symbols, row: Adapter, input: Transport, name: string): string {
@@ -192,7 +209,9 @@ function argument(symbols: Symbols, row: Adapter, input: Transport, name: string
     }
     let parts: string[] = [];
     for (let i: uint32 = 0; i < row.products[product].len(); i += 1) {
-        parts.push(argument(symbols, row, row.products[product][i], `${name}.${symbols.field(input.type.keyword, i)}`));
+        parts.push(
+            argument(symbols, row, row.products[product][i], `${name}.${symbols.field(input.type.struct(), i)}`),
+        );
     }
     return "(" + parts.join(", ") + ")";
 }
@@ -202,7 +221,7 @@ function imported(symbols: Symbols, output: Transport, call: string): string {
         return returned(symbols, output, call);
     }
     const owner = output.type.keyword;
-    return `new ${owner} { ${symbols.field(owner, 0)} = ${symbols.support("Binding")}.Import(${call}.Item1) }`;
+    return `new ${owner} { ${symbols.field(output.type.struct(), 0)} = ${symbols.support("Binding")}.Import(${call}.Item1) }`;
 }
 
 // Import directly into the protected destination. A failing leaf must
@@ -214,7 +233,7 @@ function importField(symbols: Symbols, row: Adapter, field: Transport, from: str
     }
     let lines: string[] = [];
     for (let i: uint32 = 0; i < row.products[product].len(); i += 1) {
-        const next = `${to}.${symbols.field(field.type.keyword, i)}`;
+        const next = `${to}.${symbols.field(field.type.struct(), i)}`;
         lines.push(importField(symbols, row, row.products[product][i], `${from}.Item${i + 1}`, next));
     }
     return lines.join("\n        ");
@@ -302,7 +321,7 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
         }
         if (callback !== null && input.conversion === "DelegateRecord") {
             before.push(
-                `using var cb${i} = new Callback${callback}(${caller}a${i}.${symbols.field(input.type.keyword, 0)}.Take(), true);`,
+                `using var cb${i} = new Callback${callback}(${caller}a${i}.${symbols.field(input.type.struct(), 0)}.Take(), true);`,
             );
             inputs.push(`new global::System.ValueTuple<${input.native}>(new ${input.native}(cb${i}.Invoke))`);
             continue;
@@ -347,7 +366,8 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
         if (input.armIndex === 0) {
             before.push(`a${i}.Detach();`);
         } else {
-            before.push(`if (a${i}.Tag != 0) a${i}.Data.${symbols.arm(input.armIndex)}.Detach();`);
+            const part = input.type.optional ? `a${i}.Value` : presentPart(symbols, input, `a${i}`);
+            before.push(`if (!(${absentTest(input.type, `a${i}`)})) ${part}.Detach();`);
         }
     }
 }
@@ -417,7 +437,7 @@ function collect(symbols: Symbols, row: Adapter, call: string, before: mut<strin
                 ? "returned"
                 : `returned.Item${slot.position}`;
         before.push(
-            importField(symbols, row, slot.transport, source, `record.${symbols.field(product.keyword, member)}`),
+            importField(symbols, row, slot.transport, source, `record.${symbols.field(product.struct(), member)}`),
         );
     }
     if (!product.storage()) {
@@ -463,7 +483,7 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
         prepare(symbols, row, inputs, before);
     }
     if (!row.impossible) {
-        additional(row, inputs);
+        additional(symbols, row, inputs);
         if (row.nativeCaller) {
             inputs.push("executor");
         }
@@ -499,7 +519,8 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
     const prefix = row.result.type.refReturn.isEmpty() ? "return " : "return ref ";
     const statement = row.impossible || result === "void" ? expression : prefix + expression;
     const action = statement + ";";
-    lines.push(`    internal static ${result} N${row.id}(${signature.join(", ")})`);
+    const parameters = row.parameters.len() === 0 ? "" : `<${row.parameters.join(", ")}>`;
+    lines.push(`    internal static ${result} N${row.id}${parameters}(${signature.join(", ")})`);
     lines.push("    {");
     writebacks(symbols, lines, row, cleanup);
     if (cleanup.len() !== 0 || row.fails) {
@@ -547,15 +568,15 @@ function writebacks(symbols: Symbols, lines: mut<string[]>, row: Adapter, cleanu
             if (names[f].isEmpty()) {
                 continue;
             }
-            lines.push(`        fields${i}.@${names[f]} = a${i}.${symbols.field(input.type.keyword, f)};`);
+            lines.push(`        fields${i}.@${names[f]} = a${i}.${symbols.field(input.type.struct(), f)};`);
             if (input.mode === "ref ") {
-                cleanup.push(`a${i}.${symbols.field(input.type.keyword, f)} = fields${i}.@${names[f]};`);
+                cleanup.push(`a${i}.${symbols.field(input.type.struct(), f)} = fields${i}.@${names[f]};`);
             }
         }
     }
 }
 
-function additional(row: Adapter, inputs: mut<string[]>): void {
+function additional(symbols: Symbols, row: Adapter, inputs: mut<string[]>): void {
     if (!row.packType.isEmpty()) {
         const first = inputs.len() - row.packCount;
         const values = inputs.slice(first, inputs.len()).join(", ");
@@ -574,7 +595,12 @@ function additional(row: Adapter, inputs: mut<string[]>): void {
         inputs.push(`${number}U`);
     }
     if (!row.elementPolicy.isEmpty()) {
-        inputs.push(`StoredItems<${row.elementPolicy}>.Copy`);
-        inputs.push(`new StoredItems<${row.elementPolicy}>().Release`);
+        inputs.push(`${symbols.support("StoredItems")}<${row.elementPolicy}>.Copy`);
+        inputs.push(`new ${symbols.support("StoredItems")}<${row.elementPolicy}>().Release`);
     }
+}
+
+// The native null becomes the absent value.
+function presentFrom(symbols: Symbols, type: Type): string {
+    return (type.optional ? symbols.support("Maybe") : symbols.spelling(type.keyword)) + ".From";
 }

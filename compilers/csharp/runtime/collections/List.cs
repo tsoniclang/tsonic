@@ -49,6 +49,8 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         return new() { data = items, count = (uint)items.Length };
     }
 
+    internal static ListBlock<T, Policy>? AdoptOptional(T[]? items) => items is null ? null : Adopt(items);
+
     internal static ListBlock<T, Policy> Filled(uint size, T seed, Policy policy = default)
     {
         var result = Create(size);
@@ -69,7 +71,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         return result;
     }
 
-    public static void Release(ref ListBlock<T, Policy> source) => source.End();
+    public static void Release(ref ListBlock<T, Policy> source, object? caller) => source.End(Transfer.For<T, Policy>(caller));
 
     // Sparse changes can replace a complete default row.
     internal ListBlock<T, Policy> Initial(uint index, T value, Policy policy = default)

@@ -1,4 +1,4 @@
-import { design } from "../../design.js";
+import { design } from "../design.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Type } from "./type.js";
 
@@ -83,6 +83,7 @@ export class Adapter {
     packCount: uint32;
     inputs: Transport[];
     values: uint32[];
+    parameters: string[];
     constructor(id: uint32, name: string, result: Transport, fails: boolean, executionMayFail: boolean) {
         design();
     }

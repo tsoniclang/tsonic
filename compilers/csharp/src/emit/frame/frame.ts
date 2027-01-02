@@ -12,6 +12,7 @@ import { Type } from "../../tree/type.js";
 import { distinct, identifierKey } from "../../tree/item.js";
 import {
     type Expression,
+    FieldAccess,
     Invoke,
     Literal,
     Reference,
@@ -26,9 +27,10 @@ import {
 import type { Layout } from "../../layout/layout.js";
 import { internal } from "../../selection/diagnostic.js";
 import { Id } from "@base/identity/id";
+import type { Scopes } from "../../layout/scopes.js";
 import type { ModuleKey } from "@source/project";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { BindingRef, StatementRef, Point } from "@core/bodies/structure";
+import type { BindingRef, ExpressionRef, StatementRef, Point } from "@core/bodies/structure";
 
 // The store that is written now, and what already belongs to its place.
 export class StoredResult implements ImplicitlyCopyable {
@@ -36,6 +38,27 @@ export class StoredResult implements ImplicitlyCopyable {
 
     constructor(payload: boolean) {
         this.payload = payload;
+    }
+}
+
+// The local for the result of an expression. Shared selected it, or the expression initializes it.
+export class ResultHome implements ImplicitlyCopyable {
+    readonly local: uint32;
+    readonly selected: boolean;
+
+    constructor(local: uint32, selected: boolean) {
+        this.local = local;
+        this.selected = selected;
+    }
+}
+
+export class Initializing implements ImplicitlyCopyable {
+    readonly expression: ExpressionRef;
+    readonly local: uint32;
+
+    constructor(expression: ExpressionRef, local: uint32) {
+        this.expression = expression;
+        this.local = local;
     }
 }
 
@@ -75,6 +98,7 @@ export class Frame {
     branchDecisions: Point[];
     narrowed: ArmBinding[];
     requests: Requirements;
+    scopes: Scopes;
     site: SourceSite;
     homes: Homes;
     routine: Routine;
@@ -87,10 +111,13 @@ export class Frame {
     loops: uint32[];
     loopBlocks: uint32[];
     guards: Map<string, uint32>;
-    guardReads: Set<uint32>;
     claimed: uint32 | null;
     samples: Map<string, uint32>;
+    // The arguments of the calls around this expression that are references from a property.
+    places: uint32;
     performed: uint32 | null;
+    // The place behind each copy that a policy makes.
+    copies: Map<uint32, uint32>;
     nextLabel: uint32;
     displacedExit: uint32 | null;
     switches: uint32[];
@@ -99,12 +126,26 @@ export class Frame {
     waiting: Map<uint32, uint32>;
     returnPlace: uint32 | null;
     storedResult: StoredResult | null;
-    resultHome: uint32 | null;
-    protectedResult: uint32 | null;
+    resultHome: ResultHome | null;
+    // The block in front of a choice between two places. A local that holds a reference of one side is declared there, so
+    // that the reference lives as long as the choice.
+    lead: uint32 | null;
+    // The initializer of a local, until its use is written.
+    initializing: Initializing | null;
+    // The home that already holds the value of the use that is written now.
+    received: uint32 | null;
+
+    // body, then finalizer on every way out. Without anything to protect or to do at the end no try is written.
+    protect(this: mut<Frame>, body: uint32, finalizer: uint32): void {
+        const started = this.routine.blocks[body].nodes.len() !== 0;
+        if (started && this.routine.blocks[finalizer].nodes.len() !== 0) {
+            this.emit(new Try(body, null, null, finalizer));
+        } else {
+            this.routine.appendPrefix(started ? body : finalizer);
+        }
+    }
 
     emit(this: mut<Frame>, item: owned<Statement>): void {
-        const pending = this.protectedResult;
-        this.protectedResult = null;
         if (is<Declare>(item) && this.predeclared.contains(item.variable)) {
             const initial = item.initial;
             if (initial === null || item.usingValue || item.materialized || item.lendInitial) {
@@ -118,19 +159,30 @@ export class Frame {
             this.routine.add(new Assign(target, initial, "="), this.line);
             return;
         }
-        if (
-            pending !== null &&
-            is<Declare>(item) &&
-            item.initial !== null &&
-            item.initial === pending &&
-            !item.usingValue &&
-            !item.materialized &&
-            receiveResult(this.routine, pending, item.variable)
-        ) {
-            return;
-        }
         this.requests.runtime.statement(item);
         this.routine.add(move(item), this.line);
+    }
+
+    // A declaration in front of the choice that is written now, or here if there is none.
+    before(this: mut<Frame>, item: owned<Statement>): void {
+        const current = this.routine.current;
+        const lead = this.lead;
+        if (lead !== null) {
+            this.routine.enter(lead);
+        }
+        this.emit(move(item));
+        this.routine.enter(current);
+    }
+
+    // Both sides are written. Their shared declarations stand in front of this choice, or of the one around it.
+    joined(this: mut<Frame>, around: uint32 | null, lead: uint32): void {
+        const current = this.routine.current;
+        this.lead = around;
+        if (around !== null) {
+            this.routine.enter(around);
+        }
+        this.routine.appendPrefix(lead);
+        this.routine.enter(current);
     }
 
     temporary(this: mut<Frame>, type: Type, names: Suggestion): uint32 {
@@ -150,13 +202,14 @@ export class Frame {
         routine: owned<Routine>,
         homes: owned<Homes>,
         requests: owned<Requirements>,
-        site: SourceSite,
-        emission: owned<Emission>,
+        scopes: owned<Scopes>,
+        source: Source,
     ) {
         this.names = null;
-        this.emission = move(emission);
+        this.emission = source.body.emission(source.cleanup);
         this.requests = move(requests);
-        this.site = site;
+        this.scopes = move(scopes);
+        this.site = source.body.definition.site;
         this.issue = homes.issue;
         this.homes = move(homes);
         this.routine = move(routine);
@@ -171,10 +224,11 @@ export class Frame {
         this.loops = [];
         this.loopBlocks = [];
         this.guards = new Map<string, uint32>();
-        this.guardReads = new Set<uint32>();
         this.claimed = null;
         this.samples = new Map<string, uint32>();
+        this.places = 0;
         this.performed = null;
+        this.copies = new Map<uint32, uint32>();
         this.nextLabel = 0;
         this.displacedExit = null;
         this.switches = [];
@@ -185,11 +239,16 @@ export class Frame {
         this.returnPlace = null;
         this.storedResult = null;
         this.resultHome = null;
-        this.protectedResult = null;
+        this.lead = null;
+        this.initializing = null;
+        this.received = null;
     }
 
     value(this: mut<Frame>, expression: owned<Expression>, site: Line): uint32 {
         const index = this.routine.expressions.len();
+        if (is<Reference>(expression) && !expression.constant) {
+            this.routine.variables[expression.slot].needed = true;
+        }
         this.requests.record(expression, this.site, this.type.address && this.type.refReturn.isEmpty());
         this.routine.expressions.push(move(expression));
         this.routine.expressionSites.push(site);
@@ -199,6 +258,26 @@ export class Frame {
 
     keep(this: mut<Frame>, value: uint32): uint32 {
         return this.hold(value, "", this.names);
+    }
+
+    // For a value that the written code reads more than once. A plain local already is such a value.
+    once(this: mut<Frame>, value: uint32, mode: string, names: Suggestion | null): uint32 {
+        return mode.isEmpty() && this.plainLocal(value) ? value : this.hold(value, mode, names);
+    }
+
+    private plainLocal(value: uint32): boolean {
+        const expression: borrow<Expression> = this.routine.expressions[value];
+        if (!is<Reference>(expression) || !expression.plainLocal()) {
+            return false;
+        }
+        const local = this.routine.variables[expression.slot];
+        return (
+            local.mode.isEmpty() &&
+            local.backing.isEmpty() &&
+            !local.captured &&
+            !local.type.cell &&
+            !local.type.address
+        );
     }
 
     // Another local for the binding of a returned value, used until the caller restores the first one.
@@ -226,7 +305,9 @@ export class Frame {
         const type = this.routine.expressionTypes[initial];
         const local = this.routine.variables.len();
         this.requests.runtime.type(type);
-        this.routine.variables.push(new Variable(type, mode, this.routine.current));
+        // A loan that can be absent has no value to copy. The local is the same reference.
+        const form = mode.isEmpty() && type.lentOptional && !type.address ? "in " : mode;
+        this.routine.variables.push(new Variable(type, form, this.routine.current));
         nameLocal(this.routine, local, names);
         const site = this.routine.expressionSites[value];
         this.routine.add(new Declare(local, initial, false), site);
@@ -256,54 +337,57 @@ export class Frame {
         }
         return move(routine);
     }
+
+    // A protected call has written its result into this home already.
+    receives(home: uint32): boolean {
+        const received = this.received;
+        return received !== null && received === home;
+    }
 }
 
-// The protected assignment and its returned expression have the same
-// id. No later read of a similarly named local can match that identity.
-function receiveResult(row: mut<Routine>, value: uint32, home: uint32): boolean {
-    const local = row.variables[home];
-    if (
-        !local.mode.isEmpty() ||
-        local.conditional ||
-        local.captured ||
-        !local.backing.isEmpty() ||
-        local.type.address ||
-        local.type.stackOnly ||
-        local.type.view ||
-        local.type.keyword !== row.expressionTypes[value].keyword
-    ) {
+// The home that can take a result of this type at once. Any other form is converted first.
+export function directHome(frame: Frame, type: Type): uint32 | null {
+    const home = frame.resultHome;
+    if (home === null || frame.receives(home.local)) {
+        return null;
+    }
+    const local = frame.routine.variables[home.local];
+    return local.mode.isEmpty() &&
+        local.backing.isEmpty() &&
+        !local.conditional &&
+        !local.captured &&
+        !local.type.address &&
+        !local.type.stackOnly &&
+        !local.type.view &&
+        local.type.keyword === type.keyword
+        ? home.local
+        : null;
+}
+
+// Declare the home without a value. The protected call assigns it.
+export function receive(frame: mut<Frame>, home: uint32): uint32 {
+    if (frame.predeclared.contains(home)) {
+        frame.predeclared.remove(home);
+    } else {
+        frame.emit(new Declare(home, null, false));
+    }
+    frame.received = home;
+    return frame.add(new Reference(home));
+}
+
+// The value reaches its home, which a protected call may have declared already.
+export function settle(frame: mut<Frame>, home: uint32, value: uint32): boolean {
+    if (!frame.receives(home)) {
         return false;
     }
-    const operand: borrow<Expression> = row.expressions[value];
-    if (!is<Reference>(operand) || !operand.plainLocal() || operand.slot === home) {
-        return false;
+    const current: borrow<Expression> = frame.routine.expressions[value];
+    if (!is<Reference>(current) || !current.plainLocal() || current.slot !== home) {
+        const outer = frame.type;
+        frame.type = frame.routine.variables[home].type;
+        const target = frame.add(new Reference(home));
+        frame.type = outer;
+        frame.emit(new Assign(target, value, "="));
     }
-    const slot = operand.slot;
-    const count = row.blocks[row.current].nodes.len();
-    if (count < 2) {
-        return false;
-    }
-    const prior = row.blocks[row.current].nodes[count - 2];
-    const last = row.blocks[row.current].nodes[count - 1];
-    const start: borrow<Statement> = row.statements[prior];
-    const region: borrow<Statement> = row.statements[last];
-    if (
-        !is<Declare>(start) ||
-        start.variable !== slot ||
-        start.initial !== null ||
-        !is<Try>(region) ||
-        region.closing !== null ||
-        row.blocks[region.body].nodes.len() !== 1
-    ) {
-        return false;
-    }
-    const id = row.blocks[region.body].nodes[0];
-    const write: borrow<Statement> = row.statements[id];
-    if (!is<Assign>(write) || write.target !== value || write.operator !== "=") {
-        return false;
-    }
-    row.statements[prior] = new Declare(home, null, false);
-    row.expressions[value] = new Reference(home);
     return true;
 }
 
@@ -407,9 +491,20 @@ export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     frame.type = type;
     frame.type.address = false;
     frame.type.cell = false;
-    const result = frame.add(placeStep(["", type.cell ? ".value" : ".Value"], [value]));
+    const result = frame.add(
+        placeStep(["", type.lentOptional ? ".OrAbsent()" : type.cell ? ".value" : ".Value"], [value]),
+    );
     frame.type = outer;
     return result;
+}
+
+export function formalInput(frame: Frame, slot: uint32): boolean {
+    for (const input of frame.routine.inputs) {
+        if (input === slot) {
+            return true;
+        }
+    }
+    return false;
 }
 
 export function stableHome(frame: mut<Frame>, slot: uint32): void {
@@ -425,13 +520,7 @@ export function stableHome(frame: mut<Frame>, slot: uint32): void {
         return;
     }
     const receiver = frame.routine.receiver;
-    let formal = receiver !== null && receiver === slot;
-    for (const input of frame.routine.inputs) {
-        if (input === slot) {
-            formal = true;
-            break;
-        }
-    }
+    const formal = (receiver !== null && receiver === slot) || formalInput(frame, slot);
     const backing = formal ? distinct(identifierKey(local.name) + "Cell", frame.routine.taken) : local.name;
     frame.routine.variables[slot].backing = backing;
 }
@@ -487,4 +576,48 @@ export function chosen(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32
     frame.emit(new Assign(result, second, "="));
     frame.routine.leave();
     return result;
+}
+
+// A value that one side makes and lends lives as long as the reference: the function declares its local.
+function outlive(frame: mut<Frame>, side: uint32, value: uint32): void {
+    const row: borrow<Expression> = frame.routine.expressions[value];
+    if (is<Reference>(row)) {
+        const slot: uint32 = row.slot;
+        const local = frame.routine.variables[slot];
+        if (!row.constant && local.scope >= side && local.mode.isEmpty() && !local.type.address) {
+            frame.routine.variables[slot].conditional = true;
+            frame.routine.variables[slot].needed = true;
+        }
+    } else if (is<FieldAccess>(row)) {
+        const receiver: uint32 = row.receiver;
+        outlive(frame, side, receiver);
+    } else if (is<Syntax>(row) && row.projection && row.children.len() !== 0) {
+        const base: uint32 = row.children[0];
+        outlive(frame, side, base);
+    }
+}
+
+// Both sides give their place to one local that holds a reference for reading.
+export function joinReads(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32, second: uint32): uint32 {
+    const type = frame.type;
+    const element = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+    frame.type = new Type(`global::Tsonic.Runtime.Ref<${element}>`);
+    frame.type.stackOnly = true;
+    frame.requests.runtime.readJoin = true;
+    const slot = frame.temporary(frame.type, frame.names ?? branchRole.names(null));
+    frame.routine.confine(slot);
+    outlive(frame, yes, first);
+    outlive(frame, no, second);
+    frame.before(new Declare(slot, null, false));
+    const local = frame.add(new Reference(slot));
+    frame.routine.enter(yes);
+    const a = frame.add(new Syntax(["new(in ", ")"], [first]));
+    frame.emit(new Assign(local, a, "="));
+    frame.routine.leave();
+    frame.routine.enter(no);
+    const b = frame.add(new Syntax(["new(in ", ")"], [second]));
+    frame.emit(new Assign(local, b, "="));
+    frame.routine.leave();
+    frame.type = type;
+    return local;
 }

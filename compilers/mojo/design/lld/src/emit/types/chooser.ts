@@ -8,6 +8,7 @@ import type { ExpressionId } from "../frame/expression.js";
 /** [lld] Spell the ordered supplies of a call and the operands of the selected definition. */
 import { design } from "../../../design.js";
 import { type Layout } from "../../layout/layout.js";
+import type { EveryType } from "../../layout/contracts.js";
 import type { InstanceId } from "@core/storage/key";
 import { type mut } from "@platform/core";
 import type { Link } from "../frame/link.js";
@@ -35,5 +36,10 @@ export function calledMethod(
     call: Site,
     values: IdList<Expression>,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] Write the function of one EveryType: the trait first, then one branch for each answer, the last one without a test. Each branch is one call of the selected function with its inputs bound to the closed type. A branch that can fail converts its error with `raised[E]`. */
+export function writeEveryType(link: mut<Link>, layout: Layout, row: EveryType): void {
     design();
 }

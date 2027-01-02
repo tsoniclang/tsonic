@@ -301,3 +301,43 @@ class Probe
 }`,
     );
 });
+
+test("an optional item is absent before its end runs, and an absent loan stays apart from a default", () => {
+    run(
+        [...files, "collections/Maybe.cs"],
+        header +
+            policy +
+            `
+class Probe
+{
+    internal static string trace = "";
+    internal static Action inspect = () => {};
+    static ref readonly int Forward(in int value) => ref Again(in value);
+    static ref readonly int Again(in int value) => ref value;
+
+    static void Main()
+    {
+        MaybeItems<int,Value> policy = default;
+        var item = new Maybe<int>(3);
+        try { policy.Release(ref item); throw new Exception("missing failure"); }
+        catch (Fault fault) when (fault.Message == "3") {}
+        if (item.HasValue) throw new Exception("still present");
+        policy.Release(ref item);
+        if (trace != "V3") throw new Exception(trace);
+
+        int zero = 0;
+        if (Absent.Is(in Forward(in zero)) || !Absent.Is(in Forward(in Absent.Of<int>()))) throw new Exception("loan");
+        var present = new Maybe<int>(0);
+        Maybe<int> none = default;
+        if (Absent.Is(in Maybe.Place(in present)) || !Absent.Is(in Maybe.Place(in none))) throw new Exception("place");
+        if (Maybe.Nullable(present) != 0 || Maybe.Nullable(none) != null) throw new Exception("nullable");
+        int? direct = 0;
+        if (Absent.Is(in Absent.Place(in direct))) throw new Exception("direct");
+        direct = null;
+        if (!Absent.Is(in Absent.Place(in direct))) throw new Exception("direct null");
+        string? text = "";
+        if (Absent.Reference(in Absent.Place(in text)) != "") throw new Exception("text");
+    }
+}`,
+    );
+});

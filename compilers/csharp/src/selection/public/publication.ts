@@ -3,7 +3,7 @@ import type { Facts } from "@program/targets/selection/facts";
 import { Host, Task } from "@program/targets/control/bodies";
 import { replace } from "lang:storage";
 import { optionalPayload } from "@program/types/type-contents";
-import { scalarInput, storedInput, copiedInput, selectedResult } from "../../layout/loan.js";
+import { scalarInput, storedInput, copiedInput, selectedResult, wholeUnion } from "../../layout/loan.js";
 import type { TypeContents } from "@program/types/type-contents";
 import { needsHandle } from "./ownership.js";
 import { textOfType } from "@program/types/type-text";
@@ -30,7 +30,7 @@ import {
 } from "@types/domains/domains";
 import { Transport } from "../../tree/binding.js";
 import { Type } from "../../tree/type.js";
-import { armType, errorType, aggregateType, sequenceStorage, sequenceType, taskType } from "../../layout/shape.js";
+import { armType, errorType, aggregateType, sequenceType, taskType, sequenceBlock } from "../../layout/typing.js";
 import { armTag, tagged, absence } from "../../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Publication, Projection, PublicRoot } from "../../tree/publication.js";
@@ -43,8 +43,8 @@ import type { PublicType } from "../../tree/publication.js";
 function errorValue(shapes: Shapes, id: TypeId, arm: TypeId): Transport {
     const payload = errorType();
     const optional = !id.same(arm);
-    const type = optional ? aggregateType(shapes, id) : payload;
-    const index: uint32 = optional ? armTag(shapes.program, arm) : 0;
+    const type = optional ? armType(shapes, id) : payload;
+    const index: uint32 = optional ? armTag(shapes.program, shapes.table.generics, id, arm) : 0;
     let error = new Transport(type, payload, index, "global::System.Exception" + (optional ? "?" : ""));
     error.conversion = "PublicError";
     return error;
@@ -94,7 +94,7 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
         return value;
     }
     if (!arm.same(id)) {
-        return new Transport(armType(shapes, id), scalar, armTag(program, arm), name + "?");
+        return new Transport(armType(shapes, id), scalar, armTag(program, shapes.table.generics, id, arm), name + "?");
     }
     return new Transport(scalar, scalar, 0, name);
 }
@@ -149,10 +149,10 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
     const body = shapes.selected.body(shapes.selected.facts.bodies.instance(entry.instance), new Host());
     if (read) {
         const carrier = selectedResult(
-            shapes.table.definitions.groups,
+            shapes.table.routines.groups,
             result.type,
             body.signature.result,
-            shapes.selected.unions.result(body.number),
+            wholeUnion(shapes.selected.unions.result(body.number)),
         );
         row.descriptorResult = carrier.address && carrier.refReturn.isEmpty();
     }
@@ -332,7 +332,7 @@ class Forms {
             result.mode = "span";
             return result;
         }
-        const block = sequenceStorage(shapes, id, true);
+        const block = sequenceBlock(shapes, id);
         if (block === null) {
             return null;
         }
@@ -494,7 +494,7 @@ class Forms {
             if (field.exportOnly) {
                 shape.slot.exportOnly = true;
             }
-            shape.tags.push(armTag(program, arm));
+            shape.tags.push(armTag(program, shapes.table.generics, id, arm));
             shape.fields.push(field);
         }
         shape.unionPattern = shape.unionPattern && shape.fields.len() > 1;

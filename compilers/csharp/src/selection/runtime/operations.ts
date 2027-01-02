@@ -31,7 +31,7 @@ import { loan, resultType } from "../../layout/loan.js";
 import { armTag } from "../../layout/union.js";
 import type { Layout } from "../../layout/layout.js";
 import { Adapter, DelegateCall, Subscription, Transport } from "../../tree/binding.js";
-import { Type } from "../../tree/type.js";
+import { Type, unionLoanType } from "../../tree/type.js";
 
 function action(id: uint32, name: string): DelegateCall {
     const output = new Type("void");
@@ -54,7 +54,7 @@ function subscription(program: Program, selected: Selection, layout: mut<Layout>
         selected.facts.bodies.instance(install),
         signature.result.position,
         carrier,
-        armTag(program, present),
+        armTag(program, layout.shapes.table.generics, question, present),
     );
     const callback = program.input(program.at(signature.inputs, 3)).type;
     const optional = program.types.parameterType(callback, 0);
@@ -67,7 +67,6 @@ function subscription(program: Program, selected: Selection, layout: mut<Layout>
     let slot = new Transport(type, type, 0, type.keyword);
     slot.conversion = "Descriptor";
     call.inputs.push(slot);
-    row.values.push(armTag(program, error));
     row.delegates.push(move(call));
     return true;
 }
@@ -258,7 +257,7 @@ export function runtimeAdapter(
             return null;
         }
         const union = loan(program, input.type, input.content.read());
-        const carrier = union ? new Type("global::Tsonic.Runtime.UnionLoan") : type;
+        const carrier = union ? unionLoanType() : type;
         let slot = new Transport(carrier, type, 0, carrier.keyword);
         if (input.content.read() && !union) {
             slot.mode = "in ";
@@ -283,7 +282,7 @@ export function runtimeAdapter(
     if (roleFailureHost.same(key)) {
         const kind = program.input(program.at(signature.inputs, 0)).type;
         const code = program.input(program.at(signature.inputs, 1)).type;
-        if (!failureTags(program, kind, code, adapter)) {
+        if (!failureTags(layout, kind, code, adapter)) {
             return null;
         }
     }

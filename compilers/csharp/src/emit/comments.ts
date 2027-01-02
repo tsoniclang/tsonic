@@ -1,7 +1,7 @@
 import type { Program } from "@program/rows/program";
 import type { SourceSite } from "@program/targets/refusal";
 import { rowCount, rowAt } from "@platform/list";
-import { Notes, Remark } from "../tree/item.js";
+import { Notes, Remark } from "../tree/notes.js";
 
 export function comments(program: Program, site: SourceSite): Notes {
     const group = program.comments(site);

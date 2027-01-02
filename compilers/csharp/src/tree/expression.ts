@@ -1,3 +1,4 @@
+import { type Applied } from "./applied.js";
 import type { MachineMethod, IndexedMethod } from "./operator.js";
 import { NumericBits } from "@platform/bits";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -154,23 +155,12 @@ export class View implements ImplicitlyCopyable {
     }
 }
 
-export class Obligation implements ImplicitlyCopyable {
-    readonly owner: uint32;
-    readonly contract: uint32;
-    readonly member: uint32;
-    constructor(owner: uint32, contract: uint32, member: uint32) {
-        this.owner = owner;
-        this.contract = contract;
-        this.member = member;
-    }
-}
-
 export class Invoke {
-    constructed: string;
-    requirement: Obligation | null;
-    qualifier: string;
-    openArguments: uint32[];
-    typeArguments: string;
+    // What stands for the parameters of the class and for those of the function itself.
+    // What the call gives for the parameters of the function. Null for a function without any.
+    applied: Applied | null;
+    // The member of a policy that answers for the type of the receiver: RItems.Next.
+    policy: string;
     readonly requiresExecutor: boolean;
     scopedWorker: uint32 | null;
     lexical: boolean;
@@ -184,11 +174,8 @@ export class Invoke {
     modes: string[];
     callOnly: boolean;
     constructor(method: uint32, requiresExecutor: boolean) {
-        this.constructed = "";
-        this.requirement = null;
-        this.qualifier = "";
-        this.openArguments = [];
-        this.typeArguments = "";
+        this.applied = null;
+        this.policy = "";
         this.requiresExecutor = requiresExecutor;
         this.scopedWorker = null;
         this.retainsTask = false;
@@ -226,6 +213,9 @@ export class MachineUnit {
     booleanWord: boolean;
     pointerWord: boolean;
     release: uint32 | null;
+    // The method that ends the element, where the parameters of a declaration write its type.
+    // The type and the policy of the value in a cell that ends.
+    endWith: string;
     arguments: Operand[];
 
     constructor(method: MachineMethod, owner: string, element: string, instrument: boolean) {
@@ -236,6 +226,7 @@ export class MachineUnit {
         this.booleanWord = false;
         this.pointerWord = false;
         this.release = null;
+        this.endWith = "";
         this.arguments = [];
     }
 }
@@ -245,6 +236,7 @@ export class Syntax {
     typePrefix: string;
     qualifier: string;
     transfer: boolean;
+    // The code around the children. The file can shorten the types in it. It never holds a text of the author.
     readonly parts: string[];
     readonly children: uint32[];
     projection: boolean;
@@ -288,10 +280,11 @@ export function placeStep(parts: owned<string[]>, children: owned<uint32[]>): Sy
 
 export class FieldAccess {
     readonly receiver: uint32;
-    readonly owner: string;
+    // The number of the struct that declares the field.
+    readonly owner: uint32;
     readonly field: uint32;
     physical: boolean;
-    constructor(receiver: uint32, owner: string, field: uint32) {
+    constructor(receiver: uint32, owner: uint32, field: uint32) {
         this.physical = false;
         this.receiver = receiver;
         this.owner = owner;
@@ -393,29 +386,26 @@ export class Widening {
     readonly source: Operand;
     readonly destination: Type | null;
     tags: uint32[];
+    // The numbers of the same alternatives in the destination.
+    targets: uint32[];
     constructor(source: owned<Operand>, destination: Type | null) {
         this.source = move(source);
         this.destination = destination;
         this.nullableSource = false;
         this.tags = [];
+        this.targets = [];
     }
 }
 
 export class CollectionCall {
-    indexed: IndexedMethod | null;
-    cloneInput: string;
+    readonly method: IndexedMethod;
+    readonly list: uint32;
     view: string;
-    readonly slot: uint32 | null;
-    readonly owner: string;
-    readonly method: string;
     arguments: Operand[];
-    constructor(slot: uint32 | null, owner: string, method: string) {
-        this.indexed = null;
-        this.cloneInput = "";
-        this.view = "";
-        this.slot = slot;
-        this.owner = owner;
+    constructor(method: IndexedMethod, list: uint32) {
         this.method = method;
+        this.list = list;
+        this.view = "";
         this.arguments = [];
     }
 }

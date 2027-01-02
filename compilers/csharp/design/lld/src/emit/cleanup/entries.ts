@@ -1,12 +1,14 @@
-import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Homes } from "../frame/bindings.js";
-import type { Cleanup, Region, StepRef, Action, Entry, Ordered, NativeGroup } from "@program/targets/control/cleanup";
-import { design } from "../../../design.js";
-import type { Frame } from "../frame/frame.js";
+import type { NativeGroup } from "@program/targets/control/cleanup";
+import type { Action } from "@program/targets/control/cleanup";
+import { design } from "../../design.js";
+import { type SelectedBody } from "@program/targets/control/bodies";
+import { type Homes } from "../frame/bindings.js";
+import { type Cleanup, Ordered, StepRef, type Region, type Entry } from "@program/targets/control/cleanup";
+import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Departure, EntryKey, Event } from "@program/targets/control/events";
+import { Departure, type EntryKey, type Event } from "@program/targets/control/events";
 import { ContentCall } from "./general.js";
-import type { Point } from "@core/bodies/structure";
+import { type Point } from "@core/bodies/structure";
 
 /** [lld] Call body.cleanup once with the exact retained homes. Keep visible ends even when no native storage needs release. */
 export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
@@ -69,11 +71,6 @@ export function writeGeneral(
     design();
 }
 
-/** [lld] Emit the supplied action and its residual failure work. When the action emitted no statement it cannot enter its failure handler. Install the prepared operand once, including a null InstallValue.source for a just-computed value. A missing prepared operand in that case is an invalid writer state. For EndRange with a ContentCall emit the native operation here, without replaying the range. Do not forward the operation to the failure continuation. Only a handler with native work needs catch. */
-function action(frame: mut<Frame>, source: Source, row: Action, installation: uint32 | ContentCall | null): void {
-    design();
-}
-
 /** [lld] Use the specified suffix index. Protect a nonempty suffix only. An empty suffix cannot enter its handler. Emit compatible using or one finalizer, nesting only for fallible ends with remaining work. Keep the last escaping failure. */
 export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, region: Ordered, limit: uint32): void {
     design();
@@ -84,8 +81,7 @@ function savedInstallation(frame: mut<Frame>, source: Source, event: Event, row:
     design();
 }
 
-/** [lld] Within one native block combine adjacent protected calls that have the same residual according to shared. Only an uninitialized direct result declaration may intervene. Keep result storage outside the interval and retain the first handler and call order. Stop on any possible owner or handler change, branch or source note. */
-/** [lld] Stop before a loop step, preserving its incoming continues. Rebase its block position by the number of nodes retained before it, including a step at the end. */
-export function combineFailures(frame: mut<Frame>, source: Source): void {
+/** [lld] Emit the supplied action and its residual failure work. When the action emitted no statement it cannot enter its failure handler. Install the prepared operand once, including a null InstallValue.source for a just-computed value. A missing prepared operand in that case is an invalid writer state. For EndRange with a ContentCall emit the native operation here, without replaying the range. Do not forward the operation to the failure continuation. Only a handler with native work needs catch. */
+function action(frame: mut<Frame>, source: Source, row: Action, installation: uint32 | ContentCall | null): void {
     design();
 }

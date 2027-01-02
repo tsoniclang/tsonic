@@ -1,3 +1,4 @@
+import { structOwner } from "../layout/backing.js";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import type { ClassLayout } from "@core/storage/layout";
@@ -15,7 +16,6 @@ import type { Layout } from "../layout/layout.js";
 import { qualified } from "../layout/platform.js";
 import { Adapter, Transport } from "../tree/binding.js";
 import type { Supplier } from "./names.js";
-import { structOwner } from "../layout/shape.js";
 
 export function providerCall(program: Program, row: External, link: Supplier): boolean {
     for (const form of link.forms) {
@@ -276,7 +276,12 @@ function resultOf(program: Program, layout: mut<Layout>, row: External): Transpo
     if (owner === null || value === null) {
         return null;
     }
-    return new Transport(type, value, part.same(id) ? 0 : armTag(program, part), owner.signature);
+    return new Transport(
+        type,
+        value,
+        part.same(id) ? 0 : armTag(program, layout.shapes.table.generics, id, part),
+        owner.signature,
+    );
 }
 
 // A method that is not readonly changes the struct in its place.

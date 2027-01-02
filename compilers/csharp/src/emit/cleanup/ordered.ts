@@ -19,8 +19,9 @@ import { Direct } from "../../tree/routine.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindList } from "@types/domains/domains";
 import { fieldAt, fieldRun, ownStruct } from "../../layout/class.js";
-import { armType } from "../../layout/shape.js";
-import { fieldStorage } from "../types/struct.js";
+import { armType } from "../../layout/typing.js";
+import { fieldSlot } from "../types/declared.js";
+import { Scopes, Written } from "../../layout/scopes.js";
 import { Declare, type Sequence, type StatementKind } from "@core/bodies/statements";
 import type { Use, Suspension, ItemDelivery } from "@program/targets/control/events";
 import { Enter, type ScopeRef, StatementRef, samePoint } from "@core/bodies/structure";
@@ -191,6 +192,7 @@ export class Intervals {
 function inert(source: Source, root: TypeId): boolean {
     let todo: TypeId[] = [root];
     let seen = new Set<uint32>();
+    let scopes = new Scopes();
     for (let i: uint32 = 0; i < todo.len(); i += 1) {
         const id = todo[i];
         if (!seen.insert(id.position)) {
@@ -200,6 +202,7 @@ function inert(source: Source, root: TypeId): boolean {
             return false;
         }
         const type = armType(source.layout.shapes, id);
+        const written = new Written(null, id, 0);
         if (!type.storage() || type.indirect || type.foreign()) {
             return false;
         }
@@ -214,7 +217,7 @@ function inert(source: Source, root: TypeId): boolean {
         }
         const fields = fieldRun(source.program, id);
         for (let f: uint32 = 0; f < fields.count; f += 1) {
-            const field = fieldStorage(source.layout, id, f);
+            const field = fieldSlot(source.layout.shapes, scopes, written, f);
             if (field.storage() && !field.cell) {
                 todo.push(fieldAt(source.program, id, f).type);
             }

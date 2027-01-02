@@ -1,12 +1,11 @@
 import type { Runtime } from "../../tree/catalog.js";
-import { Host } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
 import { Type } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
-import { armType } from "../../layout/shape.js";
+import { armType } from "../../layout/typing.js";
 import { Member, Reference } from "../../tree/expression.js";
 import { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
@@ -14,7 +13,7 @@ import { EndStack, expand, stepRelease } from "./step.js";
 
 export function environmentEnd(layout: mut<Layout>, method: uint32): Routine | null {
     const steps = new EndStack(layout.shapes, layout.releasing);
-    const body = layout.shapes.selected.body(method, new Host());
+    const body = layout.shapes.body(method);
     let end = new Routine(method, new Type(`E${method}`));
     let i = rowCount(body.signature.captures);
     while (i !== 0) {
@@ -52,7 +51,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, used:
         step.authored = layout.shapes.table.endNames[id];
         if (!step.result.emptyArray) {
             step.element = element.position;
-            step.elementBinding = armType(layout.shapes, element).keyword === "global::Tsonic.Runtime.Binding";
+            step.elementBinding = armType(layout.shapes, element).binding;
         }
         if (layout.shapes.selected.facts.needsExecutorRelease(type)) {
             step.executor = layout.executor;
@@ -65,13 +64,8 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, used:
     }
     let actions = new Set<uint32>();
     for (const type of layout.structs) {
-        if (layout.releasing.group(type) !== null) {
+        if (layout.releasing.group(type) !== null && layout.shapes.table.generics.number(type) === null) {
             actions.insert(type.position);
-        }
-    }
-    for (const id of layout.nullable) {
-        if (layout.releasing.group(new Id<TypeRow>(id)) !== null) {
-            actions.insert(id);
         }
     }
     // Lists and arrays can themselves implement Indexed. They have no
@@ -110,6 +104,10 @@ function policies(layout: Layout, tree: mut<Tree>, used: mut<Runtime>, queue: mu
             continue;
         }
         const type = new Id<TypeRow>(id);
+        // A generic struct has its end itself.
+        if (layout.shapes.table.generics.number(type) !== null) {
+            continue;
+        }
         let policy = new Routine(id, armType(layout.shapes, type));
         policy.authored = layout.shapes.table.endNames[id];
         policy.collecting = layout.releasing.throws(type);

@@ -45,3 +45,8 @@ export function conversion(frame: mut<Frame>, source: Source, node: Cast<Use>, v
 export function operation(frame: mut<Frame>, row: NumericOperation, left: uint32, right: uint32 | null): uint32 {
     design();
 }
+
+/** [lld] The native operator of an operation, or null when it needs a method: power, shifts, and division of whole numbers. */
+export function arithmetic(row: NumericOperation): string | null {
+    design();
+}

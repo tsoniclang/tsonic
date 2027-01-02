@@ -1,8 +1,8 @@
-import { design } from "../../../design.js";
+import { design } from "../../design.js";
+import type { TypeId } from "@types/rows/type-rows";
+import { SharedField } from "@core/bodies/expressions";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { TypeId } from "@types/rows/type-rows";
-import type { SharedField } from "@core/bodies/expressions";
 import type { Component } from "@program/targets/control/events";
 
 /** [lld] Append one native member, selected arm, dereference or already checked index to the prepared receiver. Type a saved index from its own binding or literal before restoring the element type. The caller owns path order and backing. Use fieldAt and fieldStorage from the actual containing type. A following dereference of a stored field must follow the concrete cell payload or the ordinary loan Value, including on a retained path. */
@@ -27,7 +27,13 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
 }
 
 /** [lld] One projection for expressions and saved paths. Use SharedField.members to select each physical field by its declared position on the appropriate union arm. Preserve the field address of a physical union for writes. A loan descriptor already carries the payload address, so keep that descriptor by value, including through a read-only receiver. Evaluate the receiver once. */
-export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32, part: SharedField): uint32 {
+export function sharedField(
+    frame: mut<Frame>,
+    source: Source,
+    receiver: uint32,
+    part: SharedField,
+    owner: TypeId,
+): uint32 {
     design();
 }
 
@@ -36,6 +42,6 @@ export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32,
 /** [lld] Use ordinaryLoan for an existing borrowed cell, also at the root of a field or index projection. A stable owned field supplies its physical cell directly. */
 /** [lld] Promote an earlier confined projection to its descriptor at the declaration when a nested field must be retained. A projection never captures a CLR ref local or reevaluates an owner. */
 /** [lld] Treat the native block element operation as an indexed place. For a retained use choose its descriptor at the original selection, including a ref declaration later projected to a field. Preserve the block and index operands and their order. Pass a uint selector through unchanged and convert only a different width or sign. */
-export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
+export function partLoan(frame: mut<Frame>, place: uint32): uint32 | null {
     design();
 }

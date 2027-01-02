@@ -1,4 +1,5 @@
-import { design } from "../../design.js";
+import { design } from "../design.js";
+import { type Applied } from "./applied.js";
 import type { MachineMethod, IndexedMethod } from "./operator.js";
 import { NumericBits } from "@platform/bits";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -92,11 +93,12 @@ export class Binary {
     readonly operator: string;
     right: Operand;
     readonly cast: Type | null;
-    /** [lld] This C# expression requires an unchecked scope, including its result cast. */
-    readonly modular: boolean;
     pointerIdentity: boolean;
     floating: boolean;
     text: boolean;
+
+    /** [lld] This C# expression requires an unchecked scope, including its result cast. */
+    readonly modular: boolean;
 
     constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null, modular: boolean) {
         design();
@@ -122,23 +124,9 @@ export class View implements ImplicitlyCopyable {
     }
 }
 
-export class Obligation implements ImplicitlyCopyable {
-    readonly owner: uint32;
-    readonly contract: uint32;
-    readonly member: uint32;
-    constructor(owner: uint32, contract: uint32, member: uint32) {
-        design();
-    }
-}
-
 export class Invoke {
-    constructed: string;
-    /** [lld] Selected owner, contract and member from the open requirement at this expression occurrence. The closed witness still supplies the concrete call. */
-    requirement: Obligation | null;
-    /** [lld] For a constrained static method the open receiver qualifies the call. An empty qualifier keeps ordinary instance dispatch. */
-    qualifier: string;
-    openArguments: uint32[];
-    typeArguments: string;
+    applied: Applied | null;
+    policy: string;
     /** [lld] Use the selected external demand for adapters and Invocation.requiresExecutor for other calls. A lexical function closes over the caller. Synthetic ends and reports use their selected callee contract. */
     readonly requiresExecutor: boolean;
     /** [lld] Body number selected for the worker at this bounded submission. Null keeps the plain dispatch. */
@@ -185,6 +173,7 @@ export class MachineUnit {
     booleanWord: boolean;
     pointerWord: boolean;
     release: uint32 | null;
+    endWith: string;
     arguments: Operand[];
 
     constructor(method: MachineMethod, owner: string, element: string, instrument: boolean) {
@@ -214,6 +203,11 @@ export function typedSyntax(prefix: string, type: string, parts: owned<string[]>
     design();
 }
 
+/** [lld] Attach a runtime type to a static operation, keeping its receiver out of the syntax fragments. The first fragment begins with the member separator. */
+export function runtimeCall(owner: string, parts: owned<string[]>, children: owned<uint32[]>): Syntax {
+    design();
+}
+
 /** [lld] Keep the payload key separate from the Place method until file binding, for both loop and ordinary loans. */
 export function loanPlace(receiver: uint32, keyword: string): Syntax {
     design();
@@ -231,11 +225,11 @@ export function placeStep(parts: owned<string[]>, children: owned<uint32[]>): Sy
 
 export class FieldAccess {
     readonly receiver: uint32;
-    readonly owner: string;
+    readonly owner: uint32;
     readonly field: uint32;
     /** [lld] Select the concrete cell itself for a whole loan or its installation. */
     physical: boolean;
-    constructor(receiver: uint32, owner: string, field: uint32) {
+    constructor(receiver: uint32, owner: uint32, field: uint32) {
         design();
     }
 }
@@ -282,9 +276,10 @@ export class Cast {
     readonly symbol: string;
     value: Operand;
     readonly truncating: boolean;
+    via: string;
+
     /** [lld] The selected unary operation or conversion requires unchecked syntax. */
     readonly modular: boolean;
-    via: string;
 
     constructor(type: Type, symbol: string, value: owned<Operand>, truncating: boolean, modular: boolean) {
         design();
@@ -319,20 +314,20 @@ export class Widening {
     readonly source: Operand;
     readonly destination: Type | null;
     tags: uint32[];
+    /** [lld] The numbers of the same alternatives in the destination. They differ from tags if one of the two unions has two applications of a class. */
+    targets: uint32[];
     constructor(source: owned<Operand>, destination: Type | null) {
         design();
     }
 }
 
+/** [lld] An operation on a list. The list is an expression, so a field is named where it is used. A writer keeps a local only when the printed operation names the list twice and reaching it is work, or when a change or a view needs a place and the value has none. */
 export class CollectionCall {
-    indexed: IndexedMethod | null;
-    cloneInput: string;
+    readonly method: IndexedMethod;
+    readonly list: uint32;
     view: string;
-    readonly slot: uint32 | null;
-    readonly owner: string;
-    readonly method: string;
     arguments: Operand[];
-    constructor(slot: uint32 | null, owner: string, method: string) {
+    constructor(method: IndexedMethod, list: uint32) {
         design();
     }
 }
@@ -403,8 +398,3 @@ export class CheckedElement {
 }
 
 export class BoundFailure {}
-
-/** [lld] Attach a runtime type to a static operation, keeping its receiver out of the syntax fragments. The first fragment begins with the member separator. */
-export function runtimeCall(owner: string, parts: owned<string[]>, children: owned<uint32[]>): Syntax {
-    design();
-}

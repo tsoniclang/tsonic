@@ -227,7 +227,7 @@ public static class units {
     const code = moduleSource(cwd);
     assert.match(code, /\.@?unit\(a0, a1\)/);
     for (const method of ["view", "copy"]) {
-        assert.match(code, new RegExp(String.raw`\.@?${method}\(a0, new Arrays\.Input\(a1\)\)`));
+        assert.match(code, new RegExp(String.raw`\.@?${method}\(a0, new Arrays\.Input\(a1\.Part\(\)\)\)`));
     }
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
@@ -368,7 +368,7 @@ export async function main(): Task<void> {
     );
     invoke(cwd, "build", 0);
     // A body that never waits returns an ended job without its own state machine.
-    assert.match(moduleSource(cwd), /internal static Job<[^\n]* one\(int n\)\s*\{[^}]*Task\.FromResult\(/);
+    assert.match(moduleSource(cwd), /internal static Job<[^\n]* One\(int n\)\s*\{[^}]*Task\.FromResult\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -435,8 +435,8 @@ export function main():void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.equal(code.match(/\(items\.Element\(\(uint\)\w+\)\.clone\(\)\)/g)?.length, 3);
-    assert.equal(code.match(/\.clone\(\)/g)?.length, 3);
+    assert.equal(code.match(/\(items\.At\(\w+\)\.Clone\(\)\)/g)?.length, 3);
+    assert.equal(code.match(/\.Clone\(\)/g)?.length, 3);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -474,7 +474,7 @@ export function main(): void {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     const method = projectedReader(code);
-    assert.equal(method.match(/\bx\.part\b/g)?.length, 1);
+    assert.equal(method.match(/\bx\._part\b/g)?.length, 1);
     assert.doesNotMatch(code, /\.(?:Copy|clone)\(\)|Loan\.Of/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
@@ -576,8 +576,8 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /ref readonly \w+ view = ref this\.shape;/);
-    assert.doesNotMatch(code, /Snapshot\(this\.shape\)/);
+    assert.match(code, /ref readonly \w+ view = ref this\._shape;/);
+    assert.doesNotMatch(code, /Snapshot\(this\._shape\)/);
     assert.doesNotMatch(code, /item switch \{[^\n]*\}\.Tag/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
@@ -640,8 +640,8 @@ export async function main(): Task<void> {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.doesNotMatch(code, /ref readonly \w+ (saved|pending) = ref /);
-    assert.match(code, /UnionLoan saved\b/);
-    assert.match(code, /UnionLoan pending\b/);
+    assert.match(code, /\bsaved = Loan\.Field\(row, static place => ref place\.Value\._shape\);/);
+    assert.match(code, /\bpending = Loan\.Field\(rowCell, static place => ref place\.Value\._shape\);/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
@@ -723,7 +723,8 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    const accessor = /internal static ref Item (N\d+)\([^\n]+\)\s*\{\s*return ref a0\.@value\(\);/.exec(code);
+    const accessor =
+        /internal static ref \w+ (N\d+)(?:<[^\n]+>)?\([^\n]+\)[^\n{]*\s*\{\s*return ref a0\.@value\(\);/.exec(code);
     assert.ok(accessor, "native field accessor returns its actual place");
     assert.ok(code.includes(`Loan.From(input.Value, CompilerServices.${accessor[1]})`));
     assert.ok(code.includes(`CompilerServices.${accessor[1]}(input.Value)`));

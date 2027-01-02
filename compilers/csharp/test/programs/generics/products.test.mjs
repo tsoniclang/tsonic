@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { build, project } from "../support/project.mjs";
-import { run } from "../support/generated-program.mjs";
+import { build, project } from "../../support/project.mjs";
+import { run } from "../../support/generated-program.mjs";
 
-test("a repeated generic routine distinguishes open parameters from fixed slots and nested applications", () => {
+test("a generic routine keeps every parameter with its own name, also where all applications agree", () => {
     const code = run(`function leaf<T>(x: T, n: int32): int32 { return n; }
 function caller<U>(x: U, n: int32): int32 { return leaf<U>(x, n); }
 function first<A, B>(a: owned<A>, b: B): origins<A, a> { return move(a); }
@@ -16,21 +16,21 @@ export function main(): void {
     if (n !== 3 || left !== 3 || !right) throw new Error("type arguments");
 }`);
     assert.equal([...code.matchAll(/internal static int Leaf</g)].length, 1);
-    assert.match(code, /int Caller<T>\(in T x, int n\)/);
-    assert.match(code, /return Leaf<T>\(x, n\)/);
-    assert.match(code, /T1 First<T1>\(T1 a, int b\)/);
+    assert.match(code, /int Caller<U>\(in U x, int n\)/);
+    assert.match(code, /return Leaf<U>\(x, n\)/);
+    assert.match(code, /A First<A, B>\(A a, in B b\)/);
 });
 
-test("a fixed binder stays concrete at both a caller and its forwarded generic call", () => {
+test("a parameter with one argument in the whole program stays a parameter at a caller and its forwarded call", () => {
     const code = run(`function pick<K, V>(key: K, value: owned<V>): origins<V, value> { return move(value); }
 function outer<A, B>(a: A, b: owned<B>): origins<B, b> { return pick<A, B>(a, move(b)); }
 export function main(): void {
     if (outer<int32, int32>(2, 1) !== 1 || !outer<int32, boolean>(3, true)) throw new Error("partial");
 }`);
-    assert.match(code, /T2 Pick<T2>\(int key, T2 \w+\)/);
-    assert.match(code, /T2 Outer<T2>\(int a, T2 b\)/);
-    assert.match(code, /Pick<T2>\(a,/);
-    assert.match(code, /Outer<bool>\(3,/);
+    assert.match(code, /V Pick<K, V>\(in K key, V value\)/);
+    assert.match(code, /B Outer<A, B>\(in A a, B b\)/);
+    assert.match(code, /return Pick<A, B>\(a, b\)/);
+    assert.match(code, /Outer<int, bool>\(3, true\)/);
 });
 
 test("an open read accepts a scalar expression and an inline record without changing the fixed input", () => {
@@ -84,10 +84,10 @@ export function main(): void {
     if (distance(left) !== 5 || distance(right) !== 3) throw new Error("nested");
 }`);
     assert.equal(code.match(/internal struct Place/g)?.length, 1);
-    assert.match(code, /Key<T2> _from;/);
-    assert.match(code, /Key<T1> _to;/);
-    assert.match(code, /Place\(Key<T2> left, Key<T1> right\)/);
-    assert.match(code, /Distance<T1, T2>\(in Place<T1, T2> p\)/);
+    assert.match(code, /Key<B> _from;/);
+    assert.match(code, /Key<A> _to;/);
+    assert.match(code, /Place\(Key<B> left, Key<A> right\)/);
+    assert.match(code, /Distance<K, V>\(in Place<K, V> p\)/);
 });
 
 test("a generic product and its constructor preserve independent field binders", () => {
@@ -108,12 +108,15 @@ export function main(): void {
     }
 }`);
     assert.equal([...code.matchAll(/internal struct Pair</g)].length, 1);
-    assert.match(code, /struct Pair<T1, T2>/);
-    assert.match(code, /T1 _left;/);
-    assert.match(code, /T2 _right;/);
-    assert.match(code, /internal Pair\(T1 a, T2 b\)/);
-    assert.match(code, /new Pair<int, int>\(1, 2\)/);
-    assert.match(code, /new Pair<int, bool>\(3, true\)/);
+    assert.match(
+        code,
+        /struct Pair<A, B, AItems, BItems> where AItems : struct, Items<A> where BItems : struct, Items<B>/,
+    );
+    assert.match(code, /A _left;/);
+    assert.match(code, /B _right;/);
+    assert.match(code, /internal Pair\(A a, B b\)/);
+    assert.match(code, /new Pair<int, int, PlainItems<int>, PlainItems<int>>\(1, 2\)/);
+    assert.match(code, /new Pair<int, bool, PlainItems<int>, PlainItems<bool>>\(3, true\)/);
 });
 
 test("a constant owner argument remains concrete in its constructor and in an open caller", () => {
@@ -131,12 +134,13 @@ export function main(): void {
     const second = new Pair<int32, boolean>(3, true);
     if (left(first) !== 1 || left(second) !== 3) throw new Error("constant owner");
 }`);
-    assert.match(code, /struct Pair<T2>/);
-    assert.match(code, /int _left;/);
-    assert.match(code, /T2 _right;/);
-    assert.match(code, /Pair\(int a, T2 b\)/);
-    assert.match(code, /Left<T>\(in Pair<T> pair\)/);
-    assert.match(code, /new Pair<bool>\(3, true\)/);
+    // The one struct keeps both parameters, also the one that is the same in every application.
+    assert.match(code, /struct Pair<A, B, AItems, BItems>/);
+    assert.match(code, /A _left;/);
+    assert.match(code, /B _right;/);
+    assert.match(code, /Pair\(A a, B b\)/);
+    assert.match(code, /int Left<V, VItems>\(in Pair<int, V, PlainItems<int>, VItems> pair\)/);
+    assert.match(code, /new Pair<int, bool, PlainItems<int>, PlainItems<bool>>\(3, true\)/);
 });
 
 test("a generic product over an array carries the selected item policy through its constructor", () => {
@@ -152,9 +156,9 @@ export function main(): void {
     if (numbers.rows[0] !== 12 || !flags.rows[0]) throw new Error("rows");
 }`);
     assert.equal([...code.matchAll(/internal struct Bucket/g)].length, 1);
-    assert.match(code, /struct Bucket<T, TItems> where TItems : struct, Items<T>/);
-    assert.match(code, /ListBlock<T, TItems> _rows;/);
-    assert.match(code, /ListBlock<T, TItems>\.Adopt\(\[\]\)/);
+    assert.match(code, /struct Bucket<E, EItems> : StoredValue<Bucket<E, EItems>> where EItems : struct, Items<E>/);
+    assert.match(code, /ListBlock<E, EItems> _rows;/);
+    assert.match(code, /ListBlock<E, EItems>\.Adopt\(\[\]\)/);
     assert.match(code, /new Bucket<int, PlainItems<int>>\(\)/);
     assert.match(code, /new Bucket<bool, PlainItems<bool>>\(\)/);
 });
@@ -178,14 +182,14 @@ export function main(): void {
     if (at(a, 0) !== 42 || !at(b, 0)) throw new Error("at");
 }`);
     assert.equal([...code.matchAll(/internal struct Rows/g)].length, 1);
-    assert.match(code, /Rows<T, TItems> Empty<T, TItems>\(\)/);
-    assert.match(code, /return new Rows<T, TItems>\(\);/);
-    assert.match(code, /uint Count<T, TItems>\(in Rows<T, TItems> rows\)/);
-    assert.match(code, /void Append<T, TItems>\(\n {8}ref Rows<T, TItems> rows, T item\)/);
-    // A read of a scalar returns the value, even when its source is borrowed.
-    assert.doesNotMatch(code, /ref readonly (?:T|int|bool) (?:First|At)/);
-    assert.match(code, /T At<T, TItems>\(\n {8}in Rows<T, TItems> rows, uint position\)/);
-    assert.match(code, /return rows\._data\.At\(/);
+    assert.match(code, /(Rows\w*)<E, EItems> Empty<E, EItems>\(\)/);
+    assert.match(code, /return new Rows\w*<E, EItems>\(\);/);
+    assert.match(code, /uint Count<E, EItems>\(in Rows\w*<E, EItems> rows\)/);
+    assert.match(code, /void Append<E, EItems>\(ref Rows\w*<E, EItems> rows, E item\)/);
+    // The one body lends the element, because E may be a type that cannot be copied.
+    assert.match(code, /ref readonly E First<E, EItems>\(/);
+    assert.match(code, /E At<E, EItems>\(\n {8}scoped in Rows\w*<E, EItems> rows, uint position\)/);
+    assert.match(code, /return ref rows\._data\.At\(/);
 });
 
 test("a generic routine partitions a scalar read from readonly and writable aggregate places", () => {
@@ -212,21 +216,21 @@ export function main(): void {
 }`);
     assert.match(
         code,
-        /ref readonly T GetEntry<T, TItems>\(\n {8}scoped in ItemsBox<T, TItems> box, uint at\) where TItems : struct, Items<T>/,
+        /ref readonly E GetEntry<E, EItems>\(\n {8}scoped in ItemsBox<E, EItems> box, uint at\) where EItems : struct, Items<E>/,
     );
     assert.match(
         code,
-        /ref T EditEntry<T, TItems>\(\n {8}scoped ref ItemsBox<T, TItems> box, uint at\) where TItems : struct, Items<T>/,
+        /ref E EditEntry<E, EItems>\(\n {8}scoped ref ItemsBox<E, EItems> box, uint at\) where EItems : struct, Items<E>/,
     );
-    const edit = code.match(/ref T EditEntry<T, TItems>\([^]*?\n    \}/)?.[0];
+    const edit = code.match(/ref E EditEntry<E, EItems>\([^]*?\n    \}/)?.[0];
     assert.ok(edit, "missing generic edit");
-    assert.match(edit, /(?:return ref|ref T \w+ = ref) box\._items\.At\(/);
+    assert.match(edit, /(?:return ref|ref E \w+ = ref) box\._items\.At\(/);
     assert.doesNotMatch(edit, /ref (?:Letter|Flag) \w+ = ref/);
-    assert.match(code, /int GetEntry\w*\(in ItemsBox<int, PlainItems<int>> box,/);
+    assert.match(code, /GetEntry<int, PlainItems<int>>\(numbers, 0U\)/);
 });
 
 test("imported products shadow the runtime even when only their neighbour is named", () => {
-    const runtime = join(import.meta.dirname, "../../runtime");
+    const runtime = join(import.meta.dirname, "../../../runtime");
     const names = new Set();
     for (const path of readdirSync(runtime, { recursive: true })) {
         if (!path.endsWith(".cs")) {
@@ -277,8 +281,9 @@ ${checks}
     assert.match(code, /catch \(TsonicRuntime\.Fault\b/);
     assert.doesNotMatch(code, /using Text = global::Tsonic\.Runtime\.Text;/);
     assert.doesNotMatch(code, /\bText\.Literal/);
+    // Each generated union has a member Absent, so a type with this name gets the name of its module in front.
     for (const name of all) {
-        assert.ok(code.includes("struct " + name), name);
+        assert.ok(code.includes("struct " + (name === "Absent" ? "TypesAbsent" : name)), name);
     }
 });
 
@@ -362,9 +367,9 @@ export function main(): void {
     const third = empty<boolean>();
     if (first.data.len() !== 0 || second.data.len() !== 0 || third.data.len() !== 0) throw new Error("rows");
 }`);
-    assert.equal(code.match(/public Rows\(\)/g)?.length, 1);
-    assert.equal(code.match(/internal static Rows<[^>]+> Empty\b/g)?.length, 1);
-    assert.match(code, /return new Rows<T, TItems>\(\);/);
+    assert.equal(code.match(/public Rows\w*\(\)/g)?.length, 1);
+    assert.equal(code.match(/internal static Rows\w*<[^>]+> Empty\b/g)?.length, 1);
+    assert.match(code, /return new Rows\w*<E, EItems>\(\);/);
     assert.doesNotMatch(code, /static Rows<[^\n]+> Constructor/);
 });
 
@@ -454,7 +459,7 @@ export function main(): void {
 }`);
     const method = code.match(/static void Clear\([^)]*\)\s*\{[\s\S]*?\n    \}/)?.[0];
     assert.ok(method);
-    assert.match(method, /\.Absent;/);
+    assert.match(method, /= default\(Maybe<Row>\);/);
     assert.doesNotMatch(method, /byte \w+ = 0;/);
 });
 
@@ -498,7 +503,7 @@ export function main(): void {
     }
     if (numbers.rows[0] !== 5 || flags.rows[0]) throw new Error("new");
 }`);
-    assert.match(code, /ListBlock<T, TItems> \w+ = ListBlock<T, TItems>\.Adopt\(\[\]\)/);
+    assert.match(code, /ListBlock<E, EItems> \w+ = ListBlock<E, EItems>\.Adopt\(\[\]\)/);
 });
 
 test("runtime indexed reads check a single selector against the live list or slice length before later operands", () => {
@@ -555,76 +560,6 @@ export function main(): void {
     assert.doesNotMatch(code, /ref readonly string @string = ref /);
 });
 
-test("long method headers break between parameters while short declarations stay compact", () => {
-    const code = run(`function combine(left: int32, right: int32): int32 { return left + right; }
-function addContributions(
-    northernContribution: int32,
-    southernContribution: int32,
-    easternContribution: int32,
-    westernContribution: int32,
-): int32 {
-    return combine(northernContribution, southernContribution) + combine(easternContribution, westernContribution);
-}
-export function main(): void {
-    if (addContributions(1, 2, 3, 4) !== 10) throw new Error("wrong contributions");
-}`);
-    assert.match(code, /internal static int Combine\(int left, int right\)/);
-    assert.match(
-        code,
-        /internal static int AddContributions\(\n {8}int northernContribution, int southernContribution, int easternContribution, int westernContribution\)/,
-    );
-});
-
-test("a wide call breaks at actual arguments and keeps the nested call intact", () => {
-    const code = run(`function next(value: int32): int32 { return value + 1; }
-function sum(left: int32, middle: int32, right: int32): int32 { return left + middle + right; }
-function total(
-    firstContributionIncludingAdjustments: int32,
-    secondContributionIncludingAdjustments: int32,
-    thirdContributionIncludingAdjustments: int32,
-): int32 {
-    return sum(firstContributionIncludingAdjustments, next(secondContributionIncludingAdjustments), thirdContributionIncludingAdjustments);
-}
-export function main(): void {
-    if (total(1, 2, 3) !== 7) throw new Error("wrong sum");
-}`);
-    assert.match(
-        code,
-        /return Sum\(\n {12}firstContributionIncludingAdjustments,\n {12}Next\(secondContributionIncludingAdjustments\),\n {12}thirdContributionIncludingAdjustments\);/,
-    );
-});
-
-test("wide logical chains, conditional arms and union payloads break at expression boundaries", () => {
-    const code = run(`type Amount = int32 | null;
-function choose(
-    firstContributionIncludingAdjustments: int32,
-    secondContributionIncludingAdjustments: int32,
-    thirdContributionIncludingAdjustments: int32
-): Amount {
-    if (firstContributionIncludingAdjustments < 0 || secondContributionIncludingAdjustments < 0 || thirdContributionIncludingAdjustments < 0)
-        return null;
-    return firstContributionIncludingAdjustments > secondContributionIncludingAdjustments
-        ? firstContributionIncludingAdjustments
-        : thirdContributionIncludingAdjustments;
-}
-export function main(): void {
-    const a = choose(1, 2, 3);
-    const b = choose(2, 1, 3);
-    if (a === null || a !== 3 || b === null || b !== 2 || choose(1, -1, 2) !== null)
-        throw new Error("grouping");
-}`);
-    const body = code.match(/\bChoose\(\n[^]*?\n    \}/)?.[0];
-    assert.ok(body, code);
-    assert.match(body, /\|\|\n {12}secondContributionIncludingAdjustments/);
-    assert.doesNotMatch(body, /Tag = |Data = new /);
-    assert.match(code, /public static implicit operator \w+\(int value\)/);
-    assert.match(body, /\n +\? [^]*?\n +: /);
-    assert.deepEqual(
-        body.split("\n").filter(line => line.length > 120),
-        [],
-    );
-});
-
 test("a plain alternative continues as else if while work before a test stays inside the block", () => {
     const code = run(`function classify(n: int32): int32 {
     let result: int32 = 0;
@@ -657,15 +592,18 @@ function again<U extends Rule>(rule: U): int32 { return ask<U>(rule); }
 export function main(): void {
     if (again(new First()) !== 1 || again(new Second()) !== 2) throw new Error("static bound");
 }`);
-    assert.equal(code.match(/interface IRule</g)?.length, 1);
-    assert.match(code, /static abstract int Score\(in TSelf /);
-    assert.match(code, /int Ask<T>\(in T rule\) where T : struct, IRule<T>/);
-    assert.match(code, /int Again<T>\(in T rule\) where T : struct, IRule<T>/);
-    assert.match(code, /return T\.Score\((?:in )?rule\)/);
-    assert.doesNotMatch(code, /\(IRule<|\bas IRule</);
+    assert.equal(code.match(/static abstract int Score\(in T self\);/g)?.length, 1);
+    assert.match(
+        code,
+        /int Ask<R, RItems>\(in R rule\) where RItems : struct, Items<R>, CompilerServices\.ScoreItems<R>/,
+    );
+    assert.match(code, /return RItems\.Score\((?:in )?rule\);/);
+    assert.equal(code.match(/internal static int (?:Ask|Again)\w*[<(]/g)?.length, 2);
+    // A conversion to an interface would put the struct on the heap.
+    assert.doesNotMatch(code, /\(ScoreItems<|\bas ScoreItems</);
 });
 
-test("a selected writable bound dispatches as an instance member without a second receiver", () => {
+test("a selected writable bound calls the member of the policy with the place itself", () => {
     const code = run(`interface Step { next(this: mut<this>, n: int32): int32; }
 class First implements Step { next(this: mut<this>, n: int32): int32 { return n + 1; } }
 class Second implements Step { next(this: mut<this>, n: int32): int32 { return n + 2; } }
@@ -675,10 +613,10 @@ export function main(): void {
     let second = new Second();
     if (advance(first, 4) !== 5 || advance(second, 4) !== 6) throw new Error("writable bound");
 }`);
-    assert.match(code, /interface IStep\s+\{\s+int Next\(int n\);/);
-    assert.match(code, /int Advance<T>\(ref T value, int n\) where T : struct, IStep/);
-    assert.match(code, /return value\.Next\(n\)/);
-    assert.doesNotMatch(code, /static abstract int Next/);
+    assert.match(code, /static abstract int Next\(ref T self, int n\);/);
+    assert.match(code, /int Advance<R, RItems>\(\s*ref R value, int n\)/);
+    assert.match(code, /return RItems\.Next\(ref value, n\);/);
+    assert.equal(code.match(/internal static int Advance/g)?.length, 1);
 });
 
 test("ordinary overloads of storage helpers keep their authored receiver", () => {
@@ -720,12 +658,10 @@ export function main(): void {
     const child = new Child();
     if (root.id.index + number.index + child.root.id.index + flag.index !== 24) throw new Error("declaration ordering");
 }`);
-    assert.match(code, /struct Key<T>/);
-    assert.match(code, /readonly struct ChildKey\(Key<Child> value\)/);
-    assert.match(code, /private ChildKey _idStorage;/);
-    assert.match(code, /implicit operator Key<Child>\(ChildKey item\)/);
-    assert.match(code, /Key<bool>/);
-    assert.match(code, /Key<uint>/);
+    // Nothing of Row is stored. A written parameter would make .NET load Child while it loads Key<Child>.
+    assert.equal(code.match(/struct Key\b/g)?.length, 1);
+    assert.match(code, /internal Key _id;/);
+    assert.doesNotMatch(code, /Key</);
     assert.doesNotMatch(code, /Cell<Root>/);
 });
 
@@ -782,8 +718,8 @@ export function main(): void {
     d.data.push(true);
     if (count(a) + count(b) + count(c) + count(d) !== 4) throw new Error("rows");
 }`);
-    assert.equal([...code.matchAll(/internal struct Rows\w*<T, TItems>/g)].length, 2);
-    assert.equal([...code.matchAll(/uint Count\w*<T, TItems>\(/g)].length, 2);
+    assert.equal([...code.matchAll(/internal struct Rows\w*<E, EItems>/g)].length, 1);
+    assert.equal([...code.matchAll(/uint Count\w*<E, EItems>\(/g)].length, 1);
 });
 
 test("a generic class keeps its declaration module across aliases of different applications", () => {
@@ -985,11 +921,64 @@ export function main(): void {
     if (first.parent === null || first.parent.n + text.n + flag.n !== 12 || last.parent !== null)
         throw new Error("layout");
 }`);
-    assert.match(code, /readonly struct EntryKey\(Key<Entry> value\)/);
-    assert.match(code, /private EntryKey \w+Storage;/);
-    assert.match(code, /struct Key<T>/);
-    assert.match(code, /Key<bool>/);
-    assert.match(code, /Key<string>/);
+    assert.equal(code.match(/struct Key\b/g)?.length, 1);
+    assert.match(code, /Maybe<Key> _parent/);
+    assert.doesNotMatch(code, /Key</);
+});
+
+test("a generic class and its function call two members of one bound through the policy", () => {
+    const code = run(`interface Step { next(this: mut<this>, n: int32): int32; size(): int32; }
+class First implements Step {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    next(this: mut<First>, n: int32): int32 { this.n += n; return this.n; }
+    size(): int32 { return 1; }
+}
+class Second implements Step {
+    text: string;
+    constructor(text: string) { this.text = text; }
+    next(this: mut<Second>, n: int32): int32 { this.text = this.text + "x"; return n * 2; }
+    size(): int32 { return 2; }
+}
+class Holder<R extends Step> {
+    rule: R;
+    constructor(rule: owned<R>) { this.rule = move(rule); }
+    step(this: mut<this>, n: int32): int32 { return advance<R>(this.rule, n) + this.rule.size(); }
+}
+function advance<R extends Step>(value: mut<R>, n: int32): int32 { return value.next(n); }
+export function main(): void {
+    let a = new First(3);
+    let b = new Second("b");
+    if (advance<First>(a, 4) !== 7 || advance<Second>(b, 4) !== 8 || b.text !== "bx") throw new Error("advance");
+    let c = new Holder<First>(new First(1));
+    let d = new Holder<Second>(new Second("d"));
+    if (c.step(2) !== 4 || d.step(5) !== 12) throw new Error("step");
+}`);
+    assert.match(code, /return RItems\.Next\(ref value, n\);/);
+    assert.match(code, /Advance<R, RItems>\(ref this\._rule, n\) \+ RItems\.Size\(in this\._rule\)/);
+    assert.equal(code.match(/internal struct Holder\b/g)?.length, 1);
+    assert.equal(code.match(/internal static int Advance/g)?.length, 1);
+});
+
+test("one body takes the declared union when shared narrows the input of an application", () => {
+    const code = run(`class Pair { a: uint64; b: uint64; constructor() { this.a = 3; this.b = 4; } }
+class More { pair: Pair; c: uint8; constructor() { this.pair = new Pair(); this.c = 5; } }
+type Target = Pair | More | null;
+class Seen<T> {
+    value: origins<T, item>; small: boolean;
+    constructor(item: owned<T>, part: Target) { this.value = move(item); this.small = is<Pair>(part); }
+}
+function kind<T>(value: T, part: Target): int32 { return is<Pair>(part) ? 1 : part === null ? 0 : 2; }
+function inspect(item: More | null): boolean { return new Seen<int32>(1, item).small; }
+function look(item: More | null): int32 { return kind<int32>(1, item); }
+export function main(): void {
+    if (look(null) !== 0 || look(new More()) !== 2) throw new Error("narrow");
+    const item: Target = new Pair();
+    if (kind<boolean>(true, item) !== 1) throw new Error("whole");
+    if (inspect(new More()) || inspect(null) || !new Seen<boolean>(true, item).small) throw new Error("form");
+}`);
+    assert.equal(code.match(/internal static int Kind\w*[<(]/g)?.length, 1);
+    assert.equal(code.match(/internal struct Seen\b/g)?.length, 1);
 });
 
 test("a phantom key carries an unaddressed inline product without an unassigned field", () => {
@@ -1001,7 +990,7 @@ export function main(): void {
     const flag = new Key<boolean>(2);
     if (key.n + flag.n !== 8) throw new Error("key");
 }`);
-    assert.match(code, /Point _point \{ get; set; \}/);
+    assert.match(code, /#pragma warning disable CS0649\s+internal Point _point;/);
 });
 
 test("an imported declaration and an anonymous layout can expose the same name", () => {
@@ -1045,6 +1034,6 @@ export function main(): void {
     try { ask(new Second(), -3); } catch (error) { if (error.message === "negative") return; }
     throw new Error("propagation");
 }`);
-    assert.equal(code.match(/int Ask<T>\(/g)?.length, 1);
-    assert.match(code, /return T\.Score\((?:in )?r, n\)/);
+    assert.equal(code.match(/internal static int Ask\w*[<(]/g)?.length, 1);
+    assert.match(code, /return RItems\.Score\((?:in )?r, n\)/);
 });

@@ -1,31 +1,38 @@
+import { copied } from "./values/transfer.js";
+import { optionalForm } from "./values/optional.js";
 import { comments } from "./comments.js";
 import { Declare, Label, Raise, Yield } from "../tree/statement.js";
 import { Syntax, Reference } from "../tree/expression.js";
 import { rowAt, rowCount } from "@platform/list";
 import { replace } from "lang:storage";
 import { Requirements } from "../layout/requirements.js";
-import type { Signature } from "@program/targets/control/bodies";
+import type { SelectedBody, Signature } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
+import type { TypeRow } from "@types/rows/type-rows";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { ConstructorBody, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { internal } from "../selection/diagnostic.js";
 import { valueName, title } from "../layout/platform.js";
-import { selectedResult } from "../layout/loan.js";
+import { selectedResult, wholeUnion } from "../layout/loan.js";
 import { Type } from "../tree/type.js";
 import { Homes, reserveMember } from "./frame/bindings.js";
 import { Frame, loaded } from "./frame/frame.js";
+import { Conversion } from "./values/optional.js";
 import { deliverValue } from "./values/union.js";
-import { selectedBody, Source } from "./frame/source.js";
-import { projectCleanup, reserveGuards, freshGuards, combineFailures } from "./cleanup/entries.js";
+import { Source } from "./frame/source.js";
+import { projectCleanup, reserveGuards, freshGuards } from "./cleanup/entries.js";
 import { writeStatement } from "./statements/statement.js";
 import { execution } from "./suspension/resume.js";
 import { closeUnopened } from "./suspension/close.js";
 import type { Program } from "@program/rows/program";
-import { Host } from "@program/targets/control/bodies";
 import type { Alternatives } from "../layout/view.js";
+import { Scopes, Written } from "../layout/scopes.js";
+import { itemType } from "../layout/typing.js";
+import { lendsParameter, resultOf } from "./types/declared.js";
+import { openParameters } from "./types/signature.js";
 import { environmentEnd } from "./cleanup/stepped.js";
 import type { CSharpOptions } from "../selection/options.js";
 import { methodAttributes } from "../selection/attributes.js";
@@ -43,29 +50,20 @@ export function writeBody(
     options: CSharpOptions,
 ): Routine | Refusal {
     const selected: borrow<Selection> = choices.selected;
-    const body = selectedBody(selected, number, new Host());
+    const body = layout.shapes.body(number);
     const signature: borrow<Signature> = body.signature;
-    const result = layout.select(program, signature.result.type);
-    if (result === null) {
+    let scopes = new Scopes();
+    let routine = new Routine(number, new Type("void"));
+    openParameters(layout.shapes, body, scopes, routine);
+    const result = resultOf(layout.shapes, scopes, body);
+    if (layout.select(program, signature.result.type) === null) {
         return internal("selected return type", body.definition.site);
     }
-    const supply = selected.unions.result(number);
-    const output = selectedResult(layout.shapes.table.definitions.groups, result, signature.result, supply);
-    let routine = new Routine(number, output);
+    const whole = lendsParameter(layout.shapes, body) || wholeUnion(selected.unions.result(number));
+    const output = selectedResult(layout.shapes.table.routines.groups, result, signature.result, whole);
+    routine.result = output;
     routine.styleNames = options.styleNames;
-    const name = body.definition.name;
-    const identity = body.id;
-    if (name !== null && !name.isEmpty()) {
-        routine.authored = valueName(title(name, options.styleNames));
-        if (is<Id<InstanceKey>>(identity) && rowCount(body.definition.actuals) !== 0) {
-            routine.application = valueName(title(selected.facts.names.instance(identity), options.styleNames));
-        }
-    } else if (is<Id<InstanceKey>>(identity)) {
-        const suggested = selected.facts.names.instance(identity);
-        if (!suggested.isEmpty()) {
-            routine.authored = valueName(title(suggested, options.styleNames));
-        }
-    }
+    nameRoutine(layout, body, number, routine);
     routine.constructs = is<ConstructorBody>(body.form);
     routine.fallible = signature.fails;
     const site = body.definition.site;
@@ -74,18 +72,20 @@ export function writeBody(
     if (is<Task>(body.form)) {
         const payload = program.types.argument(signature.result.type, 0);
         const kind = program.types.kind(payload);
-        const inner =
-            kind.same(kindVoid) || kind.same(kindNever)
-                ? new Type("global::Tsonic.Runtime.Unit")
-                : layout.select(program, payload);
-        if (inner === null) {
-            return internal("selected task outcome", site);
+        if (kind.same(kindVoid) || kind.same(kindNever)) {
+            routine.outcome = new Type("global::Tsonic.Runtime.Unit");
+        } else {
+            if (layout.select(program, payload) === null) {
+                return internal("selected task outcome", site);
+            }
+            const declared = result.declared === null ? null : new Id<TypeRow>(result.declared);
+            const open = declared === null ? null : program.types.argument(declared, 0);
+            routine.outcome = itemType(layout.shapes, scopes, new Written(open, payload, 0));
         }
-        routine.outcome = inner;
     } else if (is<SequenceBody | AsyncSequence>(body.form)) {
         routine.outcome = new Type("global::Tsonic.Runtime.Unit");
     }
-    let homes = new Homes(body, layout, routine);
+    let homes = new Homes(body, layout, routine, scopes);
     const issue = homes.issue;
     if (issue !== null) {
         return issue;
@@ -116,7 +116,7 @@ export function writeBody(
     const requests = replace(layout.requests, new Requirements());
     const cleanup = projectCleanup(body, homes);
     const source = new Source(program, body, layout, move(cleanup));
-    let frame = new Frame(move(routine), move(homes), move(requests), site, body.emission(source.cleanup));
+    let frame = new Frame(move(routine), move(homes), move(requests), move(scopes), source);
     reserveGuards(frame, source);
     initializeInputs(frame, source, signature);
     const initial: borrow<Suspension | null> = body.initial;
@@ -134,24 +134,48 @@ export function writeBody(
         frame.emit(new Yield(null));
     }
     freshGuards(frame, source);
-    combineFailures(frame, source);
     const form = execution(source, frame.routine);
-    if (is<AsyncTask>(form) && frame.routine.receiver === null && frame.routine.captures.len() === 0) {
-        let local = true;
-        for (const home of frame.routine.inputs) {
-            if (!frame.routine.variables[home].mode.isEmpty()) {
-                local = false;
-            }
-        }
-        if (local) {
-            const flow = distinct("flow", frame.routine.taken);
-            const execute = distinct("Run", frame.routine.taken);
-            frame.routine.flow = flow;
-            frame.routine.execute = execute;
-        }
+    if (is<AsyncTask>(form)) {
+        nameFlow(frame.routine);
     }
     frame.routine.execution = move(form);
     return move(frame).finish(layout, program);
+}
+
+// The name of the source, or the one that shared chose for a function without a name.
+function nameRoutine(layout: Layout, body: SelectedBody, number: uint32, routine: mut<Routine>): void {
+    const name = body.definition.name;
+    const identity = body.id;
+    if (name !== null && !name.isEmpty()) {
+        const form = layout.shapes.table.routines.suffix(number);
+        routine.authored = valueName(title(name, routine.styleNames) + form);
+        if (is<Id<InstanceKey>>(identity) && layout.shapes.table.routines.applied(body)) {
+            routine.application = valueName(
+                title(layout.shapes.selected.facts.names.instance(identity), routine.styleNames),
+            );
+        }
+    } else if (is<Id<InstanceKey>>(identity)) {
+        const suggested = layout.shapes.selected.facts.names.instance(identity);
+        if (!suggested.isEmpty()) {
+            routine.authored = valueName(title(suggested, routine.styleNames));
+        }
+    }
+}
+
+// An async function whose inputs are all values can run as a local function beside its flow.
+function nameFlow(routine: mut<Routine>): void {
+    if (routine.receiver !== null || routine.captures.len() !== 0) {
+        return;
+    }
+    for (const home of routine.inputs) {
+        if (!routine.variables[home].mode.isEmpty()) {
+            return;
+        }
+    }
+    const flow = distinct("flow", routine.taken);
+    const execute = distinct("Run", routine.taken);
+    routine.flow = flow;
+    routine.execute = execute;
 }
 
 function initializeInputs(frame: mut<Frame>, source: Source, signature: Signature): void {
@@ -164,10 +188,11 @@ function initializeInputs(frame: mut<Frame>, source: Source, signature: Signatur
         frame.type = frame.routine.variables[input].type;
         const place = frame.add(new Reference(input));
         const id = source.body.binding(pair.home).type;
-        const value = type.union ? deliverValue(frame, source, id, id, place) : loaded(frame, place);
+        const held = loaded(frame, place);
+        const value =
+            type.union || optionalForm(type) ? deliverValue(frame, source, new Conversion(id, id), held, type) : held;
         frame.type = type;
-        const initial =
-            type.storage() && type.copyMethod() ? frame.add(new Syntax(["", type.operation("Copy")], [value])) : value;
+        const initial = type.storage() && type.copyMethod() ? copied(frame, type, value) : value;
         frame.emit(new Declare(home, initial, false));
     }
     frame.type = previous;

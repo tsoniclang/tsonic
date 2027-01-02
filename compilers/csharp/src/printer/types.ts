@@ -1,6 +1,8 @@
-import { receiverLoan, stableAliases } from "../tree/routine.js";
+import { type Applied } from "../tree/applied.js";
+import { receiverLoan } from "../tree/routine.js";
 import { Invoke, Reference, Aggregate, Syntax, type Operand } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
+import { importFields, importInitializer, importType, runtimeHead, supportDirectives, bindMembers } from "./imports.js";
 import { quoted } from "./machine/words.js";
 import {
     Declare,
@@ -30,20 +32,24 @@ export class Symbols {
     // From the folder of a generated file to the folder of the project. Empty without sources on disk.
     sourceRoot: string;
     readonly hidden: Set<string>;
-    instanceNames: Map<string, Set<string>>;
+    instanceNames: Map<uint32, Set<string>>;
     scope: Set<string>;
-    cellFields: Map<string, Set<uint32>>;
-    indirectFields: Map<string, Set<uint32>>;
+    // The structs whose constructor the program uses.
+    constructed: Set<uint32>;
+    cellFields: Map<uint32, Set<uint32>>;
+    indirectFields: Map<uint32, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
     readonly tags: Map<uint32, string>;
-    constructorsByArm: Map<string, Map<uint32, string>>;
+    constructorsByArm: Map<uint32, Map<uint32, string>>;
     overloaded: Set<uint32>;
-    products: Map<uint32, string>;
-    fields: Map<string, string[]>;
+    products: Map<uint32, uint32>;
+    // Map<string, uint, …> for the number of that closed type.
+    spellings: Map<uint32, string>;
+    fields: Map<uint32, string[]>;
     bodies: Map<string, string[]>;
-    interfaces: Map<string, string[]>;
     implementations: Set<uint32>;
-    readonly constructors: Map<uint32, string>;
+    readonly constructors: Set<uint32>;
+    readonly holders: Map<uint32, string>;
     readonly members: Set<uint32>;
     readonly storedReceivers: Set<uint32>;
     readonly extensions: Set<uint32>;
@@ -61,20 +67,30 @@ export class Symbols {
     taskFailure: string;
     received: string;
     lists: Map<uint32, string>;
-    policies: Map<uint32, string>;
-    aliases: Map<uint32, uint32>;
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
-    absent: Set<string>;
+    absent: Set<uint32>;
     constantCells: Set<uint32>;
     constantOwners: Map<uint32, string>;
     supportImports: string;
 
-    constructor(tree: Tree, types: Struct[], runtime: boolean, modules: owned<SourceFiles>) {
+    readonly applications: Map<uint32, Applied>;
+    // The End of each generic struct, by the number of the struct.
+    ends: Map<uint32, string[]>;
+
+    constructor(
+        tree: Tree,
+        types: Struct[],
+        runtime: boolean,
+        modules: owned<SourceFiles>,
+        applications: owned<Map<uint32, Applied>>,
+    ) {
         let scopes = memberScopes(modules);
         this.modules = move(modules);
         this.active = null;
+        this.applications = move(applications);
+        this.ends = new Map<uint32, string[]>();
         this.host = "";
         this.imports = new Map<uint32, Imports>();
         this.executor = new ExecutorInputs(tree);
@@ -83,15 +99,18 @@ export class Symbols {
         this.locations = false;
         this.sourceRoot = "";
         this.hidden = conflicts(tree, types, this.modules);
-        this.instanceNames = new Map<string, Set<string>>();
+        this.instanceNames = new Map<uint32, Set<string>>();
         this.scope = new Set<string>();
-        this.cellFields = new Map<string, Set<uint32>>();
-        this.indirectFields = new Map<string, Set<uint32>>();
-        this.products = new Map<uint32, string>();
+        this.cellFields = new Map<uint32, Set<uint32>>();
+        this.indirectFields = new Map<uint32, Set<uint32>>();
+        this.products = new Map<uint32, uint32>();
+        this.spellings = new Map<uint32, string>();
         this.payloads = payloadFields(types);
         this.tags = tagNames(this.payloads);
-        this.fields = new Map<string, string[]>();
-        let constructors = new Map<uint32, string>();
+        this.fields = new Map<uint32, string[]>();
+        this.constructed = new Set<uint32>();
+        let constructors = new Set<uint32>();
+        let holders = new Map<uint32, string>();
         let members = new Set<uint32>();
         let storedReceivers = new Set<uint32>();
         let extensions = new Set<uint32>();
@@ -101,8 +120,15 @@ export class Symbols {
         reserveDefinitions(tree, this.modules, scopes, names);
         for (const row of tree.methods) {
             const formal = row.receiver;
+            const built = formal === null ? null : row.variables[formal].type.product;
+            if (row.constructs && built !== null) {
+                this.constructed.insert(built);
+            }
             if (row.constructs && !row.explicitReceiver && formal !== null) {
-                constructors.set(row.method, row.variables[formal].type.keyword);
+                constructors.insert(row.method);
+            }
+            if (formal !== null && !row.explicitReceiver) {
+                holders.set(row.method, row.variables[formal].type.keyword.split("<")[0]);
             }
             if (formal !== null && row.variables[formal].type.address) {
                 storedReceivers.insert(row.method);
@@ -113,9 +139,6 @@ export class Symbols {
             if (formal !== null && !row.explicitReceiver && !row.constructs) {
                 members.insert(row.method);
             }
-            if (row.representative !== row.method) {
-                continue;
-            }
             if (row.lexical) {
                 names.set(row.method, row.authored);
                 continue;
@@ -124,7 +147,7 @@ export class Symbols {
                 continue;
             }
             if (formal !== null && !row.explicitReceiver) {
-                names.set(row.method, row.authored);
+                names.set(row.method, this.modules.authored(row));
             } else {
                 const owner = containers.get(row.method);
                 if (owner === null) {
@@ -137,56 +160,38 @@ export class Symbols {
                 }
             }
         }
-        for (const row of tree.methods) {
-            if (row.representative === row.method && !row.authored.isEmpty() && !names.containsKey(row.method)) {
-                const stem = identifierKey(row.authored) + "Func";
-                names.set(row.method, distinct(stem, scopes[row.sourceModule]));
-            }
-        }
-        for (const row of tree.methods) {
-            if (row.representative !== row.method) {
-                const shared = names[row.representative];
-                names.set(row.method, shared);
-                continue;
-            }
-            if (!row.authored.isEmpty()) {
-                continue;
-            }
-            names.set(row.method, distinct("closure", scopes[row.sourceModule]));
-        }
+        nameRemaining(tree, scopes, names);
         this.containers = move(containers);
         this.methods = move(names);
         this.members = move(members);
         this.storedReceivers = move(storedReceivers);
         this.extensions = move(extensions);
-        let ends = new Set<uint32>();
-        for (const row of tree.environments) {
-            ends.insert(row.method);
-        }
-        this.environmentEnds = move(ends);
+        this.environmentEnds = environmentEnds(tree);
         this.bodies = new Map<string, string[]>();
-        this.interfaces = new Map<string, string[]>();
         this.implementations = new Set<uint32>();
         this.constructors = move(constructors);
+        this.holders = move(holders);
         this.patternLocal = "arm";
         this.cleanupFailure = "failure";
         this.taskFailure = "error";
         this.received = "received";
         this.lists = new Map<uint32, string>();
-        this.policies = new Map<uint32, string>();
-        this.aliases = new Map<uint32, uint32>();
         this.slots = ["value"];
         this.rows = new Map<uint32, uint32>();
         this.backing = [""];
         this.defaults = ["value = default!"];
         this.constants = new Map<uint32, string>();
         this.constantOwners = new Map<uint32, string>();
-        this.absent = new Set<string>();
+        this.absent = new Set<uint32>();
         this.constantCells = new Set<uint32>();
         this.supportImports = "";
         this.overloaded = overloads(tree);
-        this.constructorsByArm = new Map<string, Map<uint32, string>>();
+        this.constructorsByArm = new Map<uint32, Map<uint32, string>>();
         this.defineConstants(tree, scopes);
+        for (const type of tree.structs) {
+            this.products.set(type.key, type.value.struct());
+            this.spellings.set(type.key, type.value.keyword);
+        }
         this.installTypes(types);
         this.positions(tree);
     }
@@ -196,8 +201,7 @@ export class Symbols {
             let backed = new Set<uint32>();
             let indirect = new Set<uint32>();
             for (let i: uint32 = 0; i < type.fields.len(); i += 1) {
-                const getter = type.properties.contains(i) || type.storedFields.containsKey(i);
-                if (type.fields[i].cell || type.fields[i].indirect || getter) {
+                if (type.fields[i].cell || type.fields[i].indirect || type.properties.contains(i)) {
                     indirect.insert(i);
                 }
                 if (type.fields[i].cell && !type.fields[i].address) {
@@ -205,16 +209,15 @@ export class Symbols {
                 }
             }
             if (indirect.len() !== 0) {
-                this.indirectFields.set(type.type.keyword, move(indirect));
+                this.indirectFields.set(type.type.struct(), move(indirect));
             }
             if (backed.len() !== 0) {
-                this.cellFields.set(type.type.keyword, move(backed));
+                this.cellFields.set(type.type.struct(), move(backed));
             }
-            this.products.set(type.id, type.type.keyword);
             if (type.tags.len() !== 0) {
                 let factories = new Map<uint32, string>();
                 let reserved = new Set<string>();
-                reserved.insert(type.type.keyword);
+                reserved.insert(type.stem);
                 for (const tag of type.tags) {
                     if (type.namedArms.contains(tag)) {
                         factories.set(tag, distinct("From" + this.tags[tag], reserved));
@@ -222,7 +225,7 @@ export class Symbols {
                         factories.set(tag, "");
                     }
                 }
-                this.constructorsByArm.set(type.type.keyword, move(factories));
+                this.constructorsByArm.set(type.type.struct(), move(factories));
             }
             let members: string[] = [];
             let names = new Set<string>();
@@ -233,8 +236,8 @@ export class Symbols {
                 names.insert(identifierKey(name));
                 members.push(name);
             }
-            this.fields.set(type.type.keyword, move(members));
-            this.instanceNames.set(type.type.keyword, move(names));
+            this.fields.set(type.type.struct(), move(members));
+            this.instanceNames.set(type.type.struct(), move(names));
         }
     }
 
@@ -332,12 +335,20 @@ export class Symbols {
         for (let i: uint32 = 1; i < parts.len(); i += 1) {
             const part = parts[i];
             const id = runtimeHead(part);
-            result += (id.isEmpty() || id.contains(".") ? prefix : this.runtimePrefix(id)) + part;
+            result += (id.isEmpty() ? prefix : this.runtimePrefix(id)) + part;
         }
         return result;
     }
 
-    product(id: uint32): string {
+    closed(id: uint32): string {
+        const name = this.spellings.get(id);
+        if (name === null) {
+            throw new Error("Missing the spelling of a closed type");
+        }
+        return name;
+    }
+
+    product(id: uint32): uint32 {
         const name = this.products.get(id);
         if (name === null) {
             throw new Error("Missing C# product");
@@ -345,14 +356,14 @@ export class Symbols {
         return name;
     }
 
-    field(name: string, index: uint32): string {
-        const cells: borrow<Set<uint32> | null> = this.cellFields.get(name);
-        const physical = this.physicalField(name, index);
+    field(struct: uint32, index: uint32): string {
+        const cells: borrow<Set<uint32> | null> = this.cellFields.get(struct);
+        const physical = this.physicalField(struct, index);
         return cells !== null && cells.contains(index) ? physical + ".value" : physical;
     }
 
-    physicalField(name: string, index: uint32): string {
-        const fields: borrow<string[] | null> = this.fields.get(name);
+    physicalField(struct: uint32, index: uint32): string {
+        const fields: borrow<string[] | null> = this.fields.get(struct);
         if (fields === null || index >= fields.len()) {
             throw new Error("Missing C# field");
         }
@@ -373,6 +384,18 @@ export class Symbols {
             : `(root, independent) => CompilerServices.AdmitRoot(${this.executor.caller}, root, independent)`;
     }
 
+    private construct(this: mut<Symbols>, value: Operand): void {
+        if (is<Aggregate>(value)) {
+            const product = value.type.product;
+            if (product !== null) {
+                this.constructed.insert(product);
+            }
+            for (const item of value.items) {
+                this.construct(item);
+            }
+        }
+    }
+
     collect(this: mut<Symbols>, tree: Tree, types: Struct[]): void {
         let files = new Map<uint32, Imports>();
         let classes = new Map<string, string[]>();
@@ -389,6 +412,7 @@ export class Symbols {
             importFields(files, this.modules, item);
         }
         for (const item of tree.constants) {
+            this.construct(item.value);
             const home = item.module;
             if (home !== null) {
                 importType(files[home], this.modules, item.type.keyword);
@@ -407,8 +431,8 @@ export class Symbols {
             }
             const receiver = row.receiver;
             if (receiver !== null && !row.explicitReceiver && !row.constructs) {
-                const owner = row.variables[receiver].type.keyword;
-                this.instanceNames[owner].insert(identifierKey(row.authored));
+                const owner = row.variables[receiver].type.struct();
+                this.instanceNames[owner].insert(identifierKey(this.modules.authored(row)));
             }
             const current = this.containers.get(row.method) ?? "";
             for (const expression of row.expressions) {
@@ -421,9 +445,10 @@ export class Symbols {
                     }
                 }
                 if (is<Aggregate>(expression)) {
+                    this.construct(expression);
                     importInitializer(files[id], this.modules, expression);
                     if (expression.armIndex !== null && expression.armIndex === 0) {
-                        this.absent.insert(expression.type.keyword);
+                        this.absent.insert(expression.type.struct());
                     }
                 }
                 if (is<Reference>(expression) && expression.constant) {
@@ -436,6 +461,15 @@ export class Symbols {
                     }
                 }
                 if (is<Invoke>(expression)) {
+                    const applied: borrow<Applied | null> = expression.applied;
+                    if (applied !== null) {
+                        for (const type of applied.owner) {
+                            importType(files[id], this.modules, type);
+                        }
+                        for (const type of applied.own) {
+                            importType(files[id], this.modules, type);
+                        }
+                    }
                     for (let i: uint32 = 0; i < expression.arguments.len(); i += 1) {
                         const arg: borrow<Operand> = expression.arguments[i];
                         if (
@@ -466,34 +500,22 @@ export class Symbols {
                 }
             }
         }
-        for (const name of this.modules.owners) {
-            const id = name.key;
-            const local = this.modules.spaces[id] + "." + name.value;
-            for (const member of classes[local]) {
-                files[id].bind(member, local);
-            }
-            let imports: string[] = [];
-            for (const other of files[id].usingClasses) {
-                imports.push(other);
-            }
-            for (const other of imports) {
-                for (const member of classes[other]) {
-                    files[id].bind(member, other);
-                }
-            }
-        }
+        bindMembers(files, this.modules, classes);
         this.imports = move(files);
     }
 
+    // A function of this file with the name of the type hides it in front of a point.
     qualifier(type: string): string {
         const name = this.spelling(type);
         const active = this.active;
-        const owner = this.modules.products.get(type);
+        const plain = type.split("<")[0];
+        const owner = this.modules.products.get(type) ?? (type.contains("<") ? this.modules.families.get(plain) : null);
+        const stem = name.split("<")[0];
         if (
             active !== null &&
             owner !== null &&
-            name === (this.modules.declared.get(type) ?? type) &&
-            (this.scope.contains(identifierKey(name)) || this.imports[active].bindings.containsKey(name))
+            stem === (this.modules.declared.get(plain) ?? plain) &&
+            (this.scope.contains(identifierKey(stem)) || this.imports[active].bindings.containsKey(stem))
         ) {
             return "global::" + owner + "." + name;
         }
@@ -515,6 +537,70 @@ export class Symbols {
             return "global::" + owner + "." + this.method(id);
         }
         return this.reference(owner, this.method(id));
+    }
+
+    // A call from outside of a body, with the closed types of the application.
+    applied(id: uint32): string {
+        const row: borrow<Applied | null> = this.applications.get(id);
+        if (row === null) {
+            return this.qualified(id);
+        }
+        return this.qualified(row.body) + this.arguments(row.body, row.owner, row.own);
+    }
+
+    // The name of the struct that a constructor or a member stands in.
+    structOf(id: uint32): string {
+        return this.spelling(this.holder(id));
+    }
+
+    // Its name before a file shortens it.
+    holder(id: uint32): string {
+        const row = this.holders.get(id);
+        if (row === null) {
+            throw new Error("Missing the struct of a member");
+        }
+        return row;
+    }
+
+    // The inputs of a call of this function with the executor, if it takes one.
+    passed(id: uint32, args: string): string {
+        return this.executor.pass(this.body(id), args);
+    }
+
+    takesExecutor(id: uint32): boolean {
+        return this.executor.methods.contains(this.body(id));
+    }
+
+    body(id: uint32): uint32 {
+        const row: borrow<Applied | null> = this.applications.get(id);
+        return row === null ? id : row.body;
+    }
+
+    // Map<string, uint, …> behind `new Map`.
+    ownerOf(row: Applied | null): string {
+        return row === null || row.owner.len() === 0 ? "" : "<" + this.spelling(row.owner.join(", ")) + ">";
+    }
+
+    given(row: Applied | null): string {
+        // C# reads the arguments of a struct from the receiver of an extension method.
+        if (row === null || (row.own.len() === 0 && this.extensions.contains(row.body))) {
+            return "";
+        }
+        return this.arguments(row.body, row.owner, row.own);
+    }
+
+    // A member has the parameters of its struct already. A static function repeats them.
+    arguments(method: uint32, owner: string[], own: string[]): string {
+        let names: string[] = [];
+        if (!this.members.contains(method)) {
+            for (const name of owner) {
+                names.push(this.spelling(name));
+            }
+        }
+        for (const name of own) {
+            names.push(this.spelling(name));
+        }
+        return names.len() === 0 ? "" : "<" + names.join(", ") + ">";
     }
 
     private reference(owner: string, name: string): string {
@@ -543,8 +629,8 @@ export class Symbols {
         this.active = row.sourceModule;
         this.host = this.containers.get(row.method) ?? "";
         this.executor.caller = row.caller;
+        this.executor.demanded = !row.executor.isEmpty();
         this.lists.clear();
-        this.policies.clear();
         let taken = new Set<string>();
         for (const name of row.taken) {
             taken.insert(name);
@@ -578,10 +664,6 @@ export class Symbols {
                 taken.remove(slot.name);
             }
         }
-        this.aliases = stableAliases(row);
-        for (const alias of this.aliases) {
-            visible.remove(alias.key);
-        }
         const chosen = localNames(row, visible, taken);
         for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
             const slot = row.variables[i];
@@ -600,26 +682,16 @@ export class Symbols {
             }
             this.defaults[i] = this.slots[i] + " = default!";
             const item = slot.type;
-            if (item.block) {
-                const policy = this.executor.policy(item.policy);
-                if (!policy.isEmpty()) {
-                    this.policies.set(i, policy);
-                }
-            }
             if (!item.listForm.isEmpty() && item.listForm !== "slice") {
                 this.lists.set(i, item.listForm);
             }
-        }
-        for (const alias of this.aliases) {
-            this.slots[alias.key] = this.slots[alias.value];
-            this.defaults[alias.key] = this.defaults[alias.value];
         }
         this.patternLocal = distinct("arm", taken);
         this.cleanupFailure = distinct("failure", taken);
         this.taskFailure = distinct("error", taken);
         this.received = distinct("received", taken);
         if (receiver !== null && !row.explicitReceiver) {
-            const owner = row.variables[receiver].type.keyword;
+            const owner = row.variables[receiver].type.struct();
             const members: borrow<Set<string> | null> = this.instanceNames.get(owner);
             if (members !== null) {
                 for (const name of members) {
@@ -644,11 +716,7 @@ export function siteArgument(site: string): string {
 }
 
 export function typeName(type: Type): string {
-    const name = !type.parameter.isEmpty()
-        ? type.parameter
-        : type.indirect
-          ? "global::Tsonic.Runtime.Owner"
-          : type.keyword;
+    const name = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
     if (!type.refReturn.isEmpty()) {
         return type.refReturn + name;
     }
@@ -661,7 +729,7 @@ function conflicts(tree: Tree, types: Struct[], modules: SourceFiles): Set<strin
         hidden.insert(identifierKey(file.value));
     }
     for (const type of types) {
-        hidden.insert(identifierKey(type.type.keyword));
+        hidden.insert(identifierKey(type.stem));
         if (type.tags.len() !== 0) {
             continue;
         }
@@ -807,6 +875,29 @@ function localNames(row: Routine, visible: Set<uint32>, reserved: Set<string>): 
     return move(chosen);
 }
 
+function environmentEnds(tree: Tree): Set<uint32> {
+    let ends = new Set<uint32>();
+    for (const row of tree.environments) {
+        ends.insert(row.method);
+    }
+    return move(ends);
+}
+
+// A function whose name is that of its class, and a function without a name.
+function nameRemaining(tree: Tree, scopes: mut<Map<uint32, Set<string>>>, names: mut<Map<uint32, string>>): void {
+    for (const row of tree.methods) {
+        if (!row.authored.isEmpty() && !names.containsKey(row.method)) {
+            const stem = identifierKey(row.authored) + "Func";
+            names.set(row.method, distinct(stem, scopes[row.sourceModule]));
+        }
+    }
+    for (const row of tree.methods) {
+        if (row.authored.isEmpty()) {
+            names.set(row.method, distinct("closure", scopes[row.sourceModule]));
+        }
+    }
+}
+
 function reserveDefinitions(
     tree: Tree,
     modules: SourceFiles,
@@ -817,15 +908,14 @@ function reserveDefinitions(
     for (const row of tree.methods) {
         if (
             row.lexical ||
-            row.representative !== row.method ||
-            row.parameters.isEmpty() ||
+            row.ownerParameters.len() + row.ownParameters.len() === 0 ||
             row.authored.isEmpty() ||
             (row.receiver !== null && !row.explicitReceiver)
         ) {
             continue;
         }
         const module = row.sourceModule;
-        const key = `${module}.${row.parameters.split(",").len()}`;
+        const key = `${module}.${row.ownerParameters.len() + row.ownParameters.len()}`;
         if (!groups.containsKey(key)) {
             groups.set(key, new Set<string>());
         }
@@ -851,32 +941,12 @@ function methodContainers(tree: Tree, modules: SourceFiles, containers: mut<Map<
             const full = modules.spaces[row.sourceModule] + "." + owner;
             containers.set(row.method, full);
             const key = full + "." + row.authored;
-            if (row.representative === row.method && !scopedNames.insert(key)) {
+            if (!scopedNames.insert(key)) {
                 repeated.insert(key);
             }
         }
     }
     return move(repeated);
-}
-
-function supportDirectives(modules: SourceFiles): string {
-    let support = new Imports();
-    let hosts = new Set<string>();
-    for (const host of modules.owners) {
-        hosts.insert(identifierKey(host.value));
-    }
-    for (const product of modules.products) {
-        support.usingNames.insert(product.value);
-        const declared = modules.declared.get(product.key);
-        if (declared !== null) {
-            support.declared.set(product.key, declared);
-        }
-        if (declared !== null || (product.value !== "Tsonic.Generated" && hosts.contains(identifierKey(product.key)))) {
-            support.products.set(product.key, product.value);
-            support.aliases.set(product.key, product.key);
-        }
-    }
-    return support.directives();
 }
 
 function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
@@ -893,7 +963,7 @@ function overloads(tree: Tree): Set<uint32> {
     let seen = new Map<string, uint32>();
     let repeated = new Set<uint32>();
     for (const row of tree.methods) {
-        if (row.method !== row.representative || row.receiver === null || row.explicitReceiver) {
+        if (row.receiver === null || row.explicitReceiver) {
             continue;
         }
         const owner = row.variables[row.receiver].type.keyword;
@@ -904,11 +974,6 @@ function overloads(tree: Tree): Set<uint32> {
             seen.set(key, row.method);
         } else {
             repeated.insert(other);
-            repeated.insert(row.method);
-        }
-    }
-    for (const row of tree.methods) {
-        if (repeated.contains(row.representative)) {
             repeated.insert(row.method);
         }
     }
@@ -939,86 +1004,6 @@ function payloadFields(types: Struct[]): Map<uint32, string> {
         }
     }
     return move(fields);
-}
-
-function importFields(files: mut<Map<uint32, Imports>>, modules: SourceFiles, item: Struct): void {
-    const storage = item.storageHome;
-    if (storage !== null) {
-        importType(files[storage], modules, item.type.keyword);
-    }
-    const home = modules.homes.get(item.id);
-    if (home !== null) {
-        if (modules.declared.containsKey(item.type.keyword)) {
-            files[home].products.set(item.type.keyword, modules.spaces[home]);
-        }
-        for (const field of item.fields) {
-            importType(files[home], modules, field.keyword);
-        }
-        for (const field of item.storedFields) {
-            importType(files[home], modules, field.value);
-        }
-    }
-}
-
-function importInitializer(file: mut<Imports>, modules: SourceFiles, value: Operand): void {
-    if (is<Aggregate>(value)) {
-        importType(file, modules, value.type.keyword);
-        for (const item of value.items) {
-            importInitializer(file, modules, item);
-        }
-    }
-}
-
-// Only type spellings enter here, including CLR array and generic arguments.
-function runtimeHead(part: string): string {
-    let name = "";
-    for (const character of part) {
-        const code = character.code;
-        if (code === 60 || code === 62 || code === 44 || code === 91 || code === 63) {
-            break;
-        }
-        name += fromCode(code) ?? "";
-    }
-    return name;
-}
-
-function importType(file: mut<Imports>, modules: SourceFiles, type: string): void {
-    const prefix = "global::Tsonic.Runtime.";
-    if (type.contains(prefix)) {
-        const parts = type.split(prefix);
-        for (let i: uint32 = 1; i < parts.len(); i += 1) {
-            file.referencedSupport.insert(runtimeHead(parts[i]));
-        }
-    }
-    const exact = modules.products.get(type);
-    if (exact !== null) {
-        if (!type.contains("<")) {
-            file.products.set(type, exact);
-        }
-        file.usingNames.insert(exact);
-    }
-    if (!type.contains("<") && !type.contains("[") && !type.contains("?")) {
-        return;
-    }
-    let name = "";
-    for (const character of type) {
-        const c = character.code;
-        if (c === 60 || c === 62 || c === 44 || c === 91 || c === 93 || c === 32 || c === 63) {
-            if (!name.isEmpty()) {
-                const family = c === 60 ? modules.families.get(name) : null;
-                const space = modules.products.get(name);
-                if (family !== null) {
-                    file.usingNames.insert(family);
-                } else if (space !== null) {
-                    file.products.set(name, space);
-                    file.usingNames.insert(space);
-                }
-                name = "";
-            }
-        } else {
-            name += fromCode(c) ?? "";
-        }
-    }
 }
 
 // In this representation the descriptor itself is an immutable value.

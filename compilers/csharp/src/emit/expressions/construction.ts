@@ -1,8 +1,9 @@
+import { Conversion } from "../values/optional.js";
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { Fill } from "@core/bodies/expressions";
 import { zeroArray } from "../values/constant.js";
 import { Arrive } from "@program/targets/control/cleanup";
-import { eventAt } from "../frame/events.js";
+import { eventAt, nativeAt } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import {
@@ -18,12 +19,12 @@ import type { BindingRef } from "@core/bodies/structure";
 import { Reference, Syntax, type Expression } from "../../tree/expression.js";
 import { kindList } from "@types/domains/domains";
 import { Evaluate, Assign, Declare } from "../../tree/statement.js";
-import { fieldStorage } from "../types/struct.js";
+import { fieldSlot, writtenOf } from "../types/declared.js";
 import { fieldOf } from "../values/place.js";
 import { completeAt, completedAt } from "../cleanup/entries.js";
 import { beginAggregate, enumerate } from "../values/array.js";
 import { rowCount, rowAt } from "@platform/list";
-import type { Invocation } from "@program/targets/control/bodies";
+import { type Invocation, signalCompleted } from "@program/targets/control/bodies";
 import { observe } from "./places.js";
 import { fieldAt } from "../../layout/class.js";
 import { deliverValue } from "../values/union.js";
@@ -49,7 +50,7 @@ export function installField(
         const access = owner.inlineStorage.isEmpty() ? "" : ".Part()";
         frame.type = owner.block
             ? frame.routine.expressionTypes[value]
-            : fieldStorage(source.layout, type, item.position);
+            : fieldSlot(source.layout.shapes, frame.scopes, writtenOf(owner, type), item.position);
         const target = !owner.block
             ? fieldOf(frame, targetValue, item.position)
             : owner.inlineStorage.isEmpty() && owner.listForm.isEmpty()
@@ -134,7 +135,15 @@ export function groupValue(
         const owner = source.body.binding(receiver).type;
         const field = fieldAt(source.program, owner, item.position);
         if (field.content.owned()) {
-            expression = deliverValue(frame, source, source.body.binding(saved).type, field.type, expression);
+            const home = frame.routine.variables[frame.homes.local(receiver)].type;
+            const wanted = fieldSlot(source.layout.shapes, frame.scopes, writtenOf(home, owner), item.position);
+            expression = deliverValue(
+                frame,
+                source,
+                new Conversion(source.body.binding(saved).type, field.type),
+                expression,
+                wanted,
+            );
         }
         frame.type = outer;
         return expression;
@@ -216,4 +225,14 @@ export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         throw new Error("Zero fill requires a closed array");
     }
     return frame.add(move(result));
+}
+
+// A literal that holds all parts completes each of them.
+export function completeParts(frame: mut<Frame>, source: Source, node: Construct<Use>): void {
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (is<Initializer<Use>>(part)) {
+            nativeAt(frame, source, eventAt(source.body, part.install), signalCompleted);
+        }
+    }
 }

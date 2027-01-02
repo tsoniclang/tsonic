@@ -108,7 +108,7 @@ function importValue(symbols: Symbols, lines: mut<string[]>, shape: Projection):
     } else {
         for (let i: uint32 = 0; i < shape.fields.len(); i += 1) {
             const item = returned(symbols, shape.fields[i], "source.@" + shape.names[i]);
-            lines.push(`        value.${symbols.field(type, i)} = ${item};`);
+            lines.push(`        value.${symbols.field(slot.type.struct(), i)} = ${item};`);
         }
     }
     if (slot.type.storage()) {
@@ -139,7 +139,8 @@ function copy(symbols: Symbols, lines: mut<string[]>, shape: Projection): void {
     } else {
         lines.push(`        var value = new ${slot.native}();`);
         for (let i: uint32 = 0; i < shape.fields.len(); i += 1) {
-            const source = `source.${symbols.field(type, i)}` + (shape.fields[i].mode === "loan" ? ".Value" : "");
+            const source =
+                `source.${symbols.field(slot.type.struct(), i)}` + (shape.fields[i].mode === "loan" ? ".Value" : "");
             lines.push(`        value.@${shape.names[i]} = ${converted(symbols, shape.fields[i], source)};`);
         }
     }

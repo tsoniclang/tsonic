@@ -90,12 +90,21 @@ class Arguments {
         if (waits && slot.conversion === "LentDelegate") {
             this.waits = true;
         }
-        if (!slot.kept && slot.mode === "ref " && slot.native === slot.type.keyword && slot.conversion.isEmpty()) {
+        // A string of the caller can be null or malformed, so it is checked on its way in.
+        const checked = slot.scalar.keyword === "string";
+        if (
+            !checked &&
+            !slot.kept &&
+            slot.mode === "ref " &&
+            slot.native === slot.type.keyword &&
+            slot.conversion.isEmpty()
+        ) {
             this.args.push(`ref a${i}`);
             return;
         }
         const type = slot.type.keyword;
         if (
+            !checked &&
             !slot.kept &&
             !(slot.type.union && slot.mode === "in ") &&
             slot.native === type &&
@@ -165,7 +174,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
         plan.publicInputs.push(row.executor + " " + name);
         plan.forward.push(name);
         plan.inputs.push(row.executor + " executor");
-        if (symbols.executor.methods.contains(row.id)) {
+        if (symbols.takesExecutor(row.id)) {
             plan.args.push("executor");
         }
     }
@@ -200,7 +209,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
     if (plan.writes.len() !== 0) {
         output.calls.push("            try {");
     }
-    const call = `${symbols.qualified(row.id)}(${plan.args.join(", ")})`;
+    const call = `${symbols.applied(row.id)}(${plan.args.join(", ")})`;
     const transfer = row.result.handleId !== null;
     if (row.result.needsFrame) {
         output.calls.push(
@@ -291,6 +300,15 @@ export function library(symbols: Symbols, namespaceName: string, rows: Publicati
     return output.api.join("\n") + "\n" + output.calls.join("\n") + "\n";
 }
 
+// One policy ends a type with cleanup. A generic struct ends itself. Plain data has nothing to end.
+function handleEnd(symbols: Symbols, slot: Transport, id: uint32): string | null {
+    const policy: borrow<string | null> = symbols.executor.endNames.get(id);
+    if (policy !== null) {
+        return `Encoded_Program.CompilerServices.Release${policy}.End(ref value)`;
+    }
+    return slot.type.storage() ? symbols.spelling(slot.type.endOf("value", "")) : null;
+}
+
 function handle(
     lines: mut<string[]>,
     seen: mut<Set<uint32>>,
@@ -310,8 +328,7 @@ function handle(
         `${notices.types.get(slot.type.keyword) ?? ""}public sealed class ${name.startsWith("@") ? "" : "@"}${name} : global::System.IDisposable {`,
     );
     lines.push(`    private ${name}() {}`);
-    const home = symbols.modules.products.get(slot.type.keyword) ?? "Tsonic.Generated";
-    const type = slot.type.indirect ? "global::Tsonic.Runtime.Owner" : "global::" + home + "." + typeName(slot.type);
+    const type = symbols.modules.qualified(typeName(slot.type));
     const gate = slot.type.indirect ? ", global::Tsonic.Runtime.ReferenceHandles.Gate" : "";
     lines.push(
         `    internal global::Tsonic.Runtime.HandleCell<${type}> Encoded_Cell { get; } = new(nameof(${name})${gate});`,
@@ -327,9 +344,12 @@ function handle(
         lines.push("        return item;");
         lines.push("    }");
     }
+    const end = handleEnd(symbols, slot, id);
     lines.push("    public void Dispose() {");
     lines.push(
-        `        if (Encoded_Cell.Detach(out var value)) Encoded_Program.CompilerServices.Release${symbols.executor.endNames[id]}.End(ref value);`,
+        end === null
+            ? "        Encoded_Cell.Detach(out _);"
+            : `        if (Encoded_Cell.Detach(out var value)) ${end};`,
     );
     lines.push("    }");
     lines.push("}");

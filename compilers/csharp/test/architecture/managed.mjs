@@ -141,7 +141,9 @@ const stub = new RegExp(
         /        CallConvs = new\[\] \{ typeof\(global::System\.Runtime\.CompilerServices\.CallConvCdecl\) \}\)\]\r?\n/
             .source,
         "    public static (void|" + scalar + ") Symbol\\d+\\(((?:" + input + "(?:, " + input + ")*)?)\\)",
-        " => (" +
+        " => (global::(?:" +
+            identifier +
+            "\\.)*" +
             identifier +
             ")\\.(" +
             identifier +

@@ -93,16 +93,13 @@ export class Runtime {
     }
 
     type(this: mut<Runtime>, type: Type): void {
-        if (type.keyword.startsWith("global::Tsonic.Runtime.Block<")) {
-            this.blocks = true;
+        this.blocks = this.blocks || type.memoryBlock;
+        this.interiors = this.interiors || type.cellPlace;
+        this.words = this.words || type.atomicWord;
+        if (type.optional || type.lentOptional || type.nestedMaybe) {
+            this.policies = true;
         }
-        if (type.keyword.startsWith("global::Tsonic.Runtime.Interior<")) {
-            this.interiors = true;
-        }
-        if (type.keyword.startsWith("global::Tsonic.Runtime.Word<")) {
-            this.words = true;
-        }
-        if (type.keyword === "global::Tsonic.Runtime.ErrorValue") {
+        if (type.failure) {
             this.message = true;
         }
         if (type.keyword === "object" || type.keyword === "object?") {
@@ -122,10 +119,10 @@ export class Runtime {
         if (type.item !== "" || type.nestedSequence) {
             this.sequences = true;
         }
-        if (type.keyword === "global::Tsonic.Runtime.Binding" || type.nestedBinding) {
+        if (type.binding || type.nestedBinding) {
             this.bindings = true;
         }
-        if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        if (type.unionLoan) {
             this.addresses = true;
         }
         if (type.address && type.refReturn.isEmpty()) {
@@ -244,6 +241,9 @@ export class Runtime {
         }
         if (item.type.retained) {
             this.records = true;
+        }
+        if (!item.constraints.isEmpty()) {
+            this.policies = true;
         }
         for (const field of item.fields) {
             this.type(field);

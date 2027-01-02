@@ -31,7 +31,9 @@ Check the remaining files against this list in both directions.
         Fixed.cs
         Items.cs
         List.cs
+        ListStep.cs
         ManagedArrays.cs
+        Maybe.cs
         Slice.cs
         TextArrays.cs
       numbers/
@@ -111,10 +113,27 @@ Check the remaining files against this list in both directions.
         owners.test.mjs
         places.test.mjs
         entry.test.mjs
-        generic-products.test.mjs
+        generics/
+          absence.test.mjs
+          answers.test.mjs
+          arrows.test.mjs
+          bounds.test.mjs
+          ends.test.mjs
+          forms.test.mjs
+          levels.test.mjs
+          products.test.mjs
+          results.test.mjs
+          shared-bodies.test.mjs
+          tasks.test.mjs
+          unions.test.mjs
+        lending/
+          absent.test.mjs
+          parts.test.mjs
+          places.test.mjs
         one-definition.test.mjs
         nominal-members.test.mjs
         keywords.test.mjs
+        line-breaks.test.mjs
         programs.test.mjs
         suppliers.test.mjs
         union-storage.test.mjs
@@ -227,6 +246,39 @@ The typed C# tree contains no checked operations. Layout supplies closed plain r
 carry value, `in`, `ref` or `out`. Resolve names and access when reserving and filling declarations. Build typed blocks and choose transfers by
 part 4 §8. A return in a local consumer stays a return. The C# compiler checks label visibility, uniqueness and protected regions when building the generated units. Test every jump form there.
 
+### A statement is written once
+
+No pass corrects statements or expressions that are already in the tree. What a statement needs to know is decided before it is written, from the selected body, or recorded while its parts are written.
+
+| Question | Answer |
+| --- | --- |
+| Where does the result of a protected call go? | The writer of a use knows the home of its result: the home that shared selected, or the local that this call initializes. If the home has exactly the type of the call, the protected block assigns it: `uint n; try { n = Read(); }`. There is no second local. Otherwise the result gets its own local, and the conversion follows. |
+| Do two protected calls share one `try`? | The block remembers its last protected call with the cleanup that its failure enters. The next call joins it when shared reports the same cleanup (`sameResidual`). Any other statement, a comment or a blank line of the source, and the label for `continue` end this. A declaration without a value only moves in front. |
+| Does the body of an arm need braces? | The block records whether it holds a declaration or a nested statement. |
+| Does a loop become `for (…; …; …)`? | The selected loop says so: its first statement declares one number, its step only assigns that number, each is one statement in C#, and the number is not captured. The routine records which statements C# admits between the semicolons: a declaration, a call or an assignment. A comment on one of them keeps the `while`. |
+| Is a conditional home declared? | The local records its first read or write. |
+| Which guards exist? | Shared gives only those that a cleanup of this body tests. |
+| Is an update written in one step? | Yes, when nothing is written for its right side, no old value is saved, the operator is a plain one without wrapping, and neither the sum nor the store has another way out: `rows.At(i) += n`, `this._at++`. C# reaches the place once. Otherwise the place is kept as `ref`, unless it is a chain of struct fields on a local or on `this`. |
+| Does a store into an element need a `ref`? | Only if something is written for the value, or if the store ends the old value. Otherwise it is `rows.At(i) = n`. C# evaluates the place before the value, as the source does. |
+| Does a list call need a local for its list? | Only if the printed call names the list twice and reaching it is work, or if it needs a place and the value has none. Otherwise it names the list: `this._heads.Count()`. |
+| Does an argument need a local? | Only if shared asks for it, or if C# passes a copied place by reference. |
+| A place is read as `ref` and is needed as a loan later | The local keeps the expression of its place. The printer declares the loan under the name of the local when one was taken. That also holds if the place is the whole value of another local, which then lives in a cell. |
+| Which place does an input by value have for a loan that is kept? | None, since a lambda cannot return it by reference. Nothing can write to it while the loan lives, so the loan takes a copy: `Loan.Snapshot(facts)`. |
+| What does a `ref` name before the protected call that supplies it? | `ref Absent.Of<T>()` if it is only read. A `ref` to a local of the same block could not leave the block. |
+| How long may such a `ref` live? | It is `scoped ref`, so the call may also lend from a local of this function. C# would otherwise take the lifetime of `ref Absent.Of<T>()` and refuse that. If the function returns the reference, neither this local nor any `ref` that it comes from is `scoped`. |
+| Where does such a `ref` stand if one side of a choice needs it? | In front of the choice: `scoped ref readonly Row r = ref Absent.Of<Row>(); if (at != 0U) { try { r = ref s.Row(at); } … }`. A reference declared inside the side would end with it. |
+| Which local has a dropped result that only C# ends? | The one that the release plan names. Shared selects no home for a value whose end the program cannot observe. It names the temporary in `Use.dropped`, and the writer declares it if the plan ends it: `Maybe<T> old = Exchange(…); Transfer.End(ref old);`. |
+| Where is a value declared that one branch makes and lends? | At the start of the function if the reference outlives the branch. The branch assigns it. |
+| How is the present value of a `Maybe<T>` read? | `Item` behind a read-only place and `Value` behind a place to write. C# would copy the whole `Maybe<T>` for `Value` of a read-only one. |
+| What is null for a loan that is kept? | `default`, the empty `Loan<T>` of the destination. The same holds for a place whose type is only `null`. |
+| Which loan does a kept result of a call give, if nothing happens at its end? | No local was declared for it, so the loan holds it: `Loan.Of(new Cell<Headers>(tasks.View()))`. |
+| How is an interface value or null lent? | By value, as `Maybe<Binding>`, also if the loan is kept. A `Binding` is a loan itself. |
+| In which form does a store write a nullable place? | In the form of the place. Behind a `MutexGuard<string \| null>` that is `Maybe<string>`, so the store writes a `Maybe<string>` and the old value of an exchange has that form too. |
+
+A function enters the tree when its signature is final. This needs all bodies for two questions. A function that returns a reference can stay a member, and its inputs can be `scoped`, when every returned reference lies in an array. Each body records its returned references; a call counts when the called function has the same property. A member belongs to the file of its struct, and a local function to the file of the function around it.
+
+The printer, and only the printer, walks over the finished tree.
+
 ## 5. Printer
 
 Print explicit parentheses at equal precedence where reassociation changes evaluation. Use the active runtime import for unambiguous names, including list operations and nested type arguments. Keep explicit qualification for shadowed names. Omit the outer parentheses of a tag pattern in a condition or as an operand of `&&` or `||`. Preserve a grouped negative pattern with several alternatives. Qualify other framework names with `global::` and use assembly aliases
@@ -236,7 +288,11 @@ Enable nullable annotations and flow checking in the generated sources.
 Keep the caller, provider and runtime settings local to those sources.
 The only project warning exception is CS8981 for preserved lowercase
 identifiers. Leave unassigned storage, unused bindings and unreachable
-code visible to the compiler.
+code visible to the compiler. One struct can be exempt: a program can use a
+type without ever constructing it, as a listener of a registry that gets no
+listener, or the element type of a list that stays empty. Its fields then have
+no assignment, and the warning CS0649 is switched off around this one struct
+only. The fields stay fields. They do not become properties for this reason.
 
 ## 6. Names
 
@@ -623,46 +679,6 @@ cleanup transfers and task and iterator completions.
 
 Shared selects the comments that belong to each source site. Keep those of emitted declarations, fields, parameters and statements on the corresponding C# tree nodes. A statement lowered to several statements carries its leading comments once at the beginning and its trailing comments once at the end. Keep commented nodes visible when forming an abbreviated statement or a loop header. The printer writes C# line comments with the surrounding indentation. Use documentation comments at declarations where C# accepts them. Omit tool directives in shared. A comment can never supply a C# directive, change a line mapping or affect an evaluation.
 
-### One declaration for each generic class under rule 62
-
-A generic class or generic record has one C# declaration with all its parameters, also if the program applies it once. No argument, end, copy, constructor or loading cycle splits it. Read the body to write from `groups.written` and every field, binding, call and result with its declared type. A parameter is known by its declaration, never by comparing closed types.
-
-    internal struct Map<K, V, KItems, VItems>
-        where KItems : struct, Items<K>, KeyWork<K>
-        where VItems : struct, Items<V>
-
-**Parameters.** They stand in the order of the source under the names of the source. A closed application writes the native type that the argument has in an ordinary slot: `int`, `string`, a struct, `Owner` for a shared object. A parameter that no field stores stays in the list.
-
-**Policies.** A parameter has at most one policy parameter, named after it with `Items`. It is present if a method of the class ends, copies or compares values of that parameter, or hands the parameter to a declaration that needs a policy. Its constraints are the interfaces that these methods use. An argument supplies one struct that implements all of them: `PlainItems<T>`, `StoredItems<T>` or a generated one. A policy is a struct, so the .NET compilers resolve each call and remove an end without work. An end that fails throws, and the signature does not change.
-
-**Work chosen by a type.** When the calls at one site of the written body go to different method bodies, the site calls a static member of the policy. Shared supplies the site and the selected bodies. The generated policy of each argument forwards to its body:
-
-    internal interface KeyWork<T> { static abstract uint Hash(in T key); }
-    internal readonly struct TextKeys : Items<string>, KeyWork<string>
-    {
-        public static uint Hash(in string key) => Hashing.HashText(key);
-    }
-
-**Fields whose native type depends on the argument.** An atomic word is an `int` for a number and an `object` for a reference, and C# has no associated types. Such a field gets a type parameter of its own after the policies, named after the field: `struct Atomic<T, TWord>`. Its operations are members of the policy. This also covers a field `F<T>` of a class with a type function as parameter.
-
-**Inputs.** An ordinary read of a parameter type is an `in` parameter for every argument: `internal void Append(in K key, V value, Placement place)`. A fixed scalar in the same signature stays a value. Keep owned arguments, explicit copies, writable places, retained loans and the native return form. Use the open self type for the receiver and for each matching occurrence in the signature.
-
-**Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed argument is a static method of the function container of the module whose first input names that application. A second constructor body is a static factory. One limit of C# has a key of its own: an end that waits, because `Items.Release` is synchronous.
-
-### Records and containers in generic definitions under rule 62
-
-A record type with a generic alias is a generic struct. The alias declares its parameters, and every closed record that applies the alias supplies the arguments:
-
-    type Row<K, V> = { key: K; value: V };      internal struct Row<K, V>
-                                                {
-                                                    internal K _key;
-                                                    internal V _value;
-                                                }
-
-Shared gives the alias and the arguments of a closed record. A record without an alias keeps the name of its fields. A `Block<T>` and an `UnsafeCell<T>` are native generic types, so the field `Block<Row<K, V>>` is written `Block<Row<K, V>>`. A nested application takes the parameters and policies of the enclosing declaration. An argument that is closed in the source stays closed.
-
-Assignment replaces a value whose end has nothing to do. A value of a parameter type goes through the policy.
-
 ### Lifetimes of indexed results
 
 A reference into the backing array of a growable list survives the
@@ -681,13 +697,7 @@ be expressed. The extension declares the original owner binders and
 constraints. Infer them from the receiver at the call. Never relax the
 CLR escape checks.
 
-### Native requirement calls under rule 62
-
-A shared body calls an interface requirement through the value parameter with a struct constraint. Preserve the selected passing form. A writable receiver uses an ordinary instance member. A readonly receiver that would incur a defensive copy uses one static abstract member with an explicit readonly self parameter. Its implementation forwards to the selected readonly method. No interface object, heap allocation or dynamic target lookup is required.
-
-If the witnesses have different native signatures, or one is no struct of the program, use a member of the policy instead. Emit only the interfaces and implementations that the written bodies need.
-
-A C# signature has no failure mode. A selected failure keeps its local cleanup and handler. Where the written body has a continuation for an end that is total in one application, the same handler stands there and never runs.
+[Generic classes](01c-generic-classes.md) describes the one declaration for all applications under rule 62. [Answers for generic definitions](01d-generic-answers.md) says what C# expresses natively, and where a type parameter is added.
 
 ### Receiver names and storage members
 
@@ -701,36 +711,6 @@ only its name remains an ordinary instance method, including a method
 selected by an interface bound. Implement the static storage policy
 explicitly. Neither the compiler nor a client calls those two methods
 except through the policy constraint.
-
-### Physical dependencies and loading cycles
-
-Complete the walk over the stored fields before selecting declarations that only type arguments mention. Traverse every emitted argument transitively, even when its layout has no other use.
-
-.NET refuses two structs that reach each other through the arguments of generic structs, also if nothing is stored inline:
-
-    struct Node { Arena<Edge> edges; }
-    struct Edge { Arena<Node> nodes; }          TypeLoadException
-
-It accepts a struct that only reaches itself this way, such as `struct Node { Arena<Node> children; }`. Find the cycles through two or more declarations once, in the order of the program, and cut each at its first field whose class is generic and whose storage needs no parameter that lies on the cycle.
-
-A class that is cut anywhere keeps its fields in one storage struct and nothing beside it. The storage struct has the references to values of a parameter type as `object`, and only the parameters that a field stores inline. A cycle that only consists of values stored inline would be a struct that contains itself, and the language refuses it. So every cycle has a field that can be cut. In `Node → Arena<Edge> → Edge → Maybe<Arena<Node>>` the last field stores its arena inline and stays as it is, and `Arena<Edge>` is cut.
-
-    internal struct ArenaStorage { internal object _block; internal uint _count; }
-
-    internal struct Arena<T, TItems> where TItems : struct, Items<T>
-    {
-        private ArenaStorage _storage;
-        private ListBlock<T, TItems> Block => Unsafe.As<ListBlock<T, TItems>>(_storage._block);
-    }
-
-    internal struct Node
-    {
-        private ArenaStorage _edges;
-        [UnscopedRef]
-        internal ref Arena<Edge, PlainItems<Edge>> Edges => ref Unsafe.As<ArenaStorage, Arena<Edge, PlainItems<Edge>>>(ref _edges);
-    }
-
-Two facts carry this, and neither compares two layouts. A struct whose only field is another struct has that struct at offset zero, with the same size, alignment and reference map. And `_block` only ever receives a block of exactly this type, because the constructor and the methods of `Arena` are its only writers. The returned reference lives as long as the reference to the node, which `UnscopedRef` states to the compiler. A test for each cut class compares size and alignment, and runs a collection between a write through one form and a read through the other.
 
 ### Authored methods and storage operations
 
@@ -828,7 +808,3 @@ allocation, a slice cast, an inline initializer, a cleanup call or a
 projection through a loan. Resolve that type in the same file as its
 declaration or use. The local variable and its allocation must use the
 same binding for the element type.
-
-### Local transfers of a parameter type under rule 62
-
-Carry the declared open type of a local into its temporary on a pending return. A transfer from a place of a parameter type takes and clears the home with the local transfer helper. A constructed type retains its own operation.

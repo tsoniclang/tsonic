@@ -746,14 +746,14 @@ export function main(): void {
     // A reading method passes the field on without acquiring it again.
     const readers = [
         ...code.matchAll(
-            /internal (?:static )?(?:readonly )?uint (?:readNative|mutNative|readPlain|mutPlain)(?:_\d+)?\([^]*?\n    \}/g,
+            /internal (?:static )?(?:readonly )?uint (?:ReadNative|MutNative|ReadPlain|MutPlain)(?:_\d+)?\([^]*?\n    \}/g,
         ),
     ];
     assert.equal(readers.length, 8);
     for (const [reader] of readers) {
-        assert.doesNotMatch(reader, /\.source(?:\.Value)?\.Copy\(\)/);
+        assert.doesNotMatch(reader, /\._source(?:\.Value)?\.Copy\(\)/);
     }
-    assert.match(code, / = @?this\.Data<Ticket(?:_\d+)?>\(\)\.source;/);
+    assert.match(code, /@?this\.Data<Ticket>\(\)\._source, 1U\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -769,10 +769,10 @@ test("forward find keeps validated positions with native ordinal search", () => 
         join(cwd, "src/main.ts"),
         `import { find, end, offset16 } from "common:text";
 function wrongOwner(text: string, part: string): void {
-    const other = "other";
+    const other = "a longer text";
     try { text.find(part, other.end()); }
     catch (error) {
-        if (error.message === "The position belongs to another text") return;
+        if (error.message === "The position is not at the start of a character of this text") return;
         throw move(error);
     }
     throw new Error("missing position check");
@@ -795,7 +795,7 @@ export function main(): void {
 }`,
     );
     invoke(cwd, "build", 0);
-    assert.match(moduleSource(cwd), /\bfindUnits\(/);
+    assert.match(moduleSource(cwd), /\bFindAt\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -835,7 +835,7 @@ export function main():void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /\bbyteCount\(/);
+    assert.match(code, /\bByteCount\(/);
     assert.match(code, /\bsliceUnits\(/);
     assert.doesNotMatch(code, /Text\.(?:SliceByteCount|DecimalWidth)\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
@@ -874,9 +874,10 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.equal(code.match(/\.MoveNext\(out \w+\)/g)?.length, 3);
-    // A loop with an early exit closes its cursor only while it is open.
-    assert.equal(code.match(/\b@?\w+\.End\(\);/g)?.length, 3);
+    assert.equal(code.match(/foreach \(long \w+ in \w+\)/g)?.length, 2);
+    // A loop with an early exit steps the cursor itself and closes it only while it is open.
+    assert.equal(code.match(/\.MoveNext\(out \w+\)/g)?.length, 1);
+    assert.equal(code.match(/\b@?\w+\.End\(\);/g)?.length, 1);
     assert.doesNotMatch(code, /!\.Current;/);
     assert.doesNotMatch(code, /\.Take\(\)\.Next\(\)/);
     assert.equal(code.match(/Number\.Divide\(/g)?.length, 1);

@@ -1,22 +1,26 @@
+import type { ImplicitlyCopyable } from "@platform/core";
+import { blockKind, nativeBlock, wide } from "../../layout/backing.js";
+import { optionalPayload } from "@program/types/type-contents";
 import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { fieldMember } from "../../tree/expression.js";
 import { type Shapes, separate } from "../../layout/size.js";
-import { kindCallable, kindInterface } from "@types/domains/domains";
+import { kindCallable, kindInterface, kindList } from "@types/domains/domains";
 import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
-import { Host } from "@program/targets/control/bodies";
 import { storedInput } from "../../layout/loan.js";
-import { armType, blockKind, wide, nativeBlock, storage } from "../../layout/shape.js";
+import { storage } from "../../layout/shape.js";
+import { armType } from "../../layout/typing.js";
 import { ArmPart, type Field, Cleanup, FieldPart, PayloadPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { armTag } from "../../layout/union.js";
 import { ArmTest, Member, Reference } from "../../tree/expression.js";
+import type { Type } from "../../tree/type.js";
 import type { Routine } from "../../tree/routine.js";
 import { ReleaseValue, Line, If } from "../../tree/statement.js";
 
-function location(source: Reference): Reference {
+export function location(source: Reference): Reference {
     let result = new Reference(source.slot);
     for (const member of source.fields) {
         result.fields.push(member);
@@ -35,9 +39,21 @@ export class EndStack {
     }
 }
 
+// An alternative of a union that has an end.
+class EndedArm implements ImplicitlyCopyable {
+    readonly union: TypeId;
+    readonly type: TypeId;
+
+    constructor(union: TypeId, type: TypeId) {
+        this.union = union;
+        this.type = type;
+    }
+}
+
 // The branch for a tagged arm does not materialize any inactive field.
-function arm(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
-    const armIndex = armTag(steps.program, type);
+function arm(steps: EndStack, part: EndedArm, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
+    const type = part.type;
+    const armIndex = armTag(steps.program, steps.shapes.table.generics, part.union, type);
     let active = new ArmTest(location(place));
     active.tags.push(armIndex);
     const yes = routine.child();
@@ -52,6 +68,26 @@ function arm(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routi
     routine.expressions.push(move(active));
     routine.expressionTypes.push(routine.result);
     routine.add(new If(at, yes, null), site);
+}
+
+// The value inside a Maybe<T> ends where it stands, if there is one. It leaves before, so that the end of the storage
+// around it cannot end it again, also after a failure.
+function present(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
+    const yes = routine.child();
+    routine.enter(yes);
+    let child = location(place);
+    child.fields.push(new Member("Leave()", null));
+    stepRelease(steps, type, child, routine, group);
+    routine.leave();
+    if (routine.blocks[yes].nodes.len() === 0) {
+        return;
+    }
+    let held = location(place);
+    held.fields.push(new Member("HasValue", null));
+    const at = routine.expressions.len();
+    routine.expressions.push(move(held));
+    routine.expressionTypes.push(routine.result);
+    routine.add(new If(at, yes, null), new Line("", 1, 1, true));
 }
 
 // Whole aggregates share the same field walk as collection elements.
@@ -88,9 +124,25 @@ function compound(steps: EndStack, type: TypeId): boolean {
     return false;
 }
 
+// A list of generic structs ends each of them through its own method.
+function ownGroup(steps: EndStack, type: TypeId): uint32 | null {
+    const program: borrow<Program> = steps.program;
+    const list = program.types.kind(type).same(kindList);
+    return list && steps.shapes.table.generics.number(program.types.argument(type, 0)) !== null
+        ? null
+        : steps.releasing.group(type);
+}
+
 export function plainWrapper(shapes: Shapes, type: TypeId): boolean {
     const kind = shapes.program.types.kind(type);
     return (kind.same(kindCallable) || kind.same(kindInterface)) && !nativeBlock(shapes, type);
+}
+
+// The list of the runtime ends its own elements. A local has its type with the parameters of the body.
+function listForm(steps: EndStack, type: TypeId, place: Reference, routine: Routine): Type | null {
+    const local = !place.constant && place.fields.len() === 0 && place.slot < routine.variables.len();
+    const form = local ? routine.variables[place.slot].type : armType(steps.shapes, type);
+    return form.block && form.inlineStorage.isEmpty() && !form.borrowed ? form : null;
 }
 
 export function stepRelease(
@@ -112,6 +164,22 @@ export function stepRelease(
     ) {
         return;
     }
+    const line = new Line("", 1, 1, true);
+    if (steps.shapes.table.generics.number(type) !== null) {
+        const form = armType(steps.shapes, type);
+        if (form.storage()) {
+            let release = new ReleaseValue(location(place), null, "");
+            release.slot = form;
+            release.collect = routine.collecting && releasing.throws(type);
+            routine.add(move(release), line);
+        }
+        return;
+    }
+    const payload = optionalPayload(steps.program, type);
+    if (payload !== null && armType(steps.shapes, type).optional) {
+        present(steps, payload, place, routine, group);
+        return;
+    }
     // Removing the last live element and freeing its raw block are
     // distinct operations. Only an element can descend into this group.
     const carrier = steps.program.types.carrier(type);
@@ -119,7 +187,7 @@ export function stepRelease(
         expand(steps, type, place, routine, false);
         return;
     }
-    const target = releasing.group(type);
+    const target = ownGroup(steps, type);
     if (target !== null && carrier !== null && carrierUnsafeCell.same(carrier.kind)) {
         // The cell has no action of its own. Push takes and clears its only field.
         let child = location(place);
@@ -129,6 +197,14 @@ export function stepRelease(
     }
     if (target === null && !compound(steps, type)) {
         expand(steps, type, place, routine, false);
+        return;
+    }
+    const form = target === null ? listForm(steps, type, place, routine) : null;
+    if (form !== null) {
+        let release = new ReleaseValue(location(place), null, "");
+        release.slot = form;
+        release.collect = routine.collecting && releasing.throws(type);
+        routine.add(move(release), line);
         return;
     }
     let call = new ReleaseValue(location(place), null, "");
@@ -192,7 +268,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
         if (hook !== null) {
             const body = steps.shapes.selected.facts.bodies.instance(hook);
             let invoke = new ReleaseValue(location(place), body, "");
-            const selected = steps.shapes.selected.body(body, new Host());
+            const selected = steps.shapes.body(body);
             const formal = selected.signature.receiver;
             if (formal !== null) {
                 const receiver = armType(steps.shapes, type);
@@ -213,7 +289,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
             end.group = type.position;
             end.caller = steps.shapes.selected.facts.needsExecutorRelease(type);
         } else if (blockKind(kind)) {
-            end.element = program.types.argument(type, 0).position;
+            end.list = armType(steps.shapes, type);
         }
         end.collect = routine.collecting && releasing.throws(type);
         routine.add(move(end), new Line("", 1, 1, true));
@@ -230,7 +306,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
                 child.fields.push(fieldMember(type.position, part.position));
                 stepRelease(steps, part.type, child, routine, group);
             } else if (is<ArmPart>(part)) {
-                arm(steps, part.type, place, routine, group);
+                arm(steps, new EndedArm(type, part.type), place, routine, group);
             }
             // A wrapper with any observable last-owner duty ended above.
             // A plain Shared or Mutex has no countdown or payload action.
@@ -258,7 +334,7 @@ function physicalParts(steps: EndStack, type: TypeId, place: Reference, routine:
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
             const child = program.types.member(type, i);
             if (!is<Cleanup>(program.cleanup(child)) && releasing.has(child)) {
-                arm(steps, child, place, routine, group);
+                arm(steps, new EndedArm(type, child), place, routine, group);
             }
         }
     } else if (ownStruct(program, type)) {

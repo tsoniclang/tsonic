@@ -22,7 +22,7 @@ import {
 import type { ClassLayout, Field } from "@core/storage/layout";
 import type { Run, ProgramPool } from "@core/storage/run";
 import type { Program } from "@program/rows/program";
-import type { TypeId } from "@types/rows/type-rows";
+import { type TypeId, Application, ClassType, InterfaceType, LibraryType, RecordType } from "@types/rows/type-rows";
 
 export function fieldRun(program: Program, type: TypeId): Run<Field, ProgramPool> {
     const fields = program.fieldsOf(type);
@@ -200,4 +200,9 @@ export function scalarWidth(kind: Kind): uint32 {
         return 8;
     }
     return 2;
+}
+
+// Whether the type is a declaration with its arguments.
+export function applied(program: Program, type: TypeId): boolean {
+    return is<ClassType | InterfaceType | LibraryType | Application | RecordType>(program.types.at(type).shape);
 }

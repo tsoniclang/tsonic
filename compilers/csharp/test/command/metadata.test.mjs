@@ -66,7 +66,7 @@ export function main(): void {
 }`;
     build(cwd, source(property, "x.n = 8;"));
     const types = moduleSource(cwd);
-    assert.match(types, /NotifyParentPropertyAttribute\(true\)\] internal int n \{ get; set; \}/);
+    assert.match(types, /NotifyParentPropertyAttribute\(true\)\] internal int _n \{ get; set; \}/);
     execFileSync("dotnet", ["run", "-c", "Release", "--project", "Example.csproj", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
