@@ -411,6 +411,17 @@ function mergingArm(lines: mut<string[]>, item: Struct, symbols: Symbols, row: M
         const value = tagged(symbols, item.type, item.tags[target], `(${field})(object)value!`);
         lines.push(`        if (typeof(${row.field}) == typeof(${field})) return ${value};`);
     }
+    for (const inside of item.inside) {
+        const union = symbols.spelling(slotName(inside.type));
+        const test = inside.type.optional ? "inside.HasValue" : `inside.Tag == ${symbols.tag(inside.tag)}`;
+        const part = inside.type.optional ? "inside.Value" : `inside.Data.${symbols.arm(inside.tag)}`;
+        const value = tagged(symbols, item.type, item.tags[inside.field], part);
+        lines.push(`        if (typeof(${row.field}) == typeof(${union}))`);
+        lines.push("        {");
+        lines.push(`            var inside = (${union})(object)value!;`);
+        lines.push(`            if (${test}) return ${value};`);
+        lines.push("        }");
+    }
     lines.push(`        return ${row.body}`);
     lines.push("    }");
 }

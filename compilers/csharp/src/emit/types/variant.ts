@@ -3,7 +3,7 @@ import { slotName } from "../../tree/type.js";
 import type { Definitions } from "@program/targets/definitions";
 import type { Facts } from "@program/targets/selection/facts";
 import { kindInterface } from "@types/domains/domains";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { Shapes } from "../../layout/size.js";
 import { openArm } from "../../layout/application.js";
@@ -15,7 +15,7 @@ import type { Layout } from "../../layout/layout.js";
 import { Root, Scopes, Written } from "../../layout/scopes.js";
 import { itemType, slotType, structType } from "../../layout/typing.js";
 import { armTag, sameStruct, withAbsence } from "../../layout/union.js";
-import { Struct, UnionPart } from "../../tree/item.js";
+import { InsideArm, Struct, UnionPart } from "../../tree/item.js";
 import { formEnd } from "../cleanup/form.js";
 
 export function variant(program: Program, layout: Layout, type: TypeId, members: TypeId[]): Struct {
@@ -87,6 +87,13 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
         arms.push(open);
     }
     result.merges = merged(program, arms);
+    result.inside = insideArms(program, layout, arms);
+    // A T that is such a union goes through the same constructor function as a T that is the alternative.
+    for (let i: uint32 = 0; result.inside.len() !== 0 && i < arms.len(); i += 1) {
+        if (is<Variable>(program.types.at(arms[i]).shape) && !result.merges.containsKey(i)) {
+            result.merges.set(i, []);
+        }
+    }
     // For T = uint32 the two alternatives of One<T> | One<uint32> are one type, and C# finds two conversions from it.
     for (let i: uint32 = 0; i < result.tags.len(); i += 1) {
         if (result.merges.containsKey(i)) {
@@ -184,6 +191,33 @@ function nested(program: Program, layout: Layout, type: TypeId): boolean | null 
         result = absent;
     }
     return result;
+}
+
+// For T = Lost | Bad the value of a T can be the Bad that the declaration names itself.
+function insideArms(program: Program, layout: Layout, arms: TypeId[]): InsideArm[] {
+    const shapes: borrow<Shapes> = layout.shapes;
+    let result: InsideArm[] = [];
+    let open = false;
+    for (const arm of arms) {
+        open = open || is<Variable>(program.types.at(arm).shape);
+    }
+    if (!open) {
+        return move(result);
+    }
+    let scopes = new Scopes(null);
+    for (const position of shapes.table.parts.given) {
+        const union = new Id<TypeRow>(position);
+        const native = itemType(shapes, scopes, new Written(union, 0));
+        for (let i: uint32 = 0; i < arms.len(); i += 1) {
+            for (let j: uint32 = 0; !program.types.open(arms[i]) && j < program.types.memberCount(union); j += 1) {
+                if (program.types.member(union, j).same(arms[i])) {
+                    const tag = armTag(program, shapes.table.generics, union, arms[i]);
+                    result.push(new InsideArm(native, tag, i));
+                }
+            }
+        }
+    }
+    return move(result);
 }
 
 // T | Bad: an argument can make T a Bad, and the value is the alternative Bad then. One without a parameter comes first.

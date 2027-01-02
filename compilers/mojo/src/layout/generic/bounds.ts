@@ -73,7 +73,7 @@ function declared(program: Program, parameter: TypeId): IdList<TypeRow> {
     return move(result);
 }
 
-function listed(bounds: borrow<List<Bound>>, contract: uint32): boolean {
+function listed(bounds: List<Bound>, contract: uint32): boolean {
     for (let i: uint32 = 0; i < rowCount(bounds); i += 1) {
         const row = rowAt(bounds, i);
         if (row.form === boundTrait && row.contract === contract) {

@@ -1,5 +1,5 @@
 /** [lld]
- * The traits of own interfaces, and the member types of a type function. A trait exists for each entry of the shared member
+ * The traits of own interfaces. The parameters of an interface stand on the methods of its trait. A trait exists for each entry of the shared member
  * table that is bound. Its methods have the declared signature, with the receiver, the loans, the failure and the executor of
  * the declared contract, which covers every implementation of the program and its libraries, used or unused.
  */
@@ -15,8 +15,6 @@ export class Trait {
     readonly contract: DeclarationId;
     /** [lld] The entries of the shared member table that are methods of this trait, in the order of the declaration. */
     readonly members: List<uint32>;
-    /** [lld] One class answers for several arguments of the interface. Its parameters then stand on the method, and otherwise they are member types of the trait. */
-    readonly several: boolean;
     constructor(contract: DeclarationId) {
         design();
     }

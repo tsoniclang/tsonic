@@ -300,6 +300,15 @@ For `T = U = Bad` the union `T | U | Bad` is the type `Bad`, which is no union. 
 
 `layout/generic/parts.ts` finds these pairs from the applications of the program: the flat union and the argument that is a part of it. A part that the struct of a family cannot name, because its alternatives have the parameters of that family, stops the compiler with an internal error.
 
+**An argument that is itself a union, in a union with a family.** `type Opt<T> = T | Bad` with `T = Lost | Torn` is the flat type `Lost | Torn | Bad`. The one generic body has the struct `Opt<LostOrTorn>`, and closed code has the flat struct `LostOrTornOrBad`. Both hold the same value, and the caller converts where it passes an argument or takes a result:
+
+- From the generic struct: its `Bad` becomes the `Bad` of the flat struct, and its `T` becomes the alternative that the `LostOrTorn` holds.
+- Into the generic struct: an alternative that the declaration names itself goes there. Every other one goes into the `T`.
+- A field of the type `Opt<T>` keeps the generic struct. Closed code that tests it for `Lost` tests the number of `T` and then the number inside.
+- One value has one place. For `T = Lost | Bad` a `Bad` is always the `Bad` of the declaration and never the one inside `T`, so that `is<Bad>(x)` in the generic body stays one comparison. `FromT` has a branch for each such argument of the program, and .NET compiles at most one of them.
+
+`layout/generic/flat.ts` says whether a struct is such a case. The conversion copies the value and allocates nothing. A `mut` input of this kind is refused with ACCESS02, as for a union without a family.
+
 A union whose alternatives name each parameter in a place of its own, such as `One<T> | Two<T> | Bad`, has a family and keeps its own arguments.
 
 **Two type functions with the same result.** With `F<int32>` and `G<int32>` equal, `Queue<F>` and `Queue<G>` are both `Queue<TEntries>` with one `TEntries`. The language has two types there, and the program can tell them apart only by their identity: a `typeid`, a test, a union with both, two selected answers, or the signature of an exported function. `F` is written beside its storage where its identity counts, directly or through further calls and fields: `Queue<F, TEntries>`, with an empty struct for each type function. This is the rule that `N` has. A wrapper around the storage of the second type is no substitute, because a caller passes `ref` to a plain `ListBlock<int>`, and there is no `ref` from that value to a wrapper.

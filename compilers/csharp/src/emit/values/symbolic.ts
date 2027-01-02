@@ -1,6 +1,6 @@
 // A constant whose value can come from a parameter of a generic function: default(N).Value for a number known at compile
 // time and for the identity of a type, and T.CreateTruncating(1) for a number of the type T.
-import { Id } from "@base/identity/id";
+import type { IdList } from "@base/identity/list";
 import type { ConstantId } from "@core/storage/constant";
 import { InstanceKey } from "@core/storage/key";
 import { domainInt128, domainInt32 } from "@names/declarations/standard";
@@ -10,13 +10,12 @@ import type { Program } from "@program/rows/program";
 import { Computed, SymbolicLiteral } from "@program/targets/control/events";
 import type { Requirements } from "@program/targets/needs/carry";
 import { type Evaluated, type Evaluation, ExcludedValue } from "@program/targets/needs/evaluations";
-import { Constant, type Fact, type Need, type Requirement, type Site } from "@program/targets/needs/need";
+import type { Need, Site } from "@program/targets/needs/need";
 import type { Range } from "@program/targets/needs/range";
 import { OpenNumber } from "@types/builtins/open-numbers";
 import { numeric } from "@types/domains/domains";
 import { Scalar } from "@types/domains/value";
 import type { Types } from "@types/formation/formation";
-import { TypeId } from "@types/rows/type-rows";
 import { scalarLiteral } from "../../layout/shape.js";
 import type { Shapes } from "../../layout/size.js";
 import { Written } from "../../layout/scopes.js";
@@ -69,7 +68,9 @@ function symbolic(frame: mut<Frame>, source: Source, literal: SymbolicLiteral): 
 // comptime(size<T>()) has one value for each T: typeof(T) == typeof(int) ? 4U : 8U. .NET knows T and keeps one of them.
 function evaluated(frame: mut<Frame>, source: Source, value: Computed): uint32 {
     const shapes: borrow<Shapes> = source.layout.shapes;
-    const row: borrow<Evaluation> = shapes.table.generics.asked.requirements.evaluations.at(value);
+    const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
+    const row: borrow<Evaluation> = requirements.evaluations.at(value);
+    const inputs: borrow<IdList<Need>> = requirements.declared().inputs(value);
     let known = new Map<string, uint32>();
     let values: ConstantId[] = [];
     let tests: string[] = [];
@@ -79,7 +80,7 @@ function evaluated(frame: mut<Frame>, source: Source, value: Computed): uint32 {
         if (is<ExcludedValue>(result)) {
             continue;
         }
-        const test = argumentTest(frame, source, row, item);
+        const test = argumentTest(frame, source, row, inputs, item);
         const prior = known.get(test);
         if (prior !== null) {
             if (prior !== result.position) {
@@ -119,7 +120,13 @@ function evaluated(frame: mut<Frame>, source: Source, value: Computed): uint32 {
 }
 
 // typeof(T) == typeof(int) && default(N).Value == 4U
-function argumentTest(frame: mut<Frame>, source: Source, row: Evaluation, item: Evaluated): string {
+function argumentTest(
+    frame: mut<Frame>,
+    source: Source,
+    row: Evaluation,
+    inputs: IdList<Need>,
+    item: Evaluated,
+): string {
     const shapes: borrow<Shapes> = source.layout.shapes;
     const types: borrow<Types> = source.program.types;
     let tests: string[] = [];
@@ -128,7 +135,11 @@ function argumentTest(frame: mut<Frame>, source: Source, row: Evaluation, item: 
         const actual = item.actuals.at(i);
         const number = types.size(actual);
         if (number !== null) {
-            tests.push(`${staticNumber(frame, source, parameter)} == ${number}U`);
+            const text = parameterNumber(shapes, frame.scopes, inputs.at(i));
+            if (text === null) {
+                throw new Error("A computed value of a number that its definition does not take");
+            }
+            tests.push(`${text} == ${number}U`);
             continue;
         }
         const own = slotName(itemType(shapes, frame.scopes, new Written(parameter, 0)));
@@ -136,25 +147,6 @@ function argumentTest(frame: mut<Frame>, source: Source, row: Evaluation, item: 
         tests.push(`typeof(${own}) == typeof(${given})`);
     }
     return tests.join(" && ");
-}
-
-// The number N of the written definition or of its class.
-function staticNumber(frame: mut<Frame>, source: Source, parameter: TypeId): string {
-    const shapes: borrow<Shapes> = source.layout.shapes;
-    const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
-    for (let i: uint32 = 0; i < requirements.count(); i += 1) {
-        const id = new Id<Requirement>(i);
-        const row: borrow<Requirement> = requirements.at(id);
-        const fact: borrow<Fact> = requirements.need(row.need).fact;
-        const subject = row.subject;
-        if (is<Constant>(fact) && !fact.identity && is<TypeId>(subject) && subject.same(parameter)) {
-            const text = parameterNumber(shapes, frame.scopes, row.need);
-            if (text !== null) {
-                return text;
-            }
-        }
-    }
-    throw new Error("A computed value of a number that its definition does not take");
 }
 
 // A requirement has one term, so each of its sites in a body has the same supplier.

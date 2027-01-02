@@ -73,6 +73,7 @@ import { decisionAt, emitGroup, eventAt, nativeAt } from "../frame/events.js";
 import { ArmBinding, directHome, type Frame, loaded, mark, receive } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { closePaused } from "../suspension/close.js";
+import { flatOf } from "../../layout/generic/flat.js";
 import { calledForm, calledResult } from "../types/callable.js";
 import { itemSlot } from "../types/declared.js";
 import { callArguments, type Called, madeCopy, type MemberCall, nativeArguments } from "../types/signature.js";
@@ -122,7 +123,9 @@ export function invoke(
         output.content.owned() &&
         ((formal.only && !wanted.only) ||
             (tagged(source.program, destination)
-                ? formal.optional !== wanted.optional || !sameStruct(source.program, output.type, destination)
+                ? formal.optional !== wanted.optional ||
+                  !sameStruct(source.program, output.type, destination) ||
+                  flatOf(source.layout.shapes, frame.scopes, formal) !== null
                 : formal.union && !wanted.union))
             ? output.type
             : null;

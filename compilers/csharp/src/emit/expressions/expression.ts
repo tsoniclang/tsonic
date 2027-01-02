@@ -1,3 +1,4 @@
+import { flatOf } from "../../layout/generic/flat.js";
 import { calledForm } from "../types/callable.js";
 import { writeLiteral } from "../values/literal.js";
 import { comparedValue } from "../values/transfer.js";
@@ -814,7 +815,8 @@ function writeFormal(frame: mut<Frame>, source: Source, use: Use, type: TypeId, 
     const body = source.layout.shapes.body(formal.body);
     // For T = Bad the input T | Bad gets a plain Bad.
     const plain = !tagged(source.program, to) && !absence(source.program, to);
-    if (slot.union && read && (plain || unionInput(source.layout.shapes, body, formal.input))) {
+    const flat = flatOf(source.layout.shapes, frame.scopes, slot) !== null;
+    if (slot.union && read && (plain || flat || unionInput(source.layout.shapes, body, formal.input))) {
         return writeInto(frame, source, use, to, slot);
     }
     if (!slot.view && !slot.byType) {

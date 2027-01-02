@@ -48,7 +48,7 @@ Read each selected kind at its actual statement or operand position. [The forty 
 
 ### Static requirements
 
-Use the [one decision for the member](01-output.md#native-generic-declarations) over the full declared contract. A trait can express an ordinary method, a method with local parameters, an associated result or a result borrowing a field. Keep the receiver, actual argument modes, origins, domain and precise effects. A throwing trait can admit a total method. The direct call keeps its own total effect. A handler or release remains at its verified site.
+Use the [one decision for the member](01-output.md#native-generic-declarations) over the full declared contract. A trait can express an ordinary method, a method with parameters of its own and a result that borrows a field. The parameters of the interface always stand on the method ([01a](01a-generic-answers.md#a-member-that-own-classes-answer)). Keep the receiver, actual argument modes, origins, domain and precise effects. A throwing trait can admit a total method. The direct call keeps its own total effect. A handler or release remains at its verified site.
 
 Bind the receiver to the trait alongside independent storage capabilities. Project identical native requirements once per subject. A different spelling, a module function or an extra mutable field alone gives no reason to use a supplied operation or another body. For example, `press[R: Rule](mut button: R)` can call `button.update()` on both a counter and a pair with two independent mutable origins.
 
@@ -141,9 +141,9 @@ Use Call.target's selected Invocation. Its target, signature and domain fix the 
 
 Define a direct synchronous method in its struct where Mojo accepts the required receiver. A direct field, a pointer in an optional or a nested view retains its own origin. At a joint update retain both independent mutable origins and the proof of disjointness. A type that also admits an immutable view must keep that view representable. Never cast an immutable origin to a mutable one or copy a borrowed owner to make a call work.
 
-When the receiver needs an associated projection, check the native method and its constraints first. A free generic function can name the exact receiver, for example `run[R: Rule & Merge](mut data: Forward[R.Key, R.Value], rule: R, ...)`. Keep its original access, name and input order. Its declaration and every use follow the same member decision. Do not emit a forwarding method. Keep published functions, callbacks, hooks and foreign declarations at their designated boundaries.
+A call whose receiver is a parameter writes the arguments of the interface at the call: `rule.keep[K, V](key)`. They are those of the interface in the declared bound, with the parameters of the caller. A call of a closed class finds the method of the class and writes none. Two parameters never have to agree on a member type, because no trait has one. See [an interface with parameters](01a-generic-answers.md#a-member-that-own-classes-answer).
 
-An interface type parameter supplied by a varying argument of the enclosing declaration becomes an associated type of the native trait. Resolve the parameter by its declaration and position. A witness struct defines the associated type once. In a requirement use `Self.Key`, in its caller use `R.Key`. Declare and supply R once. A second trait can make the same demand of R. The associated names and types must then agree. Two independent receivers cannot stand for a single argument unless Mojo proves their equality. Fixed arguments retain their closed types. Apply rule 62 to any missing representation, projection or equality.
+A called function value whose type names a parameter goes through `callany` ([01a](01a-generic-answers.md#a-type-whose-struct-belongs-to-one-closed-type)). A closed function value keeps its `call`.
 
 ### Two changes in a call
 

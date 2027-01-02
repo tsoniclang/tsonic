@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import { type Program } from "@program/rows/program";
 import { flatten } from "./nested.js";
 import { type Frame, discard, stableHome } from "../frame/frame.js";
@@ -7,6 +8,7 @@ import type { Use } from "@program/targets/control/events";
 import { absence, memberTag, nullablePayload, sameStruct, storedTag, tagged, withAbsence } from "../../layout/union.js";
 import { rowCount, rowAt } from "@platform/list";
 import {
+    ArmTest,
     Conditional,
     placeStep,
     type Expression,
@@ -33,7 +35,8 @@ import type { Generics } from "../../layout/generic/classes.js";
 import { optionalLoan, unionLoan } from "../../layout/loan.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { kindNever } from "@types/domains/domains";
-import { armOf, armTest } from "./place.js";
+import { type Flat, flatOf } from "../../layout/generic/flat.js";
+import { armOf, armTest, flatArm } from "./place.js";
 import { slotName, Type } from "../../tree/type.js";
 import type { Shapes } from "../../layout/size.js";
 
@@ -145,6 +148,10 @@ export function deliverValue(
         return nest(frame, source, types, input, wanted);
     }
     const value = nested && !wanted.nestedOptional ? flatten(frame, source, from, input) : input;
+    const flat = flatOf(source.layout.shapes, frame.scopes, frame.routine.expressionTypes[value]);
+    if (flat !== null && frame.routine.expressionTypes[value].keyword !== wanted.keyword) {
+        return fromFlat(frame, source, types, new FlatValue(value, flat), wanted);
+    }
     // An Only<Bad> gives its Bad first.
     if (optionalForm(wanted) && !frame.routine.expressionTypes[value].only) {
         const optional = deliverOptional(frame, source.program, types, value, wanted);
@@ -160,6 +167,17 @@ export function deliverValue(
     }
     const type = wanted.unionLoan ? slotType(source.layout.shapes, frame.scopes, writtenOf(wanted, to)) : wanted;
     const actual = frame.routine.expressionTypes[value];
+    const inside = flatOf(source.layout.shapes, frame.scopes, type);
+    if (inside !== null && actual.keyword !== type.keyword) {
+        return intoFlat(frame, source, types, new FlatValue(value, inside), type);
+    }
+    if (actual.unionLoan && actual.byType && tagged(source.program, from) && tagged(source.program, to)) {
+        // The loan of a union without a family names its alternatives by type.
+        const outer = frame.type;
+        const delivered = deliverEach(frame, source, types, value, type);
+        frame.type = outer;
+        return delivered;
+    }
     if (
         actual.unionLoan &&
         tagged(source.program, to) &&
@@ -220,7 +238,16 @@ export function deliverValue(
 // The value as a loan whose alternatives have the numbers of the wanted loan.
 export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: uint32, wanted: Type): uint32 {
     const shapes: borrow<Shapes> = source.layout.shapes;
-    const value = flatten(frame, source, source.body.expression(use.expression).type, input);
+    const own = source.body.expression(use.expression).type;
+    let value = flatten(frame, source, own, input);
+    const given = flatOf(shapes, frame.scopes, frame.routine.expressionTypes[value]);
+    const formal = flatOf(shapes, frame.scopes, wanted);
+    if (given !== null || formal !== null) {
+        const struct = slotType(shapes, frame.scopes, writtenOf(wanted, own));
+        if (frame.routine.expressionTypes[value].keyword !== struct.keyword) {
+            value = deliverValue(frame, source, new Conversion(own, own), value, struct);
+        }
+    }
     const native = frame.routine.expressionTypes[value];
     if (native.unionLoan) {
         return renumbered(frame, source, source.body.expression(use.expression).type, value, wanted);
@@ -482,6 +509,113 @@ function deliverEach(frame: mut<Frame>, source: Source, types: Conversion, value
         result = frame.add(new Conditional(test, made, result));
     }
     return result;
+}
+
+// A value and the struct of a declaration that holds it, or that is made from it.
+class FlatValue implements ImplicitlyCopyable {
+    readonly value: uint32;
+    readonly flat: Flat;
+
+    constructor(value: uint32, flat: Flat) {
+        this.value = value;
+        this.flat = flat;
+    }
+}
+
+// Opt<LostOrTorn> as the flat union of the caller: its Bad, or each alternative of its T.
+function fromFlat(frame: mut<Frame>, source: Source, types: Conversion, row: FlatValue, wanted: Type): uint32 {
+    const program: borrow<Program> = source.program;
+    const generics: borrow<Generics> = source.layout.shapes.table.generics;
+    const flat = row.flat;
+    const outer = frame.type;
+    const held = frame.keep(row.value);
+    const inside = flatArm(frame, source, held, flat, flat.part);
+    frame.type = wanted;
+    let result = deliverValue(frame, source, new Conversion(flat.union, types.to), inside, wanted);
+    for (let i: uint32 = 0; i < program.types.memberCount(types.from); i += 1) {
+        const arm = program.types.member(types.from, i);
+        const own = flat.own(program, frame.scopes, arm);
+        if (own === null || !allows(program, types.to, arm)) {
+            continue;
+        }
+        const item = absence(program, arm)
+            ? frame.add(new Syntax(["default(byte)"], []))
+            : flatArm(frame, source, held, flat, own);
+        frame.type = wanted;
+        const made = absence(program, arm)
+            ? frame.add(emptyUnion(wanted))
+            : deliverValue(frame, source, new Conversion(arm, types.to), item, wanted);
+        frame.type = new Type("bool");
+        let test = new ArmTest(new Child(held));
+        test.tags.push(memberTag(program, generics, flat.pattern, own));
+        const selected = frame.add(move(test));
+        frame.type = wanted;
+        result = frame.add(new Conditional(selected, made, result));
+    }
+    frame.type = outer;
+    return result;
+}
+
+function allows(program: Program, union: TypeId, arm: TypeId): boolean {
+    for (let i: uint32 = 0; tagged(program, union) && i < program.types.memberCount(union); i += 1) {
+        if (program.types.member(union, i).same(arm)) {
+            return true;
+        }
+    }
+    return union.same(arm);
+}
+
+// The other way: a flat value as the argument of the generic body. A Bad inside T becomes the Bad of the declaration.
+function intoFlat(frame: mut<Frame>, source: Source, types: Conversion, row: FlatValue, wanted: Type): uint32 {
+    const program: borrow<Program> = source.program;
+    const outer = frame.type;
+    const union = tagged(program, types.from);
+    const held = union ? frame.keep(row.value) : row.value;
+    let result: uint32 | null = null;
+    for (let i: uint32 = 0; i < (union ? program.types.memberCount(types.from) : 1); i += 1) {
+        const arm = union ? program.types.member(types.from, i) : types.from;
+        const made = flatItem(frame, source, types, new FlatValue(held, row.flat), arm, wanted);
+        if (result === null) {
+            result = made;
+            continue;
+        }
+        frame.type = new Type("bool");
+        const test = armTest(frame, source, held, types.from, [arm]);
+        frame.type = wanted;
+        result = frame.add(new Conditional(test, made, result));
+    }
+    frame.type = outer;
+    return result ?? held;
+}
+
+function flatItem(
+    frame: mut<Frame>,
+    source: Source,
+    types: Conversion,
+    row: FlatValue,
+    arm: TypeId,
+    wanted: Type,
+): uint32 {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const program: borrow<Program> = source.program;
+    const flat = row.flat;
+    const own = flat.own(program, frame.scopes, arm);
+    if (own !== null && absence(program, arm)) {
+        frame.type = wanted;
+        return frame.add(emptyUnion(wanted));
+    }
+    let item = tagged(program, types.from) ? armOf(frame, source, row.value, arm, types.from) : row.value;
+    if (own === null) {
+        const inner = slotType(shapes, frame.scopes, new Written(flat.part, flat.scope));
+        frame.type = inner;
+        item = deliverValue(frame, source, new Conversion(arm, flat.union), item, inner);
+    }
+    frame.type = wanted;
+    frame.variants.push(types.to);
+    let aggregate = new Aggregate(wanted);
+    aggregate.armIndex = memberTag(program, shapes.table.generics, flat.pattern, own ?? flat.part);
+    aggregate.items.push(new Child(item));
+    return frame.add(move(aggregate));
 }
 
 // The same value with a second level of null, as an argument of such a class.

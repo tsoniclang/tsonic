@@ -133,6 +133,7 @@ Mojo writes one struct for each closed function type, for each closed interface 
 - **Interface values.** The bound is the trait of the interface, as for a [member that own classes answer](#a-member-that-own-classes-answer).
 - **Unions.** A test and the value behind it go through [the functions for a test](#a-test-of-a-type-parameter), and a loan is `ReadOf`.
 - An end goes through `end`, as for any type that the application gives.
+- `layout/generic/terms.ts` collects these types. It reads each term with parameters in the written bodies and heads, and for each application the closed type that shared supplies for it. `emit/types/terms.ts` writes the aliases, the traits and `callany` into the module of the shared types.
 
 Nothing is passed beside the parameters of the source, and no function stands twice. Evidence: `function_alias`, with a function without captures, one with a loan that can fail, and one in a field of a class. An input that names only the trait (`calls_some`) would work for a function alone and not for a field.
 
@@ -220,6 +221,32 @@ The declared view comes before the value, because a union of numbers can be both
 The test is an identity of types: `T` is the `Optional` of its own element. A list has an iterator as well, and it is not the `Optional` of its element. Mojo folds the aliases before it checks a call, so `Maybe[String]` is `Optional[String]` and `Maybe[Optional[String]]` is `Optional[String]`, in closed code as in generic code. `some(value^)`, `none[T]()` and `missing[T](value)` of the runtime build and test such a value. Closed code keeps the plain operations of `Optional`.
 
 A conformance that an extension adds cannot decide this: Mojo ignores it while it folds an alias (`maybe_extension`). Evidence: `maybe`, with `T` as `String`, `Optional[String]` and `Int32`. No class has an extra parameter for such a field.
+
+### A parameter that stands for a type that contains itself
+
+    class Node { value: int32; next: Node | null; }
+    function first<T>(item: T | null): T { … }
+
+`node.next` is `Optional[Box[Node]]`, because Mojo refuses a struct that lies in itself. Every alternative of such a type is in a block, in each union of the program. A body with `T | null` has to hold the same type, so the runtime decides the form of an alternative by the type:
+
+    trait Boxed(Movable): ...
+    comptime ArmOf[T: Movable]: Movable = Box[T] if conforms_to(T, Boxed) else T
+    comptime Maybe[T: Movable]: Movable = T if nullable[T] else Optional[ArmOf[T]]
+
+- A struct is `Boxed` if an application of its declaration contains itself in place. This belongs to the declaration, so all applications of a class have one form as an alternative.
+- The payload of a generic union stores `ArmOf[Self.T]`. `armof(value^)` makes it, `takearm[T](arm^)` gives the value back, and `inarm[T](arm)` is its place.
+- The struct itself writes `Optional[Box[Node]]`. An alias that asks `Node` for its traits would need `Node` to be complete.
+
+Mojo folds `Maybe[Node]` to `Optional[Box[Node]]`, so a caller hands on `node.next` as it stands. Evidence: `boxed`, with a node and a number.
+
+### The layout of a type with parameters
+
+A question about the layout of a type has one answer for the generic body and for each caller. So the declaration decides it, and a closed type asks its declaration too:
+
+- **Fields.** A class with parameters has its fields as they are declared, in the parameters of the class. A record of a declared type has those of its pattern.
+- **The loan of a union.** Its form follows the declared pattern. `int32 | boolean` alone is passed by its bits, and as an application of `type Or<T> = T | boolean` it is lent by its view, because another application can hold a text.
+- **Loans inside, planned ends, failures and the executor.** A parameter answers by its declared range, a class by its fields, and every other type by its parts. `layout/generic/open.ts` finds these as one fixed point over all types.
+- **Blocks.** See the section above.
 
 ### A suspended body
 

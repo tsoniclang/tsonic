@@ -2,10 +2,13 @@ import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
+import type { Program } from "@program/rows/program";
 import { ArmPath, type Component, FieldPath, SavedIndex } from "@program/targets/control/events";
 import type { Types } from "@types/formation/formation";
 import type { TypeId } from "@types/rows/type-rows";
-import { absence, storedTag } from "../../layout/union.js";
+import { type Flat, flatOf } from "../../layout/generic/flat.js";
+import type { Generics } from "../../layout/generic/classes.js";
+import { absence, memberTag, storedTag } from "../../layout/union.js";
 import {
     ArmTest,
     Child,
@@ -29,8 +32,8 @@ import { constantValue } from "./symbolic.js";
 import { reachable } from "./optional.js";
 import { slotName, Type } from "../../tree/type.js";
 import type { Shapes } from "../../layout/size.js";
-import { named } from "../../layout/typing.js";
-import { Scopes } from "../../layout/scopes.js";
+import { named, slotType } from "../../layout/typing.js";
+import { Scopes, Written } from "../../layout/scopes.js";
 
 export function projection(
     frame: mut<Frame>,
@@ -124,9 +127,81 @@ function namedArm(frame: mut<Frame>, source: Source, owner: Type, arm: TypeId, u
         : armSlot(shapes, frame.scopes, writtenOf(owner, arm), arm, union);
 }
 
+// An alternative as the declaration of the union writes it: the Bad or the T of Opt<T>.
+export function flatArm(frame: mut<Frame>, source: Source, receiver: uint32, flat: Flat, member: TypeId): uint32 {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const loan = frame.routine.expressionTypes[receiver].unionLoan;
+    const type = slotType(shapes, frame.scopes, new Written(member, flat.scope));
+    frame.type = type;
+    if (loan) {
+        let step = placeStep(["", type.scalar ? ".Read" : ".As"], [receiver]);
+        step.typeArgument = slotName(type);
+        return frame.add(move(step));
+    }
+    const tag = memberTag(source.program, shapes.table.generics, flat.pattern, member);
+    return frame.add(placeStep(["", `.Data.${shapes.table.payloads[tag]}`], [receiver]));
+}
+
+// x.Tag is UnionTag.Bad, and for the alternatives inside T also x.Tag is UnionTag.T && x.Data.t.Tag is UnionTag.Lost.
+function flatTest(frame: mut<Frame>, source: Source, value: uint32, flat: Flat, arms: TypeId[]): uint32 {
+    const program: borrow<Program> = source.program;
+    const generics: borrow<Generics> = source.layout.shapes.table.generics;
+    const held = frame.keep(value);
+    let own = new ArmTest(new Child(held));
+    let inside: TypeId[] = [];
+    for (const arm of arms) {
+        const member = flat.own(program, frame.scopes, arm);
+        if (member === null) {
+            inside.push(arm);
+        } else {
+            own.tags.push(memberTag(program, generics, flat.pattern, member));
+        }
+    }
+    const tag = memberTag(program, generics, flat.pattern, flat.part);
+    // The alternatives of T that the declaration also names itself stand under their own number.
+    let whole = true;
+    for (let i: uint32 = 0; i < program.types.memberCount(flat.union); i += 1) {
+        const arm = program.types.member(flat.union, i);
+        whole = whole && (contained(inside, arm) || flat.own(program, frame.scopes, arm) !== null);
+    }
+    if (inside.len() !== 0 && whole) {
+        own.tags.push(tag);
+    }
+    frame.type = new Type("bool");
+    if (inside.len() === 0 || whole) {
+        return frame.add(move(own));
+    }
+    const first = own.tags.len() === 0 ? null : frame.add(move(own));
+    let part = new ArmTest(new Child(held));
+    part.tags.push(tag);
+    const selected = frame.add(move(part));
+    const place = flatArm(frame, source, held, flat, flat.part);
+    const inner = armTest(frame, source, place, flat.union, inside);
+    frame.type = new Type("bool");
+    if (first === null) {
+        return frame.add(new Syntax(["(", " && ", ")"], [selected, inner]));
+    }
+    return frame.add(new Syntax(["(", " || ", " && ", ")"], [first, selected, inner]));
+}
+
+function contained(arms: TypeId[], arm: TypeId): boolean {
+    for (const row of arms) {
+        if (row.same(arm)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // `union` is the type that the body has for the receiver.
 export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: TypeId, union: TypeId): uint32 {
     const owner = frame.routine.expressionTypes[receiver];
+    const flat = flatOf(source.layout.shapes, frame.scopes, owner);
+    if (flat !== null) {
+        const own = flat.own(source.program, frame.scopes, arm);
+        const place = flatArm(frame, source, receiver, flat, own ?? flat.part);
+        return own === null ? armOf(frame, source, place, arm, flat.union) : place;
+    }
     const type = namedArm(frame, source, owner, arm, union);
     frame.type = type;
     if (absence(source.program, arm)) {
@@ -167,13 +242,37 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     return frame.add(placeStep(["", `.Data.${source.layout.shapes.table.payloads[tag]}`], [receiver]));
 }
 
+// An optional value has one alternative beside null.
+function optionalTest(frame: mut<Frame>, source: Source, value: uint32, arms: TypeId[]): uint32 {
+    const native = frame.routine.expressionTypes[value];
+    let empty = false;
+    let some = false;
+    for (const arm of arms) {
+        empty = empty || absence(source.program, arm);
+        some = some || !absence(source.program, arm);
+    }
+    frame.type = new Type("bool");
+    if (empty === some) {
+        return frame.add(new Syntax([empty ? "true" : "false"], []));
+    }
+    if (!native.optional) {
+        return frame.add(new Syntax(["(", empty ? " is null)" : " is not null)"], [value]));
+    }
+    return frame.add(new Syntax([empty ? "(!" : "(", ".HasValue)"], [value]));
+}
+
 // Whether the value is one of these alternatives: x.Tag is 7U, or x.Holds<One<A>>() for a union without a family.
 export function armTest(frame: mut<Frame>, source: Source, value: uint32, union: TypeId, arms: TypeId[]): uint32 {
     const shapes: borrow<Shapes> = source.layout.shapes;
     const native = frame.routine.expressionTypes[value];
     const outer = frame.type;
+    const flat = flatOf(shapes, frame.scopes, native);
     let result: uint32;
-    if (!native.variant && !native.byType) {
+    if (flat !== null) {
+        result = flatTest(frame, source, value, flat, arms);
+    } else if (native.optional || native.nullable()) {
+        result = optionalTest(frame, source, value, arms);
+    } else if (!native.variant && !native.byType) {
         let test = new ArmTest(new Child(value));
         for (const arm of arms) {
             test.tags.push(storedTag(shapes, native, union, arm));

@@ -39,6 +39,19 @@ export class UnionPart {
     }
 }
 
+// The union, its number for the alternative, and the position of this alternative in the struct of the declaration.
+export class InsideArm {
+    readonly type: Type;
+    readonly tag: uint32;
+    readonly field: uint32;
+
+    constructor(type: Type, tag: uint32, field: uint32) {
+        this.type = type;
+        this.tag = tag;
+        this.field = field;
+    }
+}
+
 export class Struct {
     // The module of a generic declaration.
     home: uint32 | null;
@@ -79,6 +92,8 @@ export class Struct {
     nested: boolean | null;
     // By alternative: the ones that an argument can make one type with it. In T | Bad the T can be a Bad.
     merges: Map<uint32, uint32[]>;
+    // Arguments that are unions with such an alternative inside: Opt<Lost> as the T of Opt<T>.
+    inside: InsideArm[];
 
     constructor(type: Type) {
         this.home = null;
@@ -107,6 +122,7 @@ export class Struct {
         this.parts = [];
         this.nested = null;
         this.merges = new Map<uint32, uint32[]>();
+        this.inside = [];
     }
 }
 

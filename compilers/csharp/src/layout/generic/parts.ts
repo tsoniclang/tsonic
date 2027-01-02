@@ -34,11 +34,14 @@ export class Parts {
     rows: Part[];
     // The unions that are such an argument. Their structs answer a loan that is asked for them.
     unions: Set<uint32>;
+    // Every union that is an argument anywhere. In T | Bad it can have a Bad inside.
+    given: Set<uint32>;
     private known: PairIndex;
 
     constructor() {
         this.rows = [];
         this.unions = new Set<uint32>();
+        this.given = new Set<uint32>();
         this.known = new PairIndex();
     }
 
@@ -68,6 +71,11 @@ class Application {
 function collect(sources: GenericSources, found: mut<Parts>, row: Application, suppliers: List<Supplier>): void {
     const program: borrow<Program> = sources.program;
     const requirements: borrow<Requirements> = sources.requirements;
+    for (const use of row.given) {
+        if (program.types.kind(use.actual).same(kindUnion)) {
+            found.given.insert(use.actual.position);
+        }
+    }
     for (let i: uint32 = 0; i < row.order.count(); i += 1) {
         const requirement: borrow<Requirement> = requirements.at(row.order.at(i));
         const subject = requirement.subject;

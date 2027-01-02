@@ -9,6 +9,7 @@ import { arrowTypes, callableFamilies } from "./types/callable.js";
 import { memberForms } from "./types/member.js";
 import { bodyScopes, closedApplication } from "./types/signature.js";
 import { localType } from "./types/declared.js";
+import { typed } from "../layout/application.js";
 import { storedInput } from "../layout/loan.js";
 import { Host } from "@program/targets/control/bodies";
 import { writeBody } from "./body.js";
@@ -68,6 +69,16 @@ export function reserveModule(
 // The written body stands for this one. Its closed types still need their structs.
 function represented(program: Program, layout: mut<Layout>, number: uint32): void {
     const body = layout.shapes.selected.body(number, new Host());
+    // A call writes the types of its application, also one of which no value is made.
+    if (number < program.instances()) {
+        const actuals = program.instance(new Id<InstanceKey>(number)).application.actuals;
+        for (let i: uint32 = 0; i < actuals.count; i += 1) {
+            const actual = program.at(actuals, i);
+            if (typed(program, actual)) {
+                layout.select(program, actual);
+            }
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         layout.select(program, rowAt(body.bindings, i).type);
     }
