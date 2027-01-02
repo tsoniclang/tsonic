@@ -331,7 +331,7 @@ export function cursorItem(
         !frame.routine.variables[frame.homes.local(loop.item)].mode.isEmpty() &&
         frame.routine.expressionTypes[result].unionLoan
     ) {
-        const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+        const spelling = slotName(type);
         frame.type = type;
         frame.type.address = true;
         const descriptor = frame.add(loanPlace(result, spelling));

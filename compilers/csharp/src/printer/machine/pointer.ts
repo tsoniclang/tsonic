@@ -199,12 +199,13 @@ function location(operand: string, index: uint32): string {
     return `checked(RawStorage.Address(pin${index}) + ${operand}Address)`;
 }
 
-export function addressType(lines: mut<string[]>, origin: string, compare: boolean): void {
+export function addressType(lines: mut<string[]>, origin: string, compare: boolean, words: boolean): void {
     const views = !origin.isEmpty();
     const pinType =
         origin === "Range" ? "RawStorage.Source?" : "global::System.Func<global::System.Buffers.MemoryHandle>?";
     const input = views ? `, ${pinType} pin = null` : "";
-    lines.push(`internal struct RawAddress<T>(global::System.IntPtr address${input})`);
+    const word = words ? " : global::Tsonic.Runtime.IWord<RawAddress<T>>" : "";
+    lines.push(`internal struct RawAddress<T>(global::System.IntPtr address${input})${word}`);
     lines.push("{");
     // An atomic word of a pointer changes the address in its place.
     lines.push("    internal global::System.IntPtr Address = address;");
@@ -226,168 +227,20 @@ export function addressType(lines: mut<string[]>, origin: string, compare: boole
         lines.push(`        return ${location("", 0)} == ${location("other.", 1)};`);
         lines.push("    }");
     }
+    if (words) {
+        pointerWord(lines);
+    }
     lines.push("}");
 }
 
-// The operations of an atomic word of a pointer, for a generic class such as Atomic<T, WordItems>.
-export function pointerWord(lines: mut<string[]>): void {
+// An atomic word of a pointer changes the address. The runtime asks the pointer for it: Word.Exchange(ref word, value).
+function pointerWord(lines: mut<string[]>): void {
     const lock = "global::System.Threading.Interlocked.";
-    const order = "global::System.Threading.Volatile.";
-    const word = "ref global::Tsonic.Runtime.Word<RawAddress<T>> word";
-    lines.push("internal readonly struct PointerWord<T> : global::Tsonic.Runtime.AtomicWord<RawAddress<T>>");
-    lines.push("{");
-    lines.push("    public bool Releases => false;");
-    lines.push("    public bool Called => false;");
-    lines.push("    public void Enter(object caller) {}");
+    const owner = "RawAddress<T> global::Tsonic.Runtime.IWord<RawAddress<T>>";
+    lines.push(`    readonly ${owner}.Exchange(ref RawAddress<T> place, RawAddress<T> value)`);
+    lines.push(`        => new(${lock}Exchange(ref place.Address, value.Address));`);
     lines.push(
-        "    public global::Tsonic.Runtime.Word<RawAddress<T>> Copy(global::Tsonic.Runtime.Word<RawAddress<T>> value)",
+        `    readonly ${owner}.CompareExchange(ref RawAddress<T> place, RawAddress<T> expected, RawAddress<T> value)`,
     );
-    lines.push('        => throw new global::System.InvalidOperationException("A copy of an atomic word");');
-    lines.push("    public void Release(ref global::Tsonic.Runtime.Word<RawAddress<T>> value) {}");
-    lines.push(`    public RawAddress<T> Read(${word}) => new(${order}Read(ref word.Value.Address));`);
-    lines.push(`    public RawAddress<T> CompareRead(${word})`);
-    lines.push(`        => new(${lock}CompareExchange(ref word.Value.Address, default, default));`);
-    lines.push(
-        `    public void Write(${word}, RawAddress<T> value) => ${order}Write(ref word.Value.Address, value.Address);`,
-    );
-    lines.push(`    public RawAddress<T> Exchange(${word}, RawAddress<T> value)`);
-    lines.push(`        => new(${lock}Exchange(ref word.Value.Address, value.Address));`);
-    lines.push(`    public RawAddress<T> CompareExchange(${word}, RawAddress<T> expected, RawAddress<T> value)`);
-    lines.push(`        => new(${lock}CompareExchange(ref word.Value.Address, value.Address, expected.Address));`);
-    lines.push(`    public RawAddress<T> FetchAdd(${word}, RawAddress<T> increment)`);
-    lines.push('        => throw new global::System.InvalidOperationException("An addition without an integer");');
-    lines.push("}");
-}
-
-export function printPointer(lines: mut<string[]>, row: Adapter): void {
-    if (row.operation === "Pin") {
-        const keep = row.pointerOrigin === "Range" ? "RawStorage.Keep(a0.Range())" : "a0.Range().Pin";
-        lines.push(`        return new(0, ${keep});`);
-        return;
-    }
-    const origin = !row.pointerOrigin.isEmpty() ? ", a0.Source" : "";
-    if (row.operation === "CastAddress") {
-        lines.push(`        return new(a0.Address${origin});`);
-        return;
-    }
-    const layout = `RawLayouts.L${row.values[0]}`;
-    if (row.operation === "CopyPrefix") {
-        lines.push("        if (a2 == 0) return;");
-        if (!row.pointerOrigin.isEmpty()) {
-            pin(lines, "a0.", 0);
-            pin(lines, "a1.", 1);
-        }
-        const source = !row.pointerOrigin.isEmpty() ? location("a1.", 1) : "a1.Address";
-        const target = !row.pointerOrigin.isEmpty() ? location("a0.", 0) : "a0.Address";
-        lines.push(`        RawStorage.Copy(${source}, ${target}, checked(a2 * ${layout}.Stride));`);
-    } else if (row.operation === "Offset") {
-        lines.push("        if (a1 == 0) return a0;");
-        lines.push(`        return new(checked(a0.Address + (nint)a1 * (nint)${layout}.Stride)${origin});`);
-    } else if (row.operation === "Load" || row.operation === "Store") {
-        if (!row.pointerOrigin.isEmpty()) {
-            pin(lines, "a0.", 0);
-        }
-        const at = !row.pointerOrigin.isEmpty() ? location("a0.", 0) : "a0.Address";
-        if (row.operation === "Load") {
-            lines.push(`        return ${layout}.Read(${at});`);
-        } else {
-            lines.push(`        ${layout}.Write(${at}, a1);`);
-        }
-    } else {
-        throw new Error("Missing pointer projection");
-    }
-}
-
-function genericBridge(row: Adapter): string {
-    const allocate = row.operation === "Allocate";
-    const output = allocate
-        ? "nint"
-        : row.operation === "Free"
-          ? "void"
-          : row.operation === "Edit"
-            ? "global::System.Span<T>"
-            : "global::System.ReadOnlySpan<T>";
-    const parameters = allocate ? "uint a0" : "nint a0, uint a1";
-    const args = allocate ? "a0" : "(T*)a0, a1";
-    const cast = allocate ? "(nint)" : "";
-    return `    public static ${output} Call${row.id}<T>(${parameters}) where T : unmanaged => ${cast}${row.name}<T>(${args});`;
-}
-
-function rawBridge(row: Adapter): string {
-    if (row.values.len() !== 0) {
-        return genericBridge(row);
-    }
-    let parameters: string[] = [];
-    let inputs: string[] = [];
-    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
-        const value = row.inputs[i];
-        const scalar = value.scalar.keyword;
-        parameters.push((value.conversion === "Pointer" ? "nint" : scalar) + ` a${i}`);
-        inputs.push(value.conversion === "Pointer" ? `(${scalar}*)a${i}` : `a${i}`);
-    }
-    const output = row.result.conversion === "Pointer" ? "nint" : row.result.scalar.keyword;
-    const cast = row.result.conversion === "Pointer" ? "(nint)" : "";
-    return `    public static ${output} Call${row.id}(${parameters.join(", ")}) => ${cast}${row.name}(${inputs.join(", ")});`;
-}
-
-function printRange(lines: mut<string[]>, row: Adapter, parameters: string): void {
-    const element = row.result.scalar.keyword;
-    const wrapper = typeName(row.result.type);
-    const span = row.operation === "Edit" ? "Span" : "ReadOnlySpan";
-    const output = row.retainedRange ? wrapper : `global::System.${span}<${element}>`;
-    lines.push(`    internal static ${output} N${row.id}(${parameters})`);
-    lines.push("    {");
-    if (!row.pointerOrigin.isEmpty()) {
-        lines.push("        if (a0.Source is { } origin)");
-        lines.push("        {");
-        if (row.retainedRange) {
-            lines.push(
-                `            return ${wrapper}.Restore(RawStorage.Managed<${element}>(origin, a0.Address, a1));`,
-            );
-        } else {
-            lines.push(`            return RawStorage.Project<${element}>(origin, a0.Address, a1);`);
-        }
-        lines.push("        }");
-    }
-    const call = `RawStorage.Call${row.id}<${element}>(a0.Address, a1)`;
-    if (row.retainedRange) {
-        lines.push(`        int length = ${call}.Length;`);
-        lines.push(`        return ${wrapper}.Restore(RawStorage.Heap<${element}>(a0.Address, length));`);
-    } else {
-        lines.push(`        return ${call};`);
-    }
-    lines.push("    }");
-}
-
-export function printRawCall(lines: mut<string[]>, row: Adapter): void {
-    let parameters: string[] = [];
-    let inputs: string[] = [];
-    let pins: string[] = [];
-    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
-        const value = row.inputs[i];
-        parameters.push(`${value.mode}${typeName(value.type)} a${i}`);
-        const operand = `a${i}.`;
-        if (value.conversion !== "Pointer") {
-            inputs.push(`a${i}`);
-        } else if (row.pointerOrigin.isEmpty() || row.values.len() !== 0) {
-            inputs.push(operand + "Address");
-        } else {
-            pin(pins, operand, i);
-            inputs.push(location(operand, i));
-        }
-    }
-    if (row.operation === "View" || row.operation === "Edit") {
-        return printRange(lines, row, parameters.join(", "));
-    }
-    const output = typeName(row.result.type);
-    lines.push(`    internal static ${output} N${row.id}(${parameters.join(", ")})`);
-    lines.push("    {");
-    for (const line of pins) {
-        lines.push(line);
-    }
-    const arg = row.values.len() === 0 ? "" : `<${row.result.scalar.keyword}>`;
-    const call = `RawStorage.Call${row.id}${arg}(${inputs.join(", ")})`;
-    const expression = row.result.conversion === "Pointer" ? `new(${call})` : call;
-    lines.push("        " + (output === "void" ? "" : "return ") + expression + ";");
-    lines.push("    }");
+    lines.push(`        => new(${lock}CompareExchange(ref place.Address, value.Address, expected.Address));`);
 }

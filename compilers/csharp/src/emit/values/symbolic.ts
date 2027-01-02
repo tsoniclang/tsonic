@@ -51,7 +51,9 @@ function symbolic(frame: mut<Frame>, source: Source, literal: SymbolicLiteral): 
     }
     frame.type = armType(shapes, value.type);
     const site = siteIn(requirements.need(need), shapes.table.routines.path(source.body.number));
-    const text = numberText(shapes, frame.scopes, source.body, new Question(need, site));
+    const question = new Question(need, site);
+    const member = memberText(shapes, frame.scopes, source.body, question);
+    const text = member === null ? numberText(shapes, frame.scopes, source.body, question) : member.with("") + "()";
     return frame.add(new Syntax([text], []));
 }
 

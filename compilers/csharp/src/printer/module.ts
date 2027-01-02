@@ -22,8 +22,8 @@ import { activation, Generics } from "./runtime/async.js";
 import { arrowClass, formOf, functionClass } from "./runtime/callable.js";
 import { withCaller } from "./runtime/executor.js";
 import { frameMethod } from "./runtime/frame.js";
-import { memberAnswer, memberInterface, nativeMembers } from "./runtime/items.js";
-import { ending, policy, work } from "./runtime/work.js";
+import { discard, memberFunction, memberInterface, nativeMembers, numberStruct } from "./runtime/members.js";
+import { ending } from "./runtime/work.js";
 import { printType } from "./struct.js";
 import { NativeMembers, Symbols, typeName } from "./types.js";
 
@@ -173,8 +173,8 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     if (is<ReadyTask>(form)) {
         const result = symbols.spelling(typeName(row.outcome));
         const task = "global::System.Threading.Tasks.Task";
-        const policy = symbols.spelling(symbols.executor.of(row.result));
-        const release = policy.isEmpty() ? "" : ", " + policy;
+        const caller = symbols.executor.of(row.result);
+        const release = caller.isEmpty() ? "" : ", " + caller;
         lines.push(`        try { return new(${task}.FromResult(Ready${helper}(${names.join(", ")}))${release}); }`);
         lines.push(
             `        catch (${symbols.support("Fault")} error) { return new(${task}.FromException<${result}>(error)${release}); }`,
@@ -379,24 +379,20 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
         lines.push("    }");
         append(parts, shared, lines);
     }
-    for (const row of tree.interfaces) {
-        append(parts, shared, memberInterface(symbols, row));
-    }
-    for (const row of tree.answers) {
-        if (row.home !== null) {
-            continue;
+    for (const row of tree.asked) {
+        if (row.contract) {
+            append(parts, shared, memberInterface(symbols, row));
         }
-        append(parts, shared, memberAnswer(symbols, row));
+        if (row.asked) {
+            append(parts, shared, memberFunction(symbols, row));
+        }
     }
-    for (const row of tree.policies) {
-        lines = [];
-        policy(symbols, lines, row);
-        append(parts, shared, lines);
+    for (const row of tree.numbers) {
+        append(parts, shared, numberStruct(symbols, row));
     }
-    for (const row of tree.unwind) {
-        lines = [];
-        work(symbols, lines, row);
-        append(parts, shared, lines);
+    const discarded = tree.discarded;
+    if (discarded !== null) {
+        append(parts, shared, discard(symbols, discarded));
     }
     for (const row of tree.adapters) {
         lines = [];
@@ -509,10 +505,10 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
 }
 
 function localTask(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
-    const policy = symbols.spelling(symbols.executor.of(row.result));
+    const caller = symbols.executor.of(row.result);
     const result = symbols.spelling(typeName(row.outcome));
     const owner = symbols.spelling(row.result.runner);
-    const release = policy.isEmpty() ? "" : ", " + policy;
+    const release = caller.isEmpty() ? "" : ", " + caller;
     lines.push(`        ${owner}? ${row.flow} = null;`);
     lines.push(`        return ${owner}.Start(${row.execute}(), ${row.flow}${release});`);
     lines.push(`        async global::System.Threading.Tasks.Task<${result}> ${row.execute}()`);

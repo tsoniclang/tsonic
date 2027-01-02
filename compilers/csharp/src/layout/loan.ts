@@ -257,7 +257,6 @@ export function optionalLoan(type: Type): Type {
     result.term = type.term;
     result.scope = type.scope;
     result.interior = type.interior;
-    result.itemRelease = type.itemRelease;
     result.lentOptional = true;
     result.nestedOptional = type.nestedOptional;
     return result;

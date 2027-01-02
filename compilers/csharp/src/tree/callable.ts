@@ -105,17 +105,12 @@ export class CallableForm {
     keyword(): string {
         let names: string[] = [];
         for (const input of this.inputs) {
-            names.push(slot(input.type));
+            names.push(slotName(input.type));
         }
-        names.push(this.result === "void" ? "global::Tsonic.Runtime.Unit" : slot(this.output));
+        names.push(this.result === "void" ? "global::Tsonic.Runtime.Unit" : slotName(this.output));
         const name = this.family.split(" ")[0];
         return `global::Tsonic.Runtime.${name}<${names.join(", ")}>`;
     }
-}
-
-// The name of a type as an argument. A shared object is a handle there.
-function slot(type: Type): string {
-    return type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
 }
 
 // Function, FunctionRefIn, LendingFunction. Only inputs that are not all read stand in the name. A function without a result

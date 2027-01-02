@@ -39,35 +39,35 @@ import {
     memberSlot,
     operationSlot,
     Passed,
-    type PolicyCall,
-    policyOf,
+    type MemberCall,
+    memberCall,
 } from "../types/signature.js";
 
-// A written function or the member of a policy. Both have one declared form for all calls.
+// A written function or the member that a type answers. Both have one declared form for all calls.
 export class CallTarget {
     readonly called: Called | null;
-    readonly policy: PolicyCall | null;
+    readonly member: MemberCall | null;
 
-    constructor(called: owned<Called | null>, policy: owned<PolicyCall | null>) {
+    constructor(called: owned<Called | null>, member: owned<MemberCall | null>) {
         this.called = move(called);
-        this.policy = move(policy);
+        this.member = move(member);
     }
 
-    // The written function whose inputs say how the values are passed. Every answer of a policy has the same ones.
+    // The written function whose inputs say how the values are passed. Every answer of a member has the same ones.
     body(): uint32 | null {
         const called: borrow<Called | null> = this.called;
         if (called !== null) {
             return called.body;
         }
-        const policy: borrow<PolicyCall | null> = this.policy;
-        return policy === null ? null : policy.body;
+        const member: borrow<MemberCall | null> = this.member;
+        return member === null ? null : member.body;
     }
 
     // Whether the called function keeps a loan of its receiver.
     kept(source: Source, scopes: mut<Scopes>): boolean {
-        const policy: borrow<PolicyCall | null> = this.policy;
-        if (policy !== null) {
-            return source.layout.keptReceivers.contains(policy.member);
+        const member: borrow<MemberCall | null> = this.member;
+        if (member !== null) {
+            return source.layout.keptReceivers.contains(member.member);
         }
         const called: borrow<Called | null> = this.called;
         return called !== null && keptReceiver(source, scopes, called);
@@ -83,11 +83,11 @@ export class CallTarget {
                 index === null ? null : inputOf(body, listed, index),
             );
         }
-        const policy: borrow<PolicyCall | null> = this.policy;
-        if (policy === null) {
+        const member: borrow<MemberCall | null> = this.member;
+        if (member === null) {
             throw new Error("A call without a written function");
         }
-        return memberSlot(source.layout.shapes, scopes, policy, index);
+        return memberSlot(source.layout.shapes, scopes, member, index);
     }
 }
 
@@ -100,7 +100,7 @@ export function targetOf(
     const called = calledOf(source, scopes, id, node);
     return called !== null
         ? new CallTarget(move(called), null)
-        : new CallTarget(null, policyOf(source, scopes, id, node));
+        : new CallTarget(null, memberCall(source, scopes, id, node));
 }
 
 // The input of the body that an argument fills. A listed receiver is the first argument.
@@ -234,7 +234,7 @@ export function formalOf(
     if (number !== null) {
         const body = source.layout.shapes.body(number);
         const slot = target.slot(source, scopes, body, index, listed);
-        return new Formal(source, slot, number, inputOf(body, listed, index), target.policy !== null);
+        return new Formal(source, slot, number, inputOf(body, listed, index), target.member !== null);
     }
     const arrow = localBody(source, node);
     if (arrow === null) {

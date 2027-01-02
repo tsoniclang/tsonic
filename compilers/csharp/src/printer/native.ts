@@ -270,7 +270,7 @@ function capability(
         return false;
     }
     const unit = "global::Tsonic.Runtime.Unit";
-    const worker = `global::Tsonic.Runtime.Dedicated<${unit}, global::Tsonic.Runtime.PlainItems<${unit}>>`;
+    const worker = `global::Tsonic.Runtime.Dedicated<${unit}>`;
     before.push(`global::System.Func<global::System.Action>? start${i} = () => {`);
     before.push(`    var job = ${input.type.taken(`a${i}`)};`);
     before.push(`    return ${worker}.StartScoped(() => {`);
@@ -599,9 +599,9 @@ function additional(symbols: Symbols, row: Adapter, inputs: mut<string[]>): void
     for (const number of row.values) {
         inputs.push(`${number}U`);
     }
-    if (!row.elementPolicy.isEmpty()) {
-        inputs.push(`${symbols.support("StoredItems")}<${row.elementPolicy}>.Copy`);
-        inputs.push(`new ${symbols.support("StoredItems")}<${row.elementPolicy}>().Release`);
+    if (!row.element.isEmpty()) {
+        inputs.push(`static item => ${symbols.support("Ask")}.Copy<${row.element}>(in item)`);
+        inputs.push(`static (ref ${row.element} item) => ${symbols.support("Ask")}.End(ref item)`);
     }
 }
 

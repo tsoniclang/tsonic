@@ -38,6 +38,13 @@ export class Type implements ImplicitlyCopyable {
     // The caller is the executor where the end runs in a body that has one.
     endOf(place: string, caller: string): string {
         const passed = this.called ? caller : "";
+        // The elements of a block end one by one, before its memory goes back.
+        if (this.memoryBlock) {
+            return place + ".Free()";
+        }
+        if (this.cellPlace) {
+            return `${place}.Retire(${passed})`;
+        }
         if (this.callable || this.asked()) {
             const owner = this.callable ? "Callable" : "Ask";
             return `global::Tsonic.Runtime.${owner}.End(ref ${place}${passed.isEmpty() ? "" : ", " + passed})`;
@@ -255,4 +262,10 @@ export function bindingType(): Type {
     let type = new Type("global::Tsonic.Runtime.Binding");
     type.binding = true;
     return type;
+}
+
+// The name of a type as an argument or as the type of a slot. A shared object is a handle there. The handle names the
+// object, so that every class has a handle with its own end.
+export function slotName(type: Type): string {
+    return type.indirect ? `global::Tsonic.Runtime.Owner<global::Tsonic.Runtime.Cell<${type.keyword}>>` : type.keyword;
 }

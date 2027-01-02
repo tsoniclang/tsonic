@@ -83,7 +83,7 @@ export function runtimeFiles(used: Runtime): string[] {
         files.push("text/Format.cs");
         files.push("numbers/NumberText.cs");
     }
-    if (loans || used.policies || used.managed || used.message || used.collections) {
+    if (loans || used.answers || used.managed || used.message || used.collections) {
         files.push("collections/Items.cs");
         files.push("collections/Maybe.cs");
     }

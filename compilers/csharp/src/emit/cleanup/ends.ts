@@ -1,24 +1,19 @@
 import { conditionRole, indexRole } from "@program/targets/selection/suggestions";
-import { type Frame, stableHome } from "../frame/frame.js";
+import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type End, EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { BindingRef } from "@core/bodies/structure";
 import { rowCount, type List, rowAt } from "@platform/list";
 import { carrierWord, carrierBlock } from "@types/rows/carrier";
 import { location } from "../expressions/places.js";
-import { Negated, Syntax, typedSyntax, runtimeCall, Invoke, Child, Reference } from "../../tree/expression.js";
+import { Negated, Syntax, Invoke, Child, Reference } from "../../tree/expression.js";
 import { Evaluate, Declare, While, Assign, If } from "../../tree/statement.js";
-import { Cleanup } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
-import type { ExternalKey, InstanceId } from "@core/storage/key";
-import { storedInput } from "../../layout/loan.js";
-import { armType } from "../../layout/typing.js";
+import type { ExternalKey } from "@core/storage/key";
 import { itemSlot } from "../types/declared.js";
 import { ended } from "../values/transfer.js";
 import { eventAt } from "../frame/events.js";
 import type { Fault } from "@types/domains/operators";
-import { kindCallable, kindInterface } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
 import {
     BoundCheck,
     type Change,
@@ -51,63 +46,16 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         }
         const value = location(frame, source, end.value);
         const native = frame.routine.expressionTypes[value];
-        if (native.variable || native.optional) {
-            const call = ended(frame, native, value);
-            frame.emit(new Evaluate(call));
-            return;
-        }
-        if (carrier !== null && carrierBlock.same(carrier.kind)) {
-            const free = frame.add(new Syntax(["", ".Free()"], [value]));
-            frame.emit(new Evaluate(free));
-            return;
-        }
-        if (source.program.types.open(end.type) || source.layout.shapes.table.generics.number(end.type) !== null) {
-            if (native.called || source.program.types.kind(end.type).same(kindCallable)) {
-                const held = end.value.root;
-                const owner = new EndedOwner(source, end.type, is<BindingRef>(held) ? held : null);
-                const call = endOwner(frame, owner, value, native.operation("End"));
-                frame.emit(new Evaluate(call));
-            } else if (native.storage()) {
-                const call = ended(frame, native, value);
-                frame.emit(new Evaluate(call));
-            }
-            return;
-        }
-        // The list of the runtime ends its own elements, with the types that stand in the body.
-        const list = native.block && native.inlineStorage.isEmpty() && !native.borrowed;
-        if (list && source.layout.releasing.group(end.type) === null) {
-            const call = ended(frame, native, value);
-            frame.emit(new Evaluate(call));
-            return;
-        }
         const hook = end.hook;
-        const layout = source.program.cleanup(end.type);
-        if (is<Cleanup>(layout) && layout.parts.count !== 0) {
-            const type = end.type.position;
-            frame.routine.endPolicies.push(type);
-            const extra = source.layout.shapes.selected.facts.needsExecutorRelease(end.type)
-                ? frame.routine.caller + ", "
-                : "";
-            const code = frame.add(
-                new Syntax(
-                    [`CompilerServices.Release${source.layout.shapes.table.endNames[type]}.End(${extra}ref `, ")"],
-                    [value],
-                ),
-            );
-            frame.emit(new Evaluate(code));
-            return;
+        if (native.storage() || (carrier !== null && carrierBlock.same(carrier.kind))) {
+            frame.emit(new Evaluate(ended(frame, native, value)));
+        } else if (is<Id<ExternalKey>>(hook)) {
+            let call = new Invoke(hook.position, source.program.external(hook).rules.effects.needsExecutor);
+            call.native = true;
+            call.arguments.push(new Child(value));
+            call.modes.push("ref ");
+            frame.emit(new Evaluate(frame.add(move(call))));
         }
-        if (hook !== null) {
-            endHook(frame, source, end, hook, value);
-            return;
-        }
-        // A struct whose parts own nothing has no End.
-        const owner = native;
-        if (!owner.storage()) {
-            return;
-        }
-        const call = endOwner(frame, new EndedOwner(source, end.type, null), value, owner.operation("End"));
-        frame.emit(new Evaluate(call));
         return;
     }
     if (is<EndRange>(end)) {
@@ -119,65 +67,9 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         return;
     }
     const index = frame.homes.local(owner);
-    const type = source.body.binding(owner).type;
-    const carrier = source.program.types.carrier(type);
     const home = frame.routine.variables[index].type;
-    if (home.variable || home.optional || home.called || (home.block && !home.elementEnd.isEmpty())) {
-        const held = frame.add(new Reference(index));
-        const call = ended(frame, home, held);
-        frame.emit(new Evaluate(call));
-        return;
-    }
-    const release =
-        carrier !== null && carrierBlock.same(carrier.kind)
-            ? ".Free()"
-            : frame.routine.variables[index].type.operation("End");
     const reference = frame.add(new Reference(index));
-    const call = endOwner(frame, new EndedOwner(source, type, owner), reference, release);
-    frame.emit(new Evaluate(call));
-}
-
-// The cleanup function of the author, for a type that has nothing else to end.
-function endHook(
-    frame: mut<Frame>,
-    source: Source,
-    end: EndValue,
-    hook: InstanceId | Id<ExternalKey>,
-    value: uint32,
-): void {
-    const root = end.value.root;
-    const method = is<Id<ExternalKey>>(hook)
-        ? hook.position
-        : source.layout.shapes.table.routines.first(source.layout.shapes.selected.facts.bodies.instance(hook));
-    const executor = is<Id<ExternalKey>>(hook)
-        ? source.program.external(hook).rules.effects.needsExecutor
-        : source.layout.shapes.table.routines.needsExecutor(method);
-    let call = new Invoke(method, executor);
-    call.native = is<Id<ExternalKey>>(hook);
-    let receiver = value;
-    if (!is<Id<ExternalKey>>(hook)) {
-        const body = source.layout.shapes.body(method);
-        const formal = body.signature.receiver;
-        if (
-            formal !== null &&
-            storedInput(source.layout.shapes, body, formal, armType(source.layout.shapes, end.type))
-        ) {
-            let cell = "";
-            if (is<BindingRef>(root) && rowCount(end.value.path) === 0) {
-                const home = frame.homes.local(root);
-                stableHome(frame, home);
-                cell = frame.routine.variables[home].backing;
-            }
-            receiver = cell.isEmpty()
-                ? frame.add(runtimeCall("Loan", [".Snapshot(", ")"], [value]))
-                : frame.add(new Syntax([cell], []));
-            frame.requests.runtime.addresses = true;
-        }
-    }
-    call.arguments.push(new Child(receiver));
-    call.modes.push(receiver === value ? "ref " : "");
-    const code = frame.add(move(call));
-    frame.emit(new Evaluate(code));
+    frame.emit(new Evaluate(ended(frame, home, reference)));
 }
 
 function endRange(frame: mut<Frame>, source: Source, end: EndRange): void {
@@ -197,51 +89,12 @@ function endRange(frame: mut<Frame>, source: Source, end: EndRange): void {
     const block = frame.routine.child();
     frame.routine.enter(block);
     const type = itemSlot(source.layout.shapes, frame.scopes, frame.routine.variables[list].type, end.element);
-    const call =
-        type.variable || type.optional
-            ? frame.add(
-                  new Syntax(
-                      [
-                          `global::Tsonic.Runtime.Transfer.End<${type.keyword}, ${type.itemRelease}>(ref `,
-                          "[(int)--",
-                          "])",
-                      ],
-                      [value, index],
-                  ),
-              )
-            : frame.add(typedSyntax("", type.keyword, [".End(ref ", "[(int)--", "])"], [value, index]));
+    const caller = frame.routine.executor.isEmpty() ? "" : frame.routine.caller;
+    const parts = type.endOf("@", caller).split("@");
+    const call = frame.add(new Syntax([parts[0], "[(int)--", "]" + parts[1]], [value, index]));
     frame.emit(new Evaluate(call));
     frame.routine.leave();
     frame.emit(new While(more, block, false));
-}
-
-// What a function or an implementation holds can need the executor of the caller for its own end.
-class EndedOwner {
-    readonly callable: boolean;
-    readonly interface: boolean;
-    readonly called: boolean;
-
-    constructor(source: Source, type: TypeId, binding: BindingRef | null) {
-        const kind = source.program.types.kind(type);
-        this.callable = kind.same(kindCallable);
-        this.interface = kind.same(kindInterface);
-        this.called = !source.program.types.open(type)
-            ? source.layout.shapes.selected.facts.needsExecutorRelease(type)
-            : binding !== null &&
-              source.layout.shapes.table.routines.definition(source.body.number).end(binding).executor;
-    }
-}
-
-function endOwner(frame: mut<Frame>, owner: EndedOwner, value: uint32, release: string): uint32 {
-    if (owner.callable) {
-        const caller = owner.called ? `, ${frame.routine.caller})` : ")";
-        return frame.add(runtimeCall("Callable", [".End(ref ", caller], [value]));
-    }
-    if (owner.interface && owner.called) {
-        const run = ".Run(" + frame.routine.caller + ", ref ";
-        return frame.add(runtimeCall("Work<global::Tsonic.Runtime.Binding>", [run, ")"], [value]));
-    }
-    return frame.add(new Syntax(["", release], [value]));
 }
 
 export function applyChanges(frame: mut<Frame>, source: Source, changes: List<Change>): void {

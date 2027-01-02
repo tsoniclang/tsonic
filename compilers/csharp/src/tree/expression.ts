@@ -144,10 +144,11 @@ export class View implements ImplicitlyCopyable {
     readonly source: uint32;
     readonly own: boolean;
     readonly type: Type;
-    readonly concrete: uint32;
-    constructor(armIndex: uint32, source: uint32, own: boolean, type: Type, concrete: uint32) {
+    // What ends the value. Empty for a loan.
+    readonly action: string;
+    constructor(armIndex: uint32, source: uint32, own: boolean, type: Type, action: string) {
         this.type = type;
-        this.concrete = concrete;
+        this.action = action;
         this.armIndex = armIndex;
         this.source = source;
         this.own = own;
@@ -158,8 +159,8 @@ export class Invoke {
     // What stands for the parameters of the class and for those of the function itself.
     // What the call gives for the parameters of the function. Null for a function without any.
     applied: Applied | null;
-    // The member of a policy that answers for the type of the receiver: RItems.Next.
-    policy: string;
+    // The member that a type answers: default(R).Keeps, CompilerServices.Hash<K>. Empty for every other call.
+    member: string;
     // The class of the function value that is called, with its number of inputs.
     family: string;
     readonly requiresExecutor: boolean;
@@ -176,7 +177,7 @@ export class Invoke {
     callOnly: boolean;
     constructor(method: uint32, requiresExecutor: boolean) {
         this.applied = null;
-        this.policy = "";
+        this.member = "";
         this.family = "";
         this.requiresExecutor = requiresExecutor;
         this.scopedWorker = null;
@@ -213,12 +214,10 @@ export class MachineUnit {
     readonly element: string;
     readonly instrument: boolean;
     pointerWord: boolean;
-    // What operates on a word of an open type. Empty for a closed one.
-    policy: string;
-    release: uint32 | null;
-    // The method that ends the element, where the parameters of a declaration write its type.
-    // The type and the policy of the value in a cell that ends.
-    endWith: string;
+    // The element is a type parameter, so the runtime chooses the instruction.
+    open: boolean;
+    // The element has an end of its own.
+    ends: boolean;
     arguments: Operand[];
 
     constructor(method: MachineMethod, owner: string, element: string, instrument: boolean) {
@@ -227,9 +226,8 @@ export class MachineUnit {
         this.element = element;
         this.instrument = instrument;
         this.pointerWord = false;
-        this.policy = "";
-        this.release = null;
-        this.endWith = "";
+        this.open = false;
+        this.ends = false;
         this.arguments = [];
     }
 }

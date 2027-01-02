@@ -129,7 +129,7 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
         return frame.add(placeStep(["", readOnly(frame, receiver) ? ".Item" : ".Value"], [receiver]));
     }
     if (owner.unionLoan) {
-        const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+        const spelling = slotName(type);
         const method = type.scalar ? "Read" : "As";
         let projection = placeStep(["", "." + method], [receiver]);
         projection.typeArgument = spelling;
@@ -291,7 +291,7 @@ function originOf(frame: mut<Frame>, value: uint32): Origin | null {
                 if (arm.scalar) {
                     return null;
                 }
-                const spelling = arm.indirect ? "global::Tsonic.Runtime.Owner" : arm.keyword;
+                const spelling = slotName(arm);
                 return new Origin(frame.add(loanPlace(base, spelling)), true, at, index);
             }
         } else {

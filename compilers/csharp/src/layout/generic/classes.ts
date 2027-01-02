@@ -16,7 +16,7 @@ import { formKey, generic, laidOut, openArm, shapeOf, typeOwner } from "../appli
 import { Asked, type Head, Heads, HeadSources } from "./heads.js";
 import type { Limits } from "./loading.js";
 import { Members } from "./members.js";
-import { Policies } from "./policies.js";
+import { AnswerRows } from "./rows.js";
 import type { GenericSources } from "./sources.js";
 
 export class GenericForm {
@@ -39,7 +39,7 @@ export class GenericForm {
 export class Generics {
     readonly asked: origins<Asked, sources>;
     readonly heads: Heads;
-    policies: Policies;
+    answers: AnswerRows;
     // By requirement: a definition that hands on what its own caller gave for it.
     private readonly handed: List<Supplier>;
     private readonly program: borrow<Program, sources>;
@@ -56,7 +56,7 @@ export class Generics {
         this.source = source;
         this.asked = new Asked(requirements, new Members(program, requirements, style));
         this.heads = new Heads(new HeadSources(program, source, this.asked, limits, style));
-        this.policies = new Policies(program, source, this.asked);
+        this.answers = new AnswerRows(program, source, this.asked);
         let handed = createList<Supplier>();
         for (let i: uint32 = 0; i < requirements.count(); i += 1) {
             appendRow<Supplier>(handed, new FromCaller(new Id<Requirement>(i)));

@@ -32,7 +32,7 @@ export const withSignature: uint32 = 2;
 export const withSecond: uint32 = 3;
 
 // A member of a bound has the one declaration of its interface. Every other member is an operation or a test.
-export class PolicyMember implements ImplicitlyCopyable {
+export class MemberRow implements ImplicitlyCopyable {
     readonly name: string;
     // A need that asks it. All needs of one member have the same fact.
     readonly need: NeedId;
@@ -54,9 +54,11 @@ export class PolicyMember implements ImplicitlyCopyable {
 }
 
 export class Members {
-    private rows: PolicyMember[];
+    private rows: MemberRow[];
     // The members that some body reaches through a function, since a number, a text or a type of .NET answers them too.
     private functions: Set<uint32>;
+    // The members of bounds that every type answers by itself: where R : struct, KeepsItems<R, K>.
+    private bounds: Set<uint32>;
     // By need: its member plus one.
     private index: Uint32Vector;
 
@@ -64,6 +66,7 @@ export class Members {
         const needs = requirements.declared();
         this.rows = [];
         this.functions = new Set<uint32>();
+        this.bounds = new Set<uint32>();
         const count = needs.count();
         this.index = zeros(count);
         let known = new Map<string, uint32>();
@@ -85,10 +88,12 @@ export class Members {
                 number = this.rows.len();
                 known.set(key, number);
                 const name = distinct(identifierKey(title(nameOf(program, needs, fact), style)), taken);
-                this.rows.push(new PolicyMember(name, need, id, program));
+                this.rows.push(new MemberRow(name, need, id, program));
             }
             this.index.replace(i, number + 1);
-            if (!bounded(program, need, range)) {
+            if (bounded(program, need, range)) {
+                this.bounds.insert(number);
+            } else {
                 this.functions.insert(number);
             }
         }
@@ -97,6 +102,11 @@ export class Members {
     // Whether a function names the types that answer: CompilerServices.Hash<K>(in key).
     asked(number: uint32): boolean {
         return this.functions.contains(number);
+    }
+
+    // Whether a declaration names the interface of the member.
+    bound(number: uint32): boolean {
+        return this.bounds.contains(number);
     }
 
     // Null for a need that no member answers, such as copy and end.
@@ -109,7 +119,7 @@ export class Members {
         return at === 0 ? null : at - 1;
     }
 
-    at(number: uint32): PolicyMember {
+    at(number: uint32): MemberRow {
         return this.rows[number];
     }
 

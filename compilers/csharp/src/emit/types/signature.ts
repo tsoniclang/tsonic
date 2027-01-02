@@ -176,8 +176,8 @@ class Answer implements ImplicitlyCopyable {
     }
 }
 
-// A call through a bound: default(KHash).Hash, and the scope of its interface.
-export class PolicyCall {
+// A call through a bound: default(R).Keeps or CompilerServices.Hash<K>, and the scope of its interface.
+export class MemberCall {
     readonly text: string;
     readonly member: uint32;
     // A written function that answers it. Null if every answer is an operation of C#.
@@ -312,19 +312,19 @@ export function calledOf(
     return new Called(body, scopes.call(id.position, scope));
 }
 
-// Whether the call is the copy of a value of type T, which no function of the program makes: default(TItems).Copy(x).
+// Whether the call is the copy of a value of type T, which no function of the program makes: Ask.Copy(x).
 export function madeCopy(target: Target): boolean {
     const key = is<Declared>(target) ? target.key : null;
     return is<InstanceKey>(key) && key.made();
 }
 
-// The member of a policy behind a call. Null for every other call.
-export function policyOf(
+// The member that a type answers behind a call. Null for every other call.
+export function memberCall(
     source: Source,
     scopes: mut<Scopes>,
     id: ExpressionRef,
     call: Calling<Operand, Invocation>,
-): PolicyCall | null {
+): MemberCall | null {
     const shapes: borrow<Shapes> = source.layout.shapes;
     const program: borrow<Program> = shapes.program;
     const generics: borrow<Generics> = shapes.table.generics;
@@ -341,7 +341,7 @@ export function policyOf(
     }
     const answer = new Answer(member, source.layout.memberBodies.get(member));
     if (is<OverloadKey>(key)) {
-        return new PolicyCall(text, answer, key.signature, key.owner, 0);
+        return new MemberCall(text.with(""), answer, key.signature, key.owner, 0);
     }
     const declared = contractMember(shapes, key);
     const old = scopes.called(id.position);
@@ -361,10 +361,9 @@ export function policyOf(
     let types: Type[] = [];
     let own = "";
     if (head !== null) {
-        const names = argumentNames(shapes, scopes, head, scope, types);
-        own = names.len() === 0 ? "" : `<${names.join(", ")}>`;
+        own = argumentNames(shapes, scopes, head, scope, types).join(", ");
     }
-    return new PolicyCall(text + own, answer, declared.signature, key.owner, scope);
+    return new MemberCall(text.with(own), answer, declared.signature, key.owner, scope);
 }
 
 function contractMember(shapes: Shapes, key: RequirementKey): StaticMember {
@@ -397,12 +396,6 @@ function application(shapes: Shapes, scopes: mut<Scopes>, body: uint32, scope: u
     if (head !== null) {
         result.own = argumentNames(shapes, scopes, head, scope, types);
     }
-    for (const type of types) {
-        const policy = type.policy;
-        if (policy !== null) {
-            result.policies.push(policy);
-        }
-    }
     return move(result);
 }
 
@@ -426,7 +419,7 @@ export function formalSlot(shapes: Shapes, scopes: mut<Scopes>, called: Called, 
 }
 
 // The same for a member of an interface. Null is its result, and the receiver has the type that answers.
-export function memberSlot(shapes: Shapes, scopes: mut<Scopes>, call: PolicyCall, input: uint32 | null): Type {
+export function memberSlot(shapes: Shapes, scopes: mut<Scopes>, call: MemberCall, input: uint32 | null): Type {
     const types: borrow<Types> = shapes.program.types;
     const declared = input === null ? types.resultType(call.signature) : types.parameterType(call.signature, input);
     return slotType(shapes, scopes, new Written(declared, call.scope));
@@ -438,7 +431,7 @@ export function formalType(shapes: Shapes, body: uint32, input: BindingRef, type
     return !tagged(shapes.program, type) || shapes.program.types.open(declared) ? type : declared;
 }
 
-// Whether the called function keeps a loan of its receiver. All answers of a policy take the receiver in one form.
+// Whether the called function keeps a loan of its receiver. All answers of a member take the receiver in one form.
 export function keptReceiver(source: Source, scopes: mut<Scopes>, called: Called): boolean {
     const shapes: borrow<Shapes> = source.layout.shapes;
     const body = shapes.table.routines.body(called.body);
@@ -489,7 +482,7 @@ export function operationSlot(
     return slotType(shapes, scopes, new Written(declared, scope));
 }
 
-// A class of .NET has no policies, so its declaration only names its types.
+// A class of .NET has no extra parameters, so its declaration only names its types.
 function nativeScope(shapes: Shapes, scopes: mut<Scopes>, owner: Written): uint32 {
     if (shapes.table.generics.form(owner.type) !== null) {
         return entered(shapes, scopes, owner);

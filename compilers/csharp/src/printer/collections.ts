@@ -9,7 +9,7 @@ export function frameParameter(shape: Projection): string {
 export function sequence(symbols: Symbols, lines: mut<string[]>, shape: Projection): void {
     const slot = shape.slot;
     const item = shape.fields[0];
-    const view = `${slot.spelling}<${slot.type.item}, ${slot.type.itemPolicy}, ${item.native}>`;
+    const view = `${slot.spelling}<${slot.type.item}, ${item.native}>`;
     const value = converted(symbols, item, "item");
     const create = slot.needsFrame ? "" : "static ";
     const capture = item.needsFrame ? "" : "static ";

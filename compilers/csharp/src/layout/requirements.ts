@@ -20,7 +20,6 @@ export class DispatchRequest {
 
 export class Requirements {
     runtime: Runtime;
-    boxes: Set<uint32>;
     constants: Set<uint32>;
     dispatches: DispatchRequest[];
     callbacks: DispatchRequest[];
@@ -32,7 +31,6 @@ export class Requirements {
 
     constructor() {
         this.runtime = new Runtime();
-        this.boxes = new Set<uint32>();
         this.constants = new Set<uint32>();
         this.dispatches = [];
         this.callbacks = [];
@@ -51,8 +49,8 @@ export class Requirements {
         }
         if (is<Reference>(value) && value.constant) {
             this.constants.insert(value.slot);
-        } else if (is<View>(value) && value.own && !value.type.view) {
-            this.boxes.insert(value.concrete);
+        } else if (is<View>(value)) {
+            this.runtime.pending = this.runtime.pending || !value.action.isEmpty();
         } else if (is<Invoke>(value)) {
             const slot = value.slot;
             if (slot !== null) {

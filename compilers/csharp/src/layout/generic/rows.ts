@@ -20,15 +20,15 @@ import type { Asked } from "./heads.js";
 import { formNumber } from "./supplies.js";
 
 // A closed type in the function of a member.
-export const policyClosed: uint32 = 0;
+export const answerClosed: uint32 = 0;
 // A struct of the program with the member. One with parameters has them in the answer too.
-export const policyOwn: uint32 = 1;
+export const answerOwn: uint32 = 1;
 // A number: struct Number4.
-export const policyNumber: uint32 = 2;
+export const answerNumber: uint32 = 2;
 // A computed number: struct Less1<N>.
-export const policyComputed: uint32 = 3;
+export const answerComputed: uint32 = 3;
 
-export class PolicyStruct {
+export class AnswerRow {
     readonly kind: uint32;
     // The closed type, the number term, or one application of the class.
     readonly term: TypeId;
@@ -72,8 +72,8 @@ export class PolicyStruct {
     }
 }
 
-export class Policies {
-    private rows: PolicyStruct[];
+export class AnswerRows {
+    private rows: AnswerRow[];
     private index: Map<string, uint32>;
 
     constructor(program: Program, source: Definitions, asked: Asked) {
@@ -91,7 +91,7 @@ export class Policies {
                 if (is<Constant>(fact) && !is<Native>(asked.requirements.answer(row.need))) {
                     const computed = row.form !== null && row.form === formNumber;
                     if (computed || row.form === null) {
-                        this.add(computed ? policyComputed : policyNumber, row, null);
+                        this.add(computed ? answerComputed : answerNumber, row, null);
                     }
                 }
                 continue;
@@ -99,15 +99,15 @@ export class Policies {
             if (is<Call>(fact) && is<RequirementKey>(fact.open) && openStruct(program, row.term)) {
                 this.own(program, source, row, member);
             } else if (row.form === null) {
-                this.add(policyClosed, row, member);
+                this.add(answerClosed, row, member);
             }
         }
     }
 
     // A struct with parameters answers as its class declares it, whatever application is called.
-    private own(this: mut<Policies>, program: Program, source: Definitions, row: Supplied, member: uint32): void {
+    private own(this: mut<AnswerRows>, program: Program, source: Definitions, row: Supplied, member: uint32): void {
         const owner = typeOwner(program, source, row.term);
-        let item = new PolicyStruct(policyOwn, row, member, owner);
+        let item = new AnswerRow(answerOwn, row, member, owner);
         if (owner !== null) {
             item.contract = declaredContract(program, owner, row);
             item.self = declaredSelf(program, owner);
@@ -121,11 +121,11 @@ export class Policies {
         }
     }
 
-    private add(this: mut<Policies>, kind: uint32, row: Supplied, member: uint32 | null): void {
+    private add(this: mut<AnswerRows>, kind: uint32, row: Supplied, member: uint32 | null): void {
         const key = keyOf(kind, row.term, member, row.contract);
         if (!this.index.containsKey(key)) {
             this.index.set(key, this.rows.len());
-            this.rows.push(new PolicyStruct(kind, row, member, null));
+            this.rows.push(new AnswerRow(kind, row, member, null));
         }
     }
 
@@ -133,17 +133,17 @@ export class Policies {
         return this.rows.len();
     }
 
-    at(number: uint32): borrow<PolicyStruct, this> {
+    at(number: uint32): borrow<AnswerRow, this> {
         return this.rows[number];
     }
 
-    name(this: mut<Policies>, number: uint32, name: string): void {
+    name(this: mut<AnswerRows>, number: uint32, name: string): void {
         this.rows[number].name = name;
     }
 
     // The struct of a closed number, or of a computed one.
-    number(term: TypeId, computed: boolean): borrow<PolicyStruct, this> {
-        const at = this.index.get(keyOf(computed ? policyComputed : policyNumber, term, null, null));
+    number(term: TypeId, computed: boolean): borrow<AnswerRow, this> {
+        const at = this.index.get(keyOf(computed ? answerComputed : answerNumber, term, null, null));
         if (at === null) {
             throw new Error("A number without a row in the list of shared");
         }

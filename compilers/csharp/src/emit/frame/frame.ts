@@ -116,7 +116,7 @@ export class Frame {
     // The arguments of the calls around this expression that are references from a property.
     places: uint32;
     performed: uint32 | null;
-    // The place behind each copy that a policy makes.
+    // The place behind each copy that the type of a parameter makes.
     copies: Map<uint32, uint32>;
     nextLabel: uint32;
     displacedExit: uint32 | null;
@@ -326,9 +326,6 @@ export class Frame {
         this.emission.check();
         const site = this.site;
         const { routine, requests, variants } = move(this);
-        for (const policy of routine.endPolicies) {
-            layout.policies.insert(policy);
-        }
         layout.requests = move(requests);
         for (const type of variants) {
             if (!program.types.open(type) && layout.select(program, type) === null) {
@@ -602,7 +599,7 @@ function outlive(frame: mut<Frame>, side: uint32, value: uint32): void {
 // Both sides give their place to one local that holds a reference for reading.
 export function joinReads(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32, second: uint32): uint32 {
     const type = frame.type;
-    const element = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+    const element = slotName(type);
     frame.type = new Type(`global::Tsonic.Runtime.Ref<${element}>`);
     frame.type.stackOnly = true;
     frame.requests.runtime.readJoin = true;

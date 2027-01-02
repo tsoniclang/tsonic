@@ -50,6 +50,7 @@ internal struct Pending
         frames = new();
         this.caller = caller;
     }
+    internal readonly object? Owner => caller;
     internal static Pending On(object? caller) => new(caller);
     internal readonly Executor Caller<Executor>() where Executor : class => (Executor)(caller
         ?? throw new System.InvalidOperationException("Release without its executor"));
@@ -62,5 +63,42 @@ internal struct Pending
     {
         while (frames.TryPeek(out var frame)) { frame.Step(ref this); }
         if (Error != null) { throw Error; }
+    }
+}
+
+// A value of any other type. Its end needs no step of its own.
+internal readonly struct EndStep<T> : PendingAction
+{
+    public static void Step(ref Pending pending)
+    {
+        try { Ask.End(ref pending.Data<T>(), pending.Owner); }
+        catch (Fault error) { pending.Error = error; }
+        pending.Pop();
+    }
+}
+
+// The value leaves the Maybe<T>, and then it ends with its own steps.
+internal readonly struct MaybeStep<T, Action> : PendingAction where Action : struct, PendingAction
+{
+    public static void Step(ref Pending pending)
+    {
+        ref var value = ref pending.Data<Maybe<T>>();
+        if (pending.Advance() == 0 && value.HasValue)
+        {
+            var item = value.Leave();
+            Work<Action>.Push(ref pending, ref item);
+        }
+        else { pending.Pop(); }
+    }
+}
+
+// A function in a list or behind an interface. It is its own entry of the work list.
+internal readonly struct CallableStep<F> : PendingAction where F : Callable
+{
+    public static void Step(ref Pending pending)
+    {
+        ref var value = ref pending.Data<F>();
+        if (pending.Advance() == 0) { Callable.Push(ref pending, ref value); }
+        else { pending.Pop(); }
     }
 }

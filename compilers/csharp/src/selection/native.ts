@@ -219,7 +219,7 @@ function sourceAdapter(
         return null;
     }
     adapter.delegates = replace(callbacks.calls, []);
-    if (!method && !elementPolicy(program, layout, sig.result, adapter)) {
+    if (!method && !ownElement(program, layout, sig.result, adapter)) {
         return null;
     }
     if (width !== null) {
@@ -232,7 +232,7 @@ function sourceAdapter(
     return inputs(program, layout, row, adapter, link.serialCallbacks) ? move(adapter) : null;
 }
 
-function elementPolicy(program: Program, layout: mut<Layout>, result: TypeId, adapter: mut<Adapter>): boolean {
+function ownElement(program: Program, layout: mut<Layout>, result: TypeId, adapter: mut<Adapter>): boolean {
     if (!nativeHandle(program, result) || storedHandle(program, result) || program.types.argumentCount(result) !== 1) {
         return true;
     }
@@ -241,7 +241,7 @@ function elementPolicy(program: Program, layout: mut<Layout>, result: TypeId, ad
         return false;
     }
     if (item.storage()) {
-        adapter.elementPolicy = item.keyword;
+        adapter.element = item.keyword;
     }
     return true;
 }

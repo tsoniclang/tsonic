@@ -1,4 +1,4 @@
-// The one member of a policy: its inputs and its result, in the interface and in each struct that answers it. A member
+// A member that a type answers: its inputs and its result, in the interface and in each struct that has it. A member
 // of a bound has the signature of the interface in the source, and every other member is an operation on the type itself.
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
@@ -9,7 +9,7 @@ import { List, rowAt, rowCount } from "@platform/list";
 import { Implementation, type Program, type StaticContract, type StaticMember } from "@program/rows/program";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import { Requirements } from "@program/targets/needs/carry";
-import { Choice, Fact, type Need, Operate } from "@program/targets/needs/need";
+import { Choice, Constant, Fact, type Need, Operate } from "@program/targets/needs/need";
 import { type Contract, effectNever } from "@program/targets/needs/range";
 import { NumericOperator } from "@syntax/tokens/operators";
 import { Relation } from "@types/domains/operators";
@@ -18,13 +18,13 @@ import type { TypeId } from "@types/rows/type-rows";
 import { constraints } from "../../layout/generic/bounds.js";
 import type { Generics } from "../../layout/generic/classes.js";
 import type { Head } from "../../layout/generic/heads.js";
-import { type PolicyMember, withSecond, withSignature } from "../../layout/generic/members.js";
-import type { Policies, PolicyStruct } from "../../layout/generic/policies.js";
+import { type MemberRow, withSecond, withSignature } from "../../layout/generic/members.js";
+import type { AnswerRows, AnswerRow } from "../../layout/generic/rows.js";
 import type { Layout } from "../../layout/layout.js";
 import { selectedResult, storedInput, wholeUnion } from "../../layout/loan.js";
 import { type Arguments, type Scopes, Use, Written } from "../../layout/scopes.js";
 import { armType, slotType } from "../../layout/typing.js";
-import { PolicyHead, PolicyInput } from "../../tree/policy.js";
+import { MemberHead, MemberInput } from "../../tree/member.js";
 import { Type } from "../../tree/type.js";
 import { bindingSlot } from "../frame/bindings.js";
 import { lendsParameter } from "./declared.js";
@@ -43,7 +43,7 @@ export class BoundMember {
 }
 
 // Null for an operation or a test.
-export function boundMember(layout: Layout, member: PolicyMember): BoundMember | null {
+export function boundMember(layout: Layout, member: MemberRow): BoundMember | null {
     const program: borrow<Program> = layout.shapes.program;
     const contract = member.contract;
     const declaration = member.declaration;
@@ -132,10 +132,10 @@ function signatureForm(layout: mut<Layout>, number: uint32): void {
 }
 
 function signatureAnswers(layout: Layout, number: uint32): uint32[] {
-    const policies: borrow<Policies> = layout.shapes.table.generics.policies;
+    const rows: borrow<AnswerRows> = layout.shapes.table.generics.answers;
     let result: uint32[] = [];
-    for (let i: uint32 = 0; i < policies.count(); i += 1) {
-        const row: borrow<PolicyStruct> = policies.at(i);
+    for (let i: uint32 = 0; i < rows.count(); i += 1) {
+        const row: borrow<AnswerRow> = rows.at(i);
         const answer = row.answer;
         if (row.member !== null && row.member === number && is<Id<InstanceKey>>(answer)) {
             result.push(layout.shapes.table.routines.first(answer.position));
@@ -174,19 +174,19 @@ export function boundHead(
     member: BoundMember,
     place: MemberScope,
     name: string,
-): PolicyHead {
+): MemberHead {
     const types: borrow<Types> = layout.shapes.program.types;
     const signature = member.declared.signature;
     const first = layout.memberBodies.get(place.number);
     const body: borrow<SelectedBody | null> = first === null ? null : layout.shapes.body(first);
-    let inputs: PolicyInput[] = [];
+    let inputs: MemberInput[] = [];
     const receiver = member.declared.receiver;
     if (receiver !== null) {
         let type = place.self;
         const kept = layout.keptReceivers.contains(place.number);
         type.address = kept;
         const changes = layout.shapes.table.interiorMembers.contains(place.number);
-        inputs.push(new PolicyInput("self", kept ? "" : receiver.mutable() || changes ? "ref " : "in ", type));
+        inputs.push(new MemberInput("self", kept ? "" : receiver.mutable() || changes ? "ref " : "in ", type));
     }
     for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
         const declared = types.parameterType(signature, i);
@@ -195,7 +195,7 @@ export function boundHead(
         inputs.push(inputOf(layout, body, i, slot, new InputRole(types.open(declared), changes)));
     }
     const output = slotType(layout.shapes, scopes, new Written(types.resultType(signature), place.scope));
-    let head = new PolicyHead(name, resultOf(layout, body, output), move(inputs));
+    let head = new MemberHead(name, resultOf(layout, body, output), move(inputs));
     head.executor = layout.memberExecutors.contains(place.number) ? layout.executor : "";
     const inner: borrow<Head | null> = place.inner;
     if (inner !== null) {
@@ -218,9 +218,9 @@ class InputRole implements ImplicitlyCopyable {
 }
 
 // Without a body every answer is an operation of C#, which only reads.
-function inputOf(layout: Layout, body: SelectedBody | null, index: uint32, slot: Type, role: InputRole): PolicyInput {
+function inputOf(layout: Layout, body: SelectedBody | null, index: uint32, slot: Type, role: InputRole): MemberInput {
     if (body === null) {
-        return new PolicyInput(`value${index + 1}`, "in ", slot);
+        return new MemberInput(`value${index + 1}`, "in ", slot);
     }
     const id = rowAt(body.signature.parameters, index);
     const passed = bindingSlot(layout, body, id, slot).mode;
@@ -229,7 +229,7 @@ function inputOf(layout: Layout, body: SelectedBody | null, index: uint32, slot:
     type.scalar = type.scalar && !role.open;
     type.interior = type.interior || role.changes;
     const local = bindingSlot(layout, body, id, type);
-    let input = new PolicyInput(body.binding(id).name ?? `value${index + 1}`, local.mode, local.type);
+    let input = new MemberInput(body.binding(id).name ?? `value${index + 1}`, local.mode, local.type);
     input.passed = passed;
     return move(input);
 }
@@ -244,15 +244,15 @@ function resultOf(layout: Layout, body: SelectedBody | null, output: Type): Type
 }
 
 // TResult Hash(in T1 value): `types` are the inputs and then the result, if there is one.
-export function signatureHead(layout: Layout, number: uint32, name: string, count: uint32, types: Type[]): PolicyHead {
+export function signatureHead(layout: Layout, number: uint32, name: string, count: uint32, types: Type[]): MemberHead {
     const first = layout.memberBodies.get(number);
     const body: borrow<SelectedBody | null> = first === null ? null : layout.shapes.body(first);
-    let inputs: PolicyInput[] = [];
+    let inputs: MemberInput[] = [];
     for (let i: uint32 = 0; i < count; i += 1) {
         inputs.push(inputOf(layout, body, i, types[i], new InputRole(true, false)));
     }
     const output = types.len() === count ? new Type("void") : types[count];
-    let head = new PolicyHead(name, resultOf(layout, body, output), move(inputs));
+    let head = new MemberHead(name, resultOf(layout, body, output), move(inputs));
     head.executor = layout.memberExecutors.contains(number) ? layout.executor : "";
     return move(head);
 }
@@ -268,43 +268,41 @@ export class OperationTypes {
     }
 }
 
-// bool Same(in T left, in T right), T Add(in T left, in T right), byte ToByte(in T value), T FromUint(in uint value),
+// bool Less(in T left, in T right), T Add(in T left, in T right), byte ToByte(in T value), T FromUint(in uint value),
 // bool IsText(in T value)
-export function operationHead(layout: Layout, need: Need, types: OperationTypes, name: string): PolicyHead {
+export function operationHead(layout: Layout, need: Need, types: OperationTypes, name: string): MemberHead {
     const type = types.own;
     const fact: borrow<Fact> = need.fact;
-    if (is<Choice>(fact) && fact.disposal) {
-        let head = new PolicyHead(name, new Type("void"), [new PolicyInput("value", "", type)]);
-        head.executor = layout.executor;
-        return move(head);
+    if (is<Constant>(fact)) {
+        return new MemberHead(name, new Type("uint"), []);
     }
     if (is<Choice>(fact)) {
-        return new PolicyHead(name, truth(), [new PolicyInput("value", "in ", type)]);
+        return new MemberHead(name, truth(), [new MemberInput("value", "in ", type)]);
     }
     if (!is<Operate>(fact)) {
         throw new Error("A member without an operation");
     }
     const form = fact.operation;
     if (is<Relation>(form)) {
-        return new PolicyHead(name, truth(), [
-            new PolicyInput("left", "in ", type),
-            new PolicyInput("right", "in ", type),
+        return new MemberHead(name, truth(), [
+            new MemberInput("left", "in ", type),
+            new MemberInput("right", "in ", type),
         ]);
     }
     if (is<NumericOperator | WrappingOperator>(form)) {
-        let inputs: PolicyInput[] = [new PolicyInput("left", "in ", type)];
+        let inputs: MemberInput[] = [new MemberInput("left", "in ", type)];
         if (fact.second !== null) {
             // The count of a shift can have a type of its own.
-            inputs.push(new PolicyInput("right", "in ", types.second ?? type));
+            inputs.push(new MemberInput("right", "in ", types.second ?? type));
         }
-        return new PolicyHead(name, type, move(inputs));
+        return new MemberHead(name, type, move(inputs));
     }
     const fixed = fact.second;
     if (fact.destinationFirst && fixed !== null) {
-        return new PolicyHead(name, type, [new PolicyInput("value", "in ", armType(layout.shapes, fixed))]);
+        return new MemberHead(name, type, [new MemberInput("value", "in ", armType(layout.shapes, fixed))]);
     }
     const result = types.second ?? armType(layout.shapes, form);
-    return new PolicyHead(name, result, [new PolicyInput("value", "in ", type)]);
+    return new MemberHead(name, result, [new MemberInput("value", "in ", type)]);
 }
 
 function truth(): Type {

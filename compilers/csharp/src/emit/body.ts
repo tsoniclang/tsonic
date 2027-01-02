@@ -31,7 +31,7 @@ import { AsyncTask, Routine } from "../tree/routine.js";
 import { Declare, Label, Raise, Yield } from "../tree/statement.js";
 import { Type } from "../tree/type.js";
 import { freshGuards, projectCleanup, reserveGuards } from "./cleanup/entries.js";
-import { environmentEnd } from "./cleanup/stepped.js";
+import { environmentEnd } from "./cleanup/captures.js";
 import { comments } from "./comments.js";
 import { Homes, reserveMember } from "./frame/bindings.js";
 import { Frame, loaded } from "./frame/frame.js";
@@ -111,11 +111,9 @@ export function writeBody(
     layout.requests.runtime.type(routine.result);
     if (!routine.lexical && routine.captures.len() !== 0) {
         layout.requests.runtime.addresses = true;
-        const end = environmentEnd(layout, routine);
+        const end = environmentEnd(layout, scopes, routine);
         if (end !== null) {
-            for (const id of end.endPolicies) {
-                layout.policies.insert(id);
-            }
+            layout.requests.runtime.pending = true;
             layout.environments.set(number, move(end));
         }
     }

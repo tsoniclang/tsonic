@@ -64,7 +64,6 @@ export class Struct {
         this.type = type;
         this.placement = null;
         this.constructs = false;
-        this.ended = new Set<uint32>();
         this.notes = new Notes();
         this.fieldNotes = new Map<uint32, Notes>();
         this.alignment = 1;

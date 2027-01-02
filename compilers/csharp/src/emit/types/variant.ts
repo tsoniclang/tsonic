@@ -1,4 +1,5 @@
 import type { Program } from "@program/rows/program";
+import { slotName } from "../../tree/type.js";
 import type { Definitions } from "@program/targets/definitions";
 import type { Facts } from "@program/targets/selection/facts";
 import { kindInterface } from "@types/domains/domains";
@@ -42,14 +43,11 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
         if (armIndex === 0) {
             continue;
         }
-        if (form === null && layout.releasing.has(arm)) {
-            result.ended.insert(result.tags.len());
-        }
         result.tags.push(armIndex);
         result.names.push(layout.shapes.table.payloads[armIndex]);
         const open = form === null ? arm : openArm(program, definitions, type, arm);
         const field = slotType(layout.shapes, scopes, new Written(open, 0));
-        const key = field.indirect ? "global::Tsonic.Runtime.Owner" : field.keyword;
+        const key = slotName(field);
         const prior = first.get(key);
         if (prior !== null) {
             result.namedArms.insert(prior);
@@ -84,8 +82,6 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
         result.fields.push(field);
     }
     result.unionPattern = eligible && result.fields.len() > 1;
-    if (form !== null) {
-        result.end = formEnd(layout, scopes, result, members);
-    }
+    result.end = formEnd(layout, scopes, result, members);
     return move(result);
 }

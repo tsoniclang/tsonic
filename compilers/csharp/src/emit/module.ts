@@ -1,4 +1,3 @@
-import { Runtime } from "../tree/catalog.js";
 import { replace } from "lang:storage";
 import type { Facts } from "@program/targets/selection/facts";
 import { rowAt, rowCount } from "@platform/list";
@@ -10,8 +9,6 @@ import { callableFamilies } from "./types/callable.js";
 import { memberForms } from "./types/member.js";
 import { bodyScopes, closedApplication } from "./types/signature.js";
 import { localType } from "./types/declared.js";
-import type { Applied } from "../tree/applied.js";
-import { Invoke } from "../tree/expression.js";
 import { storedInput } from "../layout/loan.js";
 import { Host } from "@program/targets/control/bodies";
 import { writeBody } from "./body.js";
@@ -19,7 +16,6 @@ import { enterTree } from "./signatures.js";
 import type { Routine } from "../tree/routine.js";
 import { constants, lentConstants } from "./values/constant.js";
 import { dispatch } from "./types/dispatch.js";
-import { stepped } from "./cleanup/stepped.js";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import type { Selection } from "@program/targets/publication/select";
@@ -54,17 +50,12 @@ export function reserveModule(
         if (is<Refusal>(row)) {
             return row;
         }
-        requested(layout, row);
         bodies.push(move(row));
     }
     enterTree(layout, tree, move(bodies));
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         if (facts.index.body(i)) {
-            const applied = closedApplication(layout.shapes, new Id<InstanceKey>(i));
-            for (const policy of applied.policies) {
-                layout.policies.insert(policy);
-            }
-            tree.applied.set(i, move(applied));
+            tree.applied.set(i, closedApplication(layout.shapes, new Id<InstanceKey>(i)));
         }
     }
     const badData = constants(program, selected, layout, tree);
@@ -74,19 +65,7 @@ export function reserveModule(
     return move(tree);
 }
 
-// The structs that the calls of a body name between `<` and `>`.
-function requested(layout: mut<Layout>, row: Routine): void {
-    for (const value of row.expressions) {
-        const applied: borrow<Applied | null> = is<Invoke>(value) ? value.applied : null;
-        if (applied !== null) {
-            for (const policy of applied.policies) {
-                layout.policies.insert(policy);
-            }
-        }
-    }
-}
-
-// The written body stands for this one. Its closed types still need their structs and policies.
+// The written body stands for this one. Its closed types still need their structs.
 function represented(program: Program, layout: mut<Layout>, number: uint32): void {
     const body = layout.shapes.selected.body(number, new Host());
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
@@ -113,14 +92,7 @@ export function emitModule(
     tree.environments = replace(layout.environments, new Map<uint32, Routine>());
     tree.callables = replace(layout.callables, new Callables());
     tree.callables.executor = layout.executor;
-    const missing = dispatch(program, layout, choices, tree);
-    if (missing !== null) {
-        return missing;
-    }
-    let used = replace(layout.requests.runtime, new Runtime());
-    stepped(program, layout, tree, used);
-    layout.requests.runtime = move(used);
-    return null;
+    return dispatch(program, layout, choices, tree);
 }
 
 function entries(program: Program, choices: Alternatives, layout: mut<Layout>, main: uint32 | null): void {

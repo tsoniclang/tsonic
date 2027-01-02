@@ -223,7 +223,6 @@ function closedSamples(program: Program): Map<uint32, uint32> {
 
 export class ShapeTable {
     loanCells: Set<uint32>;
-    endNames: Map<uint32, string>;
     generics: origins<Generics, sources>;
     // The parameters that stand for a value with an atomic word or an interior cell in one of the applications. Such a
     // value is read through `ref`.
@@ -250,7 +249,6 @@ export class ShapeTable {
     constructor(sources: GenericSources, selected: Selection, style: boolean) {
         const program: borrow<Program> = sources.program;
         this.loanCells = new Set<uint32>();
-        this.endNames = new Map<uint32, string>();
         let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
         const limits = new Limits(program, sources.definitions);

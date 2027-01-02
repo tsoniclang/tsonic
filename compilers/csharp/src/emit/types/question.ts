@@ -1,19 +1,21 @@
 // What the written body asks at one of its places, and the parameter of the definition that answers it there.
 import { type ExpressionRef, Point } from "@core/bodies/structure";
-import { RequirementKey } from "@core/storage/key";
+import { OverloadKey, RequirementKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
+import { TypeId } from "@types/rows/type-rows";
 import type { Requirements } from "@program/targets/needs/carry";
-import { Call, type ExitSite, type Fact, type NeedId, Site } from "@program/targets/needs/need";
-import { oneObject } from "../../layout/generic/answers.js";
+import { Call, type ExitSite, type Fact, type NeedId, Operate, Site, type Subject } from "@program/targets/needs/need";
+import { bounded } from "../../layout/generic/answers.js";
 import { services } from "../../layout/generic/arguments.js";
 import { memberArguments } from "../../layout/generic/bounds.js";
-import { type HeadParameter, headInput, headType } from "../../layout/generic/heads.js";
-import { Members } from "../../layout/generic/members.js";
+import { type HeadParameter, headInput } from "../../layout/generic/heads.js";
+import { Members, withSecond } from "../../layout/generic/members.js";
+import { equality } from "../../layout/generic/supplies.js";
 import { CallOrigin, type Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes, ShapeTable } from "../../layout/size.js";
-import { slotName } from "../../layout/spelling.js";
-import { itemType, operationPolicy } from "../../layout/typing.js";
+import { slotName, type Type } from "../../tree/type.js";
+import { computedNumber, itemType } from "../../layout/typing.js";
 
 export class Question {
     readonly need: NeedId;
@@ -49,51 +51,72 @@ export function questionAt(
     return null;
 }
 
-// KHash, or the type itself if it has the member: default(KHash).Hash(key). Null if C# has a form of its own.
+// N, or the input n. Null if the definition has no parameter for the need.
 export function answerOf(shapes: Shapes, scopes: Scopes, need: NeedId): borrow<HeadParameter | null, shapes> {
     const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
     const id = requirements.direct(need);
     return id === null ? null : scopes.answering(shapes.table.generics.heads, id);
 }
 
-// default(KHash).Hash
-export function memberText(shapes: Shapes, scopes: mut<Scopes>, body: SelectedBody, asked: Question): string | null {
-    const need = asked.need;
+// How a body asks a type: default(R).Keeps, or CompilerServices.Hash with the arguments K.
+export class MemberText {
+    readonly name: string;
+    readonly types: string;
+
+    constructor(name: string, types: string) {
+        this.name = name;
+        this.types = types;
+    }
+
+    // With the arguments of the member itself: default(R).Map<U>, CompilerServices.Map<R, K, U>.
+    with(own: string): string {
+        const types = this.types.isEmpty() || own.isEmpty() ? this.types + own : `${this.types}, ${own}`;
+        return types.isEmpty() ? this.name : `${this.name}<${types}>`;
+    }
+}
+
+// Null if C# has an operator or a property for the question.
+export function memberText(
+    shapes: Shapes,
+    scopes: mut<Scopes>,
+    body: SelectedBody,
+    asked: Question,
+): MemberText | null {
     const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
     const members: borrow<Members> = shapes.table.generics.asked.members;
-    const member = members.number(need);
+    const need = requirements.need(asked.need);
+    const fact: borrow<Fact> = need.fact;
+    const member = members.number(asked.need);
     if (member === null) {
-        return null;
+        return is<Operate>(fact) && equality(fact)
+            ? new MemberText("global::Tsonic.Runtime.Ask.Same", slotName(subjectType(shapes, scopes, need.subject)))
+            : null;
     }
-    if (requirements.direct(need) === null) {
-        const policy = operationPolicy(shapes, scopes, new CallOrigin(body.id, need, asked.site));
-        return `default(${policy}).${members.at(member).name}`;
+    const name = members.at(member).name;
+    const own = slotName(subjectType(shapes, scopes, need.subject));
+    if (bounded(shapes.program, need, requirements.range(asked.need))) {
+        return new MemberText(`default(${own}).${name}`, "");
     }
-    const fact: borrow<Fact> = requirements.need(need).fact;
-    const open = is<Call>(fact) ? fact.open : null;
-    if (is<RequirementKey>(open) && oneObject(shapes.program, open, requirements.range(need))) {
-        const written = requirements.need(need).subject;
-        const own = slotName(itemType(shapes, scopes, new Written(written, 0)));
-        const name = members.at(member).name;
-        const parameters = memberArguments(shapes, scopes, member, own, open.contract);
-        return `${services(name)}Of<${parameters}>.Default.${name}`;
+    let contract: Subject | null = null;
+    if (is<Call>(fact)) {
+        const open = fact.open;
+        contract = is<RequirementKey>(open) ? open.contract : is<OverloadKey>(open) ? open.signature : null;
+    } else if (is<Operate>(fact) && members.at(member).types === withSecond) {
+        const form = fact.operation;
+        contract = is<TypeId>(form) ? form : fact.second;
     }
-    const row = answerOf(shapes, scopes, need);
-    if (row === null) {
-        return null;
-    }
-    // C# has operators for a parameter that only stands for numbers.
-    if (row.form === headType && !is<Call>(requirements.need(need).fact)) {
-        return null;
-    }
-    return `default(${row.name}).${members.at(member).name}`;
+    return new MemberText(services(name), memberArguments(shapes, scopes, member, own, contract));
+}
+
+function subjectType(shapes: Shapes, scopes: mut<Scopes>, subject: TypeId): Type {
+    return itemType(shapes, scopes, new Written(subject, 0));
 }
 
 // default(N).Value, or the input n of a function whose calls of itself compute ever new numbers.
 export function numberText(shapes: Shapes, scopes: mut<Scopes>, body: SelectedBody, asked: Question): string {
     const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
     if (requirements.direct(asked.need) === null) {
-        return `default(${operationPolicy(shapes, scopes, new CallOrigin(body.id, asked.need, asked.site))}).Value`;
+        return `default(${computedNumber(shapes, scopes, new CallOrigin(body.id, asked.need, asked.site))}).Value`;
     }
     const row = answerOf(shapes, scopes, asked.need);
     if (row === null) {

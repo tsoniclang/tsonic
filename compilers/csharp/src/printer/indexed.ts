@@ -9,7 +9,8 @@ export class Indexed {
     span: boolean;
     viewItem: string;
     clone: string;
-    policy: string;
+    // The executor for the ends of the elements. Empty if none of them needs it.
+    caller: string;
 
     constructor() {
         this.clrList = false;
@@ -18,7 +19,7 @@ export class Indexed {
         this.span = false;
         this.viewItem = "";
         this.clone = "";
-        this.policy = "";
+        this.caller = "";
     }
 
     count(value: string): string {
@@ -67,7 +68,7 @@ export function listAction(
         throw new Error("Expected growable storage");
     }
     if (row.name === "Clear") {
-        return target + ".Clear(" + layout.policy + ")";
+        return target + ".Clear(" + layout.caller + ")";
     }
     if (row.name === "Add") {
         return target + ".Add(" + args[1] + ")";
@@ -101,11 +102,11 @@ export function listAction(
             throw new Error("Missing closed resize clone");
         }
         const clone = row.clone === null ? "null" : layout.clone;
-        const suffix = layout.policy.isEmpty() ? "" : ", " + layout.policy;
+        const suffix = layout.caller.isEmpty() ? "" : ", " + layout.caller;
         return target + ".ResizeFrom(" + args[1] + ", " + args[2] + ", " + clone + suffix + ")";
     }
     if (row.clone !== null) {
-        throw new Error("Selected clone requires a policy list");
+        throw new Error("Selected clone requires a list of the runtime");
     }
     return symbols.support("ListOps") + ".Resize(" + target + ", " + args[1] + ", " + args[2] + ")";
 }

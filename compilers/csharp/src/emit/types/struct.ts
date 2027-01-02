@@ -32,7 +32,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             continue;
         }
         if (tagged(program, id)) {
-            const union = variant(program, layout, id, number === null ? [] : members[number]);
+            const union = variant(program, layout, id, number === null ? [id] : members[number]);
             const end: borrow<Routine | null> = union.end;
             used.pending = used.pending || (end !== null && end.stepped);
             used.declaration(union);
@@ -93,18 +93,13 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
                 ),
             );
             declaration.fields.push(value);
-            if (number === null && field.content.owned() && layout.releasing.has(field.type)) {
-                declaration.ended.insert(i);
-            }
         }
-        if (number !== null) {
-            if (identity(program, id)) {
-                declaration.handle = native.named(definition);
-            }
-            const end = formEnd(layout, scopes, declaration, members[number]);
-            used.pending = used.pending || (end !== null && end.stepped);
-            declaration.end = move(end);
+        if (identity(program, id)) {
+            declaration.handle = native.named(definition);
         }
+        const end = formEnd(layout, scopes, declaration, number === null ? [id] : members[number]);
+        used.pending = used.pending || (end !== null && end.stepped);
+        declaration.end = move(end);
         used.declaration(declaration);
         declarations.push(move(declaration));
     }

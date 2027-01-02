@@ -220,7 +220,7 @@ export function needsReceiver(frame: Frame, source: Source, node: Construct<Use>
 export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Fill): uint32 {
     const type = source.body.expression(id).type;
     if (frame.type.fixedRows) {
-        const before = `default(${frame.type.itemRelease}).Zero(`;
+        const before = `${frame.type.keyword}.Zero(`;
         const size = source.program.types.size(source.program.types.extent(type));
         if (size === null) {
             throw new Error("Zero fill of a list whose length is a parameter");

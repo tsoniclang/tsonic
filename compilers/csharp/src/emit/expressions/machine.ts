@@ -1,7 +1,6 @@
 import type { Generics } from "../../layout/generic/classes.js";
 import { expressionType, itemSlot } from "../types/declared.js";
 import { type Shapes } from "../../layout/size.js";
-import { elementEnd } from "../../layout/typing.js";
 import { adapt, Conversion, optionalForm } from "../values/optional.js";
 import { deliverValue } from "../values/union.js";
 import type { Type } from "../../tree/type.js";
@@ -178,26 +177,11 @@ export function emitMachine(
         if (method.owner === "Word") {
             const layout = source.program.classLayout(element);
             code.pointerWord = layout !== null && rolePointer.same(layout.form.runtime);
-            code.policy = owner === null ? "" : owner.wordPolicy;
+            code.open = source.program.types.open(element);
         }
-        if (
-            method.name === "End" &&
-            (source.program.types.open(element) ||
-                source.layout.shapes.selected.facts.hasDuty(element) ||
-                storage(source.layout.shapes, element))
-        ) {
+        if (method.name === "End") {
             const item = owner === null ? null : itemSlot(shapes, frame.scopes, owner, element);
-            if (item !== null && !item.itemRelease.isEmpty()) {
-                code.endWith = elementEnd(shapes, item);
-            } else if (source.program.types.open(element)) {
-                // No application of the element has an end, so the block only gives its memory back.
-                if (item === null || item.storage() || item.retained) {
-                    throw new Error("The end of an element without its policy");
-                }
-            } else {
-                code.release = element.position;
-                frame.routine.endPolicies.push(element.position);
-            }
+            code.ends = item === null ? storage(shapes, element) : item.storage();
         }
     }
     const result = frame.type;

@@ -48,9 +48,3 @@ export function errorType(): Type {
 export function managedType(): Type {
     return new Type("object");
 }
-
-// The name of a type as an argument or as the type of a slot. A shared object is a handle there. The handle names the
-// object, so that every class has a handle with its own end.
-export function slotName(type: Type): string {
-    return type.indirect ? `global::Tsonic.Runtime.Owner<global::Tsonic.Runtime.Cell<${type.keyword}>>` : type.keyword;
-}

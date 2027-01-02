@@ -222,48 +222,26 @@ export class BlockStatement {
     }
 }
 
+// The end of a part of a struct or an arrow. Every end of a body is an expression.
 export class ReleaseValue {
-    storedReceiver: Type | null;
-    caller: boolean;
-    // The list whose elements end with it.
-    list: Type | null;
-    block: boolean;
-    retire: uint32 | null;
-    // The type and the policy of the value in a cell, or the type of the place, where the parameters of a declaration write them.
-    retireWith: string;
-    slot: Type | null;
-    // The pending action of a part that contains itself, as the parameters write it.
-    action: string;
-    policy: uint32 | null;
-    group: uint32 | null;
-    push: boolean;
-    callable: boolean;
-    binding: boolean;
-    collect: boolean;
     readonly place: Reference;
+    // The cleanup function of the author. Null for a part, which the type of its slot ends.
     readonly hook: uint32 | null;
-    // The hook of a generic struct. The type of the place names every parameter of it.
-    generic: boolean;
-    readonly endMethod: string;
-    constructor(place: owned<Reference>, hook: uint32 | null, endMethod: string) {
+    // The type of the receiver if the function keeps a loan of it.
+    storedReceiver: Type | null;
+    slot: Type | null;
+    // What ends the part step by step, or Callable for a function.
+    action: string;
+    // The other ends run also after a failure of this one.
+    collect: boolean;
+
+    constructor(place: owned<Reference>, hook: uint32 | null) {
         this.place = move(place);
-        this.block = false;
-        this.retire = null;
-        this.retireWith = "";
-        this.action = "";
-        this.generic = false;
-        this.slot = null;
-        this.caller = false;
-        this.list = null;
-        this.policy = null;
-        this.group = null;
-        this.binding = false;
-        this.callable = false;
-        this.push = false;
-        this.collect = false;
-        this.storedReceiver = null;
         this.hook = hook;
-        this.endMethod = endMethod;
+        this.storedReceiver = null;
+        this.slot = null;
+        this.action = "";
+        this.collect = false;
     }
 }
 

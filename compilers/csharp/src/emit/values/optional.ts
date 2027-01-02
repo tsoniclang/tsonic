@@ -95,7 +95,7 @@ export function adapt(frame: mut<Frame>, value: uint32, wanted: Type): uint32 {
         result = frame.add(placeStep([start, ")"], [source]));
     } else if (wanted.optional) {
         result = actual.lentOptional
-            ? frame.add(new Syntax([`global::Tsonic.Runtime.${wanted.itemRelease}.Read(in `, ")"], [source]))
+            ? frame.add(new Syntax(["global::Tsonic.Runtime.Maybe.Read(in ", ")"], [source]))
             : frame.add(new Syntax(["global::Tsonic.Runtime.Maybe.From(", ")"], [source]));
     } else if (actual.lentOptional) {
         const method = wanted.nullableReference ? "Reference" : "Read";

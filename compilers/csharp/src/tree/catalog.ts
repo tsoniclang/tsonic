@@ -43,7 +43,7 @@ export class Runtime {
     sequences: boolean;
     pending: boolean;
     records: boolean;
-    policies: boolean;
+    answers: boolean;
     bindings: boolean;
     functions: boolean;
     message: boolean;
@@ -79,7 +79,7 @@ export class Runtime {
         this.sequences = false;
         this.pending = false;
         this.records = false;
-        this.policies = false;
+        this.answers = false;
         this.bindings = false;
         this.functions = false;
         this.message = false;
@@ -99,7 +99,7 @@ export class Runtime {
         this.interiors = this.interiors || type.cellPlace;
         this.words = this.words || type.atomicWord;
         if (type.optional || type.lentOptional || type.nestedMaybe) {
-            this.policies = true;
+            this.answers = true;
         }
         if (type.failure) {
             this.message = true;
@@ -248,7 +248,7 @@ export class Runtime {
             this.records = true;
         }
         if (!item.constraints.isEmpty()) {
-            this.policies = true;
+            this.answers = true;
         }
         for (const field of item.fields) {
             this.type(field);

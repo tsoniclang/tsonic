@@ -35,7 +35,7 @@ import { childCode, construction, declarationCode, directCode, initialAddress, i
 import { referenceCode } from "./loan.js";
 import { initializer } from "./numbers.js";
 import { withCaller } from "./runtime/executor.js";
-import { releaseHome } from "./runtime/items.js";
+import { releaseHome } from "./runtime/members.js";
 import { type Symbols, typeName } from "./types.js";
 
 function label(row: Routine, number: uint32): string {
@@ -147,81 +147,41 @@ function collect(symbols: Symbols, call: string, enabled: boolean): string {
 
 function release(symbols: Symbols, value: ReleaseValue): string {
     const place = referenceCode(symbols, value.place);
-    if (value.block) {
-        return place + ".Free();";
-    }
-    if (!value.retireWith.isEmpty()) {
-        return collect(
-            symbols,
-            `${place}.Retire(${symbols.spelling(symbols.executor.ending(value.retireWith))});`,
-            value.collect,
-        );
-    }
-    if (!value.action.isEmpty()) {
-        return `${symbols.support("Work")}<${symbols.spelling(value.action)}>.Push(ref pending, ref ${place});`;
+    const hook = value.hook;
+    if (hook !== null) {
+        return collect(symbols, hookCall(symbols, value, hook, place), value.collect);
     }
     const slot = value.slot;
-    if (slot !== null) {
-        return collect(
-            symbols,
-            symbols.spelling(slot.endOf(place, symbols.executor.demanded ? symbols.executor.caller : "")) + ";",
-            value.collect,
-        );
+    if (slot === null) {
+        throw new Error("The end of a part without its type");
     }
-    const retire = value.retire;
-    if (retire !== null) {
-        return collect(symbols, `${place}.Retire(${symbols.executor.delegate(retire)});`, value.collect);
+    let call: string;
+    if (value.action.isEmpty()) {
+        const caller = symbols.executor.demanded ? symbols.executor.caller : "";
+        call = collect(symbols, symbols.spelling(slot.endOf(place, caller)) + ";", value.collect);
+    } else {
+        const owner =
+            value.action === "Callable"
+                ? symbols.support("Callable")
+                : `${symbols.support("Work")}<${symbols.spelling(value.action)}>`;
+        call = `${owner}.Push(ref pending, ref ${place});`;
     }
-    const policy = value.policy;
-    if (policy !== null) {
-        const args = withCaller(symbols.executor.caller, symbols.executor.releases.contains(policy), "ref " + place);
-        return collect(
-            symbols,
-            `CompilerServices.Release${symbols.executor.endNames[policy]}.End(${args});`,
-            value.collect,
-        );
+    // A field that a loan can keep stands in a cell. The empty value of the struct has none.
+    return slot.cell
+        ? `if (${place.slice(place.start(), place.findLast(".") ?? place.start())} != null) ${call}`
+        : call;
+}
+
+// The cleanup function of the author. The type of the receiver names every type parameter of the class.
+function hookCall(symbols: Symbols, value: ReleaseValue, hook: uint32, place: string): string {
+    const body = symbols.body(hook);
+    if (symbols.members.contains(body)) {
+        return `${place}.${symbols.method(body)}(${symbols.passed(hook, "")});`;
     }
-    const group = value.group;
-    const hook = value.hook;
-    let call = "";
-    if (hook !== null) {
-        const member = symbols.members.contains(symbols.body(hook));
-        const stored = value.storedReceiver;
-        const receiver = stored !== null ? "__releaseHome" : "ref " + place;
-        const args = symbols.passed(hook, member ? "" : receiver);
-        // The type of the receiver names every type parameter of the class.
-        const target = member
-            ? place + "." + symbols.method(symbols.body(hook))
-            : stored !== null || value.generic
-              ? symbols.qualified(symbols.body(hook))
-              : symbols.applied(hook);
-        call = `${target}(${args});`;
-        if (!member && stored !== null) {
-            call = releaseHome(symbols, stored, place, call);
-        }
-    }
-    if (value.callable) {
-        const called = value.caller ? ", " + symbols.executor.caller : "";
-        call = value.push
-            ? `${symbols.support("Callable")}.Push(ref pending, ref ${place});`
-            : `${symbols.support("Callable")}.End(ref ${place}${called});`;
-        return collect(symbols, call, value.collect);
-    }
-    if (group !== null) {
-        const action = value.binding
-            ? symbols.support("Binding")
-            : `CompilerServices.Unwind${symbols.executor.endNames[group]}`;
-        if (value.push) {
-            return `${symbols.support("Work")}<${action}>.Push(ref pending, ref ${place});`;
-        }
-        call = `${symbols.support("Work")}<${action}>.Run(${withCaller(symbols.executor.caller, value.caller, "ref " + place)});`;
-    }
-    if (!value.endMethod.isEmpty()) {
-        const list: borrow<Type | null> = value.list;
-        const policy = list === null ? "" : symbols.spelling(symbols.executor.of(list));
-        call += `${place}.${value.endMethod}(${policy});`;
-    }
-    return collect(symbols, call, value.collect);
+    const stored = value.storedReceiver;
+    const receiver = stored !== null ? "__releaseHome" : "ref " + place;
+    const call = `${symbols.qualified(body)}(${symbols.passed(hook, receiver)});`;
+    return stored === null ? call : releaseHome(symbols, stored, place, call);
 }
 
 function showsType(symbols: Symbols, item: Expression, type: string): boolean {

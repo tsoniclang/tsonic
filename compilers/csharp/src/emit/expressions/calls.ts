@@ -75,7 +75,7 @@ import type { Source } from "../frame/source.js";
 import { closePaused } from "../suspension/close.js";
 import { calledForm, calledResult } from "../types/callable.js";
 import { itemSlot } from "../types/declared.js";
-import { callArguments, type Called, madeCopy, type PolicyCall } from "../types/signature.js";
+import { callArguments, type Called, madeCopy, type MemberCall } from "../types/signature.js";
 import { type ElementUse, extentOf, indexCast } from "../values/array.js";
 import { Conversion, optionalForm } from "../values/optional.js";
 import { copied } from "../values/transfer.js";
@@ -168,12 +168,12 @@ function writeInvocation(
             ? externalExecutor(source.program, source.layout.shapes.selected, target)
             : invocation.requiresExecutor;
     const written = targetOf(source, frame.scopes, id, call);
-    const policy: borrow<PolicyCall | null> = written.policy;
+    const member: borrow<MemberCall | null> = written.member;
     const called: borrow<Called | null> = written.called;
-    let code = new Invoke(0, policy === null ? executor : source.layout.memberExecutors.contains(policy.member));
-    if (policy !== null && policy.body === null) {
-        // Every answer is an operation of C#: default(TAdd).Add(left, right).
-        let parts: string[] = [`${policy.text}(`];
+    let code = new Invoke(0, member === null ? executor : source.layout.memberExecutors.contains(member.member));
+    if (member !== null && member.body === null) {
+        // Every answer is an operation of C#: CompilerServices.Add<T>(left, right).
+        let parts: string[] = [`${member.text}(`];
         let inputs: uint32[] = [];
         for (const value of values) {
             if (inputs.len() !== 0) {
@@ -200,9 +200,9 @@ function writeInvocation(
     } else if (called !== null) {
         code.method = called.body;
         code.applied = callArguments(source.layout.shapes, frame.scopes, called);
-    } else if (policy !== null) {
-        code.method = policy.body ?? 0;
-        code.policy = policy.text;
+    } else if (member !== null) {
+        code.method = member.body ?? 0;
+        code.member = member.text;
     } else if (is<Id<ClosureKey>>(target)) {
         const arrow = source.layout.shapes.selected.facts.bodies.closure(target);
         code.method = source.layout.shapes.table.routines.first(arrow);
@@ -886,7 +886,7 @@ export function presentLeft(
     return finishValue(frame, source, node.installs.yes, value, reference);
 }
 
-// The result of a type parameter can be a task or not: default(UDiscard).Discard(this, value).
+// The result of a type parameter can be a task or not: CompilerServices.Discard<U>(executor, value).
 function discard(frame: mut<Frame>, source: Source, node: Start<Use>, task: uint32): uint32 | null {
     const shapes: borrow<Shapes> = source.layout.shapes;
     const at = node.task.handoff;
@@ -899,7 +899,7 @@ function discard(frame: mut<Frame>, source: Source, node: Start<Use>, task: uint
         throw new Error("A result of a parameter without its requirement");
     }
     let call = new Invoke(0, !source.layout.executor.isEmpty());
-    call.policy = member;
+    call.member = member.with("");
     call.arguments.push(new Child(task));
     call.modes.push("");
     const operation = frame.add(move(call));

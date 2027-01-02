@@ -114,7 +114,7 @@ export class Adapter {
     access: string;
     pointerOrigin: string;
     retainedRange: boolean;
-    elementPolicy: string;
+    element: string;
     packType: string;
     packCount: uint32;
     inputs: Transport[];
@@ -131,7 +131,7 @@ export class Adapter {
         this.access = "method";
         this.pointerOrigin = "";
         this.retainedRange = false;
-        this.elementPolicy = "";
+        this.element = "";
         this.packType = "";
         this.packCount = 0;
         this.outputs = [];

@@ -29,7 +29,7 @@ import { type Carrier, carrierBlock, carrierUnsafeCell, carrierWord } from "@typ
 import type { TypeId } from "@types/rows/type-rows";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { CallableForm, CallableInput, callableName } from "../tree/callable.js";
-import { Type } from "../tree/type.js";
+import { slotName, Type } from "../tree/type.js";
 import { backedElement, nativeBlock, structOwner, wide } from "./backing.js";
 import { carrierType, Element } from "./carrier.js";
 import {
@@ -57,7 +57,7 @@ import type { GenericForm, Generics } from "./generic/classes.js";
 import { type Members, withContract, withNothing, withSecond, withSignature } from "./generic/members.js";
 import { Head, headField, headInput, HeadParameter, headType, NativeParameter } from "./generic/heads.js";
 import { formNumber, unwritable } from "./generic/supplies.js";
-import { plainType, errorType, managedType, slotName } from "./spelling.js";
+import { plainType, errorType, managedType } from "./spelling.js";
 import { unionLoan } from "./loan.js";
 import { className, qualified } from "./platform.js";
 import { CallOrigin, payloadOf, Scopes, Use, Written } from "./scopes.js";
@@ -281,7 +281,9 @@ export function callableForm(shapes: Shapes, scopes: mut<Scopes>, written: Writt
 export function plainBinding(shapes: Shapes, written: Written): Type | null {
     let value = plainType(shapes.program.types.storageKind(written.type));
     if (value !== null && value.binding) {
-        value.retained = written.open(shapes.program) || nativeBlock(shapes, written.type);
+        const open = written.open(shapes.program);
+        value.retained = open || nativeBlock(shapes, written.type);
+        value.called = open || shapes.selected.facts.needsExecutorRelease(written.type);
     }
     return value;
 }
@@ -483,6 +485,7 @@ function carrierWritten(shapes: Shapes, scopes: mut<Scopes>, row: Carrier, writt
     value.cellPlace = row.kind.same(carrierUnsafeCell);
     value.atomicWord = row.kind.same(carrierWord);
     value.interior = !carrierBlock.same(row.kind);
+    value.called = callerEnd(shapes, item, id);
     value.viewItem = name;
     value.include(item);
     return value;
@@ -732,7 +735,7 @@ function numberName(shapes: Shapes, scopes: mut<Scopes>, source: Source): string
         return row.name;
     }
     if (is<FromTerm>(supplier)) {
-        return services(generics.policies.number(supplier.term, false).name);
+        return services(generics.answers.number(supplier.term, false).name);
     }
     if (is<Unreachable>(supplier) || supplier.form !== formNumber) {
         throw new Error("A number that no call supplies");
@@ -743,7 +746,7 @@ function numberName(shapes: Shapes, scopes: mut<Scopes>, source: Source): string
         const part = sourceOf(generics, scopes, rowAt(supplier.parts, i), source.scope);
         names.push(numberName(shapes, scopes, part));
     }
-    return `${services(generics.policies.number(term, true).name)}<${names.join(", ")}>`;
+    return `${services(generics.answers.number(term, true).name)}<${names.join(", ")}>`;
 }
 
 // A computed number of the written definition: Less1<N>.

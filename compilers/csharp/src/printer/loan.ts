@@ -19,7 +19,7 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
         const index = part.index;
         const type = part.armType;
         if (name === "object") {
-            place = `${place}.Value.Place<${symbols.closed(n)}>()`;
+            place = `${place}.Value.Place()`;
         } else if (name === "cell") {
             place = `${symbols.support("Loan")}.Field(${place}, static cell => ref cell.Value.Value)`;
         } else if (name === "Value") {
@@ -34,7 +34,7 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
                     ? `${symbols.support("Loan")}.Field(${place}, static p => ref p.Value.Data.${symbols.arm(n)})`
                     : `${place}.Value.Place<${symbols.spelling(typeName(type))}>()`;
             if (part.payload !== null) {
-                arm += `.Value.Place<${symbols.closed(part.payload ?? 0)}>()`;
+                arm += ".Value.Place()";
             }
             const field = `${symbols.support("Loan")}.Field(${arm}, static p => ref p.Value.${symbols.member(part.product, index ?? 0)})`;
             choice = choice === "" ? field : `(${place}.Value.Tag == ${symbols.tag(n)} ? ${field} : ${choice})`;
@@ -91,10 +91,8 @@ function projection(symbols: Symbols, base: string, value: Reference): string {
             selection = "";
             continue;
         }
-        const object = member.position;
-        if (member.name === "object" && object !== null) {
-            const holder = member.armType;
-            name += `.Data<${symbols.spelling(holder === null ? symbols.closed(object) : holder.keyword)}>()`;
+        if (member.name === "object") {
+            name += ".Data()";
             continue;
         }
         const type = member.armType;
@@ -112,7 +110,7 @@ function projection(symbols: Symbols, base: string, value: Reference): string {
                     ? `${name}.Data.${symbols.arm(armIndex)}`
                     : `${name}.As<${symbols.spelling(typeName(type))}>()`;
             const objectId = member.payload;
-            const payload = objectId === null ? arm : `${arm}.Data<${symbols.spelling(symbols.closed(objectId))}>()`;
+            const payload = objectId === null ? arm : `${arm}.Data()`;
             const field = `${payload}.${symbols.member(member.product, index)}`;
             selection =
                 selection === ""

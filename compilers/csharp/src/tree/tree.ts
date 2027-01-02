@@ -1,5 +1,5 @@
 import { Callables } from "./callable.js";
-import type { PolicyInterface, PolicyRow } from "./policy.js";
+import type { AskedMember, Discarded, NumberStruct, OwnAnswer } from "./member.js";
 import { Applied } from "./applied.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Adapter, Transport } from "./binding.js";
@@ -123,14 +123,15 @@ export class Tree {
     hosts: Map<uint32, Transport>;
     adapters: Adapter[];
     notes: Deprecation[];
-    policies: Routine[];
-    // The interface of each member that a type answers, and the structs with the answers.
-    interfaces: PolicyInterface[];
-    answers: PolicyRow[];
+    // Each member that a generic body asks of a type, and the structs of the program that answer it.
+    asked: AskedMember[];
+    answers: OwnAnswer[];
+    numbers: NumberStruct[];
+    // Null if no generic body drops a result.
+    discarded: Discarded | null;
     // The ends of the captures of an arrow, by the arrow.
     environments: Map<uint32, Routine>;
     callables: Callables;
-    unwind: Routine[];
     constants: Data[];
     methods: Routine[];
     dispatches: Dispatch[];
@@ -143,12 +144,12 @@ export class Tree {
         this.hosts = new Map<uint32, Transport>();
         this.adapters = [];
         this.notes = [];
-        this.policies = [];
-        this.interfaces = [];
+        this.asked = [];
         this.answers = [];
+        this.numbers = [];
+        this.discarded = null;
         this.environments = new Map<uint32, Routine>();
         this.callables = new Callables();
-        this.unwind = [];
         this.constants = [];
         this.methods = [];
         this.dispatches = [];

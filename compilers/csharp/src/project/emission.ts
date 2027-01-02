@@ -11,7 +11,7 @@ import type { TypeNames } from "@program/types/public-names";
 import type { ModuleKey } from "@source/project";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { emitModule, reserveModule } from "../emit/module.js";
-import { policies } from "../emit/types/policy.js";
+import { answers } from "../emit/types/answer.js";
 import { emitTypes } from "../emit/types/struct.js";
 import { pointerWords } from "../layout/carrier.js";
 import { CSharpLanguage } from "../layout/generic/answers.js";
@@ -125,24 +125,12 @@ function driverClass(program: Program, layout: mut<Layout>, driver: TypeId): str
     return new Refusal("CSHARP_LINK", "Supply the selected executor's CLR class.", site);
 }
 
-// The end of a struct asks for the policies of its fields.
-function endPolicies(layout: mut<Layout>, types: Struct[]): void {
-    for (const item of types) {
-        const end: borrow<Routine | null> = item.end;
-        if (end !== null) {
-            for (const policy of end.endPolicies) {
-                layout.policies.insert(policy);
-            }
-        }
-    }
-}
-
 export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
     const selected: borrow<Selection> = selection.selected;
     const natives = new Operations(program);
     const needs = new Needs(program, selected);
     const definitions = new Definitions(program, selected);
-    const language = new CSharpLanguage(program, definitions, natives, needs);
+    const language = new CSharpLanguage(program, natives);
     const requirements = new Requirements(program, selected, needs, natives.forms(program), language);
     const written = new WrittenDefinitions(program, selected, requirements);
     const sources = new GenericSources(program, definitions, natives, requirements, written);
@@ -189,13 +177,12 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (frameIssue !== null) {
         return refused(frameIssue);
     }
-    policies(layout, tree);
+    answers(layout, tree);
     const handles = preparePublications(exports, layout, tree);
     let support = replace(layout.requests.runtime, new Runtime());
     const structs = layout.structs.len();
     let types = emitTypes(program, layout, support);
     layout.requests.runtime = move(support);
-    endPolicies(layout, types);
     const missing = emitModule(program, choices, layout, tree);
     if (missing !== null) {
         return refused(missing);
@@ -395,13 +382,11 @@ function preparePublications(exports: Publication[], layout: mut<Layout>, tree: 
         const output = publication.result.handleId;
         if (output !== null) {
             handles = true;
-            layout.policies.insert(output);
         }
         for (const input of publication.inputs) {
             const handle = input.handleId;
             if (handle !== null) {
                 handles = true;
-                layout.policies.insert(handle);
             }
             const id = input.callback;
             if (id !== null) {
@@ -517,7 +502,7 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: st
     let modules = new Set<uint32>();
     let reserved = new Set<string>();
     reserved.insert("_");
-    for (const name of "Start CompilerServices UnionTag ExportCalls ProcessCells RawLayouts RawStorage RawAddress PointerWord NativeSymbols".split(
+    for (const name of "Start CompilerServices UnionTag ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(
         " ",
     )) {
         reserved.insert(name);

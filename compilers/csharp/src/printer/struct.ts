@@ -2,9 +2,9 @@ import { type Routine } from "../tree/routine.js";
 import { leading, trailing } from "./comments.js";
 import type { Notes } from "../tree/notes.js";
 import { tagged } from "./code.js";
-import { addressType, pointerWord } from "./machine/pointer.js";
+import { addressType } from "./machine/pointer.js";
 import { attributes, inlineHint } from "./attribute.js";
-import { typeName, type Symbols, movesOnly } from "./types.js";
+import { typeName, type Symbols } from "./types.js";
 import { type Placement, type Struct } from "../tree/item.js";
 
 export function printLayouts(
@@ -16,10 +16,7 @@ export function printLayouts(
 ): string {
     let lines: string[] = [];
     if (rawAddress) {
-        addressType(lines, views, compare);
-        if (words) {
-            pointerWord(lines);
-        }
+        addressType(lines, views, compare, words);
     }
     for (const width of widths) {
         if (width !== 0) {
@@ -68,28 +65,31 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
             `[${abi}.StructLayout(${abi}.LayoutKind.Explicit, Size = ${placement.size}, Pack = ${placement.alignment})]`,
         );
     }
-    const copied = item.type.copyMethod();
-    const stored = item.type.retained && (copied || item.parameters.len() !== 0);
+    const name = symbols.spelling(item.definition());
     const end: borrow<Routine | null> = item.end;
-    const executor = end === null ? "" : end.executor;
-    const pending = end !== null && end.stepped ? ", " + symbols.support("PendingAction") : "";
     let bases: string[] = [];
-    if (stored) {
-        bases.push(`${symbols.support("StoredValue")}<${symbols.spelling(item.definition())}>${pending}`);
-    } else if (item.handle !== null && end !== null) {
-        bases.push(symbols.support("OwnedValue") + pending);
+    if (item.type.retained) {
+        bases.push(`${symbols.support("IStored")}<${name}>`);
+    }
+    if (item.handle !== null && end !== null) {
+        bases.push(`${symbols.support("OwnedValue")}<${name}>`);
+    }
+    if (end !== null && end.stepped) {
+        bases.push(symbols.support("PendingAction"));
+    }
+    if (item.unionPattern) {
     } else if (item.unionPattern) {
         bases.push("global::System.Runtime.CompilerServices.IUnion");
     }
     for (const contract of symbols.natives.contracts) {
         bases.push(contract);
     }
-    const policy = bases.len() === 0 ? "" : " : " + bases.join(", ");
+    const answered = bases.len() === 0 ? "" : " : " + bases.join(", ");
     if (item.unionPattern) {
         lines.push("[global::System.Runtime.CompilerServices.Union]");
     }
     lines.push(
-        `${attributes(item.attributes, null)}internal struct ${symbols.spelling(item.definition())}${policy}${symbols.spelling(item.constraints)}${trailing(item.notes, "")}`,
+        `${attributes(item.attributes, null)}internal struct ${name}${answered}${symbols.spelling(item.constraints)}${trailing(item.notes, "")}`,
     );
     lines.push("{");
     if (placement !== null) {
@@ -119,19 +119,28 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         const width = item.alignment === 8 ? "ulong" : item.alignment === 4 ? "uint" : "ushort";
         lines.push(`    private ${width} alignment;`);
     }
-    if (stored) {
-        const name = symbols.spelling(item.definition());
-        const copy = copied ? `this${item.type.operation("Copy")}` : movesOnly;
-        lines.push(`    ${name} ${symbols.support("StoredValue")}<${name}>.Duplicate() => ${copy};`);
+    if (item.type.retained) {
+        stored(lines, item, name);
+        if (item.tags.len() === 0 && item.type.copyMethod()) {
+            recordCopy(lines, item, symbols);
+        }
+    }
+    const own: borrow<string[] | null> = symbols.ends.get(item.type.struct());
+    if (own !== null) {
+        for (const line of own) {
+            lines.push(line);
+        }
+    }
+    if (item.type.retained) {
+        const copy = item.type.copyMethod()
+            ? `value${item.type.operation("Copy")}`
+            : `${symbols.support("Ask")}.Moved<${name}>()`;
+        const caller = end === null || end.executor.isEmpty() ? "" : `(${end.executor})caller!`;
+        const owner = `${symbols.support("IStored")}<${name}>`;
+        lines.push(`    readonly ${name} ${owner}.Copy(in ${name} value) => ${copy};`);
         lines.push(
-            `    void ${symbols.support("StoredValue")}<${name}>.Release(object? caller) => End${item.type.storageSuffix}(${executor.isEmpty() ? "" : `(${executor})caller!`});`,
+            `    readonly void ${owner}.Release(ref ${name} value, object? caller) => value.End${item.type.storageSuffix}(${caller});`,
         );
-    }
-    if (item.type.retained && item.tags.len() === 0) {
-        recordStorage(lines, item, symbols);
-    }
-    if (item.handle !== null) {
-        formEnd(lines, item, symbols);
     }
     for (const line of symbols.natives.lines) {
         lines.push(line);
@@ -203,8 +212,8 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
         }
     }
     lines.push("    }");
-    if (item.type.retained) {
-        variantStorage(lines, item, symbols);
+    if (item.type.retained && item.type.copyMethod()) {
+        materialize(lines, item, false, symbols);
     }
     if (item.unionPattern) {
         let types: string[] = [];
@@ -258,35 +267,6 @@ function armConstructors(lines: mut<string[]>, item: Struct, symbols: Symbols): 
     }
 }
 
-function variantStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
-    const name = symbols.spelling(item.definition());
-    lines.push(
-        `    internal ${name} Take${item.type.storageSuffix}() { var value = this; this = default; return value; }`,
-    );
-    if (item.type.copyMethod()) {
-        materialize(lines, item, false, symbols);
-    }
-    if (formEnd(lines, item, symbols)) {
-        return;
-    }
-    lines.push(`    internal void End${item.type.storageSuffix}()`);
-    lines.push("    {");
-    lines.push("        switch (Tag)");
-    lines.push("        {");
-    lines.push("            case 0: return;");
-    for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
-        const armIndex = item.tags[i];
-        if (item.fields[i].storage() && !item.ended.contains(i)) {
-            lines.push(
-                `            case ${symbols.tag(armIndex)}: ${symbols.spelling(item.fields[i].endOf("Data." + item.names[i], ""))}; break;`,
-            );
-        }
-    }
-    lines.push("        }");
-    lines.push("        this = default;");
-    lines.push("    }");
-}
-
 function backing(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     lines.push("    private struct Storage");
     lines.push("    {");
@@ -307,86 +287,26 @@ function backing(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     }
 }
 
-// Skip all field ends together only when every owned field can prove it
-// has no work. Even a row of literals must still clear its value fields.
-function endCondition(item: Struct): string {
-    let tests: string[] = [];
-    for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
-        const type = item.fields[i];
-        if (!type.storage() || item.ended.contains(i)) {
-            continue;
-        }
-        if (type.cell || type.indirect || item.properties.contains(i)) {
-            return "";
-        }
-        if (type.union) {
-            tests.push(`${item.names[i]}.Tag != 0`);
-        } else if (type.block && type.inlineStorage.isEmpty()) {
-            tests.push(`${item.names[i]}.HasStorage`);
-        } else {
-            return "";
-        }
-    }
-    return tests.len() > 1 ? tests.join(" | ") : "";
-}
-
-function formEnd(lines: mut<string[]>, item: Struct, symbols: Symbols): boolean {
-    const text: borrow<string[] | null> = symbols.ends.get(item.type.struct());
-    if (text === null) {
-        return false;
-    }
-    for (const line of text) {
-        lines.push(line);
-    }
-    return true;
-}
-
-function recordStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
-    const name = symbols.spelling(item.definition());
+function stored(lines: mut<string[]>, item: Struct, name: string): void {
     lines.push(
         `    internal ${name} Take${item.type.storageSuffix}() { var value = this; this = default; return value; }`,
     );
-    if (item.type.copyMethod()) {
-        lines.push(`    internal readonly ${name} Copy${item.type.storageSuffix}()`);
-        lines.push("    {");
-        if (item.type.separate) {
-            lines.push("        if (data == null) return default;");
-        }
-        lines.push(`        var value = new ${name}();`);
-        for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
-            const part = "this." + item.names[i];
-            const copy = item.fields[i].storage() ? symbols.spelling(item.fields[i].copyOf(part)) : part;
-            lines.push(`        value.${item.names[i]} = ${copy};`);
-        }
-        lines.push("        return value;");
-        lines.push("    }");
-    }
-    if (formEnd(lines, item, symbols)) {
-        return;
-    }
-    lines.push(`    internal void End${item.type.storageSuffix}()`);
+}
+
+function recordCopy(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
+    const name = symbols.spelling(item.definition());
+    lines.push(`    internal readonly ${name} Copy${item.type.storageSuffix}()`);
     lines.push("    {");
     if (item.type.separate) {
-        lines.push("        if (data == null) return;");
-    } else {
-        const condition = endCondition(item);
-        if (!condition.isEmpty()) {
-            lines.push(`        if (!(${condition})) { this = default; return; }`);
-        }
+        lines.push("        if (data == null) return default;");
     }
-    let n = item.fields.len();
-    while (n !== 0) {
-        n -= 1;
-        if (item.fields[n].storage() && !item.ended.contains(n)) {
-            const field = item.names[n];
-            lines.push(
-                item.fields[n].cell
-                    ? `        if (${field} != null) ${symbols.spelling(item.fields[n].endOf(field + ".value", ""))};`
-                    : `        ${symbols.spelling(item.fields[n].endOf(field, ""))};`,
-            );
-        }
+    lines.push(`        var value = new ${name}();`);
+    for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
+        const part = "this." + item.names[i];
+        const copy = item.fields[i].storage() ? symbols.spelling(item.fields[i].copyOf(part)) : part;
+        lines.push(`        value.${item.names[i]} = ${copy};`);
     }
-    lines.push("        this = default;");
+    lines.push("        return value;");
     lines.push("    }");
 }
 

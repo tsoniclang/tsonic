@@ -74,7 +74,7 @@ export function comparison(frame: mut<Frame>, source: Source, id: ExpressionRef,
         const member = asked === null ? null : memberText(shapes, frame.scopes, source.body, asked);
         if (member !== null) {
             const prefix = node.relation.same(relationNotEqual) ? "!" : "";
-            return frame.add(new Syntax([`${prefix}${member}(`, ", ", ")"], [left, right]));
+            return frame.add(new Syntax([`${prefix}${member.with("")}(`, ", ", ")"], [left, right]));
         }
     }
     return frame.add(compared(source.program, type, new Comparison(node.relation, node.subject), left, right));
@@ -142,7 +142,7 @@ export function binaryNumber(
     return operation(frame, node.operation, left, right);
 }
 
-// A test of the type of a parameter: default(TIsText).IsText(value). Null if the types are closed.
+// A test of the type of a parameter: CompilerServices.IsText<T>(value). Null if the types are closed.
 export function choice(frame: mut<Frame>, source: Source, id: ExpressionRef, value: uint32): uint32 | null {
     const shapes: borrow<Shapes> = source.layout.shapes;
     const asked = questionAt(shapes, source.body, pointOf(source.body, id), fact => is<Choice>(fact));
@@ -156,10 +156,10 @@ export function choice(frame: mut<Frame>, source: Source, id: ExpressionRef, val
         }
         return null;
     }
-    return frame.add(new Syntax([`${member}(`, ")"], [value]));
+    return frame.add(new Syntax([`${member.with("")}(`, ")"], [value]));
 }
 
-// An operation on a type parameter: default(TAdd).Add(left, right), or the operator if .NET has an interface for it.
+// An operation on a type parameter: CompilerServices.Add<T>(left, right), or the operator if .NET has an interface for it.
 export function calculation(
     frame: mut<Frame>,
     source: Source,
@@ -175,8 +175,8 @@ export function calculation(
     const member = memberText(shapes, frame.scopes, source.body, asked);
     if (member !== null) {
         return right === null
-            ? frame.add(new Syntax([`${member}(`, ")"], [left]))
-            : frame.add(new Syntax([`${member}(`, ", ", ")"], [left, right]));
+            ? frame.add(new Syntax([`${member.with("")}(`, ")"], [left]))
+            : frame.add(new Syntax([`${member.with("")}(`, ", ", ")"], [left, right]));
     }
     const form = node.operation.form;
     if (is<NumericOperator | WrappingOperator>(form)) {

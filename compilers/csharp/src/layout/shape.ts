@@ -44,7 +44,7 @@ import { blockKind, nativeBlock, wide } from "./backing.js";
 import { applied, fieldAt, fieldRun, identity, inlineCount, openStruct, ownStruct, platformOwner } from "./class.js";
 import { type GenericForm, Generics } from "./generic/classes.js";
 import { productName, qualifiedProduct, reservedProduct } from "./generic/naming.js";
-import { policyClass, policyClosed, policyExcluded, policyOptional, type PolicyStruct } from "./generic/policies.js";
+import { answerNumber, type AnswerRow } from "./generic/rows.js";
 import type { GenericSources } from "./generic/sources.js";
 import { loanCells } from "./loan.js";
 import { className, type Declarations, title } from "./platform.js";
@@ -207,9 +207,8 @@ export function prepareShapes(
     for (const type of applications) {
         products.push(type);
     }
-    joinFlags(program, selected, table, indices, aggregates);
-    namePolicies(program, selected, table, used);
-    nameMembers(program, selected, table);
+    joinFlags(program, table, indices, aggregates);
+    nameNumbers(program, table);
     table.payloads = payloadNames(
         program,
         table.generics,
@@ -463,13 +462,7 @@ export function onlyNamed(shapes: Shapes, type: TypeId): boolean {
 }
 
 // What one application needs, the struct has for all of them. It can be copied if one application can.
-function joinFlags(
-    program: Program,
-    selected: Selection,
-    table: mut<ShapeTable>,
-    indices: Uint32Vector,
-    aggregates: mut<Type[]>,
-): void {
+function joinFlags(program: Program, table: mut<ShapeTable>, indices: Uint32Vector, aggregates: mut<Type[]>): void {
     for (let form: uint32 = 0; form < table.generics.count(); form += 1) {
         let flags = new Type("");
         flags.product = program.types.count() + form;
@@ -489,8 +482,8 @@ function joinFlags(
         flags.indirect = one.indirect;
         flags.separate = one.separate;
         flags.interior = flags.interior || one.interior;
-        flags.retained = flags.retained || one.retained || selected.facts.hasDuty(type);
-        flags.called = flags.called || selected.facts.needsExecutorRelease(type);
+        flags.retained = flags.retained || one.retained;
+        flags.called = flags.called || one.called;
         flags.moveOnly = flags.moveOnly && one.moveOnly;
         table.generics.flag(form, move(flags));
     }
@@ -501,73 +494,27 @@ function joinFlags(
             const flags: borrow<Type> = table.generics.at(form).flags;
             aggregates[index - 1].interior = flags.interior;
             aggregates[index - 1].retained = flags.retained;
+            aggregates[index - 1].called = flags.called;
             aggregates[index - 1].product = flags.product;
         }
     }
 }
 
-function namePolicies(program: Program, selected: Selection, table: mut<ShapeTable>, used: Set<string>): void {
-    let stemsForEnds = new Set<string>();
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
-        if (!program.types.open(type)) {
-            const name =
-                program.types.kind(type).same(kindUnion) && selected.facts.names.home(type) === null
-                    ? carrierName(table.definitions, type)
-                    : selected.facts.names.type(type);
-            const stem = identifierKey(className(title(name, true)));
-            let policy = distinct(stem, stemsForEnds);
-            while (
-                used.contains("Release" + policy) ||
-                used.contains("Unwind" + policy) ||
-                used.contains("Items" + policy)
-            ) {
-                policy = distinct(stem, stemsForEnds);
-            }
-            table.endNames.set(i, policy);
-        }
-    }
-}
-
-// HashRow, HashWrap, SameMaybe, NoClone, Number3. The member gives the first word and the type the second.
-function nameMembers(program: Program, selected: Selection, table: mut<ShapeTable>): void {
+// Number4, and Number for a computed one.
+function nameNumbers(program: Program, table: mut<ShapeTable>): void {
     let used = new Set<string>();
     for (let i: uint32 = 0; i < table.generics.asked.members.count(); i += 1) {
-        used.insert(table.generics.asked.members.at(i).name + "Items");
+        const name = table.generics.asked.members.at(i).name;
+        used.insert(name + "Items");
+        used.insert(name);
     }
-    for (let i: uint32 = 0; i < table.generics.policies.count(); i += 1) {
-        const row: borrow<PolicyStruct> = table.generics.policies.at(i);
-        if (row.native) {
-            continue;
+    for (let i: uint32 = 0; i < table.generics.answers.count(); i += 1) {
+        const row: borrow<AnswerRow> = table.generics.answers.at(i);
+        if (row.member === null) {
+            const name = "Number" + (row.kind === answerNumber ? digits(program, row.term) : "");
+            table.generics.answers.name(i, distinct(name, used));
         }
-        const name = identifierKey(policyName(program, table, row));
-        table.generics.policies.name(i, distinct(name, used));
     }
-}
-
-function policyName(program: Program, table: ShapeTable, row: PolicyStruct): string {
-    const number = row.member;
-    const member = number === null ? "Number" : table.generics.asked.members.at(number).name;
-    switch (row.kind) {
-        case policyClosed:
-            if (number === null && !row.identity) {
-                return member + digits(program, row.term);
-            }
-            return (number === null ? "Identity" : member) + (table.endNames.get(row.term.position) ?? "");
-        case policyClass:
-            return member + formStemOf(table, row.term);
-        case policyOptional:
-            return member + "Maybe";
-        case policyExcluded:
-            return "No" + member;
-        default:
-            return member;
-    }
-}
-
-function formStemOf(table: ShapeTable, type: TypeId): string {
-    const form: borrow<GenericForm | null> = table.generics.form(type);
-    return form === null ? "" : form.stem;
 }
 
 function digits(program: Program, term: TypeId): string {
@@ -585,7 +532,9 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
     result.product = type.position;
     result.indirect = identity(program, type);
     result.separate = separate(shapes, type);
-    result.retained = result.separate;
+    // Each struct ends itself, also one that has only the cleanup function of its author.
+    result.retained = result.separate || shapes.selected.facts.hasDuty(type);
+    result.called = shapes.selected.facts.needsExecutorRelease(type);
     result.union = program.types.kind(type).same(kindUnion);
     let seen = new Set<uint32>();
     let todo: TypeId[] = [type];

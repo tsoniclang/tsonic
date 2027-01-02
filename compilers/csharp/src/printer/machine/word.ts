@@ -34,9 +34,9 @@ export function wordCall(row: MachineUnit, args: string[]): string {
     if (method === "Create") {
         return "new " + row.owner + "(" + args[0] + ")";
     }
-    if (!row.policy.isEmpty()) {
-        const name = method === "ExchangeStore" ? "Exchange" : method;
-        return `default(${row.policy}).${name}(ref ${args.join(", ")})`;
+    if (row.open) {
+        const name = method === "ExchangeStore" ? "Exchange" : method === "CompareRead" ? "Read" : method;
+        return `global::Tsonic.Runtime.Word.${name}(ref ${args.join(", ")})`;
     }
     const access = instruction(row, args);
     if (method === "ExchangeStore" || method === "Write") {

@@ -81,9 +81,8 @@ export function listHome(layout: Layout, body: SelectedBody, id: BindingRef, typ
     // A reader ends no element, so one body can take the lists of all its applications as Slice<T>.
     if (needs.readInput && binding.mode.read()) {
         let result = listType(type, `Slice<${item}>`, "slice");
-        result.policy = type.policy;
         result.retainedElement = type.retainedElement;
-        result.elementEnd = type.elementEnd;
+        result.called = type.called;
         return result;
     }
     const element = shapes.program.types.argument(binding.type, 0);

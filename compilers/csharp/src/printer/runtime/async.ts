@@ -53,9 +53,8 @@ export function activation(
     const sequence = is<IteratorBody | GatedBody>(form);
     const asynchronous = is<IteratorBody | GatedBody>(form) && form.asyncRequest;
     const iterator = sequence && !asynchronous;
-    const policy = iterator || asynchronous ? "" : symbols.spelling(symbols.executor.of(row.result));
-    const argument = policy.isEmpty() ? "" : row.caller;
-    lines.push(`        var flow = new A${row.method}${generics.parameters}(${argument});`);
+    const caller = iterator || asynchronous ? "" : symbols.executor.of(row.result);
+    lines.push(`        var flow = new A${row.method}${generics.parameters}(${caller});`);
     if (!row.executor.isEmpty()) {
         lines.push(`        flow.${row.caller} = ${row.caller};`);
     }
@@ -74,12 +73,8 @@ export function activation(
     }
     lines.push("    }");
     const base = asynchronous ? `AsyncIterator<${item}>` : iterator ? `Iterator<${item}>` : row.result.runner;
-    const parameter = policy.isEmpty() ? "" : `(${row.executor} caller)`;
-    const init = policy.isEmpty()
-        ? ""
-        : row.result.elementEnd.isEmpty()
-          ? `(new CompilerServices.Release${symbols.executor.endNames[row.result.policy ?? 0]}(caller))`
-          : `(${symbols.spelling("global::Tsonic.Runtime.Transfer")}.For<${symbols.spelling(row.result.elementEnd)}>(caller))`;
+    const parameter = caller.isEmpty() ? "" : `(${row.executor} caller)`;
+    const init = caller.isEmpty() ? "" : "(caller)";
     lines.push(
         `    private sealed class A${row.method}${generics.parameters}${parameter} : ${symbols.spelling(base)}${init}${generics.where}`,
     );

@@ -6,8 +6,6 @@ export class ExecutorInputs {
     caller: string;
     // The body that is printed has an executor.
     demanded: boolean;
-    readonly endNames: Map<uint32, string>;
-    readonly releases: Set<uint32>;
     readonly methods: Set<uint32>;
     // Those that have it as their last input with a default.
     readonly optional: Set<uint32>;
@@ -18,19 +16,6 @@ export class ExecutorInputs {
     constructor(tree: Tree) {
         this.caller = "executor";
         this.demanded = false;
-        let names = new Map<uint32, string>();
-        for (const action of tree.unwind) {
-            names.set(action.method, action.authored);
-        }
-        let releases = new Set<uint32>();
-        for (const row of tree.policies) {
-            names.set(row.method, row.authored);
-            if (!row.executor.isEmpty()) {
-                releases.insert(row.method);
-            }
-        }
-        this.endNames = move(names);
-        this.releases = move(releases);
         let methods = new Set<uint32>();
         let optional = new Set<uint32>();
         let adapters = new Set<uint32>();
@@ -65,32 +50,9 @@ export class ExecutorInputs {
         this.requirements = move(requirements);
     }
 
-    policy(id: uint32 | null): string {
-        return id !== null && this.releases.contains(id)
-            ? `new CompilerServices.Release${this.endNames[id]}(${this.caller})`
-            : "";
-    }
-
-    // The policy for the elements of a list or the result of a task.
+    // The executor for the end of a list, a task or any other value that can need it. Empty for every other type.
     of(type: Type): string {
-        if (type.elementEnd.isEmpty()) {
-            return this.policy(type.policy);
-        }
-        return this.demanded ? this.policyFor(type.elementEnd) : "";
-    }
-
-    // The method that ends the value of a cell. The element is its type and its policy.
-    ending(element: string): string {
-        return this.demanded ? this.policyFor(element) + ".Release" : `global::Tsonic.Runtime.Transfer.End<${element}>`;
-    }
-
-    private policyFor(element: string): string {
-        return `global::Tsonic.Runtime.Transfer.For<${element}>(${this.caller})`;
-    }
-
-    delegate(id: uint32): string {
-        const value = this.policy(id);
-        return value.isEmpty() ? `CompilerServices.Release${this.endNames[id]}.End` : value + ".Release";
+        return this.demanded && (type.called || type.resultCalled) ? this.caller : "";
     }
 
     // The inputs of a call of this function in the body that is printed.

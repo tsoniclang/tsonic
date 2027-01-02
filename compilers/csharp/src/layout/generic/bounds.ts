@@ -1,6 +1,7 @@
 // What a declaration asks of its type parameters:
 //     where R : struct, KeepsItems<R, K>      where TRows : struct, IRows<TRows, T>      where N : struct, Number<uint>
 // A type with an end or a copy needs no bound, since it is asked for them.
+import { slotName } from "../../tree/type.js";
 import { WrappingOperator } from "@names/declarations/core";
 import type { Program } from "@program/rows/program";
 import { Requirements } from "@program/targets/needs/carry";
@@ -22,7 +23,6 @@ import type { Scopes } from "../scopes.js";
 import type { Shapes } from "../size.js";
 import { kindArray } from "@types/domains/domains";
 import { AskedOf, itemType, memberNames } from "../typing.js";
-import { slotName } from "../spelling.js";
 import { bounded, operates } from "./answers.js";
 import { services, subjectAt } from "./arguments.js";
 import { Generics } from "./classes.js";
@@ -118,8 +118,8 @@ function nativeBound(shapes: Shapes, scopes: mut<Scopes>, own: string, id: Requi
     const program: borrow<Program> = shapes.program;
     const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
     const requirement: borrow<Requirement> = requirements.at(id);
-    const fact: borrow<Fact> = requirements.need(requirement.need).fact;
     const need: borrow<Need> = requirements.need(requirement.need);
+    const fact: borrow<Fact> = need.fact;
     const range = requirements.range(requirement.need);
     if (is<Call>(fact)) {
         return bounded(program, need, range) ? memberBound(shapes, scopes, id) : "";

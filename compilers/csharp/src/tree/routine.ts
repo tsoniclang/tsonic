@@ -120,10 +120,6 @@ export class Routine {
     fallible: boolean;
     outcome: Type;
     collecting: boolean;
-    endPolicies: uint32[];
-    element: uint32 | null;
-    elementBinding: boolean;
-    elementCallable: boolean;
     // The end of a generic type that contains itself runs on the stack of the pending ends.
     stepped: boolean;
     unopened: uint32 | null;
@@ -441,10 +437,6 @@ export class Routine {
         this.fallible = false;
         this.outcome = result;
         this.collecting = false;
-        this.endPolicies = [];
-        this.element = null;
-        this.elementBinding = false;
-        this.elementCallable = false;
         this.stepped = false;
         this.unopened = null;
         this.gated = false;

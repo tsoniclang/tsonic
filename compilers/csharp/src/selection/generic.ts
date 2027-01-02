@@ -200,7 +200,7 @@ export function bufferResult(program: Program, layout: mut<Layout>, id: TypeId):
     }
     const scalar = unmanaged(program, layout, program.types.argument(id, 0));
     const block = layout.select(program, id);
-    if (scalar === null || block === null || block.policy !== null) {
+    if (scalar === null || block === null || !block.plainCollection()) {
         return null;
     }
     if (!block.inlineStorage.isEmpty()) {

@@ -24,8 +24,6 @@ import type { Routine } from "../tree/routine.js";
 
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.
-// A policy writes every member itself. A value that only moves has no copy.
-export const movesOnly = 'throw new global::System.InvalidOperationException("Copy of a value that only moves")';
 
 // The interfaces that the struct being printed answers itself, and its members for them.
 export class NativeMembers {
@@ -792,7 +790,7 @@ export function siteArgument(site: string): string {
 }
 
 export function typeName(type: Type): string {
-    const name = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+    const name = slotName(type);
     if (!type.refReturn.isEmpty()) {
         return type.refReturn + name;
     }

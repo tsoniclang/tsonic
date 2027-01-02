@@ -24,14 +24,8 @@ function storage(symbols: Symbols, row: MachineUnit, args: string[], kept: boole
         );
     }
     if (name === "End") {
-        if (!row.endWith.isEmpty()) {
-            return `${block}.End(${args[1]}, ${symbols.spelling(symbols.executor.ending(row.endWith))})`;
-        }
-        const release = row.release;
-        if (release === null) {
-            return block + ".Take(" + args[1] + ")";
-        }
-        return block + ".End(" + args[1] + ", " + symbols.executor.delegate(release) + ")";
+        const caller = symbols.executor.demanded ? ", " + symbols.executor.caller : "";
+        return row.ends ? `${block}.End(${args[1]}${caller})` : `${block}.Take(${args[1]})`;
     }
     let actuals = "";
     for (let i: uint32 = 1; i < args.len(); i += 1) {

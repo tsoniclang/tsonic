@@ -48,7 +48,7 @@ export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, v
         return frame.add(new Syntax(move(parts), move(children)));
     }
     if (type.fixedRows) {
-        let parts: string[] = [`default(${type.itemRelease}).Create([`];
+        let parts: string[] = [`${type.keyword}.Create([`];
         let children: uint32[] = [];
         for (const value of values) {
             if (children.len() !== 0) {
@@ -150,7 +150,7 @@ function elementAt(frame: Frame, collection: uint32, use: ElementUse): Syntax {
     }
     const cast = indexCast(frame, index);
     if (use.take && type.fixedRows) {
-        return new Syntax([`default(${type.itemRelease}).TakeAt(ref `, ", " + cast, ")"], [collection, index]);
+        return new Syntax([`${type.keyword}.TakeAt(ref `, ", " + cast, ")"], [collection, index]);
     }
     if (use.take && type.block) {
         return new Syntax(["", ".TakeAt(" + cast, ")"], [collection, index]);

@@ -299,15 +299,6 @@ export function library(symbols: Symbols, namespaceName: string, rows: Publicati
     return output.api.join("\n") + "\n" + output.calls.join("\n") + "\n";
 }
 
-// One policy ends a type with cleanup. A generic struct ends itself. Plain data has nothing to end.
-function handleEnd(symbols: Symbols, slot: Transport, id: uint32): string | null {
-    const policy: borrow<string | null> = symbols.executor.endNames.get(id);
-    if (policy !== null) {
-        return `Encoded_Program.CompilerServices.Release${policy}.End(ref value)`;
-    }
-    return slot.type.storage() ? symbols.spelling(slot.type.endOf("value", "")) : null;
-}
-
 function handle(
     lines: mut<string[]>,
     seen: mut<Set<uint32>>,
@@ -343,7 +334,7 @@ function handle(
         lines.push("        return item;");
         lines.push("    }");
     }
-    const end = handleEnd(symbols, slot, id);
+    const end = slot.type.storage() ? symbols.spelling(slot.type.endOf("value", "")) : null;
     lines.push("    public void Dispose() {");
     lines.push(
         end === null

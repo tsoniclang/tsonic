@@ -44,7 +44,7 @@ export function wide(shapes: Shapes, id: TypeId): boolean {
 // complete physical value has a duplicate and release implementation.
 export function backedElement(program: Program, id: TypeId, type: Type): boolean {
     if (program.types.kind(id).same(kindArray)) {
-        return type.policy === null;
+        return type.plainCollection();
     }
     return ownStruct(program, id) && type.copyMethod() && !type.indirect;
 }
