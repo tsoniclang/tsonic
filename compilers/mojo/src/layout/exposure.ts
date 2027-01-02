@@ -17,10 +17,11 @@ import {
     type Invocation,
     type SelectedBody,
     type Target,
+    instanceTarget,
 } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { Definitions } from "@program/targets/definitions";
-import { Dependence, instanceTarget, Needs } from "@program/targets/parameters/dependence";
+import { Dependence, Needs } from "@program/targets/parameters/dependence";
 import { routineSubject, type Subject } from "@program/targets/parameters/subject";
 import { copiesWhole, movesValue, typedEquality, typedText, ValueUses } from "@program/targets/parameters/uses";
 import { kindRecord, kindStaticValue, kindString, kindUnion } from "@types/domains/domains";

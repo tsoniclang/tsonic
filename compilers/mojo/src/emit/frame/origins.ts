@@ -11,7 +11,6 @@ import {
     type Location,
     type Use,
 } from "@program/targets/control/events";
-import { instanceTarget } from "@program/targets/parameters/dependence";
 import type { Binding } from "../../tree/binding.js";
 import { fieldAt, fieldRun, ownStruct, genericClass, openField } from "../../layout/class.js";
 import type { ResultBinding } from "@types/rows/origins";
@@ -27,6 +26,7 @@ import {
     Host,
     Ordinary,
     ConstructorBody,
+    instanceTarget,
 } from "@program/targets/control/bodies";
 import { type TypeId, Variable } from "@types/rows/type-rows";
 import { variablePosition } from "../types/parameters.js";

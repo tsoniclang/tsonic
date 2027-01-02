@@ -7,10 +7,16 @@ import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Host, type Invocation, Ordinary, type SelectedBody, type Target } from "@program/targets/control/bodies";
+import {
+    Host,
+    type Invocation,
+    Ordinary,
+    type SelectedBody,
+    type Target,
+    instanceTarget,
+} from "@program/targets/control/bodies";
 import { EndValue, EndOffer, EndRange } from "@program/targets/control/cleanup";
 import type { Suspension, Use } from "@program/targets/control/events";
-import { instanceTarget } from "@program/targets/parameters/dependence";
 import { routineSubject, type Subject } from "@program/targets/parameters/subject";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { declaredPlace } from "./class.js";

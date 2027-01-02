@@ -1,4 +1,3 @@
-import { instanceTarget } from "@program/targets/parameters/dependence";
 import { routineSubject } from "@program/targets/parameters/subject";
 import { forwarded } from "./step-input.js";
 import { Id } from "@base/identity/id";
@@ -12,7 +11,7 @@ import type { InstanceKey, InstanceId, RequirementKey } from "@core/storage/key"
 import { Error, is, move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { createList, rowCount, rowAt, appendRow, editRow, type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Host, type Target, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
+import { Host, type Target, type Invocation, type SelectedBody, instanceTarget } from "@program/targets/control/bodies";
 import type { Use, Suspension } from "@program/targets/control/events";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { kindVoid } from "@types/domains/domains";

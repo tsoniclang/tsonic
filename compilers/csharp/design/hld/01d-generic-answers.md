@@ -34,11 +34,11 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Choice` | a result that nobody uses, of a type with and without tasks | native: [a result that nobody uses](#a-result-that-nobody-uses) |
 | `Choice` | the alternatives of a union whose types always differ, such as `One<T> \| Two<T> \| Bad` | native: `value.Tag is 7U`, [a choice at compile time](#a-choice-at-compile-time) |
 | `Choice` | any other test, if no two types of the range are one type in C# | native: [the type answers](#the-type-answers) |
-| `Choice`, `Constant` | two types of the range are one type in C# and the answers differ, such as `char` and `uint32` | open: [two types of the source with one type in C#](#two-types-of-the-source-with-one-type-in-c) |
+| `Choice`, `Constant` | two types of the range would be one type in C#, such as `char` and `uint32` | native: one of them is a struct of its own, [two types of the source with one type in C#](#two-types-of-the-source-with-one-type-in-c) |
 
 A call whose arguments are closed is no open need. It names the selected function directly.
 
-**Own structs.** The range has only own structs if every type in it is a class of the program that C# stores as a struct, and if each of them answers the interface under no condition beside the bounds of its own declaration. A class that answers only for some arguments, such as `class Box<T> implements When<Clone, Clone<T>>`, is not such a struct, and neither is one that answers the interface twice. `ownStructs` in `layout/generic/answers.ts` tests this.
+**Own structs.** The range has only own structs if every type in it is a class of the program that C# stores as a struct, and if each of them answers the interface under no condition beside the bounds of its own declaration. A class that answers only for some arguments, such as `class Box<T> implements When<Clone, Clone<T>>`, is not such a struct. One that answers the interface twice is one, as `Rule<int32>` and as `Rule<string>`: it has both interfaces in C#. C# refuses a class that answers `Rule<A>` and `Rule<B>` for two parameters that can be equal (CS0695), and then the class is no such struct. `ownStructs` in `layout/generic/answers.ts` tests this.
 
 The range decides and not the program. `R extends Rule<int32>` has no bound in C# if a library has a number that answers `Rule`, also if no call passes one.
 
@@ -120,7 +120,7 @@ The same holds for an input of the member whose type is a parameter of the inter
     internal static uint Size<T>(in T value)
     {
         if (typeof(T) == typeof(int)) return Main.SizeOfInt((int)(object)value!);
-        if (typeof(T) == typeof(string)) return Main.SizeOfString((string)(object)value!);
+        if (value is string text) return Main.SizeOfString(text);
         return ((SizeItems<T>)default(T)!).Size(in value);
     }
 
@@ -128,7 +128,7 @@ It names every type outside the program that answers, used or not, so the caller
 
 **Equality.** `Ask.Same` uses `EqualityComparer<T>.Default`, and a struct of the program implements `IEquatable<T>`. Two types stand before it: `float` and `double`, because the comparer calls NaN equal to NaN, and `string`, because its comparison is then direct.
 
-**A word.** `Interlocked.Exchange<T>` and `CompareExchange<T>` take numbers, `bool` and `char`. A pointer is a struct and answers itself with its address. An addition is a loop of exchanges.
+**A word.** `Interlocked.Exchange<T>` and `CompareExchange<T>` take numbers, `bool` and `char`. A pointer is a struct and answers itself with its address. An addition has one instruction for each number: `typeof(T) == typeof(int)` and then `Interlocked.Add` on the same place, seen as `int` through `MemoryMarshal.Cast`. A loop of exchanges takes 254 to 302 ms with four threads, this form 96 and a closed body 92 to 107.
 
 **Times.** 100 million operations, native build. The last column has the operation in a body for the closed type, or through a type argument where marked with P.
 
@@ -137,17 +137,22 @@ It names every type outside the program that answers, used or not, so the caller
 | end: number, text, struct | 21, 124, 58 ms | P 22, 247, 59 ms |
 | copy: number, text, struct | 22, 332, 69 ms | P 22, 464, 70 ms |
 | end with the executor: struct | 211 ms | 187 ms |
-| equality: number, text, struct | 45, 256, 45 ms | P 44, 191, 44 ms |
-| a member: struct, text | 25, 100 ms | 26, 51 ms |
-| addition to a word, 10 million, one thread | 20 ms | 16 ms |
+| equality: number, struct | 45, 45 ms | P 44, 44 ms |
+| equality: text | 190 ms | 163 ms |
+| a member: struct, text | 25, 78 ms | 26, 53 ms |
+| addition to a word, 12 million, four threads | 96 ms | 92 to 107 ms |
 
-No form allocates. Evidence: `asktype`, `asktype2`.
+No form allocates. Evidence: `generic-ask-type`, programs `one`, `two` and `three`.
 
 **One C# type has one answer.** This is the premise of the whole section. Two source types that are one type in C# must have the same copy, end and equality. The handle of a recursive value names its type for this reason, `Owner<Tree>`.
 
 ## Two types of the source with one type in C#
 
-`char` and `uint32` are both `uint`. Copy, end and equality are the same for them, but `typeid<T>()`, `is<char>(x)` and a member that both answer can differ. `T | Bad` with `T = Bad` is the same question for a union. This section is open. The candidates are a C# type of its own for `char`, as .NET has with `Rune`, and as the last form a type argument.
+`char` and `uint32` were both `uint` in C#. Copy, end and equality are the same for them, but `typeid<T>()`, `is<char>(x)` and a member that both answer can differ. So `char` has a struct of its own with one field, as .NET has `Rune`. It costs nothing: a loop over characters takes 47 ms with the number and 47 ms with the struct.
+
+In `T | Bad` the parameter can itself be `Bad`. The body that makes the union from a `T` asks for it and stores the alternative that the closed type has:
+
+    Tag = typeof(T) == typeof(Bad) ? 2U : 1U
 
 ## A function value
 
