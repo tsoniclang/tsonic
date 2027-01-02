@@ -481,7 +481,7 @@ A release through fields, lists, unions, interface values and captures works at 
 
 **Which types.** Take recursive groups from shared TypeContents, including plain ends. A struct of such a group has no `release`. It has a static member `step`, and every end of a value of it starts the traversal. A struct outside of every group calls `release`. A generic struct that owns a parameter has both, and its step is written only if a recursive type of the program owns an application of it.
 
-    struct Tree(Movable, not Deinitable, Stepped):
+    struct Tree(Movable, not Deinitable, Steps):
         var left: Optional[Box[Tree]]
         var right: Optional[Box[Tree]]
         @staticmethod

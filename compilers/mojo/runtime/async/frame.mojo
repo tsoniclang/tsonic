@@ -5,6 +5,7 @@ from std.memory.alloc import unsafe_alloc
 from std.os import abort
 
 from .block import Address, Block, addressof, placeat
+from .end import Called, Raised, raised
 from .fault import Failure
 from .place import Space
 from .task import Held
@@ -361,6 +362,14 @@ comptime StepFrame[E: AnyType] = def(Address, E) thin -> None
 comptime CloseFrame[E: AnyType] = def(Address, E) raises Failure thin -> None
 
 
+trait Closing:
+    """The frames of a program. Only the program knows the type of a frame behind a number."""
+
+    @staticmethod
+    def close[C: AnyType](at: Address, caller: C) raises Failure:
+        ...
+
+
 def pollframe[E: AnyType](root: Address, loop: E, step: StepFrame[E]) -> Bool:
     """Descend to a pending leaf and deliver its answer up the waiting chain."""
     var at = root
@@ -512,7 +521,7 @@ def takeitem[T: Movable](at: Address) -> T:
     return home.take()
 
 
-struct Task[T: Movable](Movable, not Deinitable else "a defect of the compiler: a task that is not closed"):
+struct Task[T: Movable, K: Closing](Called, not Deinitable else "a defect of the compiler: a task that is not closed"):
     """A task that runs, or whose result nobody has taken."""
 
     var at: Address
@@ -529,60 +538,63 @@ struct Task[T: Movable](Movable, not Deinitable else "a defect of the compiler: 
         ref head = headat(self.at)
         return not head.answered and not head.registration
 
-    def takeover[E: AnyType](deinit self, loop: E, close: CloseFrame[E]) -> Address:
+    def takeover[E: AnyType](deinit self, loop: E) -> Address:
         try:
             _revoke(self.at, loop, True)
         except failure:
-            _reject(self.at, loop, close, failure^)
+            _reject(self.at, loop, Self.K.close[E], failure^)
         return self.at
 
     @always_inline
     def attach[E: AnyType](
-        deinit self, mut head: Head, state: UInt32, loop: E, close: CloseFrame[E], resume_close: Bool = False,
+        deinit self, mut head: Head, state: UInt32, loop: E, resume_close: Bool = False,
     ) -> Bool:
         """Attach one task and keep its selected cancellation convention until delivery."""
-        head.inner = self^.takeover(loop, close)
+        head.inner = self^.takeover(loop)
         head.resume_close = resume_close
         return waits(head, state)
 
-    def refused[E: AnyType](deinit self, loop: E, close: CloseFrame[E], var failure: Failure) -> Self:
-        _reject(self.at, loop, close, failure^)
+    def refused[E: AnyType](deinit self, loop: E, var failure: Failure) -> Self:
+        _reject(self.at, loop, Self.K.close[E], failure^)
         return Self(self.at)
 
-    def release[E: AnyType](deinit self, loop: E, close: CloseFrame[E]) raises Failure:
-        endframe(self.at, loop, close)
+    def release[E: Raised, C: AnyType](deinit self, caller: C) raises E:
+        try:
+            endframe(self.at, caller, Self.K.close[C])
+        except failure:
+            raise raised[E](failure^)
 
 
 @always_inline
-def ready_task[T: Movable](var value: T, number: UInt32) -> Task[T]:
+def ready_task[T: Movable, //, K: Closing](var value: T, number: UInt32) -> Task[T, K]:
     """A task with no suspension retains only its completed answer."""
     var answer = Base[T]()
     answer.value.fill(value^)
     answer.head.ended = True
     answer.head.answered = True
-    return Task[T](makeframe(answer^, number))
+    return Task[T, K](makeframe(answer^, number))
 
 
 @always_inline
-def failed_task[T: Movable](var failure: Failure, number: UInt32) -> Task[T]:
+def failed_task[T: Movable, K: Closing](var failure: Failure, number: UInt32) -> Task[T, K]:
     var answer = Base[T]()
     answer.head.failure = failure^
     answer.head.ended = True
     answer.head.answered = True
-    return Task[T](makeframe(answer^, number))
+    return Task[T, K](makeframe(answer^, number))
 
 
 @always_inline
-def start_task[F: Suspended, //, T: Movable](
+def start_task[F: Suspended, //, T: Movable, K: Closing](
     var frame: F, number: UInt32, loop: F.StepInput,
-) -> Task[T]:
+) -> Task[T, K]:
     """Install a complete activation before exposing its address to the eager step."""
     var at = makeframe(frame^, number)
     runframe[F](at, loop)
-    return Task[T](at)
+    return Task[T, K](at)
 
 
-struct AsyncSequence[T: Movable](Movable, not Deinitable else "a defect of the compiler: a sequence that is not closed"):
+struct AsyncSequence[T: Movable, K: Closing](Called, not Deinitable else "a defect of the compiler: a sequence that is not closed"):
     """A sequence whose next item can come later."""
 
     var at: Address
@@ -595,8 +607,11 @@ struct AsyncSequence[T: Movable](Movable, not Deinitable else "a defect of the c
     def leave(deinit self) -> Address:
         return self.at
 
-    def release[E: AnyType](deinit self, loop: E, close: CloseFrame[E]) raises Failure:
-        endframe(self.at, loop, close)
+    def release[E: Raised, C: AnyType](deinit self, caller: C) raises E:
+        try:
+            endframe(self.at, caller, Self.K.close[C])
+        except failure:
+            raise raised[E](failure^)
 
 
 # Sequences that give each item at once.
@@ -705,14 +720,14 @@ struct Subscription[E: AnyType, S: Movable](Suspended):
         return stepends
 
 
-def subscribed[E: AnyType, S: Movable](
+def subscribed[E: AnyType, S: Movable, //, K: Closing](
     number: UInt32, delivery: ArcPointer[Delivery], var stop: S,
     retire: def(var S, E, Bool) raises Failure thin -> None,
-) -> Task[NoneType]:
+) -> Task[NoneType, K]:
     var frame = Subscription[E, S](delivery.copy(), stop^, retire)
     var at = makeframe(frame^, number)
     delivery[].active = at
-    return Task[NoneType](at)
+    return Task[NoneType, K](at)
 
 
 struct Root(Movable):
@@ -791,9 +806,9 @@ def _publish[E: AnyType, W: Movable, S: Movable](at: Address, var rights: _Right
     head.registration = storage^
 
 
-def retainroot[E: AnyType, W: Movable, S: Movable, T: Movable](
-    var task: Task[T], var rights: _Rights[E, W, S], var stop: S,
-) -> Task[T]:
+def retainroot[E: AnyType, W: Movable, S: Movable, T: Movable, K: Closing](
+    var task: Task[T, K], var rights: _Rights[E, W, S], var stop: S,
+) -> Task[T, K]:
     rights.stop.fill(stop^)
     _publish(task.at, rights^)
     return task^

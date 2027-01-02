@@ -53,7 +53,7 @@ comptime ReadOf[T: Movable, o: ImmOrigin]: ImplicitlyCopyable & Deinitable = Opt
 
 
 @always_inline
-def armof[T: Movable, //](var value: T) -> ArmOf[T]:
+def storearm[T: Movable, //](var value: T) -> ArmOf[T]:
     comptime if conforms_to(T, Boxed):
         return rebind_var[ArmOf[T]](Box[T](value^))
     else:
@@ -61,7 +61,7 @@ def armof[T: Movable, //](var value: T) -> ArmOf[T]:
 
 
 @always_inline
-def takearm[T: Movable](var value: ArmOf[T]) -> T:
+def takestored[T: Movable](var value: ArmOf[T]) -> T:
     comptime if conforms_to(T, Boxed):
         return rebind_var[Box[T]](value^).take()
     else:
@@ -69,7 +69,7 @@ def takearm[T: Movable](var value: ArmOf[T]) -> T:
 
 
 @always_inline
-def inarm[o: Origin, //, T: Movable](ref[o] value: ArmOf[T]) -> ref[o] T:
+def instored[o: Origin, //, T: Movable](ref[o] value: ArmOf[T]) -> ref[o] T:
     """The place of the value in an arm."""
     comptime if conforms_to(T, Boxed):
         return rebind[Pointer[T, o]](Pointer(to=rebind[Box[T]](value).at()))[]
@@ -82,7 +82,7 @@ def some[T: Movable, //](var value: T) -> Maybe[T]:
     comptime if nullable[T]:
         return rebind_var[Maybe[T]](value^)
     else:
-        return rebind_var[Maybe[T]](Optional[ArmOf[T]](armof(value^)))
+        return rebind_var[Maybe[T]](Optional[ArmOf[T]](storearm(value^)))
 
 
 @always_inline
@@ -110,7 +110,7 @@ def takesome[T: Movable](var value: Maybe[T]) -> T:
         var whole = rebind_var[Optional[ArmOf[T]]](value^)
         var arm = whole.take()
         whole^.deinit_assert_empty()
-        return takearm[T](arm^)
+        return takestored[T](arm^)
 
 
 @always_inline
@@ -121,7 +121,7 @@ def insome[o: Origin, //, T: Movable](ref[o] value: Maybe[T]) -> ref[o] T:
     else:
         # The loan covers the whole optional, so nothing replaces its content while it lives.
         ref arm = rebind[Optional[ArmOf[T]]](value).value()
-        return Pointer(to=inarm[T](arm)).unsafe_origin_cast[o]()[]
+        return Pointer(to=instored[T](arm)).unsafe_origin_cast[o]()[]
 
 
 @always_inline

@@ -5,7 +5,7 @@ from std.os import abort
 
 from .block import Address, Box, addressof, freeblock, placeat
 from .fault import Failure
-from .place import Interior, forget, takefrom, takeoption
+from .place import Interior, deep, forget, takefrom, takeoption
 
 comptime Raised = Movable & Deinitable
 
@@ -30,22 +30,6 @@ trait Steps(Movable):
     @staticmethod
     def step[C: AnyType](mut releases: Releases[C], caller: C) raises Failure:
         ...
-
-
-trait Deep:
-    comptime isdeep: Bool
-
-
-def deep[T: AnyType]() -> Bool:
-    """Whether a value of the type can have any depth."""
-    comptime if conforms_to(T, Deinitable):
-        return False
-    elif conforms_to(T, Deep):
-        return downcast[T, Deep].isdeep
-    elif conforms_to(T, Iterable):
-        return deep[downcast[T, Iterable].IteratorType[ImmStaticOrigin].Element]()
-    else:
-        return False
 
 
 @always_inline
@@ -91,6 +75,8 @@ __extension List(Called, Steps):
             values^.deinit_with(forget[downcast[Self.T, Movable]])
             if pending:
                 raise pending.take()
+        else:
+            abort("a defect of the compiler: an element that cannot move")
 
     @staticmethod
     def step[C: AnyType](mut releases: Releases[C], caller: C) raises Failure:
@@ -109,23 +95,25 @@ __extension List(Called, Steps):
 __extension Array(Called, Steps):
     def release[E: Raised, C: AnyType](deinit self, caller: C) raises E:
         comptime if conforms_to(Self.T, Movable):
-            var values = rebind_var[Array[downcast[Self.T, Movable], Self.size]](self^)
+            var values = rebind_var[Array[downcast[Self.T, Movable], Self.length]](self^)
             var pending: Optional[E] = None
-            for j in range(Self.size):
+            for j in range(Self.length):
                 try:
-                    end[E](takefrom(values[Self.size - 1 - j]), caller)
+                    end[E](takefrom(values[Self.length - 1 - j]), caller)
                 except error:
                     pending = error^
             forget(values^)
             if pending:
                 raise pending.take()
+        else:
+            abort("a defect of the compiler: an element that cannot move")
 
     @staticmethod
     def step[C: AnyType](mut releases: Releases[C], caller: C) raises Failure:
         """The last element first. The part is one more than the number of elements that are left."""
         comptime if conforms_to(Self.T, Movable):
-            ref array = placeat[Array[downcast[Self.T, Movable], Self.size]](releases.at)
-            var left = Self.size if releases.part == 0 else Int(releases.part) - 1
+            ref array = placeat[Array[downcast[Self.T, Movable], Self.length]](releases.at)
+            var left = Self.length if releases.part == 0 else Int(releases.part) - 1
             if left == 0:
                 return
             releases.again(UInt32(left))
@@ -141,6 +129,8 @@ __extension Optional(Called, Steps):
                 end[E](takeoption(value^), caller)
             else:
                 value^.deinit_with(forget[downcast[Self.T, Movable]])
+        else:
+            abort("a defect of the compiler: an element that cannot move")
 
     @staticmethod
     def step[C: AnyType](mut releases: Releases[C], caller: C) raises Failure:
@@ -150,9 +140,7 @@ __extension Optional(Called, Steps):
                 releases.end(place.value(), caller)
 
 
-__extension Interior(Called, Steps, Deep):
-    comptime isdeep: Bool = deep[Self.T]()
-
+__extension Interior(Called, Steps):
     @always_inline
     def release[E: Raised, C: AnyType](deinit self, caller: C) raises E:
         end[E](self^.opencell(), caller)
@@ -162,10 +150,7 @@ __extension Interior(Called, Steps, Deep):
         releases.end(placeat[Interior[Self.T]](releases.at).value, caller)
 
 
-__extension Box(Steps, Deep):
-    # Only a type that contains itself has a block.
-    comptime isdeep: Bool = True
-
+__extension Box(Steps):
     @staticmethod
     def step[C: AnyType](mut releases: Releases[C], caller: C) raises Failure:
         """The payload completes before its storage is freed."""
@@ -232,9 +217,10 @@ struct Releases[C: AnyType](Movable):
         else:
             end[Failure](takefrom(place), caller)
 
-    def free(mut self, at: Address):
+    def free(mut self, at: Pointer[NoneType, _]):
         """Frees a block after everything that the step adds behind this."""
-        self._add(ReleaseEntry[Self.C](at, _free[Self.C]))
+        var block = at.unsafe_mut_cast[True]().unsafe_origin_cast[MutUntrackedOrigin]()
+        self._add(ReleaseEntry[Self.C](block, _free[Self.C]))
 
     @always_inline
     def again(mut self, part: UInt32):

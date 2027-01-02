@@ -10,6 +10,45 @@ from std.utils.numerics import inf, nan
 
 from .fault import Failure, conversion, divisor, overflow, shiftrange
 
+
+trait Number(ImplicitlyCopyable, Deinitable):
+    """What a parameter that stands for numbers can do in the body of a generic function. The operators of `SIMD` wrap."""
+
+    def __add__(self, other: Self) -> Self:
+        ...
+
+    def __sub__(self, other: Self) -> Self:
+        ...
+
+    def __mul__(self, other: Self) -> Self:
+        ...
+
+    def __neg__(self) -> Self:
+        ...
+
+    def __eq__(self, other: Self) -> Bool:
+        ...
+
+    def __ne__(self, other: Self) -> Bool:
+        ...
+
+    def __lt__(self, other: Self) -> Bool:
+        ...
+
+    def __le__(self, other: Self) -> Bool:
+        ...
+
+    def __gt__(self, other: Self) -> Bool:
+        ...
+
+    def __ge__(self, other: Self) -> Bool:
+        ...
+
+
+__extension SIMD(Number):
+    pass
+
+
 comptime nan32: Float32 = nan[DType.float32]()
 comptime nan64: Float64 = nan[DType.float64]()
 comptime infinity32: Float32 = inf[DType.float32]()

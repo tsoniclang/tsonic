@@ -235,7 +235,7 @@ A conformance that an extension adds cannot decide this: Mojo ignores it while i
 
 - The declared fields decide, and never the applications that a program reaches. A class is `Boxed` if its fields lead back to it in place: through its own fields, and through an argument that the class of a field stores in place. `Node` is such a class.
 - A class that stores a parameter in place is `Boxed where conforms_to(T, Boxed)`. So for `class Holder<T> { value: T }`, an alternative `Holder<int32>` lies in place and an alternative `Holder<Node>` is in a block, also where the program has only one of them.
-- The payload of a generic union stores `ArmOf[Self.T]`. `armof(value^)` makes it, `takearm[T](arm^)` gives the value back, and `inarm[T](arm)` is its place.
+- The payload of a generic union stores `ArmOf[Self.T]`. `storearm(value^)` makes it, `takestored[T](arm^)` gives the value back, and `instored[T](arm)` is its place.
 - The struct itself writes `Optional[Box[Node]]`. An alias that asks `Node` for its traits would need `Node` to be complete.
 
 Mojo folds `Maybe[Node]` to `Optional[Box[Node]]`, so a caller hands on `node.next` as it stands. Evidence: `boxed`, with a node and a number.
@@ -283,15 +283,15 @@ An owned object that the body takes apart has one slot for each field, with the 
 | conforms to `Called`, because its end can need the executor | `value^.release[E](caller)` |
 | can have any depth | one traversal with a stack of pending parts |
 
-**Which trait.** The declaration decides. A struct conforms to `Called` if the declared range of the end of one of its parts can need the executor, and otherwise to `Planned`. A struct of a recursive group conforms to `Stepped` alone. A generic struct that owns a parameter has both forms, because `Pair<T, U>` with a node for `T` is part of a chain. The step of a generic struct is written only if a recursive type of the program owns an application of it.
+**Which trait.** The declaration decides. A struct conforms to `Called` if the declared range of the end of one of its parts can need the executor, and otherwise to `Planned`. A struct of a recursive group conforms to `Steps` alone. A generic struct that owns a parameter has both forms, because `Pair<T, U>` with a node for `T` is part of a chain. The step of a generic struct is written only if a recursive type of the program owns an application of it.
 
     trait Deep:
         comptime isdeep: Bool
-    trait Stepped(Movable):
+    trait Steps(Movable):
         @staticmethod
         def step[C: AnyType](mut releases: Releases[C], caller: C) raises Failure: ...
 
-    struct Pair[T: Movable, U: Movable](Movable, not Deinitable, Called, Stepped, Deep):
+    struct Pair[T: Movable, U: Movable](Movable, not Deinitable, Called, Steps, Deep):
         comptime isdeep: Bool = deep[Self.T]() or deep[Self.U]()
         @staticmethod
         def step[C: AnyType](mut releases: Releases[C], caller: C) raises Failure:
@@ -307,6 +307,7 @@ An owned object that the body takes apart has one slot for each field, with the 
 - `List`, `Optional` and `Array` get their step from the runtime. Their depth is that of their element, which the function `deep` finds.
 - A hook that writes through its receiver asserts the access in the step itself, as [a change beside a read-only loan](#a-change-beside-a-read-only-loan) does.
 - A failure does not stop the traversal. The last one goes on, and `E` is `Never` where no part can fail.
+- A task and an asynchronous sequence can be the argument of `T` as well. Their end needs the function that closes a frame by its number, and only the program has that function. So their type names it: `Task[T, Frames]`. `Frames` is one struct in the module of the shared types, with the static member `close[C](at, caller)`. The runtime finds the end of a task through its type, also inside a list or an optional. An extension in the module of the program does not work: a generic function of the runtime does not see it. Evidence: `task_end`, and the refused build `task_extension`.
 
 Evidence: `steps`, with a file whose end needs the executor and can fail, a pair, a chain of 1,000,000 nodes, a chain inside a pair, and a pair inside a chain.
 

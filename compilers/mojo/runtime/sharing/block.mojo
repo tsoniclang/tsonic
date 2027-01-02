@@ -2,7 +2,7 @@
 
 from std.memory.alloc import unsafe_alloc
 
-from .place import lend
+from .place import Deep, lend
 
 comptime Address = Pointer[NoneType, MutUntrackedOrigin]
 
@@ -58,9 +58,11 @@ def dropped[T: Deinitable & Movable](at: Address):
     value.unsafe_free()
 
 
-struct Box[T: Movable](Movable, not Deinitable else "a defect of the compiler: a box that is not released"):
+struct Box[T: Movable](Movable, Deep, not Deinitable else "a defect of the compiler: a box that is not released"):
     """An arm of a union that contains the union again, in a block of its own."""
 
+    # Only a type that contains itself has a block.
+    comptime isdeep: Bool = True
     var block: Pointer[Self.T, MutUntrackedOrigin]
 
     def __init__(out self, var value: Self.T):

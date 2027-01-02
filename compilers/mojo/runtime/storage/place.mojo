@@ -2,6 +2,7 @@
 
 from std.collections.string.string_span import get_static_string
 from std.ffi import _get_global
+from std.builtin.rebind import downcast
 from std.memory import MaybeUninit, OwnedPointer
 from std.atomic import Atomic, Ordering
 
@@ -65,8 +66,25 @@ def _lendstate[T: Movable & Deinitable, //, O: Origin](ref[O] place: Atomic[T]) 
     return Pointer(to=place).unsafe_mut_cast[True]()
 
 
+trait Deep:
+    comptime isdeep: Bool
+
+
+def deep[T: AnyType]() -> Bool:
+    """Whether a value of the type can have any depth."""
+    comptime if conforms_to(T, Deinitable):
+        return False
+    elif conforms_to(T, Deep):
+        return downcast[T, Deep].isdeep
+    elif conforms_to(T, Iterable):
+        return deep[downcast[T, Iterable].IteratorType[ImmStaticOrigin].Element]()
+    else:
+        return False
+
+
 @fieldwise_init
-struct Interior[T: Movable](Movable, Deinitable where conforms_to(T, Deinitable)):
+struct Interior[T: Movable](Movable, Deep, Deinitable where conforms_to(T, Deinitable)):
+    comptime isdeep: Bool = deep[Self.T]()
     var value: Self.T
 
     @always_inline
