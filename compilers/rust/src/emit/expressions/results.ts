@@ -1,9 +1,12 @@
-import type { Cast, Scalar } from "@core/bodies/expressions";
-import type { Calculation } from "@program/targets/control/bodies";
+import { baseSubject } from "@program/targets/needs/need";
+import { readAddress, save } from "./places.js";
+import { concat } from "../../platform/format.js";
+import { Read, type Cast, type Scalar } from "@core/bodies/expressions";
+import type { PublishedExpression, Calculation } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
 import { Id } from "@base/identity/id";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
-import { scalarName } from "../types/generic.js";
+import { scalarName, readSubject } from "../types/generic.js";
 import { numericRule, arithmetic, checked, convert, logicalRight, single } from "../values/number.js";
 import { widen } from "../values/union.js";
 import { view } from "../values/view.js";
@@ -21,6 +24,7 @@ import { Error, type borrow, is, type mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { rustConjunction, rustDisjunction } from "../../tree/operator.js";
 import {
+    Address,
     Binary,
     Method,
     Negated,
@@ -35,7 +39,7 @@ import {
 } from "../../tree/expression.js";
 import { Growth } from "../../tree/instruction.js";
 import { Evaluate, Hold } from "../../tree/statement.js";
-import { type Point, StatementRef } from "@core/bodies/structure";
+import { BindingRef, samePoint, type Point, StatementRef } from "@core/bodies/structure";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { entryBlock } from "../cleanup/entries.js";
 import { RangeCall } from "../cleanup/input.js";
@@ -211,6 +215,48 @@ export function castResult(
         return view(frame, page, node, value);
     }
     return widen(frame, page, node, value, use);
+}
+
+// Rust borrows both sides of a relation. Borrow the owner's read view when
+// one side is a stored key. A read parameter already denotes that view.
+export function readOperand(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    const input = page.body.expression(use.expression);
+    const view = readSubject(page, input.type);
+    const kind: borrow<PublishedExpression> = input.kind;
+    if (view === null || (is<Read>(kind) && is<BindingRef>(kind.root) && page.body.binding(kind.root).mode.read())) {
+        return value;
+    }
+    let args = new IdList<Expression>();
+    args.append(frame.expression(new Address(value, false, true)));
+    const path = concat("std::borrow::Borrow::<", concat(view.name, ">::borrow"));
+    const inputs = frame.tree.expressions.run(args);
+    const loan = frame.expression(new Builtin(path, inputs, false));
+    return frame.tree.dereference(loan);
+}
+
+export function readProjection(page: Source, use: Use, node: Cast<Use>): boolean {
+    if (!use.mode.read() || node.numeric !== null || node.delivery !== null) {
+        return false;
+    }
+    const subject = baseSubject(page.program, page.body.expression(use.expression).type);
+    return subject !== null && subject.same(page.body.expression(node.value.expression).type);
+}
+
+export function observeComparison(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    const saved = use.save;
+    proceed(frame, page, use.observe);
+    let place = readAddress(frame, page, use, value) ? frame.tree.dereference(value) : value;
+    if (saved !== null) {
+        // A module item is stable across the other operand. Store its address
+        // rather than attempting to move a non-Copy value out of a static.
+        const loan = frame.expression(new Address(place, false, true));
+        const staged = save(frame, page, saved, loan);
+        place = frame.tree.dereference(staged);
+    }
+    if (!samePoint(use.observe, use.handoff)) {
+        proceed(frame, page, use.handoff);
+    }
+    return place;
 }
 
 export function calculation(

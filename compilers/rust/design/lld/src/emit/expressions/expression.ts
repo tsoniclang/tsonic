@@ -1,4 +1,8 @@
 /** [lld]
+ * Evaluate a negated input once before applying logical negation.
+ * A generic comparison observes both operands by place in source order. Borrow the associated
+ * read form of stored owners. A read of the same scalar through its base projection keeps
+ * the referent through lexical dispatch. Preserve every selected save and conversion.
  * Resolve a projected field from the corresponding stored expression.
  * This includes nested reads. A narrowed arm retains its type and a field loan its mode.
  * Visit each scalar operand once, left then right, before forming its result or taking its failure edge.
@@ -38,7 +42,6 @@ import type { IdList } from "@base/identity/list";
 import type {
     Read,
     Projection,
-    Negate,
     Compare,
     Prefix,
     Conditional,
@@ -93,11 +96,6 @@ function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Rea
 
 /** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. Complete acquire after selection and do not repeat an effectful index. */
 function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projection<Use>): ExpressionId | null {
-    design();
-}
-
-/** [lld] Negate the one supplied truth value once. */
-function writeNegate(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Negate<Use>): ExpressionId | null {
     design();
 }
 

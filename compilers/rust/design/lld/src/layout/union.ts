@@ -10,6 +10,11 @@ import type { Program } from "@program/rows/program";
 import type { borrow, owned, mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 
+/** [lld] Test by declared slot identity, including the arms of a written union and repeated arguments. */
+export function includesSlot(program: Program, type: TypeId, slot: TypeId): boolean {
+    design();
+}
+
 export function absence(program: Program, type: TypeId): boolean {
     design();
 }

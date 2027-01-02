@@ -524,6 +524,13 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     }
     out.text(" {");
     out.depth += 1;
+    const view = row.readView;
+    if (view !== null) {
+        out.line();
+        out.text(type === null ? "type View: " : "type View = ");
+        printType(out, tree, view);
+        out.text(";");
+    }
     for (let i: uint32 = 0; i < row.methods.count; i += 1) {
         method(out, tree, row, i, false);
     }

@@ -2,6 +2,10 @@ import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Operate, NeedId } from "@program/targets/needs/need";
 import type { Requirements } from "@program/targets/needs/carry";
 /** [lld]
+ * Classify each bare read by the declaration of its parameter. A read without storage uses
+ * the binder itself, possibly unsized. Storage includes the receiver, composed terms and owned
+ * copies. Keep one representation for a scalar range excluding text. Use an associated view
+ * on a finite scalar domain with text and a distinct read parameter only on an open mixed domain.
  * Read the member numbers and ordered answer positions from shared. Map every original
  * NeedId to its member's first Rust witness, including requests forwarded through other bodies.
  * The original site still determines the call's effects. Combine compatible trait declarations
@@ -132,7 +136,27 @@ export class Variation {
     }
 }
 
+/** [lld] Select the read form for a lexical dispatch axis used solely through reads. */
+export function readSelector(program: Program, key: OverloadKey): boolean {
+    design();
+}
+
 export class Bounds {
+    /** [lld] Concrete implementations of an associated projection. Never used to choose a head. */
+    readonly readOwners: PairIndex;
+    /** [lld] The source parameter itself can be unsized. */
+    unsized(id: InstanceId, position: uint32): boolean {
+        design();
+    }
+    /** [lld] This parameter owns a finite declared read projection. */
+    projectsRead(id: InstanceId, position: uint32): boolean {
+        design();
+    }
+    /** [lld] An open owner also needs an independent read parameter under rule 62. */
+    addsRead(id: InstanceId, position: uint32): boolean {
+        design();
+    }
+
     readonly witnesses: List<Witness>;
     readonly foreign: PairIndex;
     /** [lld] Exact supplied leaves requiring the default marker under the same projected operation. */

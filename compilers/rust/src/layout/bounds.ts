@@ -5,7 +5,7 @@ import { endLinks, endSubject, type EndPlan } from "./ends.js";
 import { ScalarSet } from "@types/builtins/open-numbers";
 import { Atomic, FetchAdd, MachineTarget } from "@core/operations/machine";
 import { kindString, kindRecord, kindArray, kindList, kindUnion } from "@types/domains/domains";
-import { arity, argument } from "./union.js";
+import { arity, argument, includesSlot } from "./union.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
@@ -28,6 +28,7 @@ import {
     Operate,
     End,
     overloadSubject,
+    overloadSelector,
     type Need,
     type NeedId,
     type Subject,
@@ -756,7 +757,94 @@ function endSuppliers(
     return move(result);
 }
 
+// Determine the two roles before looking at a concrete substitution. A
+// parameter used only through shared references can be unsized itself.
+function storageRole(view: Choices, id: InstanceId, type: TypeId): boolean {
+    const body = view.rules.written.body(id);
+    if (includesSlot(view.program, body.signature.result.type, type)) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        const binding = rowAt(body.bindings, i);
+        if (binding.type.same(type) && binding.mode.read()) {
+            continue;
+        }
+        if (includesSlot(view.program, binding.type, type)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+const unsizedRead: uint32 = 1;
+const associatedRead: uint32 = 2;
+const additionalRead: uint32 = 3;
+
+function readDemand(view: Choices, copies: PairIndex, owners: mut<PairIndex>): PairIndex {
+    let reads = new PairIndex();
+    const text = ScalarSet.member(kindString);
+    for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        if (!view.selected.facts.index.body(i)) {
+            continue;
+        }
+        const first = view.groups.instance(id);
+        const subject = routineSubject(view.program, view.selected, id);
+        if (subject.count === 0) {
+            continue;
+        }
+        if (id.same(first)) {
+            const body = view.rules.written.body(id);
+            for (let j: uint32 = 0; j < rowCount(body.signature.parameters); j += 1) {
+                const row = body.binding(rowAt(body.signature.parameters, j));
+                const slot = view.slot(id, row.type);
+                if (slot === null || !row.mode.read() || reads.lookup(i, slot) !== null) {
+                    continue;
+                }
+                const domain = view.program.types.scalarBases(row.type);
+                if (domain !== null && text !== null && !domain.contains(text)) {
+                    continue;
+                }
+                const owned =
+                    slot < subject.offset || copies.lookup(i, slot) !== null || storageRole(view, id, row.type);
+                reads.insert(i, slot, !owned ? unsizedRead : domain === null ? additionalRead : associatedRead);
+            }
+        }
+    }
+    // Enumerate implementations only after every definition has its answer.
+    for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
+        if (!view.selected.facts.index.body(i)) {
+            continue;
+        }
+        const id = new Id<InstanceKey>(i);
+        const first = view.groups.instance(id);
+        const subject = routineSubject(view.program, view.selected, id);
+        for (let j: uint32 = 0; j < subject.count; j += 1) {
+            if ((reads.lookup(first.position, j) ?? 0) === associatedRead) {
+                owners.insert(view.program.types.representation(subject.actual(view.program, j)).position, 0, 1);
+            }
+        }
+    }
+    return move(reads);
+}
+
+// An overload may dispatch on a borrowed scalar only if the selector
+// never supplies an owned input, a writable place or the result.
+export function readSelector(program: Program, key: OverloadKey): boolean {
+    if ((overloadSelector(program, key, null) ?? 1) === 0) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < program.types.parameterCount(key.signature); i += 1) {
+        if ((overloadSelector(program, key, i) ?? 1) === 0 && !program.types.parameterAccess(key.signature, i).read()) {
+            return false;
+        }
+    }
+    return true;
+}
+
 export class Bounds {
+    private readonly reads: PairIndex;
+    readonly readOwners: PairIndex;
     private readonly byNeed: PairIndex;
     readonly witnesses: List<Witness>;
     readonly foreign: PairIndex;
@@ -803,6 +891,9 @@ export class Bounds {
             const bitwise = choices !== null && text !== null && !choices.contains(text);
             modes.insert(id.position, position, bitwise ? 1 : 2);
         }
+        let owners = new PairIndex();
+        this.reads = readDemand(view, modes, owners);
+        this.readOwners = move(owners);
         this.copies = move(modes);
         const releases = releaseDemand(view, ends);
         let foreign = new PairIndex();
@@ -875,6 +966,18 @@ export class Bounds {
             return "tsonic_runtime::atomic::FetchAdd";
         }
         return this.words.lookup(id.position, position * 2) === null ? null : "tsonic_runtime::atomic::Scalar";
+    }
+
+    unsized(id: InstanceId, position: uint32): boolean {
+        return (this.reads.lookup(id.position, position) ?? 0) === unsizedRead;
+    }
+
+    projectsRead(id: InstanceId, position: uint32): boolean {
+        return (this.reads.lookup(id.position, position) ?? 0) === associatedRead;
+    }
+
+    addsRead(id: InstanceId, position: uint32): boolean {
+        return (this.reads.lookup(id.position, position) ?? 0) === additionalRead;
     }
 
     copyBound(id: InstanceId, position: uint32): string | null {

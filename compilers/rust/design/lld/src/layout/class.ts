@@ -1,5 +1,6 @@
 import type { FieldStorage } from "../tree/choices.js";
 /** [lld]
+ * Hold the allocated name of the local scalar read projection when required.
  * Allocate a separate Rust name for an application alias at its own module. This never redirects a position used for an open declaration.
  * Store the claimed names of static contracts in their selection order.
  * Owns: The struct of a class or a record: fields, what is derived.
@@ -21,6 +22,7 @@ import type { UnionNames } from "./union.js";
 export class StructNames {
     unions: UnionNames;
     contracts: List<string>;
+    readForm: string;
     endMarker: string;
     /** [lld] The native associated marker of each consuming operation has its own local trait. */
     endRoute: string;

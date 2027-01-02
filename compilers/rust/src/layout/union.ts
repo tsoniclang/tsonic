@@ -1,12 +1,34 @@
 import { optionalPayload } from "@program/types/type-contents";
-import { type borrow, type owned, Error, type mut, type uint32 } from "@platform/core";
+import { is, type borrow, type owned, Error, type mut, type uint32 } from "@platform/core";
 import { PairIndex } from "@base/identity/pair-index";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { concat } from "../platform/format.js";
 import type { Definitions } from "@program/targets/definitions";
 import type { Program } from "@program/rows/program";
 import { kindAbsence, kindRecord, kindUnion } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
+import { Variable, type TypeId } from "@types/rows/type-rows";
+
+// Rust requires every struct parameter to occur in storage. In particular, a
+// typed index whose sole field is a number must retain its nominal identity.
+// A structural alias uses the identity of its open variables, which may
+// have different declarations and coincident actual types.
+export function includesSlot(program: Program, type: TypeId, slot: TypeId): boolean {
+    if (type.same(slot)) {
+        return true;
+    }
+    if (!program.types.open(type) || is<Variable>(program.types.at(type).shape)) {
+        return false;
+    }
+    const union = program.types.kind(type).same(kindUnion);
+    const count = union ? program.types.memberCount(type) : program.types.argumentCount(type);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const child = union ? program.types.member(type, i) : program.types.argument(type, i);
+        if (includesSlot(program, child, slot)) {
+            return true;
+        }
+    }
+    return false;
+}
 
 export function absence(program: Program, type: TypeId): boolean {
     return program.types.kind(type).same(kindAbsence);

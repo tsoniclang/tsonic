@@ -23,7 +23,7 @@ import {
     Copy,
     End as EndNeed,
 } from "@program/targets/needs/need";
-import { arity, argument, readRecord } from "./union.js";
+import { arity, argument, includesSlot, readRecord } from "./union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
@@ -118,28 +118,6 @@ export class NativeForms implements Language {
         }
         return new Supply(0, move(parts));
     }
-}
-
-// Rust requires every struct parameter to occur in storage. In particular, a
-// typed index whose sole field is a number must retain its nominal identity.
-// A structural alias uses the identity of its open variables, which may
-// have different declarations and coincident actual types.
-function includesSlot(program: Program, type: TypeId, slot: TypeId): boolean {
-    if (type.same(slot)) {
-        return true;
-    }
-    if (!program.types.open(type) || is<Variable>(program.types.at(type).shape)) {
-        return false;
-    }
-    const union = program.types.kind(type).same(kindUnion);
-    const count = union ? program.types.memberCount(type) : program.types.argumentCount(type);
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const child = union ? program.types.member(type, i) : program.types.argument(type, i);
-        if (includesSlot(program, child, slot)) {
-            return true;
-        }
-    }
-    return false;
 }
 
 function corresponding(program: Program, source: Definitions, type: TypeId, image: TypeId): boolean {

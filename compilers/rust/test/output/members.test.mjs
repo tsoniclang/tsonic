@@ -64,7 +64,7 @@ test("selected class methods share paths across direct and interface calls", () 
     assert.match(code, /fn take\(self\)/);
     assert.match(code, /fn advance\(mut self\)/);
     assert.match(code, /fn get[^(]*\(&(?:'\w+ )?self\) -> &/);
-    assert.equal(code.match(/fn choose<T>\(/g)?.length, 1);
+    assert.equal(code.match(/fn choose<T: \?Sized>\(/g)?.length, 1);
     assert.match(code, /c\.choose\(&2i32\)/);
     assert.match(code, /c\.choose\(&true\)/);
     const folder = application(project);
@@ -80,7 +80,7 @@ test("a source suffix stays reserved alongside a generic routine and a keyword k
         export function run(): int32 { return match(score<int32>(0, 2) + score<boolean>(true, 3) + score_2()); }`);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.equal(body.match(/pub fn score<T>\(/g)?.length, 1);
+    assert.equal(body.match(/pub fn score<T: \?Sized>\(/g)?.length, 1);
     assert.match(body, /score\(&0i32, 2i32\)/);
     assert.match(body, /score\(&true, 3i32\)/);
     for (const name of ["score_2", "r#match"]) {
@@ -105,7 +105,7 @@ test("generic moves preserve binder identity through forwarding and distinct clo
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /fn pass<T>\(value: T\) -> T/);
     assert.match(code, /fn relay<T>\(value: T\) -> T/);
-    assert.match(code, /fn second<T, U>\(\s*#\[allow\(unused_variables\)\]\s*x: &T,\s*y: U,\s*\) -> U/);
+    assert.match(code, /fn second<T: \?Sized, U>\(\s*#\[allow\(unused_variables\)\]\s*x: &T,\s*y: U,\s*\) -> U/);
     assert.match(code, /pass\(value\)/);
     assert.match(code, /relay\(second\(&false, true\)\)/);
     assert.match(code, /relay\(second\(&1i32, 41i32\)\)/);
@@ -134,7 +134,7 @@ test("a source number keeps its const position through a call and an array read"
     runClient(project, "fn main(){assert!(library::run());}");
 });
 
-test("generic reads forward addresses and keep a string slice separate", () => {
+test("one generic read forwards sized values and string slices by address", () => {
     const { project, diagnostic } = emit(`
         function score<T>(x: T, n: int32): int32 { return n; }
         function call<T>(x: T, n: int32): int32 { return score<T>(x,n); }
@@ -144,16 +144,12 @@ test("generic reads forward addresses and keep a string slice separate", () => {
     `);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.equal(body.match(/pub fn score\w*<T>\(/g)?.length, 1);
-    assert.equal(body.match(/pub fn call\w*<T>\(/g)?.length, 1);
-    assert.match(body, /fn score<T>\(\s*#\[allow\(unused_variables\)\]\s*x: &T,\s*n: i32,\s*\) -> i32/);
-    assert.match(body, /fn call<T>\(x: &T,/);
+    assert.equal(body.match(/\bfn score\w*[<(]/g)?.length, 1);
+    assert.equal(body.match(/\bfn call\w*[<(]/g)?.length, 1);
+    assert.match(body, /pub fn score<T: \?Sized>\(\s*#\[allow\(unused_variables\)\]\s*x: &T,\s*n: i32,\s*\) -> i32/);
+    assert.match(body, /pub fn call<T: \?Sized>\(x: &T,/);
     assert.match(body, /score\(x, n\)/);
-    assert.equal(body.match(/\bfn score\w*[<(]/g)?.length, 2);
-    assert.equal(body.match(/\bfn call\w*[<(]/g)?.length, 2);
-    assert.match(body, /fn call_string\(x: &str, n: i32\) -> i32 \{\s*score_string\(x, n\)\s*\}/);
-    assert.match(body, /fn score_string\(\s*#\[allow\(unused_variables\)\]\s*x: &str,\s*n: i32,\s*\) -> i32/);
-    assert.match(body, /call_string\("text", 3i32\)/);
+    assert.match(body, /call\("text", 3i32\)/);
     assert.doesNotMatch(body, /String::from|\.to_owned\(\)|\.to_string\(\)/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
@@ -498,7 +494,7 @@ test("static methods keep the receiver's interior loans inside the type paramete
     const code = project.files.map(f => f.text).join("\n");
     assert.equal(code.match(/fn evaluate\w*[<(]/g)?.length, 1);
     assert.match(code, /fn evaluate<T>\(rule: &mut T\)/);
-    assert.match(code, /fn score<T>\(rule: &T\)/);
+    assert.match(code, /fn score<T: \?Sized>\(rule: &T\)/);
     assert.doesNotMatch(code, /dyn Rule/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });

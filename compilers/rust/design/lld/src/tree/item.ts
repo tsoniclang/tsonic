@@ -1,5 +1,6 @@
 import { type GateMode } from "./choices.js";
 /** [lld]
+ * A trait with a readView declares the associated bound or supplies its concrete type.
  * Trait calls name the exact destination and argument count. Input conversions belong to the trait method, with no assumption that copies form a prefix.
  * A structure stores its field spellings separately from its authored origin.
  * Store release binders independently of the ordinary declaration. A release requirement belongs on the implementation that calls it.
@@ -445,6 +446,7 @@ export class Trait implements ImplicitlyCopyable {
     parameters: Run<Type> | null;
     readonly end: TraitEnd | null;
     parents: Run<string> | null;
+    readView: Type | null;
 
     send: boolean;
     sync: boolean;

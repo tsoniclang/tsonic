@@ -1,5 +1,5 @@
 import { effectNever, type Contract } from "@program/targets/needs/range";
-import { Witness } from "../../layout/bounds.js";
+import { Witness, readSelector } from "../../layout/bounds.js";
 import { overloadSelector } from "@program/targets/needs/need";
 import { contractType, parameter, predicateArgument, structParameters, wrapped } from "./generic.js";
 import { rowAt, rowCount } from "@platform/list";
@@ -18,7 +18,7 @@ import { concat } from "../../platform/format.js";
 import { IdList } from "@base/identity/list";
 import { type DeliveryKey, type InstanceId, OverloadKey, RequirementKey } from "@core/storage/key";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
-import { kindSlice } from "@types/domains/domains";
+import { kindSlice, kindString } from "@types/domains/domains";
 import { type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { routinePath } from "../../selection/members.js";
 import { signatureLending } from "../../layout/origins.js";
@@ -107,7 +107,14 @@ function method(
         if (is<OverloadKey>(open)) {
             const axis = overloadSelector(forms.program, open, i);
             if (axis !== null) {
-                const receiverType = id === null ? selectorType(axis) : valueType(tree, forms, input.type);
+                const receiverType =
+                    id === null
+                        ? selectorType(axis)
+                        : axis === 0 &&
+                            readSelector(forms.program, open) &&
+                            forms.program.types.kind(input.type).same(kindString)
+                          ? new Type("str", null, null, null)
+                          : valueType(tree, forms, input.type);
                 if (receiverType === null) {
                     return null;
                 }
@@ -364,7 +371,12 @@ function staticTrait(tree: mut<Tree>, forms: Forms, first: uint32, instance: uin
         return true;
     }
     const implementation = rowAt(forms.layout.families.bounds.witnesses, instance);
-    const target = valueType(tree, forms, implementation.receiver);
+    const target =
+        is<OverloadKey>(head) &&
+        readSelector(forms.program, head) &&
+        forms.program.types.kind(implementation.receiver).same(kindString)
+            ? new Type("str", null, null, null)
+            : valueType(tree, forms, implementation.receiver);
     if (target === null) {
         return false;
     }
@@ -382,7 +394,40 @@ function staticTrait(tree: mut<Tree>, forms: Forms, first: uint32, instance: uin
     return true;
 }
 
+function readForms(tree: mut<Tree>, forms: Forms): boolean {
+    const owners: borrow<PairIndex> = forms.layout.families.bounds.readOwners;
+    if (owners.count() === 0) {
+        return true;
+    }
+    const name = forms.layout.structs.readForm;
+    const empty = tree.methods.run(new IdList<TraitMethod>());
+    let trait = new Trait(name, null, empty, null);
+    let parents = new IdList<string>();
+    parents.append(tree.parents.add("std::borrow::Borrow<Self::View>"));
+    trait.parents = tree.parents.run(parents);
+    trait.readView = new Type("?Sized", null, null, null);
+    tree.items.add(trait);
+
+    for (let i: uint32 = 0; i < owners.count(); i += 1) {
+        const owner = new Id<TypeRow>(owners.leftAt(i));
+        const storage = valueType(tree, forms, owner);
+        if (storage === null) {
+            return false;
+        }
+
+        let instance = new Trait(name, storage, empty, null);
+        instance.readView = forms.program.types.kind(owner).same(kindString)
+            ? new Type("str", null, null, null)
+            : storage;
+        tree.items.add(instance);
+    }
+    return true;
+}
+
 export function staticTraits(tree: mut<Tree>, forms: Forms): boolean {
+    if (!readForms(tree, forms)) {
+        return false;
+    }
     for (let i: uint32 = 0; i < rowCount(forms.layout.families.bounds.witnesses); i += 1) {
         const first = forms.layout.families.bounds.group(i);
         if (i === first && !staticTrait(tree, forms, first, null)) {

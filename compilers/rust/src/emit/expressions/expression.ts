@@ -61,7 +61,7 @@ import type { Outcome, Suspension, Use } from "@program/targets/control/events";
 import type { Facts } from "@program/targets/selection/facts";
 import { optionalPayload } from "@program/types/type-contents";
 import { kindArray, kindList, kindNever, kindVoid, kindString } from "@types/domains/domains";
-import { relationEqual } from "@types/domains/operators";
+import { type Relation, relationEqual } from "@types/domains/operators";
 import { readPassing } from "@types/rows/type-rows";
 import { invocationEffect, plain } from "../adapters/plain.js";
 import { proceed } from "../cleanup/entries.js";
@@ -101,12 +101,14 @@ import {
     projectionPlace,
     readAddress,
     receiverField,
-    save,
     moduleConstant,
 } from "./places.js";
 import { completeReceiver } from "./receiver.js";
 import {
     afterValue,
+    observeComparison,
+    readOperand,
+    readProjection,
     calculation,
     castResult,
     scalarResult,
@@ -205,6 +207,12 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return literal === null ? null : afterValue(frame, page, literal, node.install);
     }
     if (is<Calculation>(node)) {
+        const other: borrow<Use | null> = node.right;
+        if (is<Relation>(node.operation.form) && other !== null) {
+            const left = relationOperand(frame, page, node.left);
+            const right = relationOperand(frame, page, other);
+            return calculation(frame, page, node, left, right);
+        }
         const left = operand(frame, page, node.left);
         const input: borrow<Use | null> = node.right;
         const right = input === null ? null : operand(frame, page, input);
@@ -238,6 +246,9 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return test(frame, page, node, input);
     }
     if (is<Cast<Use>>(node)) {
+        if (readProjection(page, use, node)) {
+            return relationOperand(frame, page, node.value);
+        }
         const value = operand(frame, page, node.value);
         return castResult(frame, page, use, node, value);
     }
@@ -248,7 +259,8 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return scalarResult(frame, page, node, left, right);
     }
     if (is<Negate<Use>>(node)) {
-        return writeNegate(frame, page, id, node);
+        const value = operand(frame, page, node.value);
+        return frame.expression(new Negated(value));
     }
     if (is<Compare<Use>>(node)) {
         return writeCompare(frame, page, id, node);
@@ -357,9 +369,9 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
     return element(frame, page, node, use, new ElementOperands(value, index));
 }
 
-function writeNegate(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Negate<Use>): ExpressionId | null {
-    const value = operand(frame, page, node.value);
-    return frame.expression(new Negated(value));
+function relationOperand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
+    const value = comparisonOperand(frame, page, use);
+    return readOperand(frame, page, use, value);
 }
 
 function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
@@ -375,19 +387,7 @@ function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): Expressio
     if (value === null) {
         throw new Error("Missing Rust comparison operand");
     }
-    proceed(frame, page, use.observe);
-    let place = readAddress(frame, page, use, value) ? frame.tree.dereference(value) : value;
-    if (saved !== null) {
-        // A module item is stable across the other operand. Store its address
-        // rather than attempting to move a non-Copy value out of a static.
-        const loan = frame.expression(new Address(place, false, true));
-        const staged = save(frame, page, saved, loan);
-        place = frame.tree.dereference(staged);
-    }
-    if (!samePoint(use.observe, use.handoff)) {
-        proceed(frame, page, use.handoff);
-    }
-    return place;
+    return observeComparison(frame, page, use, value);
 }
 
 function writeCompare(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {

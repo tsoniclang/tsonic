@@ -16,6 +16,7 @@ import { UnionNames } from "./union.js";
 export class StructNames {
     unions: UnionNames;
     contracts: List<string>;
+    readForm: string;
     endMarker: string;
     endRoute: string;
     tryEndRoute: string;
@@ -27,6 +28,7 @@ export class StructNames {
 
     constructor(count: uint32) {
         this.contracts = createList<string>();
+        this.readForm = "";
         this.endMarker = "";
         this.endRoute = "";
         this.tryEndRoute = "";

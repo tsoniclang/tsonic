@@ -4,6 +4,10 @@ import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 /** [lld]
+ * Project finite mixed owners to their associated View. A read alone can be unsized on the
+ * original binder. For an extra view bind it at the method, after the ordinary parameters.
+ * A projected input alone cannot determine an owner by Rust inference. Name the owner in the
+ * call and infer only the extra view. Apply ToOwned to the borrowed binding, never a stored field.
  * Use the read form chosen by the definition at both the formal and its forwarded sites.
  * For an extra read type Q of owner K, print Q: ?Sized and K: Borrow<Q>. Constrain
  * the read on its observed operations. Require Q: ToOwned<Owned = K> only to copy
@@ -153,6 +157,11 @@ export function contractType(tree: mut<Tree>, forms: Forms, contract: TypeId, op
 
 /** [lld] Retain the original address or optional wrapper around an applied generic type. */
 export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
+    design();
+}
+
+/** [lld] Read referent for a binder with a distinct owner. Null when the ordinary parameter suffices. */
+export function readSubject(page: Source, type: TypeId): Type | null {
     design();
 }
 

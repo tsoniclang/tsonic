@@ -88,3 +88,18 @@ export function scalarResult(
 ): ExpressionId | null {
     design();
 }
+
+/** [lld] Borrow the associated referent of a stored owner for comparison. Preserve a read input directly. */
+export function readOperand(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Only a read of the corresponding base may use the original referent. */
+export function readProjection(page: Source, use: Use, node: Cast<Use>): boolean {
+    design();
+}
+
+/** [lld] Advance observation and handoff in order. A saved module constant retains its address. */
+export function observeComparison(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}

@@ -48,7 +48,8 @@ test("a string read leaves the independent value type open", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.equal((code.match(/fn probe\b/g) ?? []).length, 1);
-    assert.match(code, /fn probe\([^{}]*key: &str/);
+    assert.match(code, /fn probe<ReadT: \?Sized>\([^{}]*key: &ReadT[^{}]*T: std::borrow::Borrow<ReadT>/);
+    assert.doesNotMatch(code, /ReadT: (?:Clone|ToOwned)|\.to_owned\(\)/);
     checkClient(project, 'assert_eq!(library::narrow("a", 1), library::wide("b", 2));');
 });
 
@@ -981,6 +982,11 @@ export function run(key: string, number: int32): boolean {
         assert.equal(rows.match(new RegExp("\\bfn " + method + "\\b", "g"))?.length, 1, method);
     }
     assert.match(code, /pub struct Row<T, U> \{[^}]*key: T,[^}]*value: U,/);
+    assert.equal(code.match(/pub trait ReadForm\b/g)?.length, 1);
+    assert.match(code, /impl ReadForm for String \{\s*type View = str;/);
+    assert.match(code, /impl ReadForm for i32 \{\s*type View = i32;/);
+    assert.match(code, /fn set\([^{}]*key: &T::View/);
+    assert.doesNotMatch(code, /Clone::clone\(&\*key\)|fn (?:find|set|remove)<ReadT/);
     runClient(
         project,
         `fn main() {
