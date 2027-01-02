@@ -18,7 +18,15 @@ import { floating, Kind, kindBoolean, kindString, kindChar } from "../domains/do
 import { arithmeticFails } from "./faults.js";
 import type { Literal } from "../domains/literals.js";
 import { encodeLiteral, widthOf } from "../domains/numbers.js";
-import { convertingTo, NumericConversion, NumericOperation, Relation } from "../domains/operators.js";
+import {
+    type Fault,
+    arithmeticFault,
+    faultConversionRange,
+    convertingTo,
+    NumericConversion,
+    NumericOperation,
+    Relation,
+} from "../domains/operators.js";
 import type { TypeId } from "../rows/type-rows.js";
 import { Scalar, zeroBits } from "../domains/value.js";
 
@@ -258,6 +266,20 @@ export class OpenOperation implements ImplicitlyCopyable {
     constructor(form: OpenForm, type: TypeId) {
         this.form = form;
         this.type = type;
+    }
+
+    fault(): Fault {
+        const form = this.form;
+        const operator = is<WrappingOperator>(form) ? form.operator : form;
+        if (is<NumericOperator>(operator)) {
+            const fault = arithmeticFault(operator, null);
+            if (fault !== null) {
+                return fault;
+            }
+        } else if (!is<Relation | WrappingOperator>(form)) {
+            return faultConversionRange;
+        }
+        throw new Error("Missing checked open arithmetic fault");
     }
 
     close(domain: NumericDomain, destination: NumericDomain | null): ClosedOperation {

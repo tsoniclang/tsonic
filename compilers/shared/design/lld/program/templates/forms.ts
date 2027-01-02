@@ -1,4 +1,7 @@
 /** [lld]
+ * A mixed background operation has both an ordinary exit and a task handoff.
+ * A closed task keeps the operation but has already transferred the value.
+ * It cannot supply the unchanged proof of the two alternatives.
  * Gather the terms of an evaluation from its operand proof before closing the body.
  * Include type questions, surviving constants, required owners, the actual arguments of
  * calls even when erased from their signatures, and inputs of nested operands once.

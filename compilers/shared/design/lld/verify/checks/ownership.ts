@@ -1,4 +1,7 @@
 /** [lld]
+ * A joined proof keeps the ordinary exit of a mixed background operation.
+ * Only the task alternative transfers that result. The ordinary alternative
+ * ends the same temporary on the successful path out of the expression.
  * Preserve the same possible failure of a displaced part in a covering
  * walk even when a refused store has no replacement list.
  * Owns: The rule: what each operation does to the state, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05.

@@ -99,8 +99,11 @@ export class NumericOperation implements ImplicitlyCopyable {
  * Classify the potential fault before operand refinement. Integer division and remainder
  * can fail with ZeroDivisor and integer shifts with ShiftRange. Other operations have no
  * arithmetic fault. The built-in check owns whether a known operand rules out that fault.
+ * A null domain asks for the possible fault after an open operation has
+ * already proved at least one legal domain can fail. Floating domains alone
+ * cannot give that proof.
  */
-export function arithmeticFault(operator: NumericOperator, domain: NumericDomain): Fault | null {
+export function arithmeticFault(operator: NumericOperator, domain: NumericDomain | null): Fault | null {
     design();
 }
 

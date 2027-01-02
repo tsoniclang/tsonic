@@ -1,3 +1,4 @@
+import type { Fault } from "../domains/operators.js";
 /** [lld]
  * For a conversion, form denotes the destination type and type denotes the operand's type.
  * Only conversions supply a destination domain to close. An open literal stores the direct
@@ -155,6 +156,13 @@ export class OpenOperation implements ImplicitlyCopyable {
      * closes through select. Never infer the policy from the closed type alone. A modular
      * operation cannot raise a language fault for any admitted member.
      */
+    /** [lld] For a computation already known to admit failure, select
+     * the integer fault of the underlying operator or the conversion fault.
+     * Relations never admit failure. */
+    fault(): Fault {
+        design();
+    }
+
     close(domain: NumericDomain, destination: NumericDomain | null): ClosedOperation {
         design();
     }

@@ -1,4 +1,7 @@
 /** [lld]
+ * A checked open computation carries the same fault label and text as the
+ * failing closed operation. Take the fault from the declared operator after
+ * checking its possible failure, including conversion and wrapping forms.
  * Bind contextual starts and their continuations to the points that own them.
  * Suspension and cleanup use the same outcomes as ordinary execution.
  * Locate starts and arrivals in the same body outline that determined the homes.

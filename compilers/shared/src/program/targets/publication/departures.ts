@@ -71,7 +71,7 @@ import {
     Returning,
     Value,
 } from "../../../core/bodies/ways.js";
-import { Arithmetic, Bound, Convert, through } from "../../../core/operations/compute.js";
+import { Arithmetic, Bound, Convert, OpenCompute, through } from "../../../core/operations/compute.js";
 import {
     Advance,
     Await,
@@ -484,6 +484,9 @@ function checkAt(view: Observations, point: Point): Fault | BoundCheck | null {
         }
         if (is<Convert>(op) && op.fails) {
             return faultConversionRange;
+        }
+        if (is<OpenCompute>(op) && op.fails) {
+            return op.operation.fault();
         }
         if (is<Arithmetic>(op) && op.fails) {
             const fault = arithmeticFault(op.operator, op.domain);

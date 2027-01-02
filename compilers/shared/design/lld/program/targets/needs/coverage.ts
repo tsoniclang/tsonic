@@ -24,6 +24,12 @@
  * by its declaration or, for a generated home, its original slot. Every reachable suspension or resumption of the application
  * needs a reachable phase of its own kind at the corresponding point of the written body.
  * The proof that a native finally can resume an unchanged continuation is independent of suspension.
+ * A closed ordinary result omits its mixed task handoff. At that exact completed
+ * edge compare the call followed by the handoff's ordinary completion, including
+ * the work on its temporary. Require the non-task answer, matching continuation
+ * and all original end comparisons. No failed call enters the handoff.
+ * Skip entries reduced to installations on both sides. An installation
+ * starts no end and cannot consume the next end in the same scope.
  * Compare cleanup for the same source point, outcome and continuation. Follow each entry to its
  * own start and its next entry. Compare lexical entry points, guards and the initial state of the
  * sampled flags. Compare the root of each surviving suffix, even when another start of the same

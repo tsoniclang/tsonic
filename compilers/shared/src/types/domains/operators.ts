@@ -47,8 +47,8 @@ export const faultOrder = new Fault("Order", "The end is before the start");
 export const faultThrow = new Fault("Throw", "");
 // No evaluation takes a lock or asks a match, so only a backend uses these two.
 
-export function arithmeticFault(operator: NumericOperator, domain: NumericDomain): Fault | null {
-    if (floating(domain)) {
+export function arithmeticFault(operator: NumericOperator, domain: NumericDomain | null): Fault | null {
+    if (domain !== null && floating(domain)) {
         return null;
     }
     if (operator.same(opDivide) || operator.same(opRemainder)) {

@@ -1,3 +1,4 @@
+import { Background } from "../../core/operations/control.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Part, References } from "../../instances/part.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -282,6 +283,10 @@ function intact(body: Body, open: TemplateTypes, whole: Body): boolean {
         const expected = whole.structure().link(id).point;
         const operation = whole.row(id).operation;
         const selected = body.row(id).operation;
+        // A closed task keeps the operation, but has already transferred its result.
+        if (is<Background>(operation) && operation.mixed) {
+            return false;
+        }
         // Normalization replaces the subject and narrows the matching arms
         // even when a test still has two reachable outcomes.
         if (is<Test>(operation)) {

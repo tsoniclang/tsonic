@@ -111,7 +111,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.escapes = new Escapes(course);
         this.spilling = false;
         this.inputs = course.inputs;
-        this.openWays = course.opens();
+        this.openWays = course.opens() || course.body.rows.joined !== null;
         this.known = new Known();
         this.lacking = false;
         this.refused = false;
@@ -189,6 +189,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (
             !this.openWays ||
             !is<Background>(row) ||
+            !row.mixed ||
             this.records.evidence.delayed(this.body.rows.slots.at(row.value).type)
         ) {
             this.drain(held, operation);

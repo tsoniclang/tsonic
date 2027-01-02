@@ -180,6 +180,9 @@ export function genericCases() {
         testSubjectForms,
         sharedQuestions,
         discardedCalls,
+        discardedOwners,
+        openFaults,
+        displacedBeforeExit,
         absenceQuestion,
         storageJoinOrder,
         voidCallbackField,
@@ -549,6 +552,130 @@ function absenceQuestion(api) {
     assert.equal(rows.length, 1);
     assert.deepEqual(api.disposalPlan(assembly, selected, rows[0].number), [0, 0, 1, 0]);
     assert.deepEqual(api.supplierTests(assembly, selected, rows[0].number), [2]);
+}
+
+function displacedBeforeExit(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        function* pending(): Sequence<int32> { try { yield 1; } finally { throw new Error("end"); } }
+        class Queue<T> {
+            saved: Sequence<int32> | null;
+            entries: T[];
+            constructor() { this.saved = pending(); this.entries = []; }
+            put(this:mut<Queue<T>>, item:owned<T>):void {
+                this.saved = null;
+                this.entries.push(move(item));
+            }
+        }
+        export function run():void {
+            let queue = new Queue<Sequence<int32>>();
+            queue.put(pending());
+        }
+    `,
+        "put",
+    );
+    const needs = api.coverageNeeds(assembly, selected);
+    assert.deepEqual(
+        rows.map(row => api.coverageProperty(assembly, selected, needs, row.number)),
+        [0],
+    );
+}
+
+function openFaults(api) {
+    for (const expression of ["x << n", "x >> n", "x / y", "x % y"]) {
+        const { assembly, selected, rows } = subjectRows(
+            api,
+            `
+            function compute<T extends uint32 | uint64>(x:T, y:T, n:uint32):T { return ` +
+                expression +
+                `; }
+            export function run(a:uint32, b:uint64, n:uint32):void {
+                compute<uint32>(a, a, n);
+                compute<uint64>(b, b, n);
+            }
+        `,
+            "compute",
+        );
+        const needs = api.coverageNeeds(assembly, selected);
+        assert.deepEqual(
+            rows.map(row => api.coverageProperty(assembly, selected, needs, row.number)),
+            [0, 0],
+            expression,
+        );
+    }
+}
+
+function discardedOwners(api) {
+    const owner = "consume<File>(new File());";
+    const task = "consume<Task<int32>>(move(x));";
+    for (const value of [owner, "consume<Sequence<int32>>(pending());"]) {
+        for (const uses of [task + value, value + task]) {
+            const { assembly, selected, rows } = subjectRows(
+                api,
+                `
+                class File { @drop close(this:mut<File>):void {} }
+                function* pending(): Sequence<int32> { try { yield 1; } finally { throw new Error("close"); } }
+                function identity<T>(x:owned<T>):T { return move(x); }
+                function consume<T>(x:owned<T>):void { identity<T>(move(x)); }
+                export function run(x:owned<Task<int32>>):void { ` +
+                    uses +
+                    ` }`,
+                "consume",
+            );
+            const needs = api.coverageNeeds(assembly, selected);
+            assert.deepEqual(
+                rows.map(row => api.coverageProperty(assembly, selected, needs, row.number)),
+                [0, 0],
+            );
+            assert.deepEqual(api.supplierTests(assembly, selected, rows[0].number).sort(), [0, 1]);
+        }
+    }
+    const scalar = "consume<int32>(1);";
+    for (const calls of [owner + scalar, scalar + owner]) {
+        const { assembly, selected, rows } = subjectRows(
+            api,
+            `
+            class File { @drop close(this:mut<File>):void {} }
+            function identity<T>(x:owned<T>):T { return move(x); }
+            function consume<T>(x:owned<T>):void { identity<T>(move(x)); }
+            export function run():void { ` +
+                calls +
+                ` }
+        `,
+            "consume",
+        );
+        assert.equal(rows.length, 2);
+        const needs = api.coverageNeeds(assembly, selected);
+        const property = row => api.coverageProperty(assembly, selected, needs, row.number);
+        assert.deepEqual(rows.map(property), [0, 0]);
+        const plan = api.coveragePlan(needs, selected, rows[0].number);
+        const empty = plan.entries.find(entry => api.variantStart(entry.start) === "NoWork");
+        const used = plan.entries.filter(entry => api.variantStart(entry.start) === "StepRef");
+        assert.ok(empty && used.length > 0);
+        const starts = used.map(entry => entry.start);
+        // Move the work onto an earlier completion, then leave a second copy
+        // there. In both cases the proof must detect the premature consumption.
+        const early = plan.entries[plan.entries.indexOf(used[0]) - 1];
+        assert.equal(api.variantStart(early.start), "NoWork");
+        const prior = early.start;
+        early.start = starts[0];
+        assert.deepEqual(rows.map(property), [11, 11]);
+        used[0].start = prior;
+        assert.deepEqual(rows.map(property), [11, 11]);
+        early.start = prior;
+        for (const entry of used) {
+            entry.start = empty.start;
+        }
+        assert.deepEqual(
+            rows.map(property).sort((a, b) => a - b),
+            [0, 11],
+        );
+        used.forEach((entry, i) => {
+            entry.start = starts[i];
+        });
+        assert.deepEqual(rows.map(property), [0, 0]);
+    }
 }
 
 function discardedCalls(api) {

@@ -1,3 +1,5 @@
+import { IdList } from "../../../base/identity/list.js";
+import type { TypeRow } from "../../../types/rows/type-rows.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import type { TemplateTypes } from "../../../core/bodies/body.js";
@@ -23,7 +25,14 @@ import {
     Resume,
     Point,
 } from "../../../core/bodies/structure.js";
-import { Call as Invoke, Scalar, Interpolate, Projection, ThroughLoan } from "../../../core/bodies/expressions.js";
+import {
+    Call as Invoke,
+    Start,
+    Scalar,
+    Interpolate,
+    Projection,
+    ThroughLoan,
+} from "../../../core/bodies/expressions.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
 import {
     is,
@@ -313,7 +322,8 @@ class Routes {
         return false;
     }
 
-    entry(first: EntryKey | null, second: EntryKey): boolean {
+    entry(first: EntryKey | null, second: EntryKey, following: EntryKey | null): boolean {
+        let suffix = following;
         let a: EntryKey | Arrive | null = first;
         let b: EntryKey | Arrive = second;
         while (is<EntryKey>(b)) {
@@ -329,11 +339,24 @@ class Routes {
                 continue;
             }
             let found = false;
-            while (is<EntryKey>(a)) {
+            while (is<EntryKey>(a) || suffix !== null) {
+                if (!is<EntryKey>(a)) {
+                    a = suffix;
+                    suffix = null;
+                }
+                if (!is<EntryKey>(a)) {
+                    break;
+                }
                 const left = rowAt(this.open.entries, a.position);
                 a = left.success;
                 const source = left.start;
                 if (!is<StepRef>(source) || !this.scope(left.scope, right.scope)) {
+                    continue;
+                }
+                // A failed displaced end can enter an install-only prefix,
+                // then return to the same scope to release a different owner.
+                const candidate = rowAt(this.open.generals, source.plan.position);
+                if (tail(memberSteps(candidate), source) === 0) {
                     continue;
                 }
                 if (!region(this, source, start, member)) {
@@ -355,13 +378,79 @@ class Routes {
             return true;
         }
         const a = signal.outcome(before);
-        return this.entry(is<Path>(a) ? a.transfer.entry : null, b.transfer.entry);
+        if (is<Path>(a) && signal.bit === signalCompleted.bit) {
+            const arrival = a.transfer.arrival;
+            if (is<Point>(arrival) && is<ExpressionRef>(arrival.node)) {
+                const expression = this.joined.expression(arrival.node);
+                const start: borrow<PublishedExpression> = expression.kind;
+                if (is<Start<Use>>(start) && start.background && samePoint(start.task.handoff, arrival)) {
+                    const site = new Site(this.path, arrival);
+                    const answer = this.uses.test(this.application, site);
+                    if (answer !== null && !is<IdList<TypeRow>>(answer) && !answer) {
+                        return this.ordinary(a.transfer.entry, arrival, b.transfer, start.task.save);
+                    }
+                }
+            }
+        }
+        return this.entry(is<Path>(a) ? a.transfer.entry : null, b.transfer.entry, null);
+    }
+
+    private ends(first: EntryKey, binding: BindingRef): uint32 {
+        let count: uint32 = 0;
+        let next: EntryKey | Arrive = first;
+        while (is<EntryKey>(next)) {
+            const entry = rowAt(this.open.entries, next.position);
+            next = entry.success;
+            const start = entry.start;
+            if (!is<StepRef>(start)) {
+                continue;
+            }
+            const plan = rowAt(this.open.generals, start.plan.position);
+            const live = reached(plan, start);
+            for (let i: uint32 = 0; i < live.count(); i += 1) {
+                const step = rowAt(plan.steps, i);
+                if (live.at(i) !== 0 && is<Action>(step) && !is<Install>(step.work)) {
+                    const owner = endBinding(step.work);
+                    if (owner !== null && owner.position === binding.position) {
+                        count += 1;
+                    }
+                }
+            }
+        }
+        return count;
+    }
+
+    // The call still runs first. Its ordinary result stays live until the
+    // completion of the handoff that specialization forwarded to the call.
+    private ordinary(first: EntryKey, point: Point, target: Departure, saved: BindingRef | null): boolean {
+        if (saved !== null && this.ends(first, saved) !== 0) {
+            return false;
+        }
+        const steps = events(this.joined, point.node);
+        for (let i: uint32 = 0; i < rowCount(steps); i += 1) {
+            const step = rowAt(steps, i);
+            if (!samePoint(step.point, point)) {
+                continue;
+            }
+            for (let j: uint32 = 0; j < cases(step); j += 1) {
+                const path: borrow<Outcome | null> = step.at(j).completed;
+                if (
+                    is<Path>(path) &&
+                    (saved === null || this.ends(path.transfer.entry, saved) <= 1) &&
+                    continues(this.written, this.application, path.transfer, target) &&
+                    this.entry(first, target.entry, path.transfer.entry)
+                ) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     outcome(before: Outcomes, after: Outcomes): boolean {
         const replace = after.replacement;
         return (
-            (replace === null || this.entry(before.replacement, replace)) &&
+            (replace === null || this.entry(before.replacement, replace, null)) &&
             this.signal(signalCompleted, before, after) &&
             this.signal(signalFailed, before, after) &&
             this.signal(signalLeft, before, after) &&
@@ -785,7 +874,7 @@ function region(routes: Routes, source: StepRef, start: StepRef, member: Uint32V
                     (b !== null &&
                         (a === null ||
                             !continues(routes.written, routes.application, a, b) ||
-                            !routes.entry(a.entry, b.entry))) ||
+                            !routes.entry(a.entry, b.entry, null))) ||
                     !connection(pairs, open, member, before.success, step.success)
                 ) {
                     continue;
