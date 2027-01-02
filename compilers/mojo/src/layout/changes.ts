@@ -137,7 +137,7 @@ function describe(
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
             const arm = program.types.member(type, i);
             starts.append(needs.parts.count());
-            needs.add(source, family === null ? null : source.arm(family.pattern, arm), arm);
+            needs.add(source, family === null ? null : source.arm(family.pattern, type, arm), arm);
         }
         return;
     }

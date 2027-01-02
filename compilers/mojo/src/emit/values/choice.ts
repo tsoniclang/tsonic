@@ -131,7 +131,7 @@ export function choiceType(link: mut<Link>, type: TypeId, view: boolean): Id<Typ
     const representative = link.names.families.groups.layout(type);
     for (let i: uint32 = 0; i < link.program.types.memberCount(representative); i += 1) {
         const payload = link.program.types.member(representative, i);
-        const arm = representative.same(type) ? payload : link.names.families.source.arm(type, payload);
+        const arm = link.names.families.image(type, representative, payload);
         if (arm === null) {
             throw new Error("A Variant argument lost its shared payload");
         }

@@ -295,7 +295,7 @@ export function calledOf(
         return new Called(body, scopes.call(id.position, scope));
     }
     const key = is<Declared>(target) ? target.key : null;
-    if (!is<InstanceKey>(key)) {
+    if (!is<InstanceKey>(key) || key.made()) {
         return null;
     }
     const own = key.declaration();
@@ -310,6 +310,12 @@ export function calledOf(
     use.give(ordered(shapes, key.owner, own), new CallOrigin(source.body.id, question.need, question.site));
     const scope = scopes.enter(own, null, move(use));
     return new Called(body, scopes.call(id.position, scope));
+}
+
+// Whether the call is the copy of a value of type T, which no function of the program makes: default(TItems).Copy(x).
+export function madeCopy(target: Target): boolean {
+    const key = is<Declared>(target) ? target.key : null;
+    return is<InstanceKey>(key) && key.made();
 }
 
 // The member of a policy behind a call. Null for every other call.

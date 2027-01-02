@@ -1,7 +1,7 @@
 import { calledForm } from "../types/callable.js";
 import { writeLiteral } from "../values/literal.js";
 import { comparedValue } from "../values/transfer.js";
-import { formalType, operationSlot, storedSlot, Passed, calledOn, elementSlot } from "../types/signature.js";
+import { formalType, operationSlot, storedSlot, Passed, calledOn, elementSlot, madeCopy } from "../types/signature.js";
 import {
     argumentType,
     dispatchLocation,
@@ -757,8 +757,8 @@ export function writeArgument(
 ): uint32 {
     const use = rowAt(node.inputs, index);
     const target: borrow<Target> = node.target.target;
-    if (is<MachineTarget>(target)) {
-        const stored = target.storedInput(source.program.types, index);
+    if (is<MachineTarget>(target) || madeCopy(target)) {
+        const stored = is<MachineTarget>(target) ? target.storedInput(source.program.types, index) : null;
         if (stored === null) {
             return writeUse(frame, source, use);
         }

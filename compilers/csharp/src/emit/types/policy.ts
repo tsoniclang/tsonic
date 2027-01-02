@@ -40,7 +40,15 @@ import { Root, Scopes, Written } from "../../layout/scopes.js";
 import { scalarLiteral } from "../../layout/shape.js";
 import { Shapes } from "../../layout/size.js";
 import { slotName } from "../../layout/spelling.js";
-import { argumentNames, AskedOf, closedItem, itemType, memberTypes, structType } from "../../layout/typing.js";
+import {
+    argumentNames,
+    AskedOf,
+    closedItem,
+    declaredType,
+    itemType,
+    memberTypes,
+    structType,
+} from "../../layout/typing.js";
 import { storedTag, tagged } from "../../layout/union.js";
 import { Applied } from "../../tree/applied.js";
 import { type Expression, type Literal, Syntax } from "../../tree/expression.js";
@@ -200,7 +208,7 @@ function answerRow(layout: Layout, row: PolicyStruct, number: uint32): PolicyRow
         return excludedRow(layout, row, number);
     }
     const self = new Written(row.self ?? (form === null ? row.term : form.type), 0);
-    const own = itemType(shapes, scopes, self);
+    const own = row.self !== null && form !== null ? declaredType(shapes, form) : itemType(shapes, scopes, self);
     const place = new PolicyPlace(row.name, namesOf(outer), outer === null ? "" : constraints(shapes, scopes, outer));
     if (member.types === withSignature) {
         return overloadRow(layout, scopes, row, number, move(place));

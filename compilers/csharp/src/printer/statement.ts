@@ -250,6 +250,10 @@ function assignment(left: string, operator: string, right: string, indent: strin
     return flat;
 }
 
+function emptyValue(item: Expression): boolean {
+    return is<DefaultValue>(item) || (is<Syntax>(item) && item.children.len() === 0 && item.parts[0] === "default");
+}
+
 function component(symbols: Symbols, row: Routine, value: Statement, indent: string | null): string {
     if (is<Declare>(value)) {
         const variable = row.variables[value.variable];
@@ -294,7 +298,8 @@ function component(symbols: Symbols, row: Routine, value: Statement, indent: str
             return `${prefix}${type} ${name}`;
         }
         const item: borrow<Expression> = row.expressions[initial];
-        if (is<DefaultValue>(item) && (type === "string" || type === "object") && byref.isEmpty()) {
+        const reference = type === "string" || type === "object" || variable.type.variable;
+        if (emptyValue(item) && reference && byref.isEmpty()) {
             return `${prefix}${type} ${name} = default!`;
         }
         const inferred = byref.isEmpty() && showsType(symbols, item, typeName(variable.type));

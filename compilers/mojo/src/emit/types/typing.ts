@@ -403,7 +403,7 @@ export function payloadType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Typ
 
 function declaredPayload(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
     const family = link.names.families.source.union(union);
-    const source = family === null ? null : link.names.families.source.arm(family.pattern, arm);
+    const source = family === null ? null : link.names.families.source.arm(family.pattern, union, arm);
     if (source === null) {
         throw new Error("Missing the open payload of a shared union");
     }

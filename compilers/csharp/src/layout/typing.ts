@@ -756,8 +756,17 @@ function aggregateWritten(shapes: Shapes, scopes: mut<Scopes>, written: Written)
     const names = argumentNames(shapes, scopes, shapes.table.generics.head(form), scope, types);
     const args = names.len() === 0 ? "" : "<" + names.join(", ") + ">";
     const index = shapes.table.indices.at(written.type.position);
-    const flags: borrow<Type> = index === 0 ? form.flags : shapes.table.aggregates[index - 1];
-    let result = flags.named(form.stem + args);
+    return withTypes(index === 0 ? form.flags : shapes.table.aggregates[index - 1], form.stem + args, types);
+}
+
+// Map<K, V, KItems, VItems>, as the struct itself and the answers that it gives write it.
+export function declaredType(shapes: Shapes, form: GenericForm): Type {
+    const none: Type[] = [];
+    return withTypes(form.flags, shapes.table.generics.definition(form), none);
+}
+
+function withTypes(flags: Type, name: string, types: Type[]): Type {
+    let result = flags.named(name);
     for (const item of types) {
         result.include(item);
     }

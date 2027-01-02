@@ -20,6 +20,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Operate`: `===`, order | a range that admits another type, such as `string`, `boolean`, a struct of the program, a union or a shared object | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Copy`, `End` | no type of the range has an end, and a copy is the plain copy of C# | native: nothing is called |
 | `Copy`, `End` | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
+| `Copy` at `x.clone()` | a range with types that have no `clone` of their own, such as `string` | the two rows above: `default(TItems).Copy(x)`, or `x` itself |
 | `Lend` | the loan is an input and no place keeps it | native: `in T`, `ref T` |
 | `Lend` | a place keeps the loan | native: `Loan<T>` |
 | `Lend` | the loan is the result | native: [the place that the body found](#a-returned-loan) |
@@ -30,6 +31,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Shape` | `T[N]`, `F<T>`, the operations of an atomic word | parameter: [a field whose type C# cannot write](#a-field-whose-type-c-cannot-write) |
 | `Choice` | the test of `T \| null` for `null` | native: `Maybe<T>.HasValue` |
 | `Choice` | a result that nobody uses, of a type with and without tasks | parameter: [a result that nobody uses](#a-result-that-nobody-uses) |
+| `Choice` | the alternatives of a union whose types always differ, such as `One<T> \| Two<T> \| Bad` | native: `value.Tag is 7U`, [a choice at compile time](#a-choice-at-compile-time) |
 | `Choice` | any other test | parameter: [a choice at compile time](#a-choice-at-compile-time) |
 
 A call whose arguments are closed is no open need. It names the selected function directly.
@@ -109,11 +111,20 @@ Closed code has `ListBlock<Row, PlainItems<Row>>` and `ListBlock<Node, ReleaseNo
     }
     internal static bool Ask<R>(in R rule, int n) => RuleOf<R>.Default.Keeps(in rule, n);
 
-`Select` tests `typeof(R)` once for each type of the range and returns the object of that type. The native compiler knows the class of the object, so the call is direct: 34 ms for a number and 28 ms for a struct, 31 and 33 ms with a parameter. `typeid<T>()` is a static number in the same way, 33 ms against 36.
+`Select` tests `typeof(R)` once for each type of the range and returns the object of that type. The object holds the policy struct that the type would have as a parameter, so there is one answer for both forms:
+
+    internal sealed class RuleObject<R, TAnswer> : RuleOf<R> where TAnswer : struct, KeepsItems<R>
+    {
+        internal override bool Keeps(in R rule, int n) => default(TAnswer).Keeps(in rule, n);
+    }
+
+It is the answer for an interface that numbers implement beside structs of the program, if every argument of the interface is the type itself or a scalar and the member has no type parameters of its own. Another argument would bring a second type into the object, which may be a reference type. `oneObject` in the same file tests it.
+
+ The native compiler knows the class of the object, so the call is direct: 34 ms for a number and 28 ms for a struct, 31 and 33 ms with a parameter. `typeid<T>()` is a static number in the same way, 33 ms against 36.
 
 This needs three properties of the range, and `staticTypes` in `layout/generic/answers.ts` tests them:
 
-- No reference type and no struct with a type argument. .NET shares one machine body for all of them and then looks the object up at each call: 206 ms for a text, 31 ms with a parameter.
+- No reference type and no struct with a type argument. .NET shares one machine body for all reference types, and one for the applications of a struct whose arguments are reference types. A shared body looks the object up at each call: 206 ms for a text, 31 ms with a parameter. The rule also excludes a struct whose arguments are all values. That is more than the measurement shows, and such a type keeps its parameter.
 - No two types of the source that are one type in C#. `char` and `uint32` are both `uint`.
 - A finite list. A parameter without a bound admits every type.
 
@@ -272,6 +283,7 @@ C# has a native test, `typeof(T).IsAssignableTo(…)`, but inside it `x` is stil
     }
 
 - The answer for a type is a constant. Only a union whose alternatives answer differently tests its tag: `x.tag == 1`. Shared says which alternatives answer yes.
+- A declared union has one struct with one tag for each alternative, whatever `T` is. A test for some of them reads the tag and needs no parameter, if no two alternatives can become one type: each has another class or another kind, and none is a bare parameter. In `T | Bad` the parameter can itself be `Bad`, and in `One<T> | One<uint8[]>` it can be `uint8[]`. There the type decides, so the test stays a parameter.
 - A member that only one side uses is a requirement like any other. Shared proves for each type that reaches the other side only that no call is left. The struct for such a type is `NoClone<T>`, and its member throws.
 - A test of the type of a value, `is<string>(key)`, reads the value as that type on its side: `(string)(object)key`. .NET removes the box if the type is the exact one, which the test has established.
 - A test on two parameters, such as `has<Same>(pair)` for a `Pair<A, B>`, is one member for the pair.

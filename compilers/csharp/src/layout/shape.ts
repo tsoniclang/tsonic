@@ -381,6 +381,10 @@ function spreadCall(program: Program, table: mut<ShapeTable>, id: NeedId): void 
     const fact: borrow<Fact> = need.fact;
     const open = is<Call>(fact) ? fact.open : null;
     if (is<InstanceKey>(open)) {
+        // The copy that the compiler writes for a class has no declaration that hands a parameter on.
+        if (open.made()) {
+            return;
+        }
         handAll(program, table.interiors, open.declaration(), open.actuals);
         return;
     }

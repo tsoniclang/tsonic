@@ -289,7 +289,7 @@ function destination(link: mut<Link>, from: TypeId, to: TypeId, value: Expressio
     let any = false;
     for (let i: uint32 = 0; i < link.program.types.memberCount(representative); i += 1) {
         const payload = link.program.types.member(representative, i);
-        const arm = representative.same(to) ? payload : link.names.families.source.arm(to, payload);
+        const arm = link.names.families.image(to, representative, payload);
         if (arm === null) {
             throw new Error("A union conversion lost its shared arm");
         }

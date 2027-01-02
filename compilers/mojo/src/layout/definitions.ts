@@ -134,7 +134,7 @@ class Payloads {
         const family = shapeOf(source, type);
         if (family !== null) {
             const actual = this.byArm(source, type)
-                ? source.arm(image, this.program.types.member(family.pattern, position))
+                ? source.arm(image, family.pattern, this.program.types.member(family.pattern, position))
                 : family.argument(image, position);
             if (actual !== null) {
                 return actual;
@@ -159,7 +159,7 @@ class Payloads {
         key = paths.step(key, layout.releasing.has(type) ? 1 : 2);
         for (let i: uint32 = 0; i < program.types.memberCount(family.pattern); i += 1) {
             const member = program.types.member(family.pattern, i);
-            const arm = source.arm(type, member);
+            const arm = source.arm(type, family.pattern, member);
             if (arm === null || layout.boxes.has(arm)) {
                 return 0;
             }
@@ -860,17 +860,21 @@ export class Families {
             : rank(this.layoutsOpen, this.groups.layout(owner).position, position);
     }
     arm(union: TypeId, member: TypeId): TypeId {
-        const first = this.groups.layout(union);
-        if (first.same(union)) {
-            return member;
-        }
-        const family = this.source.union(union);
-        const key = family === null ? null : this.source.arm(family.pattern, member);
-        const arm = key === null ? null : this.source.arm(first, key);
+        const arm = this.image(this.groups.layout(union), union, member);
         if (arm === null) {
             throw new Error("A shared union requires a unique representative arm");
         }
         return arm;
+    }
+
+    // The same alternative in another application of one declared union.
+    image(to: TypeId, from: TypeId, member: TypeId): TypeId | null {
+        if (to.same(from)) {
+            return member;
+        }
+        const family = this.source.union(from);
+        const key = family === null ? null : this.source.arm(family.pattern, from, member);
+        return family === null || key === null ? null : this.source.arm(to, family.pattern, key);
     }
 
     tag(program: Program, union: TypeId, member: TypeId): uint32 {

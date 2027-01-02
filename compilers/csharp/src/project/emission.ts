@@ -142,7 +142,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const natives = new Operations(program);
     const needs = new Needs(program, selected);
     const definitions = new Definitions(program, selected);
-    const language = new CSharpLanguage(program, definitions, natives);
+    const language = new CSharpLanguage(program, definitions, natives, needs);
     const requirements = new Requirements(program, selected, needs, natives.forms(program), language);
     const written = new WrittenDefinitions(program, selected, requirements);
     const sources = new GenericSources(program, definitions, natives, requirements, written);

@@ -115,7 +115,7 @@ export function declaredPlace(
             closed = step.type;
         } else if (is<ArmPath>(step)) {
             const arm = onlyArm(program, type);
-            type = arm ?? source.arm(type, step.type);
+            type = arm ?? source.arm(type, closed, step.type);
             closed = step.type;
         } else if (is<SavedIndex>(step)) {
             type = program.types.argument(type, 0);

@@ -134,7 +134,7 @@ export function openField(program: Program, source: Definitions, type: TypeId, p
 // The type of an alternative as the alias of its union writes it.
 export function openArm(program: Program, source: Definitions, union: TypeId, arm: TypeId): TypeId {
     const shape = shapeOf(program, source, union);
-    return shape === null ? arm : (source.arm(shape.pattern, arm) ?? arm);
+    return shape === null ? arm : (source.arm(shape.pattern, union, arm) ?? arm);
 }
 
 // C# has parameters for types only. A number has a struct that holds it, and a type function has no C# form.

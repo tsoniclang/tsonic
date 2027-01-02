@@ -75,9 +75,10 @@ import type { Source } from "../frame/source.js";
 import { closePaused } from "../suspension/close.js";
 import { calledForm, calledResult } from "../types/callable.js";
 import { itemSlot } from "../types/declared.js";
-import { callArguments, type Called, type PolicyCall } from "../types/signature.js";
+import { callArguments, type Called, madeCopy, type PolicyCall } from "../types/signature.js";
 import { type ElementUse, extentOf, indexCast } from "../values/array.js";
 import { Conversion, optionalForm } from "../values/optional.js";
+import { copied } from "../values/transfer.js";
 import { deliverValue } from "../values/union.js";
 import { emitMachine } from "./machine.js";
 import { droppedHome, observe, ownedCall, save } from "./places.js";
@@ -99,6 +100,11 @@ export function invoke(
     values: uint32[],
     id: ExpressionRef,
 ): uint32 {
+    if (madeCopy(call.target.target)) {
+        const copy = frame.type.storage() ? copied(frame, frame.type, values[0]) : values[0];
+        const result = protectedValue(frame, source, eventAt(source.body, call.invoke), copy, "");
+        return finishValue(frame, source, call.invoke, result, "");
+    }
     const destination = source.body.expression(id).type;
     const output = outputOf(source, call.target, destination);
     // The closed instance can return just the members selected by a proof.

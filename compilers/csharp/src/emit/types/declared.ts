@@ -66,7 +66,7 @@ export function armSlot(shapes: Shapes, scopes: mut<Scopes>, receiver: Written, 
         const scope = entered(shapes, scopes, union);
         return slotType(shapes, scopes, new Written(open, scope));
     }
-    const own = union.scope === 0 ? arm : (definitions.arm(union.type, arm) ?? arm);
+    const own = union.scope === 0 ? arm : (definitions.arm(union.type, receiver.type, arm) ?? arm);
     return slotType(shapes, scopes, union.part(own));
 }
 

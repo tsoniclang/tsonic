@@ -189,6 +189,11 @@ export function emitMachine(
             const item = owner === null ? null : itemSlot(shapes, frame.scopes, owner, element);
             if (item !== null && !item.itemRelease.isEmpty()) {
                 code.endWith = elementEnd(shapes, item);
+            } else if (source.program.types.open(element)) {
+                // No application of the element has an end, so the block only gives its memory back.
+                if (item === null || item.storage() || item.retained) {
+                    throw new Error("The end of an element without its policy");
+                }
             } else {
                 code.release = element.position;
                 frame.routine.endPolicies.push(element.position);

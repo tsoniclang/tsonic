@@ -27,9 +27,21 @@ import {
     Shape,
 } from "@program/targets/needs/need";
 import type { Range } from "@program/targets/needs/range";
+import type { Needs } from "@program/targets/needs/sites";
 import { NumericOperator } from "@syntax/tokens/operators";
-import { floating, type Kind, kindApplication, kindArray, kindChar, numeric } from "@types/domains/domains";
+import {
+    floating,
+    type Kind,
+    kindApplication,
+    kindArray,
+    kindChar,
+    kindNominal,
+    kindUnion,
+    kindVariable,
+    numeric,
+} from "@types/domains/domains";
 import { Relation } from "@types/domains/operators";
+import type { Types } from "@types/formation/formation";
 import { carrierWord } from "@types/rows/carrier";
 import { InterfaceType, type TypeId, Variable } from "@types/rows/type-rows";
 import { inlineValue, openStruct, scalarName } from "../class.js";
@@ -40,16 +52,18 @@ export class CSharpLanguage implements Language {
     private readonly program: borrow<Program, program>;
     private readonly source: borrow<Definitions, source>;
     private readonly natives: borrow<Operations, natives>;
+    private readonly needs: borrow<Needs, needs>;
     private readonly table: Rules;
     private readonly unable: Id<Rule>;
     private readonly constant: Id<Rule>;
     private readonly field: Id<Rule>;
     private readonly choice: Id<Rule>;
 
-    constructor(program: Program, source: Definitions, natives: Operations) {
+    constructor(program: Program, source: Definitions, natives: Operations, needs: Needs) {
         this.program = program;
         this.source = source;
         this.natives = natives;
+        this.needs = needs;
         let table = new Rules();
         this.unable = table.add("A type that cannot answer an interface");
         this.constant = table.add("A value known at compile time");
@@ -88,7 +102,8 @@ export class CSharpLanguage implements Language {
             return this.shape(need.subject);
         }
         // `value === null` reads Maybe<T>.HasValue, whatever T is.
-        return this.by(is<Choice>(fact) && fact.absence, this.choice);
+        const native = is<Choice>(fact) && (fact.absence || this.tagged(need.subject, fact));
+        return this.by(native, this.choice);
     }
 
     supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply {
@@ -104,6 +119,24 @@ export class CSharpLanguage implements Language {
 
     private by(native: boolean, rule: Id<Rule>): Answer {
         return native ? new Native() : new Parameter(rule);
+    }
+
+    // Whether the tag of the union answers: the test names some of its alternatives, and no two of them can be one type.
+    private tagged(subject: TypeId, choice: Choice): boolean {
+        const types: borrow<Types> = this.program.types;
+        if (choice.disposal || !types.kind(subject).same(kindUnion) || !distinctArms(types, subject)) {
+            return false;
+        }
+        const question = this.needs.test(choice.test);
+        if (question.predicate !== null || question.alternatives.count() === 0) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < question.alternatives.count(); i += 1) {
+            if (!armOf(types, subject, question.alternatives.at(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private called(call: Call, range: Range): Answer {
@@ -145,6 +178,38 @@ export class CSharpLanguage implements Language {
     }
 }
 
+function armOf(types: Types, union: TypeId, arm: TypeId): boolean {
+    for (let i: uint32 = 0; i < types.memberCount(union); i += 1) {
+        if (types.member(union, i).same(arm)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// One<T> | Two<T> | Bad: yes. T | Bad and One<T> | One<uint8[]>: no, since an argument can make one type of two.
+function distinctArms(types: Types, union: TypeId): boolean {
+    for (let i: uint32 = 0; i < types.memberCount(union); i += 1) {
+        const left = types.member(union, i);
+        const kind = types.kind(left);
+        if (kind.same(kindVariable) || kind.same(kindApplication)) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < i; j += 1) {
+            const right = types.member(union, j);
+            const nominal = kind.same(kindNominal) && types.kind(right).same(kindNominal);
+            const closed = !types.open(left) && !types.open(right);
+            const same = nominal
+                ? types.nominalOwner(left).same(types.nominalOwner(right))
+                : kind.same(types.kind(right));
+            if (same && !closed) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 // Every type in the range is a class of the program that C# stores as a struct, and it answers the interface once and
 // under no condition beside the bounds of its own declaration.
 export function ownStructs(program: Program, range: Range): boolean {
@@ -159,8 +224,8 @@ export function ownStructs(program: Program, range: Range): boolean {
     return true;
 }
 
-// One static object for each type can answer. .NET shares one machine body for all reference types and for structs that
-// have a type argument, and would look the object up at each call there. Two types of the source that are one type of C#
+// One static object for each type can answer. .NET shares one machine body for all reference types, and one for the
+// applications of a struct whose arguments are reference types. A shared body would look the object up at each call. Two types of the source that are one type of C#
 // would share one object.
 export function staticTypes(program: Program, range: Range): boolean {
     if (range.every || !range.uniform || range.types.count() === 0) {
