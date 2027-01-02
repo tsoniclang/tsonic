@@ -235,6 +235,26 @@ function templateExportTests(client, check, accepted) {
         }
     });
 
+    test("receiver annotations are independent of ordinary parameter zero", () => {
+        accepted(
+            check({
+                "entry.ts": `
+                class Counter<T> {
+                    value: int32;
+                    constructor() { this.value = 0; }
+                    clear(this: mut<Counter<T>>): void { this.value = 0; }
+                    count(): int32 { return this.value; }
+                }
+                export function run(): int32 {
+                    let counter = new Counter<boolean>();
+                    counter.clear();
+                    return counter.count();
+                }
+            `,
+            }),
+        );
+    });
+
     test("a joined end belongs to the arrow that owns the input", () => {
         const program = accepted(
             check({

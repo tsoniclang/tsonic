@@ -1,7 +1,7 @@
 import type { BodyList } from "../../rows/body-list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { zeros, Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import type { TemplateTypes } from "../../../core/bodies/body.js";
+import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { BodyId, InstanceKey } from "../../../core/storage/key.js";
 import { type Occurrence, ExpressionRef, StatementRef, BindingRef } from "../../../core/bodies/structure.js";
@@ -39,7 +39,7 @@ export class Written {
             if (!selected.facts.index.body(i)) {
                 continue;
             }
-            const proof = bodies.written(program, i).body;
+            const proof: borrow<Body> = bodies.written(program, i).body;
             const prior = owners.insert(proof.rows.owner.serial, 0, i);
             const form = prior ?? i;
             forms.replace(i, form + 1);

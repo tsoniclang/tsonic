@@ -1,5 +1,6 @@
 import { Id } from "../../../src/base/identity/id.js";
-import type { PairIndex } from "../../../src/base/identity/pair-index.js";
+import type { OperationRow } from "../../../src/core/operations/operation.js";
+import { PairIndex } from "../../../src/base/identity/pair-index.js";
 import {
     type Body,
     type TemplateTypes,
@@ -17,7 +18,8 @@ import { type Constant, ScalarConstant } from "../../../src/core/storage/constan
 import { Error, is, move, type borrow, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowCount, rowAt } from "../../../src/platform/list.js";
 import { type ClosureKey, InstanceKey } from "../../../src/core/storage/key.js";
-import type { Slot } from "../../../src/core/storage/slot.js";
+import { Slot } from "../../../src/core/storage/slot.js";
+import type { Release } from "../../../src/core/bodies/release.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import type { Program } from "../../../src/program/rows/program.js";
@@ -253,6 +255,7 @@ export function generatedSite(program: Program, index: uint32, binding: boolean)
 }
 
 export function joinedArrows(program: Program): List<uint32> {
+    let seen = new PairIndex();
     let result = createList<uint32>();
     const bodies = new BodyList(program);
     for (let i = bodies.instances; i < bodies.count; i += 1) {
@@ -261,18 +264,38 @@ export function joinedArrows(program: Program): List<uint32> {
             throw new Error("A closed arrow acquired extra obligations");
         }
         const extra: borrow<Verified> = bodies.written(program, i);
-        if (extra.body.rows.joined === null) {
+        const body: borrow<Body> = extra.body;
+        if (seen.insert(body.rows.owner.serial, 0, i) !== null) {
             continue;
         }
-        const body: borrow<Body> = extra.body;
         const open: borrow<TemplateTypes | null> = body.rows.template;
         if (open === null) {
             throw new Error("Missing template of a joined arrow");
         }
-        appendRow(result, open.path);
-        appendRow(result, body.rows.joinedEnd(body.rows.pool.at<Slot>(body.inputs, 0)));
-        const fails: uint32 = body.rows.joinedFailures() ? 1 : 0;
-        appendRow(result, fails);
+        // An exact member can supply the proof. Its actual failures matter even
+        // when it needed no additional marks to satisfy the other applications.
+        let fails = body.rows.joinedFailures();
+        for (let j: uint32 = 0; j < body.operationCount(); j += 1) {
+            const op = new Id<OperationRow>(j);
+            if (is<Call>(body.row(op).operation) && extra.fails(op)) {
+                fails = true;
+            }
+        }
+        const input = body.rows.pool.at<Slot>(body.inputs, 0);
+        let end: uint32 = 0;
+        for (let j: uint32 = 0; j < extra.releaseCount(); j += 1) {
+            const work = extra.release(new Id<Release>(j));
+            const root = body.place(work.place).root;
+            if (is<Id<Slot>>(root) && root.same(input)) {
+                end = body.rows.joinedEnd(input) === 2 ? 2 : 1;
+            }
+        }
+        if (end !== 0 || fails) {
+            appendRow(result, open.path);
+            appendRow(result, end);
+            const failure: uint32 = fails ? 1 : 0;
+            appendRow(result, failure);
+        }
     }
     return move(result);
 }

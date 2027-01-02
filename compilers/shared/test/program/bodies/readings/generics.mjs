@@ -132,6 +132,7 @@ export function genericCases() {
         branchEnds,
         closedFunctionHead,
         voidCallbackField,
+        arithmeticProof,
         loanLayout,
         failureFinally,
     ];
@@ -296,6 +297,24 @@ function closedFunctionHead(api) {
         assert.deepEqual(new Set(terms[index]), new Set(row.definition.actuals.map(type => type.position)));
     }
     assert.notDeepEqual(terms[0], terms[1]);
+}
+
+function arithmeticProof(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        function bump<T extends int32 | int64>(n: T): T { return n + 1; }
+        export function run(): int32 {
+            if (bump<int64>(2) === 3) { return bump<int32>(4); }
+            return 0;
+        }
+    `,
+        "bump",
+    );
+    assert.equal(rows.length, 2);
+    const [first, second] = rows.map(row => api.writtenArithmetic(assembly, selected, row.number));
+    assert.equal(first.length, 3);
+    assert.deepEqual(first, second);
 }
 
 function voidCallbackField(api) {

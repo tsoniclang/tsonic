@@ -40,7 +40,9 @@ import type { Types } from "../../../src/types/formation/formation.js";
 import { ClassType, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import type { Assembly, Program, StaticContract } from "../../../src/program/rows/program.js";
 import {
+    Calculation,
     type PublishedExpression,
+    type Target,
     type Binding,
     type Emission,
     type Signal,
@@ -355,6 +357,29 @@ export function instanceHead(assembly: Assembly, selected: Selection, number: ui
     return move(result);
 }
 
+export function writtenArithmetic(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const id = new Id<InstanceKey>(number);
+    const form = needs.written.form(id);
+    const body = needs.written.body(selected, form);
+    let values = createList<uint32>();
+    appendRow(values, form);
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        const kind: borrow<PublishedExpression> = body.expression(body.expressionRef(i)).kind;
+        if (is<Calculation>(kind)) {
+            const node = kind.compute.node;
+            if (!is<ExpressionRef>(node) || node.position !== i || !program.types.open(kind.operation.type)) {
+                throw new Error("Lost the open calculation or its computation phase");
+            }
+            body.expression(node);
+            appendRow(values, kind.operation.type.position);
+            appendRow(values, kind.compute.phase);
+        }
+    }
+    return move(values);
+}
+
 export function callbackField(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const program: borrow<Program> = assembly.program;
     const owner = selected.body(number, new Host()).definition.owner;
@@ -411,7 +436,7 @@ export function directApplications(
             }
             const kind: borrow<PublishedExpression> = selected.body(member.position, new Host()).expression(local).kind;
             if (is<Call<Use, Invocation>>(kind)) {
-                const target = kind.target.target;
+                const target: borrow<Target> = kind.target.target;
                 if (is<Id<InstanceKey>>(target)) {
                     appendRow(result, target.position);
                 }
@@ -440,7 +465,7 @@ export function writtenRequirements(assembly: Assembly, selected: Selection, num
     const requirements = new Requirements(program, selected, needs, null, language);
     const forms = new WrittenDefinitions(program, selected, requirements);
     const definition = forms.at(id);
-    const written = definition.body;
+    const written: borrow<SelectedBody> = definition.body;
     const formals = definitions.formals(id);
     let result = createList<uint32>();
     appendRow(result, written.number);
@@ -493,10 +518,10 @@ export function requirementEffects(assembly: Assembly, selected: Selection, numb
         }
         appendRow<boolean>(result, contract.fails !== effectNever);
     }
-    const written = definition.body;
+    const written: borrow<SelectedBody> = definition.body;
     for (let i: uint32 = 0; i < written.expressionCount(); i += 1) {
         const ref = written.expressionRef(i);
-        const kind = written.expression(ref).kind;
+        const kind: borrow<PublishedExpression> = written.expression(ref).kind;
         if (!is<Call<Use, Invocation>>(kind)) {
             continue;
         }
@@ -504,7 +529,7 @@ export function requirementEffects(assembly: Assembly, selected: Selection, numb
         if (!is<ExpressionRef>(local) || definitions.requirement(id, local) === null) {
             continue;
         }
-        const closed = selected.body(number, new Host()).expression(local).kind;
+        const closed: borrow<PublishedExpression> = selected.body(number, new Host()).expression(local).kind;
         if (!is<Call<Use, Invocation>>(closed)) {
             throw new Error("Lost closed requirement invocation");
         }

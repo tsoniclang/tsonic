@@ -24,7 +24,7 @@ import {
     Invocation,
 } from "../control/bodies.js";
 import type { Use } from "../control/events.js";
-import type { LoanNeeds, StorageNeeds } from "../selection/storage.js";
+import type { LoanNeeds, StorageNeeds, StorageUses } from "../selection/storage.js";
 import type { Selection } from "./select.js";
 
 export class PlaceNeeds {
@@ -227,7 +227,7 @@ export class Members {
                 seen = true;
                 const local = new Id<Slot>(position);
                 const node = facts.loans.nodes.slot(n, local);
-                const storage = facts.storage;
+                const storage: borrow<StorageUses> = facts.storage;
                 result.address = result.address || storage.requiresAddress(node);
                 result.replaces = result.replaces || storage.replaces(node);
                 result.backing = result.backing || storage.requiresBacking(node);
@@ -270,7 +270,7 @@ export class Members {
             if (!site.reachable || !is<Call<Use, Invocation>>(kind)) {
                 continue;
             }
-            const call = kind.target;
+            const call: borrow<Invocation> = kind.target;
             if (rowCount(call.suppliers) !== inputs || call.acknowledged !== acknowledged) {
                 throw new Error("Inconsistent call shape at a written site");
             }

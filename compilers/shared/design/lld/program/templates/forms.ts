@@ -20,7 +20,9 @@
  *
  * Verify the function and its arrows with these marks in the ordinary checker. The marks are the question
  * and no proof. If one member has every site with equal checks, effects and mapping, its own proof is the form and nothing is
- * verified again. Verify once for each form, never for each caller.
+ * verified again. A closed calculation, number or type identity has already replaced
+ * its open operand or operator and cannot supply this proof. Use the unspecialized
+ * expression and its original evaluation point. Verify once for each form, never for each caller.
  * Use the declaration identity across reconstructions of the same template. A fresh occurrence stamp
  * identifies a tree and cannot identify a declaration. Never change a closed application.
  */

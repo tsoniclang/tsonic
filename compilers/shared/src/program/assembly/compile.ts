@@ -37,7 +37,7 @@ import {
     InterfaceHeader,
 } from "../../signatures/types/publication.js";
 import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
-import { TypeAlias } from "../../syntax/nodes/declaration.js";
+import { Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
 import type { Sources } from "../templates/sources.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -382,10 +382,9 @@ function nameReceiver(
     rows: mut<ProgramRows>,
     parent: DeclarationId,
     method: DeclarationId,
-    signature: TypeId,
+    receiver: TypeId,
 ): void {
     const types = headers.types();
-    const receiver = types.parameterType(signature, 0);
     const shape = types.at(receiver).shape;
     if (!is<ClassType>(shape) || !shape.declaration.same(parent)) {
         return;
@@ -456,8 +455,14 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
             const parent = bindings.parent(id);
             if (parent !== null && is<ClassHeader>(headers.at(parent))) {
                 rows.enclosing.insert(id.position, 0, parent.position);
-                if (header.receiver !== null) {
-                    nameReceiver(headers, rows, parent, id, header.signature);
+                // The function type contains only ordinary parameters. An explicit
+                // receiver has its own checked annotation, including restricted receivers.
+                const routine = syntax.production(definition);
+                if (header.receiver !== null && is<Routine>(routine) && routine.parameters.receiver !== null) {
+                    const receiver = headers.typeAt(routine.parameters.receiver.of(definition));
+                    if (receiver !== null) {
+                        nameReceiver(headers, rows, parent, id, receiver);
+                    }
                 }
             }
             if (header.external !== null) {

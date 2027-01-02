@@ -193,7 +193,7 @@ export function composedSupply(): boolean {
     const built = new Built(type, null, supply.form, move(parts));
     const first = rowAt(built.parts, 0);
     const second = rowAt(built.parts, 1);
-    const firstPart: uint32 = 0;
+    const firstPart = rowAt(supply.parts, 0).at;
     return (
         is<Id<TypeRow>>(built.subject) &&
         built.subject.same(type) &&
@@ -204,7 +204,8 @@ export function composedSupply(): boolean {
         is<FromTerm>(second) &&
         second.term.same(type) &&
         second.contract === null &&
-        rowAt(supply.parts, 0).at === firstPart &&
+        firstPart !== null &&
+        firstPart === 0 &&
         is<End>(rowAt(supply.parts, 0).fact)
     );
 }

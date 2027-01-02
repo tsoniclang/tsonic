@@ -26,7 +26,7 @@ import {
     Variable,
 } from "../../../types/rows/type-rows.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
-import { Call as Invoke, FunctionValue, Scalar } from "../../../core/bodies/expressions.js";
+import { Call as Invoke, FunctionValue } from "../../../core/bodies/expressions.js";
 import { BindingRef, Point, samePoint } from "../../../core/bodies/structure.js";
 import { ExternalKey, ClosureKey, InstanceKey, RequirementKey } from "../../../core/storage/key.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
@@ -44,7 +44,7 @@ import {
     type Invocation,
     type SelectedBody,
 } from "../control/bodies.js";
-import { type Step, Action, EndOffer, EndRange, EndValue, Install } from "../control/cleanup.js";
+import { type Work, type Step, Action, EndOffer, EndRange, EndValue, Install } from "../control/cleanup.js";
 import type { Event, Use } from "../control/events.js";
 import {
     Call,
@@ -307,7 +307,7 @@ class Collect {
                 if (!is<Action>(step)) {
                     continue;
                 }
-                const work = step.work;
+                const work: borrow<Work> = step.work;
                 if (is<Install>(work)) {
                     continue;
                 }
@@ -325,8 +325,7 @@ class Collect {
         }
     }
 
-    body(this: mut<Collect>, selected: Selection, number: uint32, body: SelectedBody): void {
-        const proof: borrow<Body> = selected.facts.bodies.written(this.program, number).body;
+    body(this: mut<Collect>, proof: Body, body: SelectedBody): void {
         const open: borrow<TemplateTypes | null> = proof.rows.template;
         if (open === null) {
             return;
@@ -391,8 +390,10 @@ class Collect {
                 if (operation === null) {
                     this.add(item.subject, new Constant(false), site);
                 } else {
-                    const compute = is<Calculation>(kind) || is<Scalar<Use>>(kind) ? kind.compute : point;
-                    this.add(item.subject, new Operate(operation.form, item.right), new Site(path, compute));
+                    if (!is<Calculation>(kind)) {
+                        throw new Error("A written numeric operation lost its calculation");
+                    }
+                    this.add(item.subject, new Operate(operation.form, item.right), new Site(path, kind.compute));
                 }
                 calculation += 1;
             }
@@ -497,15 +498,18 @@ export class Needs {
                 if (number === null) {
                     throw new Error("Missing definition in source order");
                 }
-                found.body(selected, number, written.body(selected, number));
+                found.body(bodies.written(program, number).body, written.body(selected, number));
             }
         }
+        const noTests = createList<Question>();
+        const noNeeds = createList<Need>();
+        const noOwners = new PairIndex();
         this.tests = move(found.tests);
-        found.tests = createList<Question>();
+        found.tests = move(noTests);
         this.rows = move(found.rows);
-        found.rows = createList<Need>();
+        found.rows = move(noNeeds);
         this.first = move(found.first);
-        found.first = new PairIndex();
+        found.first = move(noOwners);
         this.written = move(written);
     }
 

@@ -4,12 +4,11 @@
  * Publish the joined body of each group for the function and for each arrow that the body keeps.
  */
 import { design } from "../../../design.js";
-import type { PairIndex } from "../../../base/identity/pair-index.js";
 import type { IdList } from "../../../base/identity/list.js";
 import type { BindingRef } from "../../../core/bodies/structure.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
-import type { ImplicitlyCopyable, borrow, owned, uint32 } from "../../../platform/core.js";
+import type { ImplicitlyCopyable, borrow, origins, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
@@ -50,13 +49,13 @@ export class EndEffects implements ImplicitlyCopyable {
 
 export class WrittenDefinition {
     readonly body: borrow<SelectedBody, body>;
-    readonly requirements: IdList<Requirement>;
+    readonly requirements: borrow<IdList<Requirement>, requirements>;
     constructor(
         body: SelectedBody,
-        requirements: owned<IdList<Requirement>>,
+        requirements: IdList<Requirement>,
         selected: Selection,
         table: Requirements,
-        ends: owned<Uint32Vector>,
+        ends: Uint32Vector,
     ) {
         design();
     }
@@ -103,15 +102,16 @@ export class WrittenDefinition {
     }
 }
 
+/** [lld] Own the head and end duties once per group. A lookup borrows them and the corresponding body. */
 export class WrittenDefinitions {
     constructor(program: Program, selected: Selection, requirements: Requirements) {
         design();
     }
-    at(id: BodyId): borrow<WrittenDefinition, this> {
+    at(id: BodyId): origins<WrittenDefinition, this> {
         design();
     }
     /** [lld] An arrow of a definition by its path. It exists for each arrow that the written body builds, also on a side that no application reaches. Null if a choice removed it. */
-    arrow(own: InstanceId, path: uint32): borrow<WrittenDefinition | null, this> {
+    arrow(own: InstanceId, path: uint32): origins<WrittenDefinition | null, this> {
         design();
     }
 }

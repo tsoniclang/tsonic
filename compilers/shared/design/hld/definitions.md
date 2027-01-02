@@ -229,6 +229,8 @@ The application is the enclosing function instance, even for an arrow. Without a
 
 ## What a writer reads
 
+The publication owns the ordered requirements and end effects of each written group. Reading a definition pairs these rows with the selected body for the lifetime of the publication. The body and its proof have one owner.
+
 Read the same declared range that supplied the answer. Shared also lists each distinct combination of outer term, supplied need and substituted contract, in order of first use, with its construction form if any. For a need excluded at every use retain the checked exclusion. A reached use takes precedence. A supplied member names its selected written method or external link. No call identity is manufactured for a site that no application reaches. A writer can name a complete supplier before the first use of its type without rescanning bodies.
 
 | Read                          | Content                                                                                                                                    |

@@ -1,3 +1,4 @@
+import type { TemplateTypes } from "../../../core/bodies/body.js";
 import type { BodyList } from "../../rows/body-list.js";
 import { Id } from "../../../base/identity/id.js";
 import { type BodyId, type InstanceKey, type ExternalKey, type ClosureKey } from "../../../core/storage/key.js";
@@ -270,8 +271,8 @@ function invocation(
     if (!sameModes(open, closed)) {
         return 2;
     }
-    const a: borrow<Target> = open.target;
-    const b: borrow<Target> = closed.target;
+    const a: borrow<Invocation> = open.target;
+    const b: borrow<Invocation> = closed.target;
     if (is<Host>(a.domain) !== is<Host>(b.domain)) {
         return 8;
     }
@@ -503,8 +504,8 @@ export function uncovered(
     const list: borrow<BodyList> = selected.facts.bodies;
     const index = is<Id<InstanceKey>>(application) ? list.instance(application) : list.closure(application);
     const first = needs.written.form(application);
-    const source = list.written(program, first).body.rows.template;
-    const member = list.code(program, index).body.rows.template;
+    const source: borrow<TemplateTypes | null> = list.written(program, first).body.rows.template;
+    const member: borrow<TemplateTypes | null> = list.code(program, index).body.rows.template;
     const root = is<Id<InstanceKey>>(application) ? application : program.closure(application).owner;
     const own = program.rows.sourceOwner(root);
     if (
@@ -520,7 +521,7 @@ export function uncovered(
     const closed = selected.body(index, new Host());
     const result = new Site(path, new HeadSite(null));
     const a: borrow<Signature> = joined.signature;
-    const b = closed.signature;
+    const b: borrow<Signature> = closed.signature;
     if (
         !a.result.mode.same(b.result.mode) ||
         rowCount(a.parameters) !== rowCount(b.parameters) ||

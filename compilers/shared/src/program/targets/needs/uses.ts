@@ -16,7 +16,7 @@ import type { TypeRow } from "../../../types/rows/type-rows.js";
 import { Error, type borrow, is, move, type uint32 } from "../../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
-import { type PublishedExpression, Host, type Invocation, type SelectedBody } from "../control/bodies.js";
+import { type PublishedExpression, type Target, Host, type Invocation, type SelectedBody } from "../control/bodies.js";
 import { SiteCheck, type Event, type Use } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
 import type { Site } from "./need.js";
@@ -163,7 +163,7 @@ export class Uses {
         if (!expression.reachable || !is<Call<Use, Invocation>>(operation)) {
             return null;
         }
-        const target = operation.target.target;
+        const target: borrow<Target> = operation.target.target;
         if (is<Id<InstanceKey>>(target) || is<Id<ExternalKey>>(target)) {
             return target;
         }

@@ -264,7 +264,10 @@ class Implementations {
 
 function memberPosition(program: Program, required: RequirementKey): uint32 {
     const role = interfaceOf(program, required.contract);
-    const contract: borrow<StaticContract | null> = role === null ? null : program.rows.contract(role.declaration);
+    if (role === null) {
+        throw new Error("A member needs an interface contract");
+    }
+    const contract: borrow<StaticContract | null> = program.rows.contract(role.declaration);
     if (contract !== null) {
         for (let i: uint32 = 0; i < rowCount(contract.members); i += 1) {
             if (rowAt(contract.members, i).declaration.same(required.member)) {
@@ -368,8 +371,9 @@ function declaredRange(
     }
     const uniform = admitted.complete(bounds.count());
     const every = bounds.count() === 0;
+    const empty = new IdList<TypeRow>();
     const types = move(admitted.types);
-    admitted.types = new IdList<TypeRow>();
+    admitted.types = move(empty);
     return new Range(move(bounds), move(types), every, uniform, move(contract), call);
 }
 

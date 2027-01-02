@@ -254,7 +254,7 @@ class Solver {
             if (key === null) {
                 throw new Error("No arguments for a declared call");
             }
-            const receiver = key.owner;
+            const receiver: TypeId | null = is<RequirementKey>(key) ? key.owner : key.owner;
             if (receiver !== null) {
                 const base = application(this.program, receiver, map);
                 if (base !== null && !base.same(to)) {
@@ -264,7 +264,8 @@ class Solver {
             if (is<RequirementKey>(key)) {
                 application(this.program, key.contract, map);
             }
-            map.apply(this.program, to, key.actuals);
+            const actuals = is<RequirementKey>(key) ? key.actuals : key.actuals;
+            map.apply(this.program, to, actuals);
         } else {
             application(this.program, current.subject, map);
         }

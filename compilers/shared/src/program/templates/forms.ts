@@ -133,6 +133,8 @@ function required(body: Body, open: TemplateTypes, position: uint32): uint32 | n
 function intact(body: Body, open: TemplateTypes, whole: Body): boolean {
     if (
         rowCount(open.choices) !== 0 ||
+        rowCount(open.calculations) !== 0 ||
+        rowCount(open.identities) !== 0 ||
         body.operationCount() !== whole.operationCount() ||
         open.slots.count() !== whole.rows.slots.count() ||
         open.expressions.count() !== rowCount(whole.structure().expressions) ||
