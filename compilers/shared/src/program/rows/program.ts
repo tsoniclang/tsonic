@@ -22,7 +22,7 @@ import {
     type TypeRow,
 } from "../../types/rows/type-rows.js";
 import { Table } from "../../base/identity/table.js";
-import type { ChangedElement, Constant } from "../../core/storage/constant.js";
+import type { ChangedElement, Constant, ConstantId, SymbolicValue } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { Closure, Instance } from "../../core/bodies/function.js";
 import {
@@ -232,6 +232,8 @@ export class ProgramRows {
     externals: Table<ExternalKey, External>;
     moduleConstants: Table<ModuleConstantKey, ModuleConstant>;
     constants: Arena<Constant>;
+    private literalKeys: PairIndex;
+    private literalValues: List<ConstantId | SymbolicValue>;
     changes: Arena<ChangedElement>;
     classes: Arena<ClassLayout>;
     records: Arena<RecordLayout>;
@@ -299,6 +301,8 @@ export class ProgramRows {
         this.externals = new Table<ExternalKey, External>();
         this.moduleConstants = new Table<ModuleConstantKey, ModuleConstant>();
         this.constants = new Arena<Constant>();
+        this.literalKeys = new PairIndex();
+        this.literalValues = createList<ConstantId | SymbolicValue>();
         this.changes = new Arena<ChangedElement>();
         this.classes = new Arena<ClassLayout>();
         this.records = new Arena<RecordLayout>();
@@ -359,6 +363,21 @@ export class ProgramRows {
             ) &&
             indexedRows(this.cleanupOf, cleanups.count(), i => cleanups.at(new Id<Cleanup>(i)).type.position)
         );
+    }
+
+    bindLiteral(this: mut<ProgramRows>, original: ConstantId, value: ConstantId | SymbolicValue): void {
+        if (this.literalKeys.insert(original.position, 0, rowCount(this.literalValues)) !== null) {
+            throw new Error("A proof literal has already been published");
+        }
+        appendRow<ConstantId | SymbolicValue>(this.literalValues, value);
+    }
+
+    writtenLiteral(original: ConstantId): ConstantId | SymbolicValue {
+        const position = this.literalKeys.lookup(original.position, 0);
+        if (position === null) {
+            throw new Error("No published value for a proof literal");
+        }
+        return rowAt(this.literalValues, position);
     }
 
     recordSignature(this: mut<ProgramRows>, method: DeclarationId, type: TypeId, receiver: PassingMode | null): void {

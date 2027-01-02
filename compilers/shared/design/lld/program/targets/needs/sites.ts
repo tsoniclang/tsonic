@@ -19,6 +19,7 @@ import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { borrow, origins, owned, uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
+import type { SymbolicLiteral } from "../control/events.js";
 import type { Written } from "../publication/written.js";
 import type { Selection } from "../publication/select.js";
 import type { Fact, Need, NeedId, Site } from "./need.js";
@@ -48,6 +49,12 @@ export class Needs {
         design();
     }
     test(test: uint32): borrow<Question, this> {
+        design();
+    }
+
+    /** [lld] Direct reference to the Constant need for this operand, including
+     * distinct operands used at one point. Function addresses use Call. */
+    literal(own: DeclarationId, literal: SymbolicLiteral): NeedId | null {
         design();
     }
 

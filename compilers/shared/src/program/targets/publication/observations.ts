@@ -31,7 +31,7 @@ import { Call, type Target } from "../../../core/operations/call.js";
 import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Copy } from "../../../core/operations/transfer.js";
-import type { ConstantId } from "../../../core/storage/constant.js";
+import type { Constant, ConstantId } from "../../../core/storage/constant.js";
 import type { BodyId, ClosureKey } from "../../../core/storage/key.js";
 import {
     ArmStep,
@@ -73,6 +73,7 @@ import {
     PendingValues,
     Resumption,
     SavedIndex,
+    SymbolicLiteral,
     Support,
 } from "../control/events.js";
 import { frameDeliveries } from "../control/frames.js";
@@ -98,7 +99,11 @@ function component(view: Observations, id: Id<Step>): Component {
     }
     if (is<ElementStep>(step)) {
         const index = step.index;
-        return new SavedIndex(is<Id<Slot>>(index) ? view.binding(view.indexSource(index)) : index, type, step.bound);
+        return new SavedIndex(
+            is<Id<Slot>>(index) ? view.binding(view.indexSource(index)) : view.literal(index, null),
+            type,
+            step.bound,
+        );
     }
     if (is<ArmStep>(step)) {
         const open: borrow<TemplateTypes | null> = view.code.body.rows.template;
@@ -581,10 +586,15 @@ export class Observations {
         return new ExpressionRef(this.owner, id.position);
     }
 
-    installSource(row: Install): BindingRef | ConstantId | null {
+    literal(id: ConstantId, install: Point | null): ConstantId | SymbolicLiteral {
+        const value = this.code.body.rows.joined === null ? id : this.program.rows.writtenLiteral(id);
+        return is<Id<Constant>>(value) ? value : new SymbolicLiteral(value, install, id.position);
+    }
+
+    installSource(row: Install): BindingRef | ConstantId | SymbolicLiteral | null {
         const value = row.value;
         if (!is<Id<Slot>>(value)) {
-            return value;
+            return this.literal(value, null);
         }
         return this.homes.computed(row.write) ? null : this.binding(value);
     }

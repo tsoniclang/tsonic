@@ -14,10 +14,25 @@ import {
     sameNode,
     samePoint,
 } from "../../../core/bodies/structure.js";
-import type { ConstantId } from "../../../core/storage/constant.js";
+import type { ConstantId, SymbolicValue } from "../../../core/storage/constant.js";
 import type { SharedField } from "../../../core/bodies/expressions.js";
 import type { BodyId, ModuleConstantId } from "../../../core/storage/key.js";
 import type { SourceSite } from "../../rows/program.js";
+
+export class SymbolicLiteral implements ImplicitlyCopyable {
+    readonly value: SymbolicValue;
+    private readonly serial: uint32;
+    readonly install: Point | null;
+    constructor(value: SymbolicValue, install: Point | null, serial: uint32) {
+        this.serial = serial;
+        this.value = value;
+        this.install = install;
+    }
+
+    same(other: SymbolicLiteral): boolean {
+        return this.serial === other.serial;
+    }
+}
 
 export class FieldPath implements ImplicitlyCopyable {
     readonly index: uint32;
@@ -30,11 +45,11 @@ export class FieldPath implements ImplicitlyCopyable {
 }
 
 export class SavedIndex implements ImplicitlyCopyable {
-    readonly index: BindingRef | ConstantId;
+    readonly index: BindingRef | ConstantId | SymbolicLiteral;
     readonly type: TypeId;
     readonly bound: uint32 | null;
 
-    constructor(index: BindingRef | ConstantId, type: TypeId, bound: uint32 | null) {
+    constructor(index: BindingRef | ConstantId | SymbolicLiteral, type: TypeId, bound: uint32 | null) {
         this.index = index;
         this.type = type;
         this.bound = bound;
@@ -544,14 +559,14 @@ export class MeasuredLength implements ImplicitlyCopyable {
 }
 
 export class BoundCheck {
-    readonly index: Location | ConstantId;
-    readonly length: Location | ConstantId | MeasuredLength;
+    readonly index: Location | ConstantId | SymbolicLiteral;
+    readonly length: Location | ConstantId | SymbolicLiteral | MeasuredLength;
     readonly inclusive: boolean;
     readonly policy: BoundPolicy;
 
     constructor(
-        index: owned<Location | ConstantId>,
-        length: owned<Location | ConstantId | MeasuredLength>,
+        index: owned<Location | ConstantId | SymbolicLiteral>,
+        length: owned<Location | ConstantId | SymbolicLiteral | MeasuredLength>,
         inclusive: boolean,
         policy: BoundPolicy,
     ) {

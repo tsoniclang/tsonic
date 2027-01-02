@@ -3,7 +3,7 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import { type owned, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { OpenNumber } from "../../types/builtins/open-numbers.js";
 import type { Scalar } from "../../types/domains/value.js";
-import type { ExternalId, InstanceId } from "./key.js";
+import type { ExternalId, InstanceId, InstanceKey } from "./key.js";
 import type { Run, ProgramPool } from "./run.js";
 
 // A symbolic scalar operand of a template. Only its domain is known until specialization.
@@ -111,6 +111,8 @@ export type Constant =
     | FilledConstant
     | CallableConstant;
 export type ConstantId = Id<Constant>;
+
+export type SymbolicValue = OpenNumber | StaticConstant | TypeKeyConstant | InstanceKey;
 
 // Identity belongs to the constant, including a checked string in a union.
 export function storedType(row: Constant): TypeId {

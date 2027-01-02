@@ -139,6 +139,8 @@ export function genericCases() {
         differentExit,
         temporaryExit,
         callChoices,
+        boundLiterals,
+        publishedLiterals,
         boundRecursion,
         foldedPhases,
         endConstruction,
@@ -546,6 +548,53 @@ function boundRecursion(api) {
     assert.ok(rows.length >= 2);
     for (const row of rows) {
         assert.equal(api.growingCall(assembly, selected, row.number), true);
+    }
+}
+
+function boundLiterals(api) {
+    const source = `
+        import { type comptime } from "lang:comptime";
+        function at<N extends comptime<uint32>>(rows: int32[N], i: uint32): int32 { return rows[i]; }
+        export function run(): void {
+            const first: int32[2] = [1, 2];
+            const second: int32[3] = [2, 3, 4];
+            at<2>(first,1); at<3>(second,2);
+        }
+    `;
+    const { assembly, selected, rows } = subjectRows(api, source, "at");
+    assert.equal(rows.length, 2);
+    for (const row of rows) {
+        assert.equal(api.boundLiterals(assembly, selected, row.number), true);
+    }
+}
+
+function publishedLiterals(api) {
+    const source = `
+        import { type comptime } from "lang:comptime";
+        function half<N extends comptime<uint32>>(): uint32 { return N / 2 + 7; }
+        function size<T>(value: T): int32 { if (is<string>(value)) { return 3; } return 1; }
+        function label<T>(value: T): string {
+            if (is<string>(value)) { return "chosen"; }
+            return "chosen";
+        }
+        export function run(): void {
+            half<8>(); half<6>(); size<int32>(5); size<string>("x"); label<int32>(1); label<string>("x");
+        }
+    `;
+    for (const [name, expected] of [
+        ["half", [71, 102, 107]],
+        ["size", [201, 203]],
+        ["label", [73, 73]],
+    ]) {
+        const { assembly, selected, rows } = subjectRows(api, source, name);
+        assert.equal(rows.length, 2);
+        for (const row of rows) {
+            assert.deepEqual(
+                api.publishedLiterals(assembly, selected, row.number).sort((a, b) => a - b),
+                expected,
+                name,
+            );
+        }
     }
 }
 

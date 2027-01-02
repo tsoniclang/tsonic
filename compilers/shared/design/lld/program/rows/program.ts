@@ -27,7 +27,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { PassingMode, TypeId, TypeRange } from "../../types/rows/type-rows.js";
 import { Table } from "../../base/identity/table.js";
-import type { ChangedElement, Constant } from "../../core/storage/constant.js";
+import type { ChangedElement, Constant, ConstantId, SymbolicValue } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { Closure, Instance } from "../../core/bodies/function.js";
 import {
@@ -212,6 +212,17 @@ export class ProgramRows {
     enclosing: PairIndex;
     receiverAliases: PairIndex;
     /** [lld] Store the receiver separately from the signature's ordinary arguments. */
+    /** [lld] The final symbolic proof owns one constant table across all its definitions.
+     * Bind only the literals of joined forms, once each. Ordinary constants get program
+     * ids. An open value crosses by value, never as an executable id. */
+    bindLiteral(this: mut<ProgramRows>, original: ConstantId, value: ConstantId | SymbolicValue): void {
+        design();
+    }
+
+    writtenLiteral(original: ConstantId): ConstantId | SymbolicValue {
+        design();
+    }
+
     recordSignature(this: mut<ProgramRows>, method: DeclarationId, type: TypeId, receiver: PassingMode | null): void {
         design();
     }

@@ -13,6 +13,7 @@ import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
 import type {
     Component,
+    SymbolicLiteral,
     Change,
     Context,
     Departure,
@@ -222,7 +223,7 @@ export class InstallValue {
      * an intervening end. Preserve a computed update across the old end and
      * install it exactly once on either outcome. Never recompute it.
      */
-    readonly source: BindingRef | ConstantId | null;
+    readonly source: BindingRef | ConstantId | SymbolicLiteral | null;
     /** [lld] Original installation point. */
     readonly at: Point;
 
@@ -234,7 +235,7 @@ export class InstallValue {
 
     constructor(
         destination: owned<Location>,
-        source: BindingRef | ConstantId | null,
+        source: BindingRef | ConstantId | SymbolicLiteral | null,
         at: Point,
         frameOccupancy: FrameOccupancy | null,
         occupied: boolean | Guard,

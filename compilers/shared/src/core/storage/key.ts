@@ -10,10 +10,12 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 export class OverloadKey implements ImplicitlyCopyable {
     readonly owner: TypeId;
     readonly site: NodeId;
+    readonly member: DeclarationId;
     readonly actuals: TypeRange;
     readonly signature: TypeId;
 
-    constructor(owner: TypeId, site: NodeId, actuals: TypeRange, signature: TypeId) {
+    constructor(owner: TypeId, site: NodeId, member: DeclarationId, actuals: TypeRange, signature: TypeId) {
+        this.member = member;
         this.owner = owner;
         this.site = site;
         this.actuals = actuals;

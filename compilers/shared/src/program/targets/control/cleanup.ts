@@ -46,6 +46,7 @@ import {
     Outcomes,
     Raise,
     SavedIndex,
+    SymbolicLiteral,
     sameContinuation,
     sameLocalTransfer,
 } from "./events.js";
@@ -188,7 +189,7 @@ export class EndValue {
 
 export class InstallValue {
     readonly destination: Location;
-    readonly source: BindingRef | ConstantId | null;
+    readonly source: BindingRef | ConstantId | SymbolicLiteral | null;
     readonly at: Point;
 
     readonly occupied: boolean | Guard;
@@ -196,7 +197,7 @@ export class InstallValue {
 
     constructor(
         destination: owned<Location>,
-        source: BindingRef | ConstantId | null,
+        source: BindingRef | ConstantId | SymbolicLiteral | null,
         at: Point,
         frameOccupancy: FrameOccupancy | null,
         occupied: boolean | Guard,
@@ -485,7 +486,10 @@ function component(a: Component, b: Component, template: boolean): boolean {
         if (is<BindingRef>(left)) {
             return is<BindingRef>(right) && left.position === right.position;
         }
-        return !is<BindingRef>(right) && left.same(right);
+        if (is<SymbolicLiteral>(left)) {
+            return is<SymbolicLiteral>(right) && left.same(right);
+        }
+        return !is<BindingRef>(right) && !is<SymbolicLiteral>(right) && left.same(right);
     }
     if (
         !is<SharedField>(b) ||
@@ -616,7 +620,10 @@ export function sameInstallation(a: InstallValue | null, b: InstallValue | null)
     if (is<BindingRef>(x)) {
         return is<BindingRef>(y) && x.position === y.position;
     }
-    return !is<BindingRef>(y) && x.same(y);
+    if (is<SymbolicLiteral>(x)) {
+        return is<SymbolicLiteral>(y) && x.same(y);
+    }
+    return !is<BindingRef>(y) && !is<SymbolicLiteral>(y) && x.same(y);
 }
 
 function sameScope(a: ScopeRef | null, b: ScopeRef | null): boolean {

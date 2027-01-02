@@ -33,7 +33,9 @@ import {
 } from "../../../src/program/targets/needs/need.js";
 import { type Contract, effectNever, type Range } from "../../../src/program/targets/needs/range.js";
 import { AsWritten, ByParameter, Fixed, WrittenDefinitions } from "../../../src/program/targets/needs/supply.js";
-import { Call } from "../../../src/core/bodies/expressions.js";
+import { Call, Literal } from "../../../src/core/bodies/expressions.js";
+import type { Fault } from "../../../src/types/domains/operators.js";
+import { ScalarConstant, StaticConstant, TextConstant } from "../../../src/core/storage/constant.js";
 import { NumericOperation, StringJoin } from "../../../src/types/domains/operators.js";
 import { OverloadKey, RequirementKey } from "../../../src/core/storage/key.js";
 import { ExternalForms } from "../../../src/program/targets/external-forms.js";
@@ -50,11 +52,11 @@ import type {
     InstanceKey,
     ModuleConstantId,
 } from "../../../src/core/storage/key.js";
-import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodies/structure.js";
+import { BindingRef, ExpressionRef, StatementRef, Point, samePoint } from "../../../src/core/bodies/structure.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
-import { kindList, kindUnion } from "../../../src/types/domains/domains.js";
+import { kindList, kindUnion, kindUInt32, kindInt32 } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import { ClassType, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import type { Assembly, Program, StaticContract } from "../../../src/program/rows/program.js";
@@ -89,6 +91,8 @@ import {
     type Event,
     type Outcome,
     type Outcomes,
+    BoundCheck,
+    SymbolicLiteral,
     type FrameOccupancy,
     FrameOccupied,
     FrameVacant,
@@ -866,6 +870,73 @@ export function callChoices(assembly: Assembly, selected: Selection, number: uin
         appendRow(values, numbers);
         appendRow(values, strings);
         appendRow(values, functions);
+    }
+    return move(values);
+}
+
+export function boundLiterals(assembly: Assembly, selected: Selection, number: uint32): boolean {
+    const program: borrow<Program> = assembly.program;
+    const id = new Id<InstanceKey>(number);
+    const owner = program.rows.sourceOwner(id);
+    if (owner === null) {
+        return false;
+    }
+    const needs = new Needs(program, selected);
+    const body = needs.written.body(selected, needs.written.form(id));
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        const events: borrow<List<Event>> = body.expression(body.expressionRef(i)).events;
+        for (let j: uint32 = 0; j < rowCount(events); j += 1) {
+            const event = rowAt(events, j);
+            const check: borrow<Fault | BoundCheck | null> = event.check;
+            if (!is<BoundCheck>(check)) {
+                continue;
+            }
+            if (is<SymbolicLiteral>(check.length)) {
+                const ref = needs.literal(owner, check.length);
+                if (ref === null) {
+                    return false;
+                }
+                const need = needs.at(ref);
+                for (let k: uint32 = 0; k < rowCount(need.sites); k += 1) {
+                    const at = rowAt(need.sites, k).at;
+                    if (is<Point>(at) && samePoint(at, event.point)) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
+export function publishedLiterals(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const id = new Id<InstanceKey>(number);
+    const needs = new Needs(program, selected);
+    const body = needs.written.body(selected, needs.written.form(id));
+    let values = createList<uint32>();
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        const item = body.expression(body.expressionRef(i));
+        const kind: borrow<PublishedExpression> = item.kind;
+        if (is<SymbolicLiteral>(kind)) {
+            const marker: uint32 = is<StaticConstant>(kind.value) ? 71 : 72;
+            appendRow(values, marker);
+        } else if (is<Literal>(kind)) {
+            const value = program.value(kind.constant);
+            if (is<ScalarConstant>(value)) {
+                const domain = program.types.kind(value.type);
+                if (!value.type.same(item.type) || !value.value.kind.same(domain)) {
+                    throw new Error("Published literal domain changed");
+                }
+                const marker: uint32 = domain.same(kindUInt32) ? 100 : domain.same(kindInt32) ? 200 : 300;
+                appendRow(values, marker + value.value.bits.word3);
+            } else if (is<TextConstant>(value) && value.value === "chosen") {
+                const text: uint32 = 73;
+                appendRow(values, text);
+            } else {
+                throw new Error("Wrong value in a written literal");
+            }
+        }
     }
     return move(values);
 }

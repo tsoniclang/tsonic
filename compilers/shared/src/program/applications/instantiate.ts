@@ -213,7 +213,7 @@ export function origins(
                 }
                 appendRow<InstanceKey | RequirementKey | OverloadKey | null>(
                     calls,
-                    new OverloadKey(types.argument(inputs, 0), head, inputs, key.signature),
+                    new OverloadKey(types.argument(inputs, 0), head, key.requirement, inputs, key.signature),
                 );
             }
             continue;

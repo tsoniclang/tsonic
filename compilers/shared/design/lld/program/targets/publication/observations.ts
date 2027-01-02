@@ -36,7 +36,7 @@ import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import type { Binding, Domain } from "../control/bodies.js";
-import type { Access, Location, MeasuredLength, Resumption, Support } from "../control/events.js";
+import type { SymbolicLiteral, Access, Location, MeasuredLength, Resumption, Support } from "../control/events.js";
 
 /** [lld]
  * Establish transfer and home requirements before publishing any child access.
@@ -58,6 +58,12 @@ export function translated(view: Observations, right: ProofSupport, last: boolea
 }
 
 export class Observations {
+    /** [lld] Resolve each operand in the constant pool of its own proof.
+     * Closed values have a program constant id. Open ones keep the checked value. */
+    literal(id: ConstantId, install: Point | null): ConstantId | SymbolicLiteral {
+        design();
+    }
+
     readonly readSaves: Uint32Vector;
     readonly subjects: Uint32Vector;
     readonly makers: origins<Fillers, program>;
@@ -163,7 +169,7 @@ export class Observations {
      * including the installation after that end fails.
      * Otherwise retain the source binding or constant.
      */
-    installSource(row: Install): BindingRef | ConstantId | null {
+    installSource(row: Install): BindingRef | ConstantId | SymbolicLiteral | null {
         design();
     }
 

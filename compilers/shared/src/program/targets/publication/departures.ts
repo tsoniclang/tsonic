@@ -107,6 +107,7 @@ import {
     AlwaysCheck,
     type Arrival,
     BoundCheck,
+    type SymbolicLiteral,
     type MeasuredLength,
     type BoundPolicy,
     BreakTo,
@@ -442,22 +443,26 @@ function context(view: Observations, outline: Destinations, id: WaitingId | null
     return new Context(move(rows), closings(view, closing));
 }
 
-function operand(view: Observations, value: Operand): Location | ConstantId {
+function operand(view: Observations, value: Operand): Location | ConstantId | SymbolicLiteral {
     if (is<Id<Place>>(value)) {
         const slot = wholeSlot(view.code.body, value);
         return slot === null
             ? view.location(value)
             : new Location(view.binding(view.indexSource(slot)), createList<Component>());
     }
-    return value;
+    return view.literal(value, null);
 }
 
-function limit(view: Observations, point: Point, value: Operand): Location | ConstantId | MeasuredLength {
+function limit(
+    view: Observations,
+    point: Point,
+    value: Operand,
+): Location | ConstantId | SymbolicLiteral | MeasuredLength {
     if (is<Id<Place>>(value)) {
         const measured = view.measured(point, value);
         return measured === null ? view.location(value) : measured;
     }
-    return value;
+    return view.literal(value, null);
 }
 
 function checkAt(view: Observations, point: Point): Fault | BoundCheck | null {

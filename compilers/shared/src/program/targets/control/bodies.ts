@@ -1,3 +1,4 @@
+import type { SymbolicLiteral } from "./events.js";
 import type { DeclarationSite } from "./homes.js";
 import type { CountedLoop } from "../selection/counting.js";
 import { Suggestion } from "../selection/suggestions.js";
@@ -370,7 +371,7 @@ export class Calculation {
     }
 }
 
-export type PublishedExpression = ExpressionKind<Use, Invocation, Suspension> | Calculation;
+export type PublishedExpression = ExpressionKind<Use, Invocation, Suspension> | Calculation | SymbolicLiteral;
 
 export class ExpressionSite {
     narrowing: Narrowing | null;

@@ -1,6 +1,6 @@
 import { scalarCount, scalarKind, ScalarSet } from "../../../types/builtins/open-numbers.js";
 import { NumericOperation } from "../../../types/domains/operators.js";
-import { TransferCapability } from "../../../names/declarations/standard.js";
+import type { TransferCapability } from "../../../names/declarations/standard.js";
 import { arithmeticFails } from "../../../types/builtins/faults.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -359,6 +359,10 @@ function operatorRank(
     return a === 1 && b === 1 && c === 1 ? 1 : 2;
 }
 
+function permits(program: Program, type: TypeId, grant: TransferCapability): boolean {
+    return grant.implicit() ? program.implicit(type) : program.copies(type);
+}
+
 function operators(
     program: Program,
     owner: InterfaceType,
@@ -391,9 +395,11 @@ function operators(
         let accepted = true;
         for (let k: uint32 = 0; k < bounds.count(); k += 1) {
             const condition = program.types.at(bounds.at(k)).shape;
-            if (is<Capability>(condition) && is<TransferCapability>(condition.declaration)) {
-                accepted =
-                    accepted && (condition.declaration.implicit() ? program.implicit(type) : program.copies(type));
+            if (is<Capability>(condition)) {
+                const grant = condition.declaration.transferRequirement();
+                if (grant !== null) {
+                    accepted = accepted && permits(program, type, grant);
+                }
             }
         }
         if (!accepted) {
@@ -494,13 +500,14 @@ function declaredRange(
     }
     for (let i: uint32 = 0; i < bounds.count(); i += 1) {
         const condition = program.types.at(bounds.at(i)).shape;
-        if (is<Capability>(condition) && is<TransferCapability>(condition.declaration)) {
+        if (is<Capability>(condition)) {
+            const grant = condition.declaration.transferRequirement();
+            if (grant === null) {
+                continue;
+            }
             for (let j: uint32 = 0; j < admitted.types.count(); j += 1) {
                 const type = admitted.types.at(j);
-                if (
-                    ScalarSet.member(program.types.kind(type)) !== null &&
-                    (condition.declaration.implicit() ? program.implicit(type) : program.copies(type))
-                ) {
+                if (ScalarSet.member(program.types.kind(type)) !== null && permits(program, type, grant)) {
                     admitted.include(type, i, true);
                 }
             }

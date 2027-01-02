@@ -1,3 +1,4 @@
+import type { SymbolicLiteral } from "./events.js";
 /** [lld]
  * Owns: The closed body and its four local reads, selected by Selection.body
  * Excludes: Operation ids, a second call graph or target-specific control recovery
@@ -457,7 +458,7 @@ export class Calculation {
     }
 }
 
-export type PublishedExpression = ExpressionKind<Use, Invocation, Suspension> | Calculation;
+export type PublishedExpression = ExpressionKind<Use, Invocation, Suspension> | Calculation | SymbolicLiteral;
 
 export class ExpressionSite {
     /** [lld] Filled before sealing a reachable arm projection. */

@@ -1,3 +1,4 @@
+import type { IdList } from "../../base/identity/list.js";
 import type { Part } from "../../instances/part.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { ProgramRows } from "../rows/program.js";
@@ -19,8 +20,29 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
-import type { Constant } from "../../core/storage/constant.js";
-import { type BodyId, ClosureKey, InstanceKey, OverloadKey, RequirementKey } from "../../core/storage/key.js";
+import { OpenNumber } from "../../types/builtins/open-numbers.js";
+import { Scalar } from "../../types/domains/value.js";
+import type { Shared } from "../applications/instantiate.js";
+import type { Types } from "../../types/formation/formation.js";
+import {
+    type Constant,
+    type ConstantId,
+    type SymbolicValue,
+    TypeKeyConstant,
+    StaticConstant,
+    TextConstant,
+    ScalarConstant,
+    AbsentConstant,
+    CallableConstant,
+} from "../../core/storage/constant.js";
+import {
+    type BodyId,
+    ClosureKey,
+    ExternalKey,
+    InstanceKey,
+    OverloadKey,
+    RequirementKey,
+} from "../../core/storage/key.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { chosenForm } from "../../instances/tidy.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
@@ -156,6 +178,57 @@ function intact(body: Body, open: TemplateTypes, whole: Body): boolean {
         }
     }
     return true;
+}
+
+// Verification reads the sealed proof's constants. Only the named values
+// of verified joined forms cross to publication, never a proof-local id.
+function publishLiteral(
+    rows: mut<ProgramRows>,
+    shared: Shared,
+    types: Types,
+    demand: Demand,
+    id: ConstantId,
+): ConstantId | SymbolicValue {
+    const value = shared.constants.at(id);
+    if (is<OpenNumber>(value)) {
+        return value;
+    }
+    if (is<StaticConstant>(value)) {
+        if (types.open(value.term)) {
+            return value;
+        }
+        const closed = types.staticValue(value.term);
+        return is<string>(closed)
+            ? rows.constants.add(new TextConstant(value.type, closed))
+            : rows.constants.add(new ScalarConstant(value.type, closed));
+    }
+    if (is<TypeKeyConstant>(value)) {
+        if (types.open(value.subject)) {
+            return value;
+        }
+        return rows.constants.add(new ScalarConstant(value.type, Scalar.typeKey(value.subject.position)));
+    }
+    if (is<CallableConstant>(value)) {
+        const target = value.target;
+        if (is<Id<ExternalKey>>(target)) {
+            const key = shared.externals.at(target);
+            const external = demand.externals.find(key);
+            if (external === null || types.open(value.type)) {
+                return key;
+            }
+            return rows.constants.add(new CallableConstant(value.type, external));
+        }
+        const key = shared.applications.at(target);
+        const method = demand.instance(key);
+        if (method === null || types.open(value.type)) {
+            return key;
+        }
+        return rows.constants.add(new CallableConstant(value.type, method));
+    }
+    if (is<ScalarConstant | TextConstant | AbsentConstant>(value)) {
+        return rows.constants.add(value);
+    }
+    throw new Error("An aggregate is not a source literal");
 }
 
 export class Forms {
@@ -365,6 +438,19 @@ export class Forms {
                 return false;
             }
             const first = this.roots.at(f);
+            const templateBody = this.proof.template(this.facts.demand.at(first));
+            const constants: borrow<IdList<Constant>> = templateBody.whole.references.constants;
+            for (let i: uint32 = 0; i < constants.count(); i += 1) {
+                const literal = constants.at(i);
+                const value = publishLiteral(
+                    rows,
+                    this.proof.shared,
+                    this.facts.headers.types(),
+                    this.facts.demand,
+                    literal,
+                );
+                rows.bindLiteral(literal, value);
+            }
             while (verified.count() !== 0) {
                 const checked = verified.take();
                 const template: borrow<TemplateTypes | null> = checked.body.rows.template;

@@ -19,10 +19,25 @@ import type {
     ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
-import type { ConstantId } from "../../../core/storage/constant.js";
+import type { ConstantId, SymbolicValue } from "../../../core/storage/constant.js";
 import type { SharedField } from "../../../core/bodies/expressions.js";
 import type { BodyId, ModuleConstantId } from "../../../core/storage/key.js";
 import type { SourceSite } from "../../rows/program.js";
+
+/** [lld] A number, static operand, type identity or function still selected
+ * by the application. Its installation belongs to the original occurrence. */
+export class SymbolicLiteral implements ImplicitlyCopyable {
+    readonly value: SymbolicValue;
+    readonly install: Point | null;
+    constructor(value: SymbolicValue, install: Point | null, serial: uint32) {
+        design();
+    }
+
+    /** [lld] Compare occurrences from the same verified template pool. */
+    same(other: SymbolicLiteral): boolean {
+        design();
+    }
+}
 
 /** [lld] A fixed step in a selected storage path. */
 export class FieldPath implements ImplicitlyCopyable {
@@ -39,13 +54,13 @@ export class FieldPath implements ImplicitlyCopyable {
 /** [lld] Preserve the original element selection across later effects. */
 export class SavedIndex implements ImplicitlyCopyable {
     /** [lld] Evaluated selector binding or constant. */
-    readonly index: BindingRef | ConstantId;
+    readonly index: BindingRef | ConstantId | SymbolicLiteral;
     /** [lld] Selected element type. */
     readonly type: TypeId;
     /** [lld] Fixed bound where supplied. */
     readonly bound: uint32 | null;
 
-    constructor(index: BindingRef | ConstantId, type: TypeId, bound: uint32 | null) {
+    constructor(index: BindingRef | ConstantId | SymbolicLiteral, type: TypeId, bound: uint32 | null) {
         design();
     }
 }
@@ -743,17 +758,17 @@ export class BoundCheck {
     /** [lld] Already evaluated index or lower endpoint. A dynamic selector saves
      * this binding at Use.observe, before any later argument or measurement.
      * Reuse it for the check and access, including an effectful selector. */
-    readonly index: Location | ConstantId;
+    readonly index: Location | ConstantId | SymbolicLiteral;
     /** [lld] Fixed extent, saved endpoint or measured collection length. Never reload a mutated collection. */
-    readonly length: Location | ConstantId | MeasuredLength;
+    readonly length: Location | ConstantId | SymbolicLiteral | MeasuredLength;
     /** [lld] Accept equality for an inclusive endpoint. Otherwise require a strict upper bound. */
     readonly inclusive: boolean;
     /** [lld] Whether to emit a bounds failure check for the current build mode. */
     readonly policy: BoundPolicy;
 
     constructor(
-        index: owned<Location | ConstantId>,
-        length: owned<Location | ConstantId | MeasuredLength>,
+        index: owned<Location | ConstantId | SymbolicLiteral>,
+        length: owned<Location | ConstantId | SymbolicLiteral | MeasuredLength>,
         inclusive: boolean,
         policy: BoundPolicy,
     ) {

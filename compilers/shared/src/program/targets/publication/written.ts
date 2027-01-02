@@ -48,16 +48,16 @@ function offers(code: Verified, positions: Uint32Vector): PairIndex {
 function verifiedHomes(
     homes: mut<PairIndex>,
     member: uint32,
-    joined: Verified,
+    view: Observations,
     actual: Verified,
     prefix: uint32,
     local: Uint32Vector,
 ): void {
-    const positions = homePositions(joined);
+    const joined: borrow<Verified> = view.code;
     const error = joined.body.error;
     const target = actual.body.error;
-    if (error !== null && target !== null && positions.at(error.position) > prefix) {
-        homes.insert(member, positions.at(error.position) - 1, local.at(target.position) - 1);
+    if (error !== null && target !== null && view.binding(error).position >= prefix) {
+        homes.insert(member, view.binding(error).position, local.at(target.position) - 1);
     }
     if (joined.frameRowCount() === 0) {
         return;
@@ -66,7 +66,7 @@ function verifiedHomes(
     for (let i: uint32 = 0; i < joined.frameRowCount(); i += 1) {
         const frame = joined.frameRow(new Id<Frame>(i));
         const ready = frame.ready;
-        if (ready === null || positions.at(ready.position) <= prefix) {
+        if (ready === null || view.binding(ready).position < prefix) {
             continue;
         }
         const original = joined.body.sourcePhase(joined.body.structure().link(frame.point).point);
@@ -74,7 +74,7 @@ function verifiedHomes(
         if (!original.conversion && is<StatementRef>(node)) {
             const paired = selected.lookup(node.position, original.point.phase);
             if (paired !== null) {
-                homes.insert(member, positions.at(ready.position) - 1, paired);
+                homes.insert(member, view.binding(ready).position, paired);
             }
         }
     }
@@ -139,7 +139,7 @@ export class Written {
                             throw new Error("Generated home crosses a template path");
                         }
                         const local = homePositions(code);
-                        verifiedHomes(homes, member, view.code, code, template.bindingCount, local);
+                        verifiedHomes(homes, member, view, code, template.bindingCount, local);
                         for (let j = template.bindingCount; j < slots.count(); j += 1) {
                             const slot = slots.at(j);
                             if (slot >= template.slots.count()) {

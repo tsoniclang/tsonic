@@ -24,6 +24,9 @@
  * A closed calculation, number or type identity has already replaced
  * its open operand or operator and cannot supply this proof. Use the unspecialized
  * expression and its original evaluation point. Verify once for each form, never for each caller.
+ * When the joined proof survives verification, publish its named literals
+ * from the final proof table. Ordinary literals enter the program constant
+ * table once. Do not copy a callable until its target has been translated.
  * Use the declaration identity across reconstructions of the same template. A fresh occurrence stamp
  * identifies a tree and cannot identify a declaration. Never change a closed application.
  */

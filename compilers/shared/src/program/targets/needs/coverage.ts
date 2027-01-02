@@ -18,6 +18,7 @@ import {
     type Occurrence,
     type ScopeRef,
     samePoint,
+    sameNode,
     Suspend,
     Resume,
     Point,
@@ -432,6 +433,7 @@ function sameModes(a: Invoke<Use, Invocation>, b: Invoke<Use, Invocation>): bool
 // Only a binary requirement can lower to a primitive, at its checked
 // invocation. The common route and check comparison still applies.
 function primitiveCall(
+    routes: Routes,
     requirements: Requirements,
     own: DeclarationId,
     site: Site,
@@ -448,6 +450,28 @@ function primitiveCall(
         !(is<Scalar<Use>>(closed)
             ? closed.right !== null
             : is<Interpolate<Use>>(closed) && rowCount(closed.parts) === 2)
+    ) {
+        return 4;
+    }
+    const first = routes.written.here(routes.application, rowAt(open.inputs, 0).expression);
+    const second = routes.written.here(routes.application, rowAt(open.inputs, 1).expression);
+    if (first === null || second === null) {
+        return 4;
+    }
+    if (is<Scalar<Use>>(closed)) {
+        const right: borrow<Use | null> = closed.right;
+        if (
+            right === null ||
+            !routes.point(open.invoke, closed.compute) ||
+            !sameNode(first, closed.left.expression) ||
+            !sameNode(second, right.expression)
+        ) {
+            return 4;
+        }
+    } else if (
+        !is<Interpolate<Use>>(closed) ||
+        !sameNode(first, rowAt(closed.parts, 0).expression) ||
+        !sameNode(second, rowAt(closed.parts, 1).expression)
     ) {
         return 4;
     }
@@ -543,7 +567,7 @@ function operation(routes: Routes, requirements: Requirements, own: DeclarationI
                 if (is<Invoke<Use, Invocation>>(a) && a.invoke.phase === before.point.phase) {
                     const callDifference = is<Invoke<Use, Invocation>>(b)
                         ? invocation(requirements, own, site, a, b)
-                        : primitiveCall(requirements, own, site, a, b);
+                        : primitiveCall(routes, requirements, own, site, a, b);
                     if (callDifference !== 0) {
                         return new Gap(application, site, callDifference);
                     }

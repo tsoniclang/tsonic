@@ -1,5 +1,5 @@
 import { Narrowings } from "./narrowing.js";
-import type { ConstantId } from "../../../core/storage/constant.js";
+import type { Constant, ConstantId } from "../../../core/storage/constant.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { behind } from "../../../core/bodies/fillers.js";
@@ -218,13 +218,17 @@ function unpack(view: Observations, value: Destructure<Child>): Destructure<Use>
     );
 }
 
-function labels(constants: List<ConstantId> | null): List<ConstantId> | null {
+function labels(view: Observations, constants: List<ConstantId> | null): List<ConstantId> | null {
     if (constants === null) {
         return null;
     }
     let result = createList<ConstantId>();
     for (let i: uint32 = 0; i < rowCount(constants); i += 1) {
-        appendRow(result, rowAt(constants, i));
+        const value = view.literal(rowAt(constants, i), null);
+        if (!is<Id<Constant>>(value)) {
+            return null;
+        }
+        appendRow(result, value);
     }
     return move(result);
 }
@@ -262,14 +266,16 @@ function choose(view: Observations, value: Choose<Child>): Choose<Use> {
     let arms = createList<Arm<Use>>();
     for (let i: uint32 = 0; i < rowCount(value.arms); i += 1) {
         const part = rowAt(value.arms, i);
+        const values = labels(view, part.constants);
+        const points = values === null ? null : labelPoints(view, part);
         appendRow(
             arms,
             new Arm<Use>(
                 operands(view, part.keys),
                 optional(view, part.guard),
                 new ArmRoute(part.decision === null ? null : view.point(part.decision), ref(view, part.body)),
-                labels(part.constants),
-                labelPoints(view, part),
+                move(values),
+                move(points),
             ),
         );
     }
@@ -686,7 +692,9 @@ function expression(
         return text;
     }
     if (is<Literal>(op)) {
-        return new Literal(op.constant, op.install === null ? null : view.point(op.install));
+        const install = op.install === null ? null : view.point(op.install);
+        const value = view.literal(op.constant, install);
+        return is<Id<Constant>>(value) ? new Literal(value, install) : value;
     }
     if (is<Read>(op)) {
         const root = op.root;

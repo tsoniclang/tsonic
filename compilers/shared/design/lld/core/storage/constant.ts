@@ -9,7 +9,7 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import { type owned, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { OpenNumber } from "../../types/builtins/open-numbers.js";
 import type { Scalar } from "../../types/domains/value.js";
-import type { ExternalId, InstanceId } from "./key.js";
+import type { ExternalId, InstanceId, InstanceKey } from "./key.js";
 import type { Run, ProgramPool } from "./run.js";
 
 export class TypeKeyConstant implements ImplicitlyCopyable {
@@ -104,6 +104,10 @@ export type Constant =
     | FilledConstant
     | CallableConstant;
 export type ConstantId = Id<Constant>;
+
+/** [lld] An open value has no executable id. A function value keeps the declaration
+ * with its open arguments when no selected closed function supplies it. */
+export type SymbolicValue = OpenNumber | StaticConstant | TypeKeyConstant | InstanceKey;
 
 /** [lld] Every constant carries its type, even when two types have the same payload. */
 export function storedType(row: Constant): TypeId {

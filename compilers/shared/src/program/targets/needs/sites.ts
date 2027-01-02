@@ -27,7 +27,7 @@ import {
 } from "../../../types/rows/type-rows.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { Call as Invoke, FunctionValue } from "../../../core/bodies/expressions.js";
-import { BindingRef, Point, samePoint } from "../../../core/bodies/structure.js";
+import { BindingRef, Point, samePoint, StatementRef } from "../../../core/bodies/structure.js";
 import { ExternalKey, ClosureKey, InstanceKey, OverloadKey, RequirementKey } from "../../../core/storage/key.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
 import type { DeclaredField, Program } from "../../rows/program.js";
@@ -38,6 +38,7 @@ import {
     type Signature,
     type Target,
     Calculation,
+    Declared,
     Callable,
     DispatchSlot,
     copyTarget,
@@ -46,6 +47,8 @@ import {
 } from "../control/bodies.js";
 import {
     type Work,
+    type Entry,
+    type InstallValue,
     type General,
     type Step,
     Action,
@@ -54,7 +57,16 @@ import {
     EndValue,
     Install,
 } from "../control/cleanup.js";
-import type { Event, Use } from "../control/events.js";
+import type { Fault } from "../../../types/domains/operators.js";
+import {
+    BoundCheck,
+    type Location,
+    type MeasuredLength,
+    SymbolicLiteral,
+    type Event,
+    type Use,
+} from "../control/events.js";
+import { type ConstantId, TypeKeyConstant, StaticConstant } from "../../../core/storage/constant.js";
 import {
     Call,
     Choice,
@@ -313,7 +325,47 @@ class Collect {
         }
     }
 
+    private operand(this: mut<Collect>, literal: SymbolicLiteral, site: Site): void {
+        const value = literal.value;
+        if (is<InstanceKey>(value)) {
+            return;
+        }
+        if (is<TypeKeyConstant>(value)) {
+            this.add(value.subject, new Constant(true), site);
+        } else {
+            this.add(is<StaticConstant>(value) ? value.term : value.type, new Constant(false), site);
+        }
+    }
+
+    private bounds(this: mut<Collect>, events: List<Event>, path: uint32): void {
+        for (let i: uint32 = 0; i < rowCount(events); i += 1) {
+            const event = rowAt(events, i);
+            const check: borrow<Fault | BoundCheck | null> = event.check;
+            if (is<BoundCheck>(check)) {
+                const site = new Site(path, event.point);
+                const index: borrow<Location | ConstantId | SymbolicLiteral> = check.index;
+                const length: borrow<Location | ConstantId | SymbolicLiteral | MeasuredLength> = check.length;
+                if (is<SymbolicLiteral>(index)) {
+                    this.operand(index, site);
+                }
+                if (is<SymbolicLiteral>(length)) {
+                    this.operand(length, site);
+                }
+            }
+        }
+    }
+
     private exits(this: mut<Collect>, body: SelectedBody, path: uint32): void {
+        const entries: borrow<List<Entry>> = body.plan().entries;
+        for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
+            const install: borrow<InstallValue | null> = rowAt(entries, i).install;
+            if (install !== null) {
+                const value = install.source;
+                if (is<SymbolicLiteral>(value)) {
+                    this.operand(value, new Site(path, install.at));
+                }
+            }
+        }
         const regions: borrow<List<General>> = body.plan().generals;
         for (let i: uint32 = 0; i < rowCount(regions); i += 1) {
             const steps: borrow<List<Step>> = rowAt(regions, i).steps;
@@ -376,6 +428,9 @@ class Collect {
                 }
             }
         }
+        for (let i: uint32 = 0; i < rowCount(proof.structure().statements); i += 1) {
+            this.bounds(body.statement(new StatementRef(body.owner, i)).events, path);
+        }
         let identity: uint32 = 0;
         let calculation: uint32 = 0;
         for (let i: uint32 = 0; i < open.expressions.count(); i += 1) {
@@ -383,6 +438,7 @@ class Collect {
             const expression = body.expression(ref);
             const kind: borrow<PublishedExpression> = expression.kind;
             const events: borrow<List<Event>> = expression.events;
+            this.bounds(events, path);
             const point = rowCount(events) === 0 ? new Point(ref, 0) : rowAt(events, 0).point;
             const site = new Site(path, point);
             const type = open.expressions.at(i);
@@ -392,6 +448,20 @@ class Collect {
             }
             if (is<Invoke<Use, Invocation>>(kind)) {
                 this.call(open, i, kind);
+            } else if (is<SymbolicLiteral>(kind) && is<InstanceKey>(kind.value)) {
+                const key = kind.value;
+                let subject = type;
+                if (key.owner !== null && this.program.types.open(key.owner)) {
+                    subject = key.owner;
+                }
+                for (let j: uint32 = 0; j < key.actuals.count; j += 1) {
+                    const argument = this.program.types.argument(key.actuals, j);
+                    this.shape(argument, site);
+                    if (!this.program.types.open(subject) && this.program.types.open(argument)) {
+                        subject = argument;
+                    }
+                }
+                this.add(subject, new Call(new Declared(key), key), site);
             } else if (is<FunctionValue<Use>>(kind) && this.program.types.open(type)) {
                 this.add(type, new Call(kind.functionId, rowAt(open.calls, i)), new Site(path, kind.complete));
             }
@@ -467,6 +537,8 @@ export class Needs {
     private readonly tests: List<Question>;
     private readonly rows: List<Need>;
     private readonly first: PairIndex;
+    private readonly values: PairIndex;
+    private readonly identities: PairIndex;
 
     constructor(program: Program, selected: Selection) {
         const written = new Written(program, selected);
@@ -525,6 +597,21 @@ export class Needs {
         found.rows = move(noNeeds);
         this.first = move(found.first);
         found.first = move(noOwners);
+        let values = new PairIndex();
+        let identities = new PairIndex();
+        for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
+            const need = rowAt(this.rows, i);
+            const fact: borrow<Fact> = need.fact;
+            if (is<Constant>(fact)) {
+                if (fact.identity) {
+                    identities.insert(need.own.position, need.subject.position, i);
+                } else {
+                    values.insert(need.own.position, need.subject.position, i);
+                }
+            }
+        }
+        this.values = move(values);
+        this.identities = move(identities);
         this.written = move(written);
     }
 
@@ -534,6 +621,17 @@ export class Needs {
 
     test(test: uint32): borrow<Question, this> {
         return rowAt(this.tests, test);
+    }
+
+    literal(own: DeclarationId, literal: SymbolicLiteral): NeedId | null {
+        const value = literal.value;
+        if (is<InstanceKey>(value)) {
+            return null;
+        }
+        const position = is<TypeKeyConstant>(value)
+            ? this.identities.lookup(own.position, value.subject.position)
+            : this.values.lookup(own.position, is<StaticConstant>(value) ? value.term.position : value.type.position);
+        return position === null ? null : new Id<Need>(position);
     }
 
     at(id: NeedId): borrow<Need, this> {

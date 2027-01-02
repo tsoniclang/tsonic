@@ -2,6 +2,10 @@
  * Publish a narrowing only on a reachable payload projection, stamped for this body.
  * Publish a counted loop only after ruling out captures and escapes. A private counter can survive suspension. Preserve the selected frame and resumption points.
  * Preserve each staged pattern delivery and its checked destination together.
+ * When a proof was reverified from the whole template, resolve every literal and
+ * every constant switch label through the final proof's literal table. An open
+ * operand is a SymbolicLiteral and a switch with one must evaluate its keys.
+ * Reused applications have program ids already.
  * Close a selected body's executable rows over the verified facts.
  * Only Selection.body and the four reads on SelectedBody expose those rows.
  * Return a failed local callback proof at the selected call with its specific reason. Never publish the unproved invocation.
