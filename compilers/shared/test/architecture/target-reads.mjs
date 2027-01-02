@@ -315,9 +315,10 @@ export function targetSources() {
     return [...modules.keys()].map(path => path + ".ts").filter(path => existsSync(resolve(shared, path)));
 }
 
+const policyInterfaces = words("program/targets/needs/answers.Language program/targets/needs/members.MemberForms");
 const policyConstructors =
     words(`program/targets/needs/need.Site program/targets/needs/need.Rules program/targets/needs/need.Native program/targets/needs/need.Parameter
-    program/targets/needs/answers.Part program/targets/needs/answers.Language program/targets/needs/carry.Requirements
+    program/targets/needs/answers.Part program/targets/needs/carry.Requirements
     program/targets/needs/members.Members program/targets/needs/supply.WrittenDefinitions`);
 const constructible = words(
     "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply Definitions ExternalForms Dependence Needs ValueUses",
@@ -683,8 +684,18 @@ function checkImport(node, checker, fail, file, root) {
 
 // Resolve the receiver type, rather than assuming that any property named
 // "rows" belongs to the compiler. Local writer records have no restrictions.
-function owners(checker, expr) {
-    const type = checker.getNonNullableType(checker.getTypeAtLocation(expr));
+function owners(checker, expr, construction = false) {
+    let type = checker.getNonNullableType(checker.getTypeAtLocation(expr));
+    // Type-only imports have no value type in a new expression or class extends clause.
+    // Retain the declaration for the access check even on an ill-typed target.
+    if (construction && ts.isIdentifier(expr) && type.flags & ts.TypeFlags.Any) {
+        const symbol = checker.resolveName(expr.text, expr, ts.SymbolFlags.Type, false);
+        if (symbol) {
+            type = checker.getDeclaredTypeOfSymbol(
+                symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol,
+            );
+        }
+    }
     const result = [];
     for (const part of type.isUnionOrIntersection() ? type.types : [type]) {
         const symbol = part.getSymbol();
@@ -831,12 +842,18 @@ function required(checker, expr, seen = new Set()) {
 function use(checker, node, fail, file, root) {
     checkImport(node, checker, fail, file, root);
     if (ts.isNewExpression(node) || ts.isExpressionWithTypeArguments(node)) {
-        for (const { path, name } of owners(checker, node.expression)) {
+        for (const { path, name } of owners(checker, node.expression, true)) {
             if (
                 !path.startsWith("base/") &&
                 !path.startsWith("platform/") &&
                 !constructible.has(name) &&
-                !policyConstructors.has(path + "." + name)
+                !policyConstructors.has(path + "." + name) &&
+                !(
+                    policyInterfaces.has(path + "." + name) &&
+                    ts.isExpressionWithTypeArguments(node) &&
+                    ts.isHeritageClause(node.parent) &&
+                    node.parent.token === ts.SyntaxKind.ImplementsKeyword
+                )
             ) {
                 fail(node, "cannot construct " + name);
             }

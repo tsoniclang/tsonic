@@ -58,6 +58,9 @@ test("writers read a checked definition family without its proof rows", () => {
     const questions =
         'import { Members, type MemberForms } from "@program/targets/needs/members"; declare const forms: MemberForms;';
     check(questions + "const q = new Members(program,table,forms); q.at(0).word; q.answers(0); q.providers(0);");
+    check(questions + "class Target implements MemberForms { asks() { return true; } bounded() { return false; } }");
+    assert.throws(() => check(questions + "class Derived extends MemberForms {}"), /cannot construct MemberForms/);
+    assert.throws(() => check(questions + "new MemberForms();"), /cannot construct MemberForms/);
     assert.throws(() => check(questions + "const q = new Members(program,table,forms); q.entries;"), /unlisted member/);
     assert.throws(() => check(needs + "needs.written;"), /unlisted member/);
     const requirements =
