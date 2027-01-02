@@ -1,4 +1,7 @@
 /** [lld]
+ * Give the function path zero. Match the surviving closure keys in order against Template.whole.closures
+ * in one forward walk. An arrow has path one plus its position there. A missing key is an internal error.
+ * Selection can leave gaps in the original ids even before an application is made.
  * Preserve the unsubstituted application of each direct call, including a native declaration from the external application table, at its expression position. A call projected to a different application has no correspondence. Record the call keys before compaction. Project the exits and compact the body with the same selection returned by substitution.
  * For CopyTarget, read the selected clone from the relocation of the closed input. Keep a copy key with the open owner and no method arguments only for matching nominal declarations with an open application. A bare parameter supplies no receiver arguments.
  * Owns: Reserve the projected calls of a template, and in a second step materialize its closed rows

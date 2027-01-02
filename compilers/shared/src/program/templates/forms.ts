@@ -35,6 +35,29 @@ function level(evidence: BodyEvidence, effects: Effects, type: TypeId): uint32 {
     return 1;
 }
 
+// A quotation, prepared view or retargeted call can withhold correspondence on any body.
+function choices(projected: Projected, paths: mut<PairIndex>, start: uint32): uint32 | null {
+    let path = start;
+    // Operation numbers are local to a body. Record the template path for each decision,
+    // so that a retained arrow without a decision adds nothing to the key.
+    for (let b: uint32 = 0; b < rowCount(projected.bodies); b += 1) {
+        const open: borrow<TemplateTypes | null> = rowAt(projected.bodies, b).rows.template;
+        if (open === null) {
+            return null;
+        }
+        for (let j: uint32 = 0; j < rowCount(open.choices); j += 1) {
+            const decision = rowAt(open.choices, j);
+            const body = paths.count() + 1;
+            path = paths.insert(path, open.path, body) ?? body;
+            const next = paths.count() + 1;
+            path = paths.insert(path, decision.source, next) ?? next;
+            const answer = paths.count() + 1;
+            path = paths.insert(path, decision.yes ? 1 : 0, answer) ?? answer;
+        }
+    }
+    return path;
+}
+
 // At this point the checker still owns the evidence and bodies. Partition the
 // published applications by the template and its retained choices before
 // collecting any obligation. A target may subsequently ask for a subset.
@@ -45,10 +68,6 @@ function partition(pending: Pending, facts: Facts): Uint32Vector {
     for (let i: uint32 = 0; i < pending.published; i += 1) {
         const projected = rowAt(pending.groups, i);
         if (projected === null || rowCount(projected.bodies) === 0) {
-            continue;
-        }
-        const open: borrow<TemplateTypes | null> = rowAt(projected.bodies, 0).rows.template;
-        if (open === null) {
             continue;
         }
         let path: uint32 = 0;
@@ -67,16 +86,13 @@ function partition(pending: Pending, facts: Facts): Uint32Vector {
         }
         const branch = paths.count() + 1;
         path = paths.insert(path, 0, branch) ?? branch;
-        for (let j: uint32 = 0; j < rowCount(open.choices); j += 1) {
-            const decision = rowAt(open.choices, j);
-            const next = paths.count() + 1;
-            path = paths.insert(path, decision.source, next) ?? next;
-            const answer = paths.count() + 1;
-            path = paths.insert(path, decision.yes ? 1 : 0, answer) ?? answer;
+        const decisions = choices(projected, paths, path);
+        if (decisions === null) {
+            continue;
         }
         // Specialization can rebuild the open tree. The declaration remains
         // the same while the tree's stamp changes on each application.
-        const first = groups.insert(key.declaration().position, path, i);
+        const first = groups.insert(key.declaration().position, decisions, i);
         result.replace(i, (first ?? i) + 1);
     }
     return move(result);

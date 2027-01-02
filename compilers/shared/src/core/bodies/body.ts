@@ -112,6 +112,8 @@ export class TypeIdentity implements ImplicitlyCopyable {
 }
 
 export class TemplateTypes {
+    // Position in Template.whole, before selection renumbers the surviving arrows.
+    readonly path: uint32;
     readonly choices: List<Branch>;
     identities: List<TypeIdentity>;
     calls: List<InstanceKey | RequirementKey | null>;
@@ -125,6 +127,7 @@ export class TemplateTypes {
 
     constructor(
         source: Body,
+        path: uint32,
         choices: owned<List<Branch>>,
         steps: owned<IdList<TypeRow>>,
         slots: owned<IdList<TypeRow>>,
@@ -132,6 +135,7 @@ export class TemplateTypes {
     ) {
         const open: borrow<TemplateTypes | null> = source.rows.template;
         const result = source.result;
+        this.path = path;
         this.owner = open === null ? source.rows.owner : open.owner;
         this.result = open === null ? (result === null ? null : result.type) : open.result;
         this.signature = open === null ? null : open.signature;

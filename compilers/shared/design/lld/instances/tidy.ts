@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Write a body with the kept rows only, in their old order and with new numbers
+ * Retain the path in Template.whole when compacting an application or preparing a body for another proof.
  * Project type identity sites with the same expression selection. Drop a removed
  * site and renumber a survivor without substituting its subject.
  * Excludes: Types, targets

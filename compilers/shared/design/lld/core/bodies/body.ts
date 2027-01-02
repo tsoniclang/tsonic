@@ -51,6 +51,8 @@ export class TypeIdentity implements ImplicitlyCopyable {
 }
 
 export class TemplateTypes {
+    /** [lld] The position of the body in Template.whole. Zero is the function. Arrows keep their positions across selections. */
+    readonly path: uint32;
     readonly choices: List<Branch>;
     identities: List<TypeIdentity>;
     calls: List<InstanceKey | RequirementKey | null>;
@@ -65,6 +67,7 @@ export class TemplateTypes {
 
     constructor(
         source: Body,
+        path: uint32,
         choices: owned<List<Branch>>,
         steps: owned<IdList<TypeRow>>,
         slots: owned<IdList<TypeRow>>,

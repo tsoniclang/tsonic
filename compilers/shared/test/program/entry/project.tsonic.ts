@@ -7,9 +7,9 @@ import { Call } from "../../../src/core/operations/call.js";
 import { Leave, ReturnExit } from "../../../src/core/operations/control.js";
 import { Pin, Unpin } from "../../../src/core/operations/transfer.js";
 import { type Constant, ScalarConstant } from "../../../src/core/storage/constant.js";
-import { is, move, type borrow, type uint32 } from "../../../src/platform/core.js";
+import { Error, is, move, type borrow, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowCount, rowAt } from "../../../src/platform/list.js";
-import { InstanceKey } from "../../../src/core/storage/key.js";
+import { type ClosureKey, InstanceKey } from "../../../src/core/storage/key.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { listAppend, listAppendOwned, ListAction, MachineTarget } from "../../../src/core/operations/machine.js";
 import { typeName } from "../../../src/types/rows/type-names.js";
@@ -32,6 +32,31 @@ export function scalarWords(program: Program): List<uint32> {
 }
 export function moduleConstantCount(program: Program): uint32 {
     return program.rows.moduleConstants.count();
+}
+
+export function templatePaths(program: Program, index: uint32): List<uint32> {
+    let paths = createList<uint32>();
+    const owner = new Id<InstanceKey>(index);
+    const instance = program.instance(owner);
+    if (instance.name !== "visit") {
+        return move(paths);
+    }
+    const host: borrow<TemplateTypes | null> = instance.code.body.rows.template;
+    if (host === null) {
+        throw new Error("Missing template of visit");
+    }
+    appendRow(paths, host.path);
+    for (let i: uint32 = 0; i < program.rows.closures.count(); i += 1) {
+        const arrow = program.closure(new Id<ClosureKey>(i));
+        if (arrow.owner.same(owner)) {
+            const open: borrow<TemplateTypes | null> = arrow.code.body.rows.template;
+            if (open === null) {
+                throw new Error("Missing arrow template");
+            }
+            appendRow(paths, open.path);
+        }
+    }
+    return move(paths);
 }
 
 export function declaredCalls(program: Program, index: uint32): List<uint32> {

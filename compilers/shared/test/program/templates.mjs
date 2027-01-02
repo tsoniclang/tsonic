@@ -59,6 +59,45 @@ function templateExportTests(client, check, accepted) {
         assert.equal(new Set(calls).size, 2);
     });
 
+    function pathsAt(calls, tail) {
+        const program = accepted(
+            check({
+                "entry.ts": `
+                    function use(f: () => int32): int32 { return f(); }
+                    function visit<N extends comptime<uint32>>(): int32 {
+                        let total: int32 = 0;
+                        if (N > 4) { total = use(() => 1); }
+                        ${tail}
+                    }
+                    export function run(): int32 { return ${calls}; }
+                `,
+            }),
+        );
+        return Array.from({ length: client().instanceCount(program) }, (_, i) => client().templatePaths(program, i))
+            .filter(row => row.length > 0)
+            .sort((a, b) => a.length - b.length);
+    }
+
+    test("a surviving arrow keeps its position when an earlier arrow disappears", () => {
+        for (const calls of ["visit<4>() + visit<8>()", "visit<8>() + visit<4>()"]) {
+            assert.deepEqual(pathsAt(calls, "return total + use(() => 2);"), [
+                [0, 2],
+                [0, 1, 2],
+            ]);
+        }
+    });
+
+    test("positions in the whole template exclude dead arrows and include nested arrows", () => {
+        const tail = `
+            if (false) { total = use(() => 3); }
+            return total + use(() => { const inner = (): int32 => 2; return inner(); });
+        `;
+        assert.deepEqual(pathsAt("visit<4>() + visit<8>()", tail), [
+            [0, 2, 3],
+            [0, 1, 2, 3],
+        ]);
+    });
+
     test("recursive templates use symbolic calls in the proof and bounded closed calls in the program", () => {
         const main = "export function run(): void { again<int32>(); }";
         const same = "function again<T>(): void { again<T>(); }";

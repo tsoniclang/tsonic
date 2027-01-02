@@ -575,7 +575,7 @@ class Filling {
         return types.kind(result).same(kindVoid) ? null : result;
     }
 
-    private origins(code: Code, map: Relocation, demand: Demand, types: Types): TemplateTypes {
+    private origins(code: Code, path: uint32, map: Relocation, demand: Demand, types: Types): TemplateTypes {
         const body: borrow<Body> = code.body;
         let choices = createList<Branch>();
         for (let i: uint32 = 0; i < rowCount(code.choices); i += 1) {
@@ -629,7 +629,7 @@ class Filling {
                       : null,
             );
         }
-        let template = new TemplateTypes(body, move(choices), move(steps), move(slots), move(declared));
+        let template = new TemplateTypes(body, path, move(choices), move(steps), move(slots), move(declared));
         template.identities = move(identities);
         template.calls = move(calls);
         return move(template);
@@ -637,6 +637,7 @@ class Filling {
 
     // Null after a finding or if the work is refused.
     bodies(
+        whole: IdList<ClosureKey>,
         headers: mut<Headers>,
         demand: Demand,
         map: mut<Relocation>,
@@ -648,12 +649,24 @@ class Filling {
         let bodies = createList<Body>();
         let ways = createList<Ways>();
         let valid = true;
+        let path: uint32 = 0;
         for (let i: uint32 = 0; i < this.part.count(); i += 1) {
             const body = this.part.body(i);
             if (!reports.admitWork(chargeSpecialization, body.rows.operations.count(), this.site)) {
                 return null;
             }
-            map.begin(i === 0 ? null : this.part.closures.at(i - 1), i);
+            const arrow = i === 0 ? null : this.part.closures.at(i - 1);
+            if (arrow !== null) {
+                // Both selections preserve order but either can leave gaps in the original keys.
+                while (path < whole.count() && !whole.at(path).same(arrow)) {
+                    path += 1;
+                }
+                if (path === whole.count()) {
+                    throw new Error("Arrow outside of its template");
+                }
+                path += 1;
+            }
+            map.begin(arrow, i);
             this.read(headers, body.rows, map);
             if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) {
                 const shapes = new ClosedShapes(demand.bindings, headers);
@@ -661,7 +674,7 @@ class Filling {
                 const fields = new SharedFields(headers.types(), shapes);
                 const code = this.part.code(i);
                 const change = new BodySpecialization(fields, map);
-                let template = this.origins(code, map, demand, headers.types());
+                let template = this.origins(code, path, map, demand, headers.types());
                 if (i === 0) {
                     template.signature = this.signature(headers);
                 }
@@ -785,7 +798,7 @@ export class Expansion {
             return null;
         }
         filling.supply(headers, new Application(key, this.template), demand, map, output);
-        let projected = filling.bodies(headers, demand, map, reports, this.stamps);
+        let projected = filling.bodies(this.template.whole.closures, headers, demand, map, reports, this.stamps);
         if (reports.inspecting && projected !== null) {
             const empty = new PairIndex();
             projected.relocation = move(map.types);

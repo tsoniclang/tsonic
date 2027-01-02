@@ -171,6 +171,7 @@ function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept
     }
     let result = new TemplateTypes(
         body,
+        open.path,
         move(choices),
         declaredPrefix(open.steps, uses.steps),
         declaredPrefix(open.slots, uses.slots),
