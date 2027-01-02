@@ -98,3 +98,9 @@ export function numericRule(form: OpenForm, left: string, right: string | null):
 export function writtenNumber(tree: mut<Tree>, number: OpenNumber, destination: string): Id<Expression> {
     design();
 }
+
+/** [lld] Read a native array length as the uint32 source constant that
+ * supplied it. The const parameter has exactly that domain. */
+export function lengthValue(tree: mut<Tree>, length: Id<Expression>): Id<Expression> {
+    design();
+}

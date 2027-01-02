@@ -1,4 +1,6 @@
 import {
+    closeCall,
+    openCall,
     endCall,
     endStep,
     endTail,
@@ -26,17 +28,7 @@ import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
 import { typeParameters, declarationSite, lifetimePrefix, lifetimeArguments } from "./names.js";
-import {
-    argumentsOf,
-    closeCall,
-    generics,
-    openCall,
-    inputType,
-    printType,
-    renderType,
-    stepHeader,
-    releaseApplication,
-} from "./types.js";
+import { argumentsOf, generics, inputType, printType, renderType, stepHeader, releaseApplication } from "./types.js";
 import type { Writer } from "./writer.js";
 
 function packed(out: mut<Writer>, tree: Tree, row: Struct): void {

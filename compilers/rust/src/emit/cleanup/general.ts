@@ -26,7 +26,7 @@ import type { Tree } from "../../tree/tree.js";
 // the whole old value there takes what an exchange with the new value gives.
 // An old value without an end of its own is replaced by an ordinary store.
 export function displaced(frame: Frame, page: Source, end: EndValue, input: Prepared): boolean {
-    const ends = page.layout.ends(end.type) || page.layout.releasing.throws(end.type);
+    const ends = page.needsEnd(end);
     return ends && !input.installed && rowCount(end.value.path) === input.depth && reached(frame.tree, input.place);
 }
 

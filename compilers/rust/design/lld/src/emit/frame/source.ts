@@ -1,4 +1,5 @@
-import type { BindingRef } from "@core/bodies/structure";
+import type { TypeId } from "@types/rows/type-rows";
+import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
 /** [lld]
  * Borrow the body directly from WrittenDefinitions. A short-lived view of a
  * requirement head cannot supply the lifetime of a whole visitor.
@@ -11,7 +12,7 @@ import type { Projection } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
-import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Cleanup, EndValue } from "@program/targets/control/cleanup";
 import { type owned } from "@platform/core";
 import { design } from "../../../design.js";
 import type { borrow, uint32 } from "@platform/core";
@@ -47,6 +48,23 @@ export class Source {
         design();
     }
 
+    /** [lld] Use the checked expression correspondence to address physical
+     * storage at a nested projection. Closed owners supply their own path.
+     * A missing occurrence cannot supply a layout. Never search a different
+     * application for a name. Preserve the written modes and signature. */
+    expressionStorage(id: ExpressionRef): TypeId {
+        design();
+    }
+    /** [lld] Check whole-place work against the family binding plan before reading a displaced or discarded value. Use the selected release on a component. */
+    needsEnd(end: EndValue): boolean {
+        design();
+    }
+    /** [lld] Look up the storage of a written binding at its selected
+     * application. Closed types use their own storage. A proof-only slot
+     * has no closed counterpart and keeps its written type. */
+    bindingStorage(id: BindingRef): TypeId {
+        design();
+    }
     /** [lld] Consult the selected result for a borrowing routine. */
     wholeResult(): boolean {
         design();

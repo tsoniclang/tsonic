@@ -7,7 +7,7 @@ import { Fixed } from "@program/targets/needs/supply";
 import { effectNever, type Contract } from "@program/targets/needs/range";
 import { OverloadKey, RequirementKey } from "@core/storage/key";
 import type { Tree } from "../../tree/tree.js";
-import { callTypes, ownerTypes } from "../types/generic.js";
+import { callTypes, copyUse, ownerTypes } from "../types/generic.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Call, Literal, Read } from "@core/bodies/expressions";
@@ -38,7 +38,7 @@ import { machineCall } from "../operations/machine.js";
 import { Forms } from "../types/typing.js";
 import { stable } from "../values/constant.js";
 import { deliverUnion, storedView, wholeArgument } from "../values/union.js";
-import { callerArgument, externalExecutor } from "../../layout/driver.js";
+import { callerArgument, contractExecutor, externalExecutor } from "../../layout/driver.js";
 import { concat } from "../../platform/format.js";
 import { externalName, requirementName } from "../../selection/names.js";
 import {
@@ -288,6 +288,21 @@ function memberContract(page: Source, call: Call<Use, Invocation>): borrow<Contr
     return contract;
 }
 
+function activate(frame: mut<Frame>, page: Source, use: Use, values: mut<IdList<Expression>>, index: uint32): void {
+    const value = values.at(index);
+    const type = page.body.expression(use.expression).type;
+    if (page.layout.pointer(type, use.mode) && !frame.tree.isReference(value)) {
+        values.replace(index, borrowPlace(frame, page, use, value, false));
+    }
+}
+
+function grantInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): void {
+    const grant = jointGrant(page, use);
+    if (grant !== null) {
+        frame.tree.joint.insert(value.position, 0, grant);
+    }
+}
+
 export function handoff(
     frame: mut<Frame>,
     page: Source,
@@ -313,13 +328,10 @@ export function handoff(
         const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         const deferred = is<Lend>(use.access) && !is<Immediate>(use.activation);
         if (deferred) {
-            const value = values.at(i);
-            const type = page.body.expression(use.expression).type;
-            if (page.layout.pointer(type, use.mode) && !frame.tree.isReference(value)) {
-                values.replace(i, borrowPlace(frame, page, use, value, false));
-            }
+            activate(frame, page, use, values, i);
         }
         let wanted: TypeId | null = null;
+        let compact: PassingMode | null = null;
         let address = false;
         let changing = false;
         if (is<Id<TypeRow>>(signature)) {
@@ -340,7 +352,12 @@ export function handoff(
                     if (i === 0 && self !== null) {
                         mode = self;
                     } else {
-                        mode = rowAt(member.inputs, self === null ? i : i - 1);
+                        const position = self === null ? i : i - 1;
+                        const key = destination.key;
+                        if (is<RequirementKey>(key)) {
+                            compact = page.layout.memberInput(key.member.position, position);
+                        }
+                        mode = compact ?? rowAt(member.inputs, position);
                     }
                 } else if (!copy && i >= offset && i - offset < page.program.types.parameterCount(signature)) {
                     mode = page.program.types.parameterAccess(signature, i - offset);
@@ -378,7 +395,7 @@ export function handoff(
                 page.program.types.kind(wanted).same(kindString) &&
                 (body !== null || (is<Id<ExternalKey>>(target) && !page.layout.wholeString(target, i)));
             const home = text ? literalRead(frame, supplied) : address && lends ? literalHome(frame, page, use) : null;
-            const mode = body !== null ? page.layout.inputMode(body, i) : null;
+            const mode = body !== null ? page.layout.inputMode(body, i) : compact;
             const converted = home ?? deliverUnion(frame, page, use, supplied, wanted);
             const direct =
                 body !== null &&
@@ -400,10 +417,7 @@ export function handoff(
                 values.replace(i, delivered);
             }
         }
-        const grant = jointGrant(page, use);
-        if (grant !== null) {
-            frame.tree.joint.insert(values.at(i).position, 0, grant);
-        }
+        grantInput(frame, page, use, values.at(i));
     }
     proceed(frame, page, call.handoff);
     finishInputs(frame, page, call, values);
@@ -419,7 +433,7 @@ function finishInputs(
     const needsCaller = is<Id<ExternalKey>>(destination)
         ? externalExecutor(page.program, page.layout.selection, destination)
         : is<Declared>(destination) && is<RequirementKey | OverloadKey>(destination.key)
-          ? memberContract(page, call).executor !== effectNever
+          ? contractExecutor(page.layout.selection, memberContract(page, call))
           : call.target.requiresExecutor;
     if (needsCaller) {
         const owns = taskBody(frame, page, call) !== null;
@@ -628,6 +642,12 @@ function application(
             return frame.expression(
                 new Dispatch(method, args, contract.fails === effectNever ? null : invocation.fails),
             );
+        }
+        if (key.made() && !invocation.fails && !invocation.requiresExecutor) {
+            const item = values.at(0);
+            const value = frame.tree.isReference(item) ? frame.tree.dereference(item) : item;
+            const clone = copyUse(page, rowAt(call.inputs, 0), value);
+            return clone === null ? value : frame.expression(clone);
         }
         const families: borrow<Families> = page.layout.families;
         const written = families.written.at(page.body.id);

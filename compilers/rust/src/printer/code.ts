@@ -1,3 +1,4 @@
+import { beginTask, callResult, closeCall, openCall, taskResult } from "./release/header.js";
 import {
     DetachTask,
     RetainTask,
@@ -75,18 +76,7 @@ import {
 } from "../tree/expression.js";
 import { ArrowForm } from "../tree/type.js";
 import { instructionCast, MachinePrinter } from "./machine.js";
-import {
-    beginTask,
-    callResult,
-    closeCall,
-    functionItem,
-    jobCall,
-    jobEnd,
-    jobStart,
-    openCall,
-    printType,
-    taskResult,
-} from "./types.js";
+import { functionItem, jobCall, jobEnd, jobStart, printType } from "./types.js";
 import { adjustmentEnd, adjustmentStart, runtimeExpression } from "./runtime.js";
 import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";

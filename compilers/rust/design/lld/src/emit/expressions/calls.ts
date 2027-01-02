@@ -1,4 +1,7 @@
 /** [lld]
+ * Use the same compact-input decision on a declared member as on its
+ * trait signature. The decision addresses the first ordinary argument at
+ * zero even when the receiver has already been prepared.
  * Take a declared member contract by reference. Its fail and executor
  * requirements apply at handoff and invocation. A checked copy has a read
  * input and an owned result, with no callable signature to inspect.
@@ -67,6 +70,9 @@ import type { Expression } from "../../tree/expression.js";
 
 /** [lld] Exercise the specified simultaneous or deferred rights at their cuts. For a direct receiver-bound job keep its prepared operand.
  * For a selected worker pass its owned input through the ordinary callable conversion. Never lend the submitting executor to it. Apply ordinary parameter conversion to other inputs. Commit the prepared transfers at Call.handoff once. Only after that event may a direct unary call with an owned numeric result read a fresh unsuspended temporary directly. Keep the existing reference form through the place writer. A plain numeric input needs no address for either a shared read or a copy. Preserve any intervening work, conversion, mutable use, selected end or retained address. Use externalExecutor when entering a provider adapter. Use the invocation requirement for direct runtime operations and other targets. No conversion, launch selection or failing preparation remains. */
+/** [lld] A declared copy uses the single checked operand and its copy
+ * obligation. Copy the referent once, never a reference in its place.
+ * A fallible copy must retain its own failure edge. */
 export function handoff(
     frame: mut<Frame>,
     page: Source,

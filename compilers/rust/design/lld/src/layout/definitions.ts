@@ -2,12 +2,13 @@ import type { Language, Supply } from "@program/targets/needs/answers";
 import type { Requirements } from "@program/targets/needs/carry";
 import type { Need, NeedId, Answer, Rules } from "@program/targets/needs/need";
 import type { Range } from "@program/targets/needs/range";
-import type { WrittenDefinitions } from "@program/targets/needs/supply";
+import type { EndEffects, WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Groups } from "@program/targets/needs/groups";
 import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { EndPlan } from "./ends.js";
 /** [lld]
+ * Compare layout duties through the published binding map of the written definition. Discarded branches have no application binding.
  * A Rust const parameter has its own identity without a field.
  * Only unused type parameters require PhantomData.
  * Owns the native answer and supply operations for shared rule 62. Shared alone carries requirements and groups bodies.
@@ -44,6 +45,7 @@ import type { EndPlan } from "./ends.js";
  * Read Shape at each use of an opaque field. Use the owner binder once when a method parameter names it.
  * Compute physical destruction with EndPlan. Require the whole declaration for Drop. A hook that cannot cover it
  * requires an explicit operation. Propagate physical duties along owning fields, excluding loans and markers.
+ * A type without a selected end has no hook body in this selection.
  * Keep the real hook receiver, executor, failure and queue. A queue step may reuse an ordinary operation with
  * the same layout, hook and effect. An ordered storage end consumes its element even without a local end.
  * Use the same physical facts for bounds and implementations. A bitwise application cannot erase an owned transfer.
@@ -100,6 +102,14 @@ export class Families {
     }
     /** [lld] Seal the representation once the physical end requirements of generic hooks hold. An infallible hook without an executor has the same storage whether invoked by Drop or by a consuming end. Group it by the selected hook. If any member requires consumption, require it for every receiver of that layout and propagate to owners before refining again. Preserve public paths and use actual arguments for exposed applications. Physical destruction cannot change the shared group. */
     constructor(program: Program, ends: mut<EndPlan>, rules: NativeRequirements, requirements: Requirements) {
+        design();
+    }
+    /** [lld] For an open binding use its own checked occurrence in the application for physical storage. A proof-only binding retains its declared type and cannot acquire storage from a sibling. */
+    bindingStorage(body: SelectedBody, ref: BindingRef): TypeId {
+        design();
+    }
+    /** [lld] The written end joins failure and executor needs across applications. Use the mapped physical binding and variation of the slot to decide if Rust must perform work. A closed binding uses its own release plan. */
+    bindingEnd(body: SelectedBody, ref: BindingRef): EndEffects {
         design();
     }
     /** [lld] A selected owned binding may end on the native stack only when every corresponding binding of its routine family permits that end. Use the same decision for an explicit end of the binding. */

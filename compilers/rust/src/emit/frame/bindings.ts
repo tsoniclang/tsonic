@@ -295,7 +295,7 @@ export function homes(
         const id = new BindingRef(body.owner, i);
         const row = binding(body, id);
         const store: borrow<SharedStorage> = row.storage;
-        const explicitEnd = row.mode.owned() && layout.ends(row.type);
+        const explicitEnd = row.mode.owned() && layout.families.bindingEnd(body, id).needed;
         const word = row.name;
         const name =
             word === null

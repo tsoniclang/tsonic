@@ -1,7 +1,8 @@
+import type { TaskStart } from "../../tree/expression.js";
 /** [lld]
  * Only a structure whose selected cleanup changes it receives mut self in the step implementation.
  * When the owner is a generic application print the selected release binders after impl. The argument list beside the owner has no bounds.
- * Owns: Shared release signatures, calls and executor arguments.
+ * Owns: Release signatures and task and call result conventions.
  * A queued step carries the end implementation that owns the applied receiver.
  * Print the optional witness on the selected release trait, keeping executor conventions separate.
  * Excludes: Choosing ownership, control flow or evaluation order.
@@ -104,5 +105,35 @@ export function stepOwner(
     group: uint32 | null,
     changes: boolean,
 ): StepOwner {
+    design();
+}
+
+export function beginTask(out: mut<Writer>, completion: boolean): void {
+    design();
+}
+
+/** [lld] Apply propagation only to a failing call. Unwrap a verified infallible result. */
+export function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
+    design();
+}
+
+export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
+    design();
+}
+
+export function closeCall(out: mut<Writer>, effect: boolean | TaskStart, executor: string | null): void {
+    design();
+}
+
+/** [lld] The function that ends the result of a started task, as the last argument of started. The task owns it, so a result that
+ * needs an executor takes a clone. The name of that executor is null inside of a routine, which knows its own. Called by
+ * module for exported tasks, with the last input of the wrapper, and by code for a launch. */
+export function taskResult(out: mut<Writer>, release: uint32, executor: string | null): void {
+    design();
+}
+
+/** [lld] The same for a result that stays inside of the waiting frame. The function borrows the executor of that frame. Called by
+ * frame for a contained task and by statement for a yielded value. */
+export function heldResult(out: mut<Writer>, release: uint32): void {
     design();
 }

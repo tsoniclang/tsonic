@@ -3,7 +3,7 @@ import { statementLine, statementNotes } from "./attributes.js";
 import { Fallible, IfValue, TailValue } from "../tree/expression.js";
 import { enqueue } from "./release/work.js";
 import { ArmPrinter } from "./access.js";
-import { endCall, endTail } from "./release/header.js";
+import { endCall, endTail, heldResult } from "./release/header.js";
 import { opening, jump, rangeLoop, stepLabel } from "./loop.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
@@ -79,7 +79,7 @@ import {
     Store,
 } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import { parameter, heldResult } from "./types.js";
+import { parameter } from "./types.js";
 import { expression, printExpression } from "./code.js";
 import { binding, payloadVariant, bindingAttributes, origin, keyPatterns, unreadName } from "./names.js";
 import type { BlockPrinter, Writer } from "./writer.js";

@@ -23,7 +23,7 @@ import { Assign, Declare, Hold, Installed, Return, Evaluate, type Statement } fr
 import { Parameter } from "../../tree/type.js";
 
 export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
-    const type = page.body.binding(receiver).type;
+    const type = page.bindingStorage(receiver);
     const kind = page.program.types.kind(type);
     if (kind.same(kindList)) {
         return frame.local(receiver);
@@ -77,7 +77,7 @@ function emptyReceiver(page: Source, type: TypeId): boolean {
 export function markReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
     const whole = frame.name(receiver);
     frame.tree.markMixed(whole);
-    const fields = page.program.fieldsOf(page.body.binding(receiver).type);
+    const fields = page.program.fieldsOf(page.bindingStorage(receiver));
     if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const part = frame.part(page, receiver, i);
@@ -92,7 +92,7 @@ export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: b
         throw new Error("Receiver completion outside a constructor");
     }
     const target = frame.name(form.receiver);
-    if (emptyReceiver(page, page.body.binding(form.receiver).type)) {
+    if (emptyReceiver(page, page.bindingStorage(form.receiver))) {
         frame.assembled = true;
         return;
     }
@@ -108,7 +108,7 @@ export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: b
 
 export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
     const name = frame.name(receiver);
-    const owner = page.body.binding(receiver).type;
+    const owner = page.bindingStorage(receiver);
     if (emptyReceiver(page, owner)) {
         const whole = completeReceiver(frame, page, receiver);
         frame.tree.substitute(name, whole);
@@ -237,7 +237,7 @@ function directRecord(frame: mut<Frame>, page: Source, receiver: BindingRef, blo
         return block;
     }
     const name = frame.name(receiver);
-    const owner = page.body.binding(receiver).type;
+    const owner = page.bindingStorage(receiver);
     const fields = page.program.fieldsOf(owner);
     if (fields === null) {
         return block;

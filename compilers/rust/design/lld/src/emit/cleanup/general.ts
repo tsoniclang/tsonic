@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the same physical end decision for exchange and final destruction of a binding.
  * Owns: Rust branches and joins for the supplied general plan.
  * Excludes: Expanding paths into copies or shipping an action interpreter.
  */

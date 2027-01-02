@@ -1,3 +1,6 @@
+import type { Cast, Scalar } from "@core/bodies/expressions";
+import type { Calculation } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
 /** [lld]
  * Owns: The value of an expression at its published event, and the exits its last operation takes.
  * Keep both arms when the lazy right expression needs the payload bound by its left test.
@@ -50,5 +53,38 @@ export function shortCircuit(
     no: ExpressionId,
     decisive: boolean,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] Apply the selected conversion, delivery or widening to the evaluated operand. */
+export function castResult(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    node: Cast<Use>,
+    value: ExpressionId,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] Use the same numeric rule as the declaration bound, consuming failure at the computation. */
+export function calculation(
+    frame: mut<Frame>,
+    page: Source,
+    node: Calculation,
+    left: ExpressionId,
+    right: ExpressionId | null,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] Apply the closed operation to the evaluated operands with its selected failure edge. */
+export function scalarResult(
+    frame: mut<Frame>,
+    page: Source,
+    node: Scalar<Use>,
+    left: ExpressionId,
+    right: ExpressionId | null,
+): ExpressionId | null {
     design();
 }

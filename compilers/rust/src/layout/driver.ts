@@ -1,3 +1,4 @@
+import { effectNever, type Contract } from "@program/targets/needs/range";
 import { BorrowExecutor, OwnExecutor } from "../tree/choices.js";
 import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
@@ -10,6 +11,10 @@ import { Binding, LocalName } from "../tree/binding.js";
 import { type Expression, Adapt } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import { Parameter, Type } from "../tree/type.js";
+
+export function contractExecutor(selection: Selection, contract: Contract): boolean {
+    return selection.facts.driver.executor !== null && contract.executor !== effectNever;
+}
 
 // An SA program has no described executor. Its existing signatures stay intact.
 export function bodyExecutor(selection: Selection, body: uint32): boolean {

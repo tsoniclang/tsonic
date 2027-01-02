@@ -1,4 +1,7 @@
 /** [lld]
+ * Resolve a projected field from the corresponding stored expression.
+ * This includes nested reads. A narrowed arm retains its type and a field loan its mode.
+ * Visit each scalar operand once, left then right, before forming its result or taking its failure edge.
  * A symbolic operand has its own installation point. Lower it exactly once
  * with the other constant operands before advancing past that point.
  * A written calculation observes the left operand and then, when present,
@@ -35,8 +38,6 @@ import type { IdList } from "@base/identity/list";
 import type {
     Read,
     Projection,
-    Cast,
-    Scalar,
     Negate,
     Compare,
     Prefix,
@@ -92,16 +93,6 @@ function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Rea
 
 /** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. Complete acquire after selection and do not repeat an effectful index. */
 function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projection<Use>): ExpressionId | null {
-    design();
-}
-
-/** [lld] Use the given conversion or delivery. Preserve its width, fault, origin and actual interface object. */
-function writeCast(frame: mut<Frame>, page: Source, use: Use, node: Cast<Use>): ExpressionId | null {
-    design();
-}
-
-/** [lld] Visit left before the optional right. Render the closed numeric operation with its policy and failure edge. */
-function writeScalar(frame: mut<Frame>, page: Source, node: Scalar<Use>): ExpressionId | null {
     design();
 }
 

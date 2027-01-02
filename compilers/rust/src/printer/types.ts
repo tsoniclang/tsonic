@@ -3,6 +3,8 @@ import { numberText } from "./numbers.js";
 import { appendRow } from "@platform/list";
 import type { Run } from "../tree/run.js";
 import {
+    openCall,
+    closeCall,
     endCall,
     endStep,
     endTail,
@@ -275,6 +277,18 @@ function spellType(out: mut<Writer>, tree: Tree, type: Type, bound: boolean, inf
     render(out, tree, type, new Names(address, content, several, type.permanent, inferred));
 }
 
+function object(out: mut<Writer>, tree: Tree, type: Type, inner: Type, names: Names): void {
+    const box = type.name === "boxed-object";
+    out.text(box ? "::std::boxed::Box<dyn " : "(dyn ");
+    render(out, tree, inner, new Names(0, 0, null, false, names.inferred));
+    if (type.lifetimes !== 0) {
+        out.text(concat(" + ", names.one()));
+    } else if (!box) {
+        out.text(" + 'static");
+    }
+    out.text(box ? ">" : ")");
+}
+
 function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     const inner = type.inner;
     const extent = type.extent;
@@ -287,16 +301,7 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
         return arrayType(out, tree, tree.types.at(inner), extent, names);
     }
     if ((type.name === "boxed-object" || type.name === "read-object") && inner !== null) {
-        const box = type.name === "boxed-object";
-        out.text(box ? "::std::boxed::Box<dyn " : "(dyn ");
-        render(out, tree, tree.types.at(inner), new Names(0, 0, null, false, names.inferred));
-        if (type.lifetimes !== 0) {
-            out.text(concat(" + ", names.one()));
-        } else if (!box) {
-            out.text(" + 'static");
-        }
-        out.text(box ? ">" : ")");
-        return;
+        return object(out, tree, type, tree.types.at(inner), names);
     }
     if (type.name === "once" && inner !== null) {
         out.text("impl FnOnce() -> ");
@@ -1025,85 +1030,4 @@ function sequenceAlias(out: mut<Writer>, tree: Tree, type: Type): boolean {
         }
     }
     return false;
-}
-
-export function beginTask(out: mut<Writer>, completion: boolean): void {
-    out.path(completion ? "tsonic_runtime::task::started_with" : "tsonic_runtime::task::started");
-    out.text("(");
-    if (completion) {
-        out.path("tsonic_runtime::native_future");
-        out.text("(");
-    }
-}
-
-// A fallible table can contain a plain implementation.
-export function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
-    if (fails === null) {
-        return;
-    }
-    if (!fails) {
-        out.text('.expect("verified infallible call")');
-    } else if (propagate) {
-        out.text("?");
-    }
-}
-
-export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
-    if (is<TaskStart>(effect)) {
-        beginTask(out, false);
-    } else if (!effect) {
-        out.text("Ok(");
-    }
-}
-
-export function closeCall(out: mut<Writer>, effect: boolean | TaskStart, executor: string | null): void {
-    if (is<TaskStart>(effect)) {
-        releaseArgument(out, effect.release, executor);
-        out.text(")");
-    } else if (!effect) {
-        out.text(")");
-    }
-}
-
-// The task keeps this function until its result is claimed or ended. A result that needs an executor takes a clone along.
-function releaseArgument(out: mut<Writer>, release: uint32, executor: string | null): void {
-    if (release === 3) {
-        out.text(", { let executor = ");
-        if (executor === null) {
-            out.executorName();
-        } else {
-            out.text(executor);
-        }
-        out.text(".clone(); move |value| ");
-        out.path("tsonic_runtime::TryReleaseWith::try_release_with");
-        out.text("(value, &executor) }");
-    } else if (release === 2) {
-        out.text(", ");
-        out.path("tsonic_runtime::TryRelease::try_release");
-    } else if (release === 1) {
-        out.text(", |value| { ");
-        out.path("tsonic_runtime::Release::release");
-        out.text("(value); Ok(()) }");
-    } else {
-        out.text(", |_| Ok(())");
-    }
-}
-
-export function taskResult(out: mut<Writer>, release: uint32, executor: string | null): void {
-    releaseArgument(out, release, executor);
-    out.text(")");
-}
-
-// The waiting frame owns its executor for longer than this result, so the function borrows it.
-export function heldResult(out: mut<Writer>, release: uint32): void {
-    if (release === 3) {
-        out.text(", |value| ");
-        out.path("tsonic_runtime::TryReleaseWith::try_release_with");
-        out.text("(value, ");
-        out.executor();
-        out.text("))");
-    } else {
-        taskResult(out, release, null);
-    }
-    out.text(".await");
 }

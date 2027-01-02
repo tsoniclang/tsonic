@@ -1,7 +1,7 @@
 import type { Source } from "../frame/source.js";
 import { SymbolicLiteral } from "@program/targets/control/events";
 import { type OpenNumber } from "@types/builtins/open-numbers";
-import { writtenNumber } from "./number.js";
+import { lengthValue, writtenNumber } from "./number.js";
 import { parameter, scalarName } from "../types/generic.js";
 import { constantWord, publicWord } from "../../selection/names.js";
 import { unitLength } from "@platform/strings";
@@ -18,7 +18,6 @@ import { siteOf, type Refusal } from "@program/targets/refusal";
 import { StaticValue } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
 import {
-    Cast,
     Global,
     type Expression,
     Filled,
@@ -70,9 +69,7 @@ export function constantInput(tree: mut<Tree>, page: Source, id: ConstantId | Sy
         if (slot !== null) {
             const name = parameter(slot).name;
             const read = tree.expressions.add(new Global(name, false));
-            return page.program.types.kind(value.type).same(kindUInt32)
-                ? tree.expressions.add(new Cast(read, "u32"))
-                : read;
+            return page.program.types.kind(value.type).same(kindUInt32) ? lengthValue(tree, read) : read;
         }
     }
     return null;

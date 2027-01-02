@@ -2,6 +2,7 @@ import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Operate, NeedId } from "@program/targets/needs/need";
 import type { Requirements } from "@program/targets/needs/carry";
 /** [lld]
+ * Obtain scalar membership from the declared range. A possible string rules out a Rust Copy bound.
  * Owns Rust predicates for requirements and the concrete implementations supplied on closed edges.
  * For a member, project the receiver and each argument of its declared bound structurally. Include closed, repeated,
  * composed and method-local arguments. Preserve the scope of the method and of the owner. Check candidate implementations

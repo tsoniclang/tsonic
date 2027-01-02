@@ -318,9 +318,11 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
             gap += 1;
         } else {
             const position = fixed || dynamic ? null : part.field;
-            const field = position === null ? "" : fieldPath(page.program, page.layout.fields, type, position);
+            let field = "";
             if (position !== null) {
-                const path = page.layout.structs.path(type);
+                const owner = page.expressionStorage(node.source.expression);
+                field = fieldPath(page.program, page.layout.fields, owner, position);
+                const path = page.layout.structs.path(owner);
                 frame.tree.usage.name(path);
                 structure = path;
             }
@@ -342,11 +344,8 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
     if (pattern !== null && rest === null) {
         pattern.whole = wholeValue(page.program, page.layout.boxes, type, fixed ? rowCount(node.parts) : named.count());
     }
-    if (fixed && rest === null) {
-        rest = new Remainder(length, omitted, null, true, gap);
-    }
-    if (dynamic && rest === null) {
-        rest = new Remainder(length, omitted, null, false, gap);
+    if ((fixed || dynamic) && rest === null) {
+        rest = new Remainder(length, omitted, null, fixed, gap);
     }
     const width = rest !== null && rest.tail !== null ? rowCount(node.parts) - 1 : rowCount(node.parts);
     frame.statement(new Decompose(source, targets, rest, width, pattern));
@@ -401,7 +400,7 @@ function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Sto
     frame.begin();
     testStore(frame, page, id, node, place);
     const yes = frame.end();
-    const no = empty(frame);
+    const no = empty(frame, false);
     frame.statement(new If(test, yes, no));
     point(frame, page, condition.decision);
 }
@@ -464,7 +463,7 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     frame.openArm(test, false);
     const no =
         node.no === null && excludesMiss(frame, page, node.test.decision)
-            ? excludedBlock(frame)
+            ? empty(frame, true)
             : block(frame, page, node.no);
     if (node.no !== null && !completes(frame, page, node.no)) {
         frame.assembled = afterYes;
@@ -544,7 +543,7 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
                 ? excludesMiss(frame, page, at)
                 : count !== 0 && excludesMiss(frame, page, rowAt(arm.keys, count - 1).decision);
     }
-    const other = excluded ? excludedBlock(frame) : block(frame, page, miss);
+    const other = excluded ? empty(frame, true) : block(frame, page, miss);
     const type = page.body.expression(node.subject.expression).type;
     const value = page.program.types.kind(type).same(kindString)
         ? frame.expression(new Adapt(subject, new TextSlice()))
@@ -609,7 +608,7 @@ function writeTraversal(
     // An item that the body leaves alone ends with its round.
     point(frame, page, node.onContinue);
     const body = frame.end();
-    const none = empty(frame);
+    const none = empty(frame, false);
     const head = frame.closeLoop(id.position, none, null, null);
     frame.statement(new Repeat(id.position, body, none, scan, head));
     close(frame, page, node);
@@ -913,14 +912,12 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
         depart(frame, page, left.transfer, null, null);
     }
 }
-function excludedBlock(frame: mut<Frame>): Block {
+function empty(frame: mut<Frame>, excluded: boolean): Block {
     frame.begin();
-    const value = frame.expression(new Excluded());
-    frame.statement(new EvaluateValue(value));
-    return frame.end();
-}
-function empty(frame: mut<Frame>): Block {
-    frame.begin();
+    if (excluded) {
+        const value = frame.expression(new Excluded());
+        frame.statement(new EvaluateValue(value));
+    }
     return frame.end();
 }
 function testStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Store<Use>, place: ExpressionId): void {

@@ -67,39 +67,50 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
     if (index === null || measured === null) {
         throw new Error("Missing Rust bound operand");
     }
-    const path = check.inclusive ? "tsonic_runtime::slice::split_check" : "tsonic_runtime::slice::check";
     let args = new IdList<Expression>();
     args.append(index);
     args.append(measured);
-    let call = new Builtin(path, frame.tree.expressions.run(args), true);
+    const result = sliceCall(frame, page, event, check, args);
+    discard(frame, result);
+}
+
+function sliceCall(
+    frame: mut<Frame>,
+    page: Source,
+    event: Event,
+    operation: BoundCheck | Split<Use>,
+    args: IdList<Expression>,
+): ExpressionId {
+    const path = is<BoundCheck>(operation)
+        ? operation.inclusive
+            ? "tsonic_runtime::slice::split_check"
+            : "tsonic_runtime::slice::check"
+        : operation.mode.mutable()
+          ? "tsonic_runtime::slice::split_mut"
+          : "tsonic_runtime::slice::split";
+    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
+    let call = new Builtin(path, frame.tree.expressions.run(args), is<Path>(outcome));
     call.typedIntegers = true;
     const value = frame.expression(call);
-    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
+    if (!is<Path>(outcome)) {
+        written(frame, page, event, signalFailed, outcome);
+        return frame.expression(new Method(value, "unwrap"));
+    }
     if (
-        is<Path>(outcome) &&
         is<Raise>(outcome.transfer.pending.reason) &&
         directFinish(page, outcome.transfer) &&
         !is<Task | SequenceBody | AsyncSequence>(page.body.form)
     ) {
         handled(frame, page, event, signalFailed, nativeSignal);
-    } else {
-        written(frame, page, event, signalFailed, outcome);
+        return value;
     }
-    if (
-        is<Path>(outcome) &&
-        (!is<Raise>(outcome.transfer.pending.reason) ||
-            !directFinish(page, outcome.transfer) ||
-            is<Task | SequenceBody | AsyncSequence>(page.body.form))
-    ) {
-        frame.begin();
-        depart(frame, page, outcome.transfer, null, null);
-        const failed = frame.end();
-        const result = frame.expression(new Fallible(value, failed, true));
-        discard(frame, result);
-        return;
-    }
-    discard(frame, value);
+    written(frame, page, event, signalFailed, outcome);
+    frame.begin();
+    depart(frame, page, outcome.transfer, null, null);
+    const failed = frame.end();
+    return frame.expression(new Fallible(value, failed, is<BoundCheck>(operation)));
 }
+
 export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
     let args = new IdList<Expression>();
     const type = page.body.expression(row.source.expression).type;
@@ -107,34 +118,7 @@ export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: 
     args.append(direct ? source : frame.expression(new Address(source, row.source.mode.mutable(), false)));
     args.append(at);
     const event = eventAt(page.body, row.begin);
-    const name = row.mode.mutable() ? "tsonic_runtime::slice::split_mut" : "tsonic_runtime::slice::split";
-    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
-    if (
-        is<Path>(outcome) &&
-        is<Raise>(outcome.transfer.pending.reason) &&
-        directFinish(page, outcome.transfer) &&
-        !is<Task | SequenceBody | AsyncSequence>(page.body.form)
-    ) {
-        handled(frame, page, event, signalFailed, nativeSignal);
-    } else {
-        written(frame, page, event, signalFailed, outcome);
-    }
-    let call = new Builtin(name, frame.tree.expressions.run(args), is<Path>(outcome));
-    call.typedIntegers = true;
-    const value = frame.expression(call);
-    let result = value;
-    if (!is<Path>(outcome)) {
-        result = frame.expression(new Method(value, "unwrap"));
-    } else if (
-        !is<Raise>(outcome.transfer.pending.reason) ||
-        !directFinish(page, outcome.transfer) ||
-        is<Task | SequenceBody | AsyncSequence>(page.body.form)
-    ) {
-        frame.begin();
-        depart(frame, page, outcome.transfer, null, null);
-        const failed = frame.end();
-        result = frame.expression(new Fallible(value, failed, false));
-    }
+    const result = sliceCall(frame, page, event, row, args);
     return new Pair(frame.name(row.left), frame.name(row.right), result);
 }
 

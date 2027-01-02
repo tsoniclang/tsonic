@@ -2,7 +2,6 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { NumericBits } from "@platform/bits";
 import { type OpenForm, type OpenNumber } from "@types/builtins/open-numbers";
-import { WrappingOperator } from "@names/declarations/core";
 import type { TypeRow } from "@types/rows/type-rows";
 import { Error, is, move, type owned, type mut } from "@platform/core";
 import { Type } from "../../tree/type.js";
@@ -13,6 +12,7 @@ import { Binary, Builtin, Cast, Method, Minus, Negated, type Expression } from "
 import type { Tree } from "../../tree/tree.js";
 import { modeWrapping, type NumericOperation, type NumericConversion } from "@types/domains/operators";
 import {
+    type NumericOperator,
     opComplement,
     opPower,
     opShiftLeft,
@@ -326,7 +326,7 @@ export function numericRule(form: OpenForm, left: string, right: string | null):
         const equality = form.same(relationEqual) || form.same(relationNotEqual);
         return new NumericRule(equality ? "PartialEq" : "PartialOrd", compare, null, false);
     }
-    if (is<WrappingOperator>(form)) {
+    if (!is<NumericOperator>(form)) {
         const op = form.operator;
         if (op.same(opAdd)) {
             return numericMethod("Modular", "add", false);
@@ -410,4 +410,8 @@ export function writtenNumber(tree: mut<Tree>, number: OpenNumber, destination: 
     const path = concat("<", concat(destination, " as tsonic_runtime::number::Literal>::literal"));
     const run = tree.expressions.run(inputs);
     return tree.expressions.add(new Builtin(path, run, false));
+}
+
+export function lengthValue(tree: mut<Tree>, length: Id<Expression>): Id<Expression> {
+    return tree.expressions.add(new Cast(length, "u32"));
 }

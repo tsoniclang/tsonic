@@ -1,5 +1,6 @@
+import { TaskStart } from "../../tree/expression.js";
 import { releaseMethod } from "../../tree/routine.js";
-import { type owned, Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { is, type owned, Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { groupName } from "../../tree/work.js";
 import { concat } from "../../platform/format.js";
 import type { TypeEnd, Enumeration } from "../../tree/item.js";
@@ -189,4 +190,85 @@ export function stepOwner(
     changes: boolean,
 ): StepOwner {
     return new StepOwner(name, lifetimes, group !== null && tied(tree, groupName(group)), changes);
+}
+
+export function beginTask(out: mut<Writer>, completion: boolean): void {
+    out.path(completion ? "tsonic_runtime::task::started_with" : "tsonic_runtime::task::started");
+    out.text("(");
+    if (completion) {
+        out.path("tsonic_runtime::native_future");
+        out.text("(");
+    }
+}
+
+// A fallible table can contain a plain implementation.
+export function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
+    if (fails === null) {
+        return;
+    }
+    if (!fails) {
+        out.text('.expect("verified infallible call")');
+    } else if (propagate) {
+        out.text("?");
+    }
+}
+
+export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
+    if (is<TaskStart>(effect)) {
+        beginTask(out, false);
+    } else if (!effect) {
+        out.text("Ok(");
+    }
+}
+
+export function closeCall(out: mut<Writer>, effect: boolean | TaskStart, executor: string | null): void {
+    if (is<TaskStart>(effect)) {
+        releaseArgument(out, effect.release, executor);
+        out.text(")");
+    } else if (!effect) {
+        out.text(")");
+    }
+}
+
+// The task keeps this function until its result is claimed or ended. A result that needs an executor takes a clone along.
+function releaseArgument(out: mut<Writer>, release: uint32, executor: string | null): void {
+    if (release === 3) {
+        out.text(", { let executor = ");
+        if (executor === null) {
+            out.executorName();
+        } else {
+            out.text(executor);
+        }
+        out.text(".clone(); move |value| ");
+        out.path("tsonic_runtime::TryReleaseWith::try_release_with");
+        out.text("(value, &executor) }");
+    } else if (release === 2) {
+        out.text(", ");
+        out.path("tsonic_runtime::TryRelease::try_release");
+    } else if (release === 1) {
+        out.text(", |value| { ");
+        out.path("tsonic_runtime::Release::release");
+        out.text("(value); Ok(()) }");
+    } else {
+        out.text(", |_| Ok(())");
+    }
+}
+
+export function taskResult(out: mut<Writer>, release: uint32, executor: string | null): void {
+    releaseArgument(out, release, executor);
+    out.text(")");
+}
+
+// The waiting frame owns its executor for longer than this result, so the function borrows it.
+export function heldResult(out: mut<Writer>, release: uint32): void {
+    if (release === 3) {
+        out.text(", |value| ");
+        out.path("tsonic_runtime::TryReleaseWith::try_release_with");
+        out.text("(value, ");
+        out.executor();
+        out.text("))");
+    } else {
+        taskResult(out, release, null);
+    }
+    out.text(".await");
 }

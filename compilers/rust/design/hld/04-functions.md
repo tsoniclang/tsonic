@@ -12,7 +12,113 @@ Use [the statement signatures](../lld/src/emit/statements/statement.ts) and [exp
 
 ## 3. Instances
 
-Read the form, signature, definition, owner and actuals for every admitted use. Emit one item per [shared definition](01-output.md#generic-definitions-in-rust). Its body, including each nested arrow, carries the joined proof. A closed use retains its actual arguments, effects and call supplies. A generated function may have no definition name. Use its selected site, signature and private identity. A closure takes the indicated captures in order. A constructor uses its selected receiver. All routines enter the root sequence through writeBody.
+Read the form, signature, definition, owner and actuals for every admitted use. Emit one item per [shared definition](#generic-definitions-in-rust). Its body, including each nested arrow, carries the joined proof. A closed use retains its actual arguments, effects and call supplies. A generated function may have no definition name. Use its selected site, signature and private identity. A closure takes the indicated captures in order. A constructor uses its selected receiver. All routines enter the root sequence through writeBody.
+
+### Generic definitions in Rust
+
+Follow [shared rule 62](../../../shared/design/hld/definitions.md). Keep one struct per generic class. The Rust answer uses the checked site, its declared range and the contract of the declaration. Include unused and foreign implementations. Adding a second caller or changing its place in a module cannot choose the form. Check every selected application, including a single one.
+
+Read the following table in the declared range of the subject. A closed call names its selected body directly. For an open call whose callee has several bodies, use the last `Call` row. A bound on a source parameter is native. A new argument in addition to the source parameters is a parameter under rule 62, including when Rust infers it.
+
+| Need | Condition | Answer |
+| --- | --- | --- |
+| `Call` | Member whose implementations are coherent for the open receiver and all trait arguments | Native. Use the trait and qualify ambiguous names. Keep repeated and composite arguments such as `Rule<A, A>` and `Rule<Option<A>, [A; 2]>`. |
+| `Call` | Declared function, native operation or function value with one convention | Native. Use the function with its requirements, the checked link or the selected callable convention. A local trait can express a common operation on several concrete native types. |
+| `Call` | Selection among several bodies | Native when the existing receiver and arguments select one coherent trait implementation. For overlapping implementations see [Overlapping operations](#overlapping-operations). |
+| `Operate` | Operator, conversion or checked arithmetic | Native. Use the operation or an exact trait on its operands. `PartialEq` preserves NaN inequality. Keep range checks, rounding, overflow and failure routes. |
+| `Copy` | A selected copy | Native. Use `Copy` for a bitwise copy and `Clone` for the corresponding copy operation. Never copy a move. |
+| `End` | Destruction with the required order, timing and effects | Native. Use ordinary destruction or a consuming trait. `Drop` alone cannot return a failure. |
+| `End` | A runtime trait on a foreign leaf | Native. Use the fixed marker or its projection under [A foreign release](#a-foreign-release). |
+| `Lend` | Input, stored loan or result | Native. Keep independent lifetimes, mutability, projections, unsized views and optional references. Return the original address. A compact read by value may need `Copy`. Returning a reference alone imposes no such bound. |
+| `Constant` | A source constant, a value expression or a bare const argument | Native. Use a const parameter of the exact type or the expression over it. Keep ordinary conditions open. |
+| `Constant` | A type number | Native. Keep the identity on the source binder if the value representation alone loses it. See [A program type number](#a-program-type-number). |
+| `Shape` | Named types, loans, associated types, arrays of a bare parameter and applications of a type function | Native. Preserve fixed arguments, repeated positions, layout and lifetimes. See [Applied types](#applied-types). |
+| `Shape` or `Constant` | An exact array length computed from a source number | Native. Project the length and its storage from that number. See [A computed length](#a-computed-length). |
+| `Choice` | The checker removed different statements | Open under D6. Keep the checked alternatives and report them independently. No approved `Separate` answer. |
+
+No row authorizes a step by itself. Record each agreement with the corresponding rule before enabling the answer. A new unsupported range is a design question. No writer may resolve it by specializing.
+
+#### A foreign release
+
+A local consuming trait can express a total or fallible end even on a foreign type. A native implementation of the runtime trait or the type's own end also needs no extra argument. When the existing runtime container delegates through the foreign trait and the leaf belongs to another crate, the consuming crate cannot supply this implementation:
+
+    use release_lib::{Release, Ticket};
+    impl Release for Ticket { fn release(self, log: &mut Vec<i32>) { log.push(self.0) } }
+
+Rust 1.98.1 rejects this with E0117. A local marker in the runtime trait argument permits the implementation for the exact foreign leaf. Use it directly when fixed. When the marker depends on the subject, project it from the original binder with a trait local to the consuming crate.
+
+    trait Route: TryRelease<Self::Via> { type Via; }
+    impl Route for Ticket<'_> { type Via = Here; }
+    impl Route for Job<'_> { type Via = (); }
+    impl<T: Route> Route for Vec<T> { type Via = T::Via; }
+    fn finish<T: Route>(value: T) -> Result<(), Failure> { value.try_release() }
+
+Apply the same rule to `Release` and to each carrier that delegates to its element. Use the existing runtime walk. A mixed range of local and foreign leaves needs no extra argument. The fallible test with two lists and a nested cell, optional value and array released items in order `4, 3, 2, 1, 6, 5, 8, 7` and retained errors `2` and `8`. An independently varying choice for the same subject and operation would need a new review.
+
+#### A computed length
+
+    fn half<const N: usize>() -> [u8; N / 2] { [0; N / 2] }
+
+Stable Rust rejects arithmetic on an open const in an array type. It accepts the same arithmetic in a value expression. A bare array length can use the source const directly. When a length must determine another exact type, express that source number as a type with associated projections. A caller that knows the number supplies that type in the original argument position.
+
+    trait Number {
+        const VALUE: usize;
+        type Store<T>: Array<T>;
+        type Half: Number;
+    }
+    struct Nine;
+    impl Number for Nine {
+        const VALUE: usize = 9;
+        type Store<T> = [T; 9];
+        type Half = Four;
+    }
+    fn half<N: Number, T>(values: N::Store<T>) -> <N::Half as Number>::Store<T> {
+        const { assert!(N::Half::VALUE == N::VALUE / 2) }
+        let mut items = values.into_iter();
+        Array::build(|_| items.next().unwrap())
+    }
+
+`Array<T>` has a single implementation for `[T; N]`. It supplies construction, slice access and owning iteration. Only associated types and numbers vary with the number. Keep the head of `half` independent of which lengths are supplied. An open caller projects from its own number. A consumer of a library can define its own number while a foreign implementation on the library's `Len<9>` fails E0117. No second length parameter is needed.
+
+On Rust 1.98.1 the separate consumer used exact arrays, including borrowed values and non-copyable strings. Nested projections took nine elements to four and then two. Recursive halving used nine, four, two, one and zero. Use ordinary value arithmetic for a number used only as a value. Neither unbounded type growth nor a computation involving independent numbers has permission to introduce another argument or body.
+
+#### A program type number
+
+    fn number<T>() -> std::any::TypeId { std::any::TypeId::of::<T>() }
+
+This fails with E0310. Adding `'static` can exclude legal loans and still yields no program number. Use an associated constant on the subject when its representation identifies it. Aliases share one identity. Distinct nominal types can keep their own Rust identity. When two source types must use the same representation, use the source type as the original binder and project its representation where the value is stored.
+
+    trait Source { type Repr: ?Sized; const ID: u32; }
+    fn number<T: Source>(_: &T::Repr) -> u32 { T::ID }
+    fn relay<T: Source>(x: &T::Repr) -> u32 { number::<T>(x) }
+
+Write the source argument explicitly when inference from `Repr` is ambiguous. This works with two numbers for `u32` storage and with a borrowed value whose lifetime is shorter than `'static`. Preserve the original references and native interfaces. A transparent wrapper alone cannot turn a returned `&u32` into a reference to the wrapper.
+
+#### Applied types
+
+    fn identity<F, T>(value: F<T>) -> F<T> { value }
+
+Rust rejects this spelling with E0109. A generic associated type works. Declare `trait Family { type Of<T>; }` and use `F::Of<T>` where `F: Family`. The binder for `F` is already present. A single implementation with `type Of<T> = Option<T>` accepted both `i32` and `bool`. A type selected by a word type can likewise use an associated type on that word. These are native answers. A failed direct spelling does not justify an extra parameter for an applied type.
+
+#### Overlapping operations
+
+    struct Both<A, B>(A, B);
+    impl<A, B> Rule<A> for Both<A, B> { fn run(&self, _: A) {} }
+    impl<A, B> Rule<B> for Both<A, B> { fn run(&self, _: B) {} }
+
+Rust rejects these implementations with E0119 because `A` and `B` may coincide. Qualifying the call or giving the trait an associated argument leaves the conflict. Use distinct traits for distinct source operations. Check all arguments of the trait reference. For example, `Rule<Vec<A>>` and `Rule<Option<B>>` are disjoint even on the same receiver. Changing the receiver to `&Both<A, B>` fails where the caller requires `Both<A, B>`.
+
+An overlapping implementation alone gives no reason to introduce a parameter. First establish that the source admits different selections after accounting for the receiver, the trait arguments and the existing binders. A supplied operation for this case remains unapproved.
+
+Rust supplies its native obligations to shared. Shared carries them to callers, including recursive calls and arrows. With `outer<A, B>` calling `inner<A>` twice and `inner<B>` once, both binders acquire the bound of `inner`. Each call retains its own supply. Place field and indispensable layout bounds on the type. Put operation bounds on the method that needs them, subject to Rust's rules for the implementation.
+
+An additional compile-time argument requires an agreed rule showing the native obstruction. A separate body requires that rule and the independent reason that a forwarded argument cannot serve. A selector, helper or bridge performing the same source work is subject to the same order. A fixed foreign receiver such as `AtomicI32` with `fetch_add` prompts a check for a uniform native trait and then a static operation. It does not authorize an extra body.
+
+Compute boxes and bitwise copies before naming. Use the shared class representative for every application, including exported, packed and recursive classes. Only structural records and unions take Rust layout keys. A record with the same open fields shares one layout across end operations. Choose the release implementation and the step for a recursive queue independently of that layout. Bind stored loans in declaration order. For a generic record whose fields are all read loans, declare one storage parameter per field. Name it after a unique direct source parameter or otherwise the field. Apply the actual read types, including their individual lifetimes, at each use. Such fields own no ends. For other aggregates keep the source parameters in order, including coincident actuals. A type function used only for its identity needs only a type witness. Use the associated type of the existing binder for a dependent field, such as the storage word of an atomic owner. An extra type argument for a field requires its own rule. A native wrapper or a different end never gives a class a second declaration.
+
+Emit the verified body of each definition, including the published body of each arrow. Read its ordered requirements, site answers and call supplies together. Use closed effects and actuals for a direct closed call. Preserve concrete entry points. Check the admitted link at every use and share a generic bridge only where the native path, overload, safety, conversions, failures and substitutions agree.
+
+Reserve one name in the module for each representative and link every member to it. All applications retain their selected rows. Check every selected member, emit one item, and preserve the actuals at each reference. Omit explicit arguments at a call only if every routine parameter occurs in an input whose Rust expression determines its type. Follow the open declaration through a list or a retained generic struct. Test the enclosing owner’s parameters separately from the member’s parameters. A qualified call to a closed implementation always identifies its receiver. An absent payload, an empty collection or an erased type by itself supplies no evidence. Result context alone does not discharge an input. Bind a parameter by declaration and position in the open type, never by equality of closed types. Substitute recursively in fields, parameters, results, lists and calls. Keep the storage decision of the closed occurrence, including references and the choice between a move, a bitwise copy and Clone. Do not require a trait merely because an actual type implements it.
 
 ## 4. Order of reading
 

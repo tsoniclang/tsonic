@@ -1,4 +1,7 @@
 /** [lld]
+ * Whole bindings share the physical end decision with their frame. Call a fallible end if any application requires it, including when the selected binding itself is infallible.
+ * Resolve the physical owner and its fields through the binding correspondence.
+ * Keep the written binding for order, address, modes and generic obligations.
  * Match an ending return binding across the waiting stack. Use the matching protected statement’s finalizer for the PendingPart label.
  * Owns: Native consumption at a selected end, and duty flag updates.
  * A separate value or storage end drops an owner with a native end at the selected point, including complete recursive storage.

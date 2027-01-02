@@ -1,8 +1,11 @@
+import type { BindingRef } from "@core/bodies/structure";
 import type { ExternalId } from "@core/storage/key";
 import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 /** [lld]
+ * A fixed actual in a written call is authoritative wherever it occurs.
+ * A group representative supplies storage for a varying shape only.
  * A direct unsigned array length is a usize const on the existing binder.
  * Look up its domain from the owning subject. Reuse the binder for fields,
  * parameters, results and explicit calls. A known size is a value argument.
@@ -46,7 +49,7 @@ import { design } from "../../../design.js";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import type { mut, uint32 } from "@platform/core";
 import type { Use } from "@program/targets/control/events";
-import type { TypeId } from "@types/rows/type-rows";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import type { Tree } from "../../tree/tree.js";
 import type { Run } from "../../tree/run.js";
 import type { Type } from "../../tree/type.js";
@@ -72,6 +75,22 @@ export function variantStorage(tree: mut<Tree>, forms: Forms, union: TypeId, arm
 
 /** [lld] Replace variables only where a declared field type identifies one. */
 export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index: uint32, storage: Type): Type {
+    design();
+}
+/** [lld] Name a binding or result in its written scope. A type parameter, array,
+ * list or slice with a free argument has no closed storage entry. Construct
+ * its value from the binders first, then apply the selected loan once.
+ * A closure uses its enclosing declaration's binder coordinates.
+ * Retain the written shape and its binders. Follow the published
+ * binding correspondence or result to the same application's layout for
+ * nominal storage. Never derive the written shape from a closed type. */
+export function routineType(
+    tree: mut<Tree>,
+    page: Source,
+    origin: TypeId | BindingRef,
+    mode: PassingMode,
+    whole: boolean,
+): Type | null {
     design();
 }
 /** [lld] Apply declared parameters to the outermost storage, keeping the selected reference form. A fixed variable keeps its entire selected storage, including a string slice. */

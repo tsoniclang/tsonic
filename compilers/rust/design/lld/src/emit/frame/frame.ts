@@ -1,4 +1,5 @@
 /** [lld]
+ * Obtain the written binding type once, with its local mode and whole-loan decision.
  * A selected scalar bound by reference to a type parameter has a reference in the signature and supplies the underlying place to the ordinary use rules.
  * Use the formal layout for the held mode and the type of a read passed by value.
  * Owns: The native routine, current block and named joins under construction.

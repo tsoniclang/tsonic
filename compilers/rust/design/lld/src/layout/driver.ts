@@ -1,3 +1,4 @@
+import type { Contract } from "@program/targets/needs/range";
 /** [lld]
  * Owns: Selected hidden argument and its Rust type.
  * Excludes: Inferring source obligations from uses or walking a body.
@@ -15,6 +16,13 @@ import { Binding } from "../tree/binding.js";
 import { type Expression } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import { Parameter, Type } from "../tree/type.js";
+
+/** [lld] The driver defines whether a public executor argument exists.
+ * With that argument, a member whose contract allows an executor always
+ * receives it. Use the same answer for the trait and the caller. */
+export function contractExecutor(selection: Selection, contract: Contract): boolean {
+    design();
+}
 
 export function bodyExecutor(selection: Selection, body: uint32): boolean {
     design();

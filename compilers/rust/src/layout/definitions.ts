@@ -6,7 +6,7 @@ import { type FieldNames, fieldTaken } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
 import type { Requirements } from "@program/targets/needs/carry";
 import type { Groups } from "@program/targets/needs/groups";
-import type { WrittenDefinitions } from "@program/targets/needs/supply";
+import { EndEffects, type WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Range } from "@program/targets/needs/range";
 import { type Language, Part, Supply } from "@program/targets/needs/answers";
 import {
@@ -33,7 +33,6 @@ import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount, appendRow, createList } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { ConstructorBody, Host, type SelectedBody } from "@program/targets/control/bodies";
-import type { Written } from "@program/targets/publication/written";
 import type { Selection } from "@program/targets/publication/select";
 import type { Definitions } from "@program/targets/definitions";
 import {
@@ -336,9 +335,14 @@ class NativeFields {
 
 // Binder positions come from the declaration, even for a single use.
 // Physical end and copy choices still have to cover all applications.
-function variation(program: Program, ends: EndPlan, source: Definitions, requirements: Requirements): Variation {
+function variation(
+    program: Program,
+    ends: EndPlan,
+    source: Definitions,
+    requirements: Requirements,
+    written: WrittenDefinitions,
+): Variation {
     const groups = requirements.groups();
-    const written: borrow<Written> = requirements.declared().written;
     let positions = new Variation();
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         if (!ends.selection.facts.index.body(i)) {
@@ -347,7 +351,7 @@ function variation(program: Program, ends: EndPlan, source: Definitions, require
         const id = new Id<InstanceKey>(i);
         const first = groups.instance(id);
         const terms = routineSubject(program, ends.selection, id);
-        const body = written.body(ends.selection, written.form(id));
+        const body = written.body(id);
         const current = ends.selection.body(i, new Host());
         for (let j: uint32 = 0; j < terms.count; j += 1) {
             if (terms.alias(program, j) === null) {
@@ -409,7 +413,8 @@ function releaseOwners(program: Program, ends: EndPlan, groups: Groups, types: I
             const cleanup = program.cleanup(type);
             const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
             const native = hook !== null && ends.nativeEnd(type);
-            const receiver: uint32 = hook === null || native ? 0 : groups.instance(hook).position + 1;
+            const receiver: uint32 =
+                hook === null || native || !ends.ends(type) ? 0 : groups.instance(hook).position + 1;
             const effect: uint32 = !ends.ends(type) ? 0 : native ? 1 : ends.releasing.throws(type) ? 3 : 2;
             const operation: uint32 = ends.caller(type) ? effect + 4 : effect;
             const key = conventions.count();
@@ -541,7 +546,7 @@ export class Families {
         const source: borrow<Definitions> = rules.source;
         const types: borrow<IdList<TypeRow>> = rules.types;
         const groups = requirements.groups();
-        const positions = variation(program, ends, source, requirements);
+        const positions = variation(program, ends, source, requirements, rules.written);
         while (true) {
             let changed = false;
             let consuming = zeros(program.types.count());
@@ -585,13 +590,39 @@ export class Families {
         this.ends = ends;
     }
 
-    nativeBinding(body: SelectedBody, ref: BindingRef): boolean {
+    bindingStorage(body: SelectedBody, ref: BindingRef): TypeId {
+        const type = body.binding(ref).type;
+        if (!this.program.types.at(type).open) {
+            return type;
+        }
+        const local = this.written.binding(body.id, ref);
+        return local === null ? type : this.ends.selection.body(body.number, body.domain).binding(local).type;
+    }
+
+    private mixedBinding(body: SelectedBody, ref: BindingRef): boolean {
         const id = body.id;
         return (
-            this.ends.nativeEnd(body.binding(ref).type) &&
-            (!is<Id<InstanceKey>>(id) ||
-                this.routinesBySlot.places.lookup(this.groups().instance(id).position, ref.position) === null)
+            is<Id<InstanceKey>>(id) &&
+            this.routinesBySlot.places.lookup(this.groups().instance(id).position, ref.position) !== null
         );
+    }
+
+    bindingEnd(body: SelectedBody, ref: BindingRef): EndEffects {
+        const type = this.bindingStorage(body, ref);
+        const physical = this.ends.ends(type);
+        if (!this.program.types.at(body.binding(ref).type).open) {
+            return new EndEffects(physical, this.ends.releasing.throws(type), this.ends.caller(type));
+        }
+        const effects = this.written.at(body.id).end(ref);
+        return new EndEffects(
+            physical || (effects.needed && this.mixedBinding(body, ref)),
+            effects.fails,
+            effects.executor && this.ends.selection.facts.driver.executor !== null,
+        );
+    }
+
+    nativeBinding(body: SelectedBody, ref: BindingRef): boolean {
+        return this.ends.nativeEnd(this.bindingStorage(body, ref)) && !this.mixedBinding(body, ref);
     }
 
     releaseOwner(owner: TypeId): TypeId {

@@ -5,7 +5,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Requirement } from "@core/storage/layout";
-import { bodyExecutor, executorReference } from "../../layout/driver.js";
+import { bodyExecutor, contractExecutor, executorReference } from "../../layout/driver.js";
 import { sendable, shareable } from "@names/declarations/standard";
 import { invocationEffect } from "../adapters/plain.js";
 import type { Releasing } from "@program/targets/releasing";
@@ -73,7 +73,7 @@ function method(
             return null;
         }
         plain = contract.fails === effectNever;
-        receives = contract.executor !== effectNever;
+        receives = contractExecutor(forms.layout.selection, contract);
     } else {
         plain = forms.layout.plainMethod(forms.program, key);
         receives = forms.layout.requirementExecutor(key);

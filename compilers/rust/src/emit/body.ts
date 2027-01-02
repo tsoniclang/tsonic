@@ -79,7 +79,7 @@ function initializeHomes(frame: mut<Frame>, page: Source): void {
     }
 }
 
-export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Routine | Refusal {
+export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Routine | Refusal | null {
     const body = selectedBody(link.layout, number, domain);
     const id = body.id;
     const signature: borrow<Signature> = body.signature;
@@ -88,16 +88,20 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
     const pinned = needsFrame(body);
     const origin = is<Id<InstanceKey>>(id) ? link.program.instance(id).origin : link.program.closure(id).origin;
     const symbol = link.program.attributes.find(origin, attrCname);
+    const member = link.layout.selection.facts.bodies.identity(number);
     if (
-        is<Id<InstanceKey>>(id) &&
+        is<Id<InstanceKey>>(member) &&
         symbol !== null &&
-        (waits || yields || signature.fails || !compatible(link.program, link.program.instance(id).signature))
+        (waits || yields || signature.fails || !compatible(link.program, link.program.instance(member).signature))
     ) {
         return new Refusal(
             "RUST_ATTRIBUTE",
             "Rust cname requires a synchronous, infallible C-compatible signature",
             siteOf(link.program, symbol.site),
         );
+    }
+    if (body.number !== number) {
+        return null;
     }
     const attributes = marks(link.tree, link.program, link.layout, origin, null);
     const inline =
@@ -168,12 +172,8 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
 
 export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusal | null {
     const item = writeBody(link, number, domain);
-    if (is<Refusal>(item)) {
+    if (item === null || is<Refusal>(item)) {
         return item;
-    }
-    const id = selectedBody(link.layout, number, domain).id;
-    if (is<Id<InstanceKey>>(id) && !link.layout.families.groups().instance(id).same(id)) {
-        return null;
     }
     link.tree.items.add(item);
     return null;

@@ -1,4 +1,6 @@
 /** [lld]
+ * Resolve the physical owner and its fields through the binding correspondence.
+ * Keep the written binding for order, address, modes and generic obligations.
  * A saved index can be a local, a checked constant or a symbolic operand.
  * Use the operand translation without acquiring the underlying place again.
  * At a root held by value omit only the first dereference of its source loan.
@@ -23,6 +25,8 @@ export function componentType(part: Component): TypeId {
     design();
 }
 
+/** [lld] Use the receiver's corresponding storage for physical field and
+ * pattern paths. Retain the written binding for addressing its place. */
 export function receiverField(
     frame: mut<Frame>,
     page: Source,

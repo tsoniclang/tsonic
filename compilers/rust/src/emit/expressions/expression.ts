@@ -47,7 +47,6 @@ import {
     signalCompleted,
 } from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
-import type { TypeRow } from "@types/rows/type-rows";
 import {
     SymbolicLiteral,
     CopyValue,
@@ -61,7 +60,6 @@ import {
 import type { Outcome, Suspension, Use } from "@program/targets/control/events";
 import type { Facts } from "@program/targets/selection/facts";
 import { optionalPayload } from "@program/types/type-contents";
-import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { kindArray, kindList, kindNever, kindVoid, kindString } from "@types/domains/domains";
 import { relationEqual } from "@types/domains/operators";
 import { readPassing } from "@types/rows/type-rows";
@@ -107,7 +105,17 @@ import {
     moduleConstant,
 } from "./places.js";
 import { completeReceiver } from "./receiver.js";
-import { afterValue, checkedValue, decisiveArm, neverBuilt, sameObject, shortCircuit } from "./results.js";
+import {
+    afterValue,
+    calculation,
+    castResult,
+    scalarResult,
+    checkedValue,
+    decisiveArm,
+    neverBuilt,
+    sameObject,
+    shortCircuit,
+} from "./results.js";
 import { tested } from "./separate.js";
 import { finishUse } from "./use.js";
 import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
@@ -120,11 +128,10 @@ import { Forms } from "../types/typing.js";
 import { ArmSource, common } from "../values/arm.js";
 import { zeroArray } from "../values/array.js";
 import { constantInput } from "../values/constant.js";
-import { scalarName } from "../types/generic.js";
-import { numericRule, arithmetic, checked, convert, logicalRight, relation, single } from "../values/number.js";
+import { relation } from "../values/number.js";
 import { converts, fieldPlace } from "../values/storage.js";
-import { convertUnion, deliverUnion, readMember, storedView, test, widen, resultUnion } from "../values/union.js";
-import { wholeArm, coalesceTest, lendArms, lentFallback, sameForm, view } from "../values/view.js";
+import { convertUnion, deliverUnion, readMember, storedView, test, resultUnion } from "../values/union.js";
+import { wholeArm, coalesceTest, lendArms, lentFallback, sameForm } from "../values/view.js";
 import { identity } from "../../layout/class.js";
 import { environmentName } from "../../layout/environment.js";
 import { absence, nullable } from "../../layout/union.js";
@@ -136,8 +143,6 @@ import {
     Address,
     FunctionValue as Arrow,
     Binary,
-    Builtin,
-    Method,
     Captured,
     Cloned,
     Excluded,
@@ -200,7 +205,10 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return literal === null ? null : afterValue(frame, page, literal, node.install);
     }
     if (is<Calculation>(node)) {
-        return calculation(frame, page, node);
+        const left = operand(frame, page, node.left);
+        const input: borrow<Use | null> = node.right;
+        const right = input === null ? null : operand(frame, page, input);
+        return calculation(frame, page, node, left, right);
     }
     if (is<Literal>(node)) {
         const literal = constantInput(frame.tree, page, node.constant);
@@ -230,10 +238,14 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return test(frame, page, node, input);
     }
     if (is<Cast<Use>>(node)) {
-        return writeCast(frame, page, use, node);
+        const value = operand(frame, page, node.value);
+        return castResult(frame, page, use, node, value);
     }
     if (is<Scalar<Use>>(node)) {
-        return writeScalar(frame, page, node);
+        const left = operand(frame, page, node.left);
+        const input: borrow<Use | null> = node.right;
+        const right = input === null ? null : operand(frame, page, input);
+        return scalarResult(frame, page, node, left, right);
     }
     if (is<Negate<Use>>(node)) {
         return writeNegate(frame, page, id, node);
@@ -311,7 +323,8 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
                 return ownerValue(frame, home, is<MoveValue>(use.access), use.mode.mutable());
             }
         }
-        return fieldPlace(frame.tree, forms, value, type, part.position);
+        const owner = page.expressionStorage(node.base.expression);
+        return fieldPlace(frame.tree, forms, value, owner, part.position);
     }
     if (is<ThroughLoan>(part)) {
         const base: borrow<PublishedExpression> = page.body.expression(node.base.expression).kind;
@@ -342,80 +355,6 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
     }
     const index = operand(frame, page, part.selector);
     return element(frame, page, node, use, new ElementOperands(value, index));
-}
-
-function writeCast(frame: mut<Frame>, page: Source, use: Use, node: Cast<Use>): ExpressionId | null {
-    const value = operand(frame, page, node.value);
-    const numeric = node.numeric;
-    if (numeric !== null) {
-        const at = node.value.handoff;
-        const event = eventAt(page.body, at);
-        const checked = event.reachable && event.check !== null;
-        const result = convert(frame.tree, numeric, value, checked);
-        return result === null ? null : checkedValue(frame, page, at, result, false);
-    }
-    if (node.delivery !== null) {
-        return view(frame, page, node, value);
-    }
-    return widen(frame, page, node, value, use);
-}
-
-function calculation(frame: mut<Frame>, page: Source, node: Calculation): ExpressionId | null {
-    const left = operand(frame, page, node.left);
-    const input: borrow<Use | null> = node.right;
-    const right = input === null ? null : operand(frame, page, input);
-    const form = node.operation.form;
-    const other = is<Id<TypeRow>>(form) ? form : input === null ? null : page.body.expression(input.expression).type;
-    const name = other === null ? null : scalarName(page, other);
-    const rule = numericRule(form, scalarName(page, node.operation.type), name);
-    const binary = rule.binary;
-    if (binary !== null) {
-        if (right === null) {
-            throw new Error("Binary calculation lost its right operand");
-        }
-        return frame.expression(new Binary(left, binary, right));
-    }
-    const method = rule.method;
-    if (method === null) {
-        return rule.bound === null ? left : frame.expression(new Negated(left));
-    }
-    let inputs = new IdList<Expression>();
-    inputs.append(left);
-    if (right !== null) {
-        inputs.append(right);
-    }
-    const run = frame.tree.expressions.run(inputs);
-    const event = eventAt(page.body, node.compute);
-    const fails = event.reachable && event.check !== null;
-    if (fails && !rule.checked) {
-        throw new Error("A fallible calculation selected a total operation");
-    }
-    const value = frame.expression(new Builtin(method, run, fails));
-    if (fails) {
-        return checkedValue(frame, page, node.compute, value, false);
-    }
-    return rule.checked ? frame.expression(new Method(value, "unwrap")) : value;
-}
-
-function writeScalar(frame: mut<Frame>, page: Source, node: Scalar<Use>): ExpressionId | null {
-    const left = operand(frame, page, node.left);
-    const input: borrow<Use | null> = node.right;
-    if (input === null) {
-        return single(frame.tree, node.operation, left);
-    }
-    const right = operand(frame, page, input);
-    const computation = eventAt(page.body, node.compute);
-    if (computation.reachable && computation.check !== null) {
-        const result = checked(frame.tree, node.operation, left, right);
-        if (result !== null) {
-            return checkedValue(frame, page, node.compute, result, false);
-        }
-    }
-    if (node.operation.operator.same(opShiftRightUnsigned)) {
-        return logicalRight(frame.tree, node.operation, left, right);
-    }
-    const op = arithmetic(node.operation);
-    return op === null ? null : frame.expression(new Binary(left, op, right));
 }
 
 function writeNegate(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Negate<Use>): ExpressionId | null {

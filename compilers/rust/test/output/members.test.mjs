@@ -199,6 +199,7 @@ test("a generic parameter absent from the inputs keeps its explicit owner at a c
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.equal(code.match(/\bfn constant</g)?.length, 1);
     assert.match(code, /constant::<i32>\(19i32\)/);
     assert.match(code, /constant::<bool>\(23i32\)/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");

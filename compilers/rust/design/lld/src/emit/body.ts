@@ -6,8 +6,9 @@
  * After checking all events, give a constructor its direct record body when completion and return coincide.
  * Get the primary word of each synthetic role from shared.
  * Use the verified group body and the mapped storage of this application. Bind origins and slots only within that body stamp.
- * Check each other selected member independently. Only the representative supplies a Rust item.
- * Check every admitted member separately before emission. A closed selection cannot replace a group proof.
+ * Check every admitted member separately before emission. Use the individual signature for its ABI check.
+ * Compare the incoming number with the published definition number before allocating a Rust item or visiting a body.
+ * Returning null for another member leaves the joined proof as the only source for writing, including for arrows.
  * Excludes: Choosing an overload, interpreting proof operations or generating a second visitor.
  */
 
@@ -19,7 +20,7 @@ import type { Link } from "./frame/link.js";
 import type { Routine } from "../tree/routine.js";
 
 /** [lld] Borrow selectedBody, read needsFrame, assign homes in binding order, project cleanup once and emit the root sequence. Seal native continuations and return the single published routine, including the pinned future only for a resumable activation. */
-export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Routine | Refusal {
+export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Routine | Refusal | null {
     design();
 }
 

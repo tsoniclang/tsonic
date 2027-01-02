@@ -50,7 +50,7 @@ export function receiverField(
     index: uint32,
     write: boolean,
 ): ExpressionId {
-    const type = page.body.binding(receiver).type;
+    const type = page.bindingStorage(receiver);
     const name = fieldPath(page.program, page.layout.fields, type, index);
     const owner = frame.name(receiver);
     const part = frame.part(page, receiver, index);
@@ -127,7 +127,7 @@ export function selectPlace(
     write: boolean,
 ): ExpressionId {
     const root = place.root;
-    let type = is<BindingRef>(root) ? page.body.binding(root).type : page.program.constant(root).type;
+    let type = is<BindingRef>(root) ? page.bindingStorage(root) : page.program.constant(root).type;
     const forms = new Forms(page.program, page.layout);
     let result = value;
     let fieldReference = false;
@@ -137,25 +137,29 @@ export function selectPlace(
         const previousReference = fieldReference;
         fieldReference = false;
         if (is<FieldPath>(part)) {
+            let next = part.type;
             const fields = page.program.fieldsOf(type);
             if (fields !== null) {
                 const member = page.program.field(page.program.at(fields, part.index));
                 fieldReference = member.content.mutable();
+                next = member.type;
             }
             if (i === 0 && is<BindingRef>(root)) {
                 if (is<ConstructorBody>(form) && form.receiver.position === root.position) {
                     result = receiverField(frame, page, root, part.index, write);
-                    type = part.type;
+                    type = next;
                     continue;
                 }
                 const home = frame.separated.find(root.position, part.index) ?? frame.existingPart(root, part.index);
                 if (home !== null) {
                     result = ownerValue(frame, home, false, write);
-                    type = part.type;
+                    type = next;
                     continue;
                 }
             }
             result = fieldPlace(frame.tree, forms, result, type, part.index);
+            type = next;
+            continue;
         } else if (is<SavedIndex>(part)) {
             const key = part.index;
             const index = is<BindingRef>(key) ? frame.local(key) : constantInput(frame.tree, page, key);
@@ -369,7 +373,7 @@ export function markPlace(frame: mut<Frame>, page: Source, place: Location, whol
         return;
     }
     let changesRoot = rowCount(place.path) !== 0 || whole;
-    let type = page.body.binding(root).type;
+    let type = page.bindingStorage(root);
     for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
         const part = rowAt(place.path, i);
         if (is<Deref>(part)) {

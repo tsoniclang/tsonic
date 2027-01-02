@@ -3,7 +3,7 @@ import { kindUnion } from "@types/domains/domains";
 import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "./bindings.js";
 import { fieldRole, liveRole, fieldNames } from "@program/targets/selection/suggestions";
-import { routineStorage } from "../types/generic.js";
+import { routineType } from "../types/generic.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import {
     Assign,
@@ -32,7 +32,6 @@ import { Parameter, Type } from "../../tree/type.js";
 import { environmentName } from "../../layout/environment.js";
 import { concat } from "../../platform/format.js";
 import { publicIdentifier, RustNames } from "../../selection/names.js";
-import { Forms, contentType, wholeType } from "../types/typing.js";
 import type { Source } from "./source.js";
 import type { FinalizeAt, Guard, Location } from "@program/targets/control/events";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
@@ -248,19 +247,15 @@ export class Frame {
             return new Type(concat("crate::tsonic_types::", environmentName(closure)), null, null, null);
         }
         const binding = page.body.binding(id);
-        const forms = new Forms(page.program, page.layout);
         const mode = page.layout.valueBinding(page.body.number, id.position)
             ? ownedPassing
             : localMode(page.layout, binding);
-        const type =
-            this.wholeBinding(page, id) || page.layout.referenceBinding(page.body.number, id.position)
-                ? wholeType(this.tree, forms, binding.type)
-                : contentType(this.tree, forms, binding.type, mode, false);
+        const whole = this.wholeBinding(page, id) || page.layout.referenceBinding(page.body.number, id.position);
+        const type = routineType(this.tree, page, id, mode, whole);
         if (type === null) {
             throw new Error("Missing Rust storage type");
         }
-        const declared = page.body.binding(id).type;
-        return routineStorage(this.tree, page, declared, binding.type, type);
+        return type;
     }
 
     constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {

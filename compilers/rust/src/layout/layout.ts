@@ -127,6 +127,7 @@ export class Layout {
     }
 
     private inputForms: PairIndex;
+    private compactInputs: PairIndex;
     private stringObjects: PairIndex;
 
     requireString(this: mut<Layout>, id: ExternalId, position: uint32): void {
@@ -143,6 +144,10 @@ export class Layout {
 
     referenceBinding(body: uint32, position: uint32): boolean {
         return (this.inputForms.lookup(body, position) ?? 0) === 2;
+    }
+
+    memberInput(member: uint32, position: uint32): PassingMode | null {
+        return this.compactInputs.lookup(member, position) === null ? null : ownedPassing;
     }
 
     inputMode(id: InstanceId, position: uint32): PassingMode | null {
@@ -234,8 +239,12 @@ export class Layout {
                     const slot = rowAt(signature.parameters, j).position;
                     if (pass === 0 && !this.valueBinding(number, slot)) {
                         retained.insert(member, j, 1);
-                    } else if (pass === 1 && retained.lookup(member, j) !== null) {
-                        blocked.insert(number, slot, 1);
+                    } else if (pass === 1) {
+                        if (retained.lookup(member, j) === null) {
+                            this.compactInputs.insert(member, j, 1);
+                        } else {
+                            blocked.insert(number, slot, 1);
+                        }
                     }
                 }
             }
@@ -593,6 +602,7 @@ export class Layout {
         this.selection = selection;
         this.lifetimes = zeros(program.types.count());
         this.inputForms = new PairIndex();
+        this.compactInputs = new PairIndex();
         this.stringObjects = new PairIndex();
         this.storedAddresses(program, storage);
         this.planInputs(program);

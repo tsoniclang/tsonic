@@ -40,6 +40,16 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: EndFailure, value: ExpressionId): void {
     const native = nativePlace(page, end);
     const item = consumed(frame, value);
+    const root = end.value.root;
+    if (is<BindingRef>(root) && rowCount(end.value.path) === 0) {
+        const action = page.layout.families.bindingEnd(page.body, root);
+        if (failed !== null || action.fails) {
+            frame.statement(new EndCall(item, failed, action.executor));
+        } else {
+            frame.statement(new Destroy(item, native, action.executor));
+        }
+        return;
+    }
     frame.statement(endStatement(page, end.type, item, native, failed));
 }
 
@@ -55,7 +65,7 @@ function nativePlace(page: Source, end: EndValue): boolean {
     }
     const last: borrow<Component> = rowAt(path, count - 1);
     if (is<FieldPath>(last)) {
-        const owner = count === 1 ? page.body.binding(root).type : componentType(rowAt(path, count - 2));
+        const owner = count === 1 ? page.bindingStorage(root) : componentType(rowAt(path, count - 2));
         return page.layout.families.nativeField(owner, last.index, end.type);
     }
     return page.layout.nativeEnd(end.type);
@@ -87,7 +97,7 @@ function consumed(frame: mut<Frame>, value: ExpressionId): ExpressionId {
 }
 
 function failingFields(page: Source, root: BindingRef): uint32 {
-    const fields = page.program.fieldsOf(page.body.binding(root).type);
+    const fields = page.program.fieldsOf(page.bindingStorage(root));
     let count: uint32 = 0;
     if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
@@ -120,7 +130,7 @@ function endFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: En
     frame.begin();
     const holder = frame.name(root);
     const whole = ownerValue(frame, holder, true, false);
-    const type = page.body.binding(root).type;
+    const type = page.bindingStorage(root);
     const native = page.layout.families.nativeBinding(page.body, root);
     const item = consumed(frame, whole);
     frame.statement(endStatement(page, type, item, native, failed));
@@ -155,7 +165,7 @@ function endSeparated(frame: mut<Frame>, page: Source, root: BindingRef, failed:
 
 // The end of a holder whose fields have left it in part. Only a field with an end of its own needs a statement.
 function writeFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: EndFailure): void {
-    const type = page.body.binding(root).type;
+    const type = page.bindingStorage(root);
     const fields = page.program.fieldsOf(type);
     if (fields === null) {
         throw new Error("A separated holder has no fields");
@@ -233,7 +243,7 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
             return;
         }
         // Building a place records a read. A selected end with no Rust work must not read the binding.
-        if (failed === null && !page.layout.ends(end.type) && !page.layout.releasing.throws(end.type)) {
+        if (failed === null && !page.needsEnd(end)) {
             return;
         }
         const form = page.body.form;
@@ -282,10 +292,10 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
             return endFields(frame, page, end.binding, null);
         }
         // A structure of any depth ends by the loop of its own release, not by one nested drop for each level.
-        const type = page.body.binding(end.binding).type;
+        const action = page.layout.families.bindingEnd(page.body, end.binding);
         const native = page.layout.families.nativeBinding(page.body, end.binding);
-        const own = !native && page.layout.ends(type) && !page.layout.releasing.throws(type);
-        const executor = own && page.layout.releaseExecutor(type) !== null;
+        const own = !native && action.needed && !action.fails;
+        const executor = own && action.executor;
         if (native || own) {
             const value = pendingValue(frame, page, end.binding) ?? frame.local(end.binding);
             frame.statement(new Destroy(value, native, executor));

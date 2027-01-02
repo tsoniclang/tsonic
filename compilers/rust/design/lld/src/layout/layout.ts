@@ -129,6 +129,12 @@ export class Layout {
     }
 
     /** [lld] Read the binding decision at a direct call, accounting for the receiver ordinal. */
+    /** [lld] A compact input at a static member call is the same slot
+     * accepted by all implementations during the input join. The declared
+     * member names the row. The ordinary position excludes the receiver. */
+    memberInput(member: uint32, position: uint32): PassingMode | null {
+        design();
+    }
     inputMode(id: InstanceId, position: uint32): PassingMode | null {
         design();
     }

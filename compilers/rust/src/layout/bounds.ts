@@ -1,7 +1,6 @@
 import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { IdList } from "@base/identity/list";
 import { endLinks, endSubject, type EndPlan } from "./ends.js";
-import { scalarChoices } from "@types/formation/scalar-choices";
 import { ScalarSet } from "@types/builtins/open-numbers";
 import { kindString, kindRecord, kindArray, kindList, kindUnion } from "@types/domains/domains";
 import { arity, argument } from "./union.js";
@@ -325,7 +324,7 @@ function collect(
             }
             if (is<Constant>(fact) && !fact.identity) {
                 const type = view.requirements.terms().term(requirement.subject);
-                if (scalarChoices(view.program.types, type) !== null) {
+                if (view.program.types.scalars(type) !== null) {
                     const subject = view.project(terms, id, requirement.subject);
                     if (subject.varies) {
                         appendRow(scalars, new ScalarBound(id, subject, null, null));
@@ -641,8 +640,8 @@ export class Bounds {
             const id = new Id<InstanceKey>(copies.leftAt(i));
             const position = copies.rightAt(i);
             const formal = new Id<TypeRow>(copies.valueAt(i));
-            const choices = scalarChoices(program.types, formal);
-            const bitwise = choices !== null && text !== null && (choices.bits & text.bits) === 0;
+            const choices = program.types.scalars(formal);
+            const bitwise = choices !== null && text !== null && !choices.contains(text);
             modes.insert(id.position, position, bitwise ? 1 : 2);
         }
         this.copies = move(modes);

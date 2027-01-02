@@ -1,4 +1,4 @@
-import { routineStorage, bindRoutine } from "./types/generic.js";
+import { routineType, bindRoutine } from "./types/generic.js";
 import type { SourceSite } from "@program/targets/refusal";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -15,7 +15,7 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Frame } from "./frame/frame.js";
 import { callerLoan } from "./frame/source.js";
 import type { Source } from "./frame/source.js";
-import { Forms, contentType, lentType, namesOf, wholeType } from "./types/typing.js";
+import { lentType, namesOf } from "./types/typing.js";
 import { callerParameter } from "../layout/driver.js";
 import { environmentName } from "../layout/environment.js";
 import type { Layout } from "../layout/layout.js";
@@ -38,7 +38,6 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const id = body.id;
     const signature: borrow<Signature> = body.signature;
     const result = signature.result;
-    const forms = new Forms(page.program, page.layout);
     const outputType = is<Task>(body.form) ? page.program.types.argument(result.type, 0) : result.type;
     const origins = page.program.types.binding(result.origins);
     const optional = is<Id<InstanceKey>>(id) && page.layout.optionalReference(id);
@@ -50,16 +49,12 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
                 page.layout.pointer(outputType, result.mode) ||
                 page.layout.lifetime(outputType) ||
                 (result.mode.read() && page.layout.viewAddress(outputType))));
-    const bare = page.wholeResult()
-        ? wholeType(frame.tree, forms, outputType)
-        : contentType(frame.tree, forms, outputType, result.mode, false);
+    const bare = routineType(frame.tree, page, outputType, result.mode, page.wholeResult());
     if (bare === null) {
         return internal("selected result representation", body.definition.site);
     }
     const lending = bodyLending(page, signature, outputType, origins);
-    const declared =
-        is<Id<InstanceKey>>(id) && page.layout.families.generic(id) ? page.body.signature.result.type : null;
-    let native = routineStorage(frame.tree, page, declared, outputType, bare);
+    let native = bare;
     const inner = native.inner;
     if (optional && inner !== null && frame.tree.types.at(inner).name !== "&") {
         const address = frame.tree.types.add(new Type("&", inner, null, null));

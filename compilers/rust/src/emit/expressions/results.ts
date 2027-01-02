@@ -1,3 +1,12 @@
+import type { Cast, Scalar } from "@core/bodies/expressions";
+import type { Calculation } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
+import { Id } from "@base/identity/id";
+import { opShiftRightUnsigned } from "@syntax/tokens/operators";
+import { scalarName } from "../types/generic.js";
+import { numericRule, arithmetic, checked, convert, logicalRight, single } from "../values/number.js";
+import { widen } from "../values/union.js";
+import { view } from "../values/view.js";
 import {
     AsyncSequence,
     SequenceBody,
@@ -13,6 +22,8 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import { rustConjunction, rustDisjunction } from "../../tree/operator.js";
 import {
     Binary,
+    Method,
+    Negated,
     IfValue,
     Excluded,
     Fallible,
@@ -25,7 +36,7 @@ import {
 import { Growth } from "../../tree/instruction.js";
 import { Evaluate, Hold } from "../../tree/statement.js";
 import { type Point, StatementRef } from "@core/bodies/structure";
-import type { TypeId } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { entryBlock } from "../cleanup/entries.js";
 import { RangeCall } from "../cleanup/input.js";
 import type { Source } from "../frame/source.js";
@@ -179,4 +190,90 @@ export function sameObject(frame: mut<Frame>, left: ExpressionId, right: Express
     inputs.append(right);
     const run = frame.tree.expressions.run(inputs);
     return frame.expression(new Builtin("core::ptr::eq", run, false));
+}
+
+export function castResult(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    node: Cast<Use>,
+    value: ExpressionId,
+): ExpressionId | null {
+    const numeric = node.numeric;
+    if (numeric !== null) {
+        const at = node.value.handoff;
+        const event = eventAt(page.body, at);
+        const checked = event.reachable && event.check !== null;
+        const result = convert(frame.tree, numeric, value, checked);
+        return result === null ? null : checkedValue(frame, page, at, result, false);
+    }
+    if (node.delivery !== null) {
+        return view(frame, page, node, value);
+    }
+    return widen(frame, page, node, value, use);
+}
+
+export function calculation(
+    frame: mut<Frame>,
+    page: Source,
+    node: Calculation,
+    left: ExpressionId,
+    right: ExpressionId | null,
+): ExpressionId | null {
+    const input: borrow<Use | null> = node.right;
+    const form = node.operation.form;
+    const other = is<Id<TypeRow>>(form) ? form : input === null ? null : page.body.expression(input.expression).type;
+    const name = other === null ? null : scalarName(page, other);
+    const rule = numericRule(form, scalarName(page, node.operation.type), name);
+    const binary = rule.binary;
+    if (binary !== null) {
+        if (right === null) {
+            throw new Error("Binary calculation lost its right operand");
+        }
+        return frame.expression(new Binary(left, binary, right));
+    }
+    const method = rule.method;
+    if (method === null) {
+        return rule.bound === null ? left : frame.expression(new Negated(left));
+    }
+    let inputs = new IdList<Expression>();
+    inputs.append(left);
+    if (right !== null) {
+        inputs.append(right);
+    }
+    const run = frame.tree.expressions.run(inputs);
+    const event = eventAt(page.body, node.compute);
+    const fails = event.reachable && event.check !== null;
+    if (fails && !rule.checked) {
+        throw new Error("A fallible calculation selected a total operation");
+    }
+    const value = frame.expression(new Builtin(method, run, fails));
+    if (fails) {
+        return checkedValue(frame, page, node.compute, value, false);
+    }
+    return rule.checked ? frame.expression(new Method(value, "unwrap")) : value;
+}
+
+export function scalarResult(
+    frame: mut<Frame>,
+    page: Source,
+    node: Scalar<Use>,
+    left: ExpressionId,
+    right: ExpressionId | null,
+): ExpressionId | null {
+    if (right === null) {
+        return single(frame.tree, node.operation, left);
+    }
+    const computation = eventAt(page.body, node.compute);
+    if (computation.reachable && computation.check !== null) {
+        const result = checked(frame.tree, node.operation, left, right);
+        if (result !== null) {
+            return checkedValue(frame, page, node.compute, result, false);
+        }
+    }
+    if (node.operation.operator.same(opShiftRightUnsigned)) {
+        return logicalRight(frame.tree, node.operation, left, right);
+    }
+    const op = arithmetic(node.operation);
+    return op === null ? null : frame.expression(new Binary(left, op, right));
 }

@@ -24,7 +24,7 @@ import type { Run } from "../tree/run.js";
  */
 
 import { design } from "../../design.js";
-import { type Captured, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
+import { type Captured, type FunctionValue, type JobValue } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import type { Arrow, Enumeration, TypeEnd } from "../tree/item.js";
 import type { ReleaseForm, StepOwner } from "./release/header.js";
@@ -121,35 +121,5 @@ export function jobEnd(out: mut<Writer>, row: FunctionValue, capture: Captured |
 
 /** [lld] Match the entire type name and return its public alias, including for direct re-exports. */
 export function published(tree: Tree, name: string): string {
-    design();
-}
-
-export function beginTask(out: mut<Writer>, completion: boolean): void {
-    design();
-}
-
-/** [lld] Apply propagation only to a failing call. Unwrap a verified infallible result. */
-export function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
-    design();
-}
-
-export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
-    design();
-}
-
-export function closeCall(out: mut<Writer>, effect: boolean | TaskStart, executor: string | null): void {
-    design();
-}
-
-/** [lld] The function that ends the result of a started task, as the last argument of started. The task owns it, so a result that
- * needs an executor takes a clone. The name of that executor is null inside of a routine, which knows its own. Called by
- * module for exported tasks, with the last input of the wrapper, and by code for a launch. */
-export function taskResult(out: mut<Writer>, release: uint32, executor: string | null): void {
-    design();
-}
-
-/** [lld] The same for a result that stays inside of the waiting frame. The function borrows the executor of that frame. Called by
- * frame for a contained task and by statement for a yielded value. */
-export function heldResult(out: mut<Writer>, release: uint32): void {
     design();
 }

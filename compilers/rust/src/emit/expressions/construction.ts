@@ -43,7 +43,7 @@ export function savedOwner(frame: Frame, use: Use, value: ExpressionId): boolean
 // A native sequence evaluates its elements in source order. A duty on a part, a loan out of
 // an element block or a separate saved operand needs the normal installation path.
 export function directSequence(frame: Frame, page: Source, node: Construct<Use>): boolean {
-    const element = page.program.types.argument(page.body.binding(node.receiver).type, 0);
+    const element = page.program.types.argument(page.bindingStorage(node.receiver), 0);
     if (
         rowAt(frame.storage, node.receiver.position).explicitEnd ||
         coercedItem(page, element) ||
@@ -73,7 +73,7 @@ export function sequenceItem(
     field: Initializer<Use>,
     value: ExpressionId,
 ): ExpressionId {
-    const element = page.program.types.argument(page.body.binding(receiver).type, 0);
+    const element = page.program.types.argument(page.bindingStorage(receiver), 0);
     const delivered = deliverUnion(frame, page, field.value, value, element);
     proceed(frame, page, field.install);
     const work = frame.end();
@@ -87,7 +87,7 @@ export function installField(
     field: Initializer<Use>,
     value: ExpressionId,
 ): void {
-    const type = page.body.binding(receiver).type;
+    const type = page.bindingStorage(receiver);
     const kind = page.program.types.kind(type);
     const fields = page.program.fieldsOf(type);
     let delivered = value;
@@ -177,7 +177,7 @@ function savedByField(group: FieldGroup<Use>, part: BindingRef): boolean {
 export function installGroup(frame: mut<Frame>, page: Source, group: FieldGroup<Use>, value: ExpressionId): void {
     const name = frame.name(group.binding);
     frame.statement(new Hold(name, value));
-    const type = page.body.binding(group.binding).type;
+    const type = page.bindingStorage(group.binding);
     for (let i: uint32 = 0; i < rowCount(group.parts); i += 1) {
         if (savedByField(group, rowAt(group.parts, i))) {
             continue;

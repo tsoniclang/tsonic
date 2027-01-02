@@ -28,7 +28,10 @@ export function element(
     design();
 }
 
-/** [lld] Read the BoundCheck from this event. Use its saved operands, measure a dynamic base once and route a failure through this event before indexing or splitting. */
+/** [lld] Read the BoundCheck from this event. Use its saved operands, measure a dynamic base once and route a failure through this event before indexing or splitting.
+ * A split and a bounds check have the same result convention. A runtime check
+ * without a failure edge must still run. Unwrap that verified success locally.
+ * Use propagation only for direct failure, otherwise emit the selected transfer. */
 export function bound(frame: mut<Frame>, page: Source, event: Event, base: ExpressionId): void {
     design();
 }

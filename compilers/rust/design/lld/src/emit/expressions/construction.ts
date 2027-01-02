@@ -1,4 +1,6 @@
 /** [lld]
+ * Resolve the physical owner and its fields through the binding correspondence.
+ * Keep the written binding for order, address, modes and generic obligations.
  * Owns: Installation into one typed receiver in selected order.
  * Register a direct element at its field position as soon as its operand block has finished.
  * Excludes: Choosing the acquired prefix or pairing a store with a nearby build.

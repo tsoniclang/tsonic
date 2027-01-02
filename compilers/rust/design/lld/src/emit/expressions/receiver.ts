@@ -1,5 +1,7 @@
 import type { Block } from "../../tree/block.js";
 /** [lld]
+ * Resolve the physical owner and its fields through the binding correspondence.
+ * Keep the written binding for order, address, modes and generic obligations.
  * If direct construction does not apply, combine a provisional field or receiver declaration with its first unconditional installation in the same block. Preserve the statement order and keep conditional slots separate.
  * Declare separate fields provisionally. Installation and observation determine which need space.
  * Owns: The receiver of a constructor whose fields arrive one by one.

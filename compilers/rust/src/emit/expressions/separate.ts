@@ -17,7 +17,7 @@ import type { Source } from "../frame/source.js";
 // All the fields of a conditional holder at this boundary share its presence test.
 // Keep the original end guards. They may be sampled after the holder is emptied.
 function separateOptional(frame: mut<Frame>, page: Source, event: Event, root: BindingRef): void {
-    const type = page.body.binding(root).type;
+    const type = page.bindingStorage(root);
     const forms = new Forms(page.program, page.layout);
     const prior = frame.fresh();
     let names = new IdList<Binding>();
@@ -101,7 +101,7 @@ export function separate(
         }
         const forms = new Forms(page.program, page.layout);
         const holder = frame.local(root);
-        const field = fieldPlace(frame.tree, forms, holder, page.body.binding(root).type, step.index);
+        const field = fieldPlace(frame.tree, forms, holder, page.bindingStorage(root), step.index);
         const name = frame.separateField(root, step.index);
         frame.statement(new Hold(name, field));
     }

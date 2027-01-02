@@ -1,3 +1,5 @@
+import type { BindingRef } from "@core/bodies/structure";
+import { Task } from "@program/targets/control/bodies";
 import type { Program } from "@program/rows/program";
 import { routineSubject } from "@program/targets/parameters/subject";
 import { DirectField } from "../../tree/choices.js";
@@ -29,19 +31,20 @@ import {
     kindBlock,
     kindUnsafeCell,
     kindList,
+    kindSlice,
     kindNominal,
     kindRecord,
     kindString,
     kindUnion,
 } from "@types/domains/domains";
-import { Variable, InterfaceType, type TypeId } from "@types/rows/type-rows";
+import { Variable, InterfaceType, type PassingMode, type TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Run } from "../../tree/run.js";
 import { Type } from "../../tree/type.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Source } from "../frame/source.js";
-import { Forms, valueType, fieldType, nativeArgument } from "./typing.js";
+import { Forms, contentType, wholeType, valueType, fieldType, nativeArgument } from "./typing.js";
 
 export function parameter(index: uint32): Type {
     const letter = sliceUnits("TUVWXYZABCDEFGHIJKLMNOPQRS", index, index + 1);
@@ -433,6 +436,9 @@ export function argument(
     id: TypeId,
 ): Type {
     if (open !== null) {
+        if (!forms.program.types.at(open).open && !open.same(id)) {
+            return argument(tree, forms, scope, null, open);
+        }
         const shape = forms.program.types.at(open).shape;
         if (is<Variable>(shape) && !shape.asked) {
             const slot = parameterSlot(forms, scope, shape, open);
@@ -466,7 +472,7 @@ export function argument(
             const extent = forms.program.types.size(forms.program.types.extent(id));
             return new Type("", tree.types.add(element), extent, null);
         }
-        if (kind.same(kindList)) {
+        if (kind.same(kindList) || kind.same(kindSlice)) {
             const child = argument(
                 tree,
                 forms,
@@ -474,7 +480,7 @@ export function argument(
                 forms.program.types.argument(open, 0),
                 forms.program.types.argument(id, 0),
             );
-            return new Type("Vec", tree.types.add(child), null, null);
+            return new Type(kind.same(kindSlice) ? "slice" : "Vec", tree.types.add(child), null, null);
         }
         if (kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
             const carrier = forms.program.types.carrier(id);
@@ -588,6 +594,34 @@ export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index
     reference.letter = storage.letter;
     reference.permanent = storage.permanent;
     return reference;
+}
+
+export function routineType(
+    tree: mut<Tree>,
+    page: Source,
+    origin: TypeId | BindingRef,
+    mode: PassingMode,
+    whole: boolean,
+): Type | null {
+    const forms = new Forms(page.program, page.layout);
+    const id = is<BindingRef>(origin) ? page.body.binding(origin).type : origin;
+    if (!page.program.types.at(id).open) {
+        return whole ? wholeType(tree, forms, id) : contentType(tree, forms, id, mode, false);
+    }
+    const body = page.body.id;
+    const key = is<Id<InstanceKey>>(body) ? body : page.program.closure(body).owner;
+    let storage: TypeId;
+    if (is<BindingRef>(origin)) {
+        storage = page.bindingStorage(origin);
+    } else {
+        const output = page.layout.selection.body(page.body.number, page.body.domain).signature.result.type;
+        storage = is<Task>(page.body.form) ? page.program.types.argument(output, 0) : output;
+    }
+    const value = argument(tree, forms, key, id, storage);
+    if (whole || page.layout.pointer(id, mode)) {
+        return new Type(!whole && mode.mutable() ? "&mut" : "&", tree.types.add(value), null, null);
+    }
+    return value;
 }
 
 export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | null, id: TypeId, storage: Type): Type {
