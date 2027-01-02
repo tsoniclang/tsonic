@@ -719,7 +719,8 @@ function localBuilder(checker, expr, path, name, key) {
         path === "program/targets/parameters/dependence" &&
         name === "Needs" &&
         (key === "mark" || key === "close" || key === "hide");
-    return (collect || needs) && freshLocal(checker, expr, name);
+    const settled = path === "program/targets/external-forms" && name === "ExternalForms" && key === "settle";
+    return (collect || needs || settled) && freshLocal(checker, expr, name);
 }
 
 function checkMember(checker, node, expr, key, fail) {

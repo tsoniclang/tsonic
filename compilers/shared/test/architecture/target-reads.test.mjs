@@ -654,6 +654,23 @@ test("the target may report a shared refusal without changing any of its fields"
     }
 });
 
+test("a target settles external forms while it builds them and never afterwards", () => {
+    const imports = `
+        import { ExternalForms } from "@program/targets/external-forms";
+        import type { Program } from "@program/rows/program";
+        import type { PairIndex } from "@base/identity/pair-index";
+        import type { ExternalId } from "@core/storage/key";
+    `;
+    check(
+        imports +
+            "function make(p: Program, rows: PairIndex, id: ExternalId) { let forms = new ExternalForms(p, rows); forms.settle(id); return forms; }",
+    );
+    assert.throws(
+        () => check(imports + "function later(forms: ExternalForms, id: ExternalId) { forms.settle(id); }"),
+        /write through ExternalForms.settle/,
+    );
+});
+
 test("the target may initialize a fresh refusal but cannot overwrite shared input", () => {
     const lead = `import { Refusal } from "@program/targets/refusal";
         function make(other: Refusal) {
