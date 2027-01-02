@@ -1,8 +1,9 @@
-// The call of a native operation with the parameters of its class: static ref T N5<H, T>(Allocation<H, T> a0).
+// The call of a native operation with the parameters of its class or its own: static ref T N5<H, T>(Allocation<H, T> a0).
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { kindVoid } from "@types/domains/domains";
-import { ClassType, type TypeId } from "@types/rows/type-rows";
+import { type TypeId, Variable } from "@types/rows/type-rows";
+import { parametersOf } from "../layout/generic/operation.js";
 import { NativeParameter } from "../layout/generic/heads.js";
 import { Root, Scopes, Written } from "../layout/scopes.js";
 import type { Shapes } from "../layout/size.js";
@@ -14,20 +15,20 @@ export function uniformAdapter(shapes: Shapes, row: External, id: uint32, closed
     const program: borrow<Program> = shapes.program;
     const owner = row.application.owner;
     const pattern = row.pattern;
-    if (owner === null || pattern === null) {
-        throw new Error("A shared native operation needs its class");
+    if (pattern === null) {
+        throw new Error("A shared native operation needs its declaration");
     }
-    const names = parameters(program, owner);
-    const own = program.types.nominalOwner(owner);
-    let root = new Root(own, null, null, "");
-    for (let i: uint32 = 0; i < names.len(); i += 1) {
-        const parameter = program.types.parameterAt(own, i);
-        if (parameter !== null) {
-            root.native.push(new NativeParameter(names[i], parameter, false));
-        }
+    const parameters = owner === null ? functionParameters(program, pattern, row) : classParameters(program, owner);
+    let names: string[] = [];
+    let root = new Root(owner === null ? null : program.types.nominalOwner(owner), null, null, "");
+    for (let i: uint32 = 0; i < parameters.len(); i += 1) {
+        const name = program.parameterName(parameters[i]) ?? `T${i + 1}`;
+        root.native.push(new NativeParameter(name, parameters[i], false));
+        names.push(name);
     }
     let scopes = new Scopes(move(root));
-    const home = closedName(armType(shapes, owner).keyword) + "<" + names.join(", ") + ">";
+    const given = `<${names.join(", ")}>`;
+    const home = owner === null ? "" : closedName(armType(shapes, owner).keyword) + given;
     const signature = row.signature;
     const content = signature.content;
     let output = row.constructs()
@@ -39,7 +40,7 @@ export function uniformAdapter(shapes: Shapes, row: External, id: uint32, closed
     }
     let adapter = new Adapter(
         id,
-        row.constructs() ? "new " + home : closed.name,
+        row.constructs() ? "new " + home : owner === null ? closedName(closed.name) + given : closed.name,
         straight(output, ""),
         closed.fails,
         closed.executionMayFail,
@@ -72,12 +73,41 @@ function closedName(name: string): string {
     return at === null ? name : name.slice(name.start(), at);
 }
 
-function parameters(program: Program, owner: TypeId): string[] {
-    const shape = program.types.at(owner).shape;
-    let names: string[] = [];
+function classParameters(program: Program, owner: TypeId): TypeId[] {
+    const own = program.types.nominalOwner(owner);
+    let result: TypeId[] = [];
     for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
-        const type = is<ClassType>(shape) ? program.types.parameterAt(shape.declaration, i) : null;
-        names.push((type === null ? null : program.parameterName(type)) ?? `T${i + 1}`);
+        const parameter = program.types.parameterAt(own, i);
+        if (parameter === null) {
+            throw new Error("A class of .NET without its parameter");
+        }
+        result.push(parameter);
     }
-    return move(names);
+    return move(result);
+}
+
+// In the order of their declaration. Each of them stands in the signature.
+function functionParameters(program: Program, pattern: TypeId, row: External): TypeId[] {
+    let places = new Map<uint32, TypeId>();
+    for (let i: uint32 = 0; i <= row.signature.inputs.count; i += 1) {
+        const type =
+            i === row.signature.inputs.count
+                ? program.types.resultType(pattern)
+                : program.types.parameterType(pattern, i);
+        for (const parameter of parametersOf(program, type)) {
+            const shape = program.types.at(parameter).shape;
+            if (is<Variable>(shape)) {
+                places.set(shape.position, parameter);
+            }
+        }
+    }
+    let result: TypeId[] = [];
+    for (let i: uint32 = 0; i < places.len(); i += 1) {
+        const parameter = places.get(i);
+        if (parameter === null) {
+            throw new Error("A function of .NET without its parameter");
+        }
+        result.push(parameter);
+    }
+    return move(result);
 }

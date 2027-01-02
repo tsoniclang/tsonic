@@ -52,7 +52,7 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
                 if (choice == "close") { Log("close"); job.End(); }
                 else
                 {
-                    var wait = job.Wait(new Execution<Unit, PlainItems<Unit>>());
+                    var wait = job.Wait(new Execution<Unit>());
                     if (!wait.IsCompleted) { throw new Exception("unexpected suspension"); }
                     wait.GetResult();
                 }

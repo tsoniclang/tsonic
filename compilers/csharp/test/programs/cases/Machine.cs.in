@@ -1,5 +1,5 @@
 using System;
-using Values = Tsonic.Runtime.ListBlock<int, Tsonic.Runtime.PlainItems<int>>;
+using Values = Tsonic.Runtime.ListBlock<int>;
 
 namespace Tsonic.Runtime;
 

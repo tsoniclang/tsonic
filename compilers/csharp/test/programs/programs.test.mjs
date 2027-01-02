@@ -652,7 +652,7 @@ test("fixed scalar storage uses up to 256 inline places and a managed array beyo
     for (const count of [4, 256]) {
         assert.ok(code.includes(`Fixed<int, V${count}<int>>`));
     }
-    assert.match(code, /ListBlock<int, PlainItems<int>>/);
+    assert.match(code, /ListBlock<int>/);
     assert.doesNotMatch(code, /V257<int>/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });

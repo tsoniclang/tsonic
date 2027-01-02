@@ -55,7 +55,10 @@ export function ending(symbols: mut<Symbols>, row: Routine, home: uint32 | null)
     const given = shared ? `(${row.executor})caller!` : row.caller;
     if (row.stepped) {
         const own = symbols.spelling(row.result.keyword);
-        lines.push(end + ` => ${symbols.support("Work")}<${own}>.Run(${demanded ? given + ", " : ""}ref ${place});`);
+        lines.push(
+            end +
+                ` => ${symbols.support("Work")}<${own}>.Run(${demanded ? given : shared ? "caller" : "null"}, ref ${place});`,
+        );
         lines.push(
             `    static void ${symbols.support("PendingAction")}.Step(ref ${symbols.support("Pending")} pending)`,
         );

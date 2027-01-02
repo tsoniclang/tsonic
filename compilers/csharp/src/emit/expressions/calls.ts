@@ -75,7 +75,7 @@ import type { Source } from "../frame/source.js";
 import { closePaused } from "../suspension/close.js";
 import { calledForm, calledResult } from "../types/callable.js";
 import { itemSlot } from "../types/declared.js";
-import { callArguments, type Called, madeCopy, type MemberCall } from "../types/signature.js";
+import { callArguments, type Called, madeCopy, type MemberCall, nativeArguments } from "../types/signature.js";
 import { type ElementUse, extentOf, indexCast } from "../values/array.js";
 import { Conversion, optionalForm } from "../values/optional.js";
 import { copied } from "../values/transfer.js";
@@ -193,6 +193,7 @@ function writeInvocation(
     } else if (is<Id<ExternalKey>>(target)) {
         code.native = true;
         code.method = source.layout.shapes.table.routines.operation(target) ?? target.position;
+        code.types = nativeArguments(source, frame.scopes, call, target);
         const worker = invocation.scopedWorker;
         if (worker !== null) {
             code.scopedWorker = source.layout.shapes.selected.facts.bodies.instance(worker);

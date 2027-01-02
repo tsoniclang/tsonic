@@ -14,7 +14,7 @@ import { Declared, type Invocation, type SelectedBody, Target } from "@program/t
 import type { Use as Operand } from "@program/targets/control/events";
 import type { Definitions, Formal } from "@program/targets/definitions";
 import type { Requirements } from "@program/targets/needs/carry";
-import { Call, type Requirement, type Site } from "@program/targets/needs/need";
+import { Call, Fact, type Requirement, type Site } from "@program/targets/needs/need";
 import { optionalPayload } from "@program/types/type-contents";
 import { Types } from "@types/formation/formation";
 import { PassingMode, type TypeId, TypeRange } from "@types/rows/type-rows";
@@ -25,11 +25,11 @@ import type { GenericForm, Generics } from "../../layout/generic/classes.js";
 import { storedInput } from "../../layout/loan.js";
 import { Arguments, CallOrigin, Root, Scopes, TypeOrigin, Use, Written } from "../../layout/scopes.js";
 import type { Shapes, ShapeTable } from "../../layout/size.js";
-import { argumentNames, slotType } from "../../layout/typing.js";
+import { argumentNames, itemType, slotType } from "../../layout/typing.js";
 import { tagged } from "../../layout/union.js";
 import { Applied } from "../../tree/applied.js";
 import type { Routine } from "../../tree/routine.js";
-import type { Type } from "../../tree/type.js";
+import { slotName, type Type } from "../../tree/type.js";
 import type { Source } from "../frame/source.js";
 import { expressionType, itemSlot } from "./declared.js";
 import { memberText, type Question, questionAt } from "./question.js";
@@ -455,6 +455,34 @@ export class Passed implements ImplicitlyCopyable {
 export function calledOn(call: Calling<Operand, Invocation>, id: ExpressionRef): ExpressionRef {
     const receiver: borrow<Operand | null> = call.receiver;
     return receiver === null ? id : receiver.expression;
+}
+
+// What a call writes for the parameters of a function of .NET: N7<Header, T>(caller, 3U). Empty for every other operation,
+// since C# reads the parameters of a class from its receiver.
+export function nativeArguments(
+    source: Source,
+    scopes: mut<Scopes>,
+    call: Calling<Operand, Invocation>,
+    target: Id<ExternalKey>,
+): string[] {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const program: borrow<Program> = shapes.program;
+    const application = program.external(target).application;
+    let result: string[] = [];
+    if (application.owner !== null || shapes.table.routines.operation(target) === null) {
+        return move(result);
+    }
+    const question = questionAt(shapes, source.body, call.invoke, fact => is<Call>(fact));
+    const fact: borrow<Fact | null> =
+        question === null ? null : shapes.table.generics.asked.requirements.need(question.need).fact;
+    const open = fact !== null && is<Call>(fact) ? fact.open : null;
+    for (let i: uint32 = 0; i < application.actuals.count; i += 1) {
+        const type = is<InstanceKey>(open)
+            ? program.types.argument(open.actuals, i)
+            : program.at(application.actuals, i);
+        result.push(slotName(itemType(shapes, scopes, new Written(type, 0))));
+    }
+    return move(result);
 }
 
 // The type of an input or of the result of a native operation, as its class declares it.

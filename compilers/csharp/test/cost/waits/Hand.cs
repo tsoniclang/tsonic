@@ -154,7 +154,7 @@ internal static partial class Measure
         return Binding.Import(notify);
     }
 
-    private static long Complete(Job<long, PlainItems<long>> job)
+    private static long Complete(Job<long> job)
     {
         using var signal = new System.Threading.AutoResetEvent(false);
         Root active = null!;

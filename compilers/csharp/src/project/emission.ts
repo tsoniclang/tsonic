@@ -125,8 +125,8 @@ function driverClass(program: Program, layout: mut<Layout>, driver: TypeId): str
     return new Refusal("CSHARP_LINK", "Supply the selected executor's CLR class.", site);
 }
 
-export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
-    const selected: borrow<Selection> = selection.selected;
+// The written definitions with their parameters, and the layout of every type.
+function shapesOf(program: Program, selected: Selection, options: CSharpOptions): Shapes {
     const natives = new Operations(program);
     const needs = new Needs(program, selected);
     const definitions = new Definitions(program, selected);
@@ -141,7 +141,12 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         options.names.declarations,
         options.styleNames,
     );
-    const shapes = new Shapes(program, table, selected, options.names.owners, options.names.declarations);
+    return new Shapes(program, table, selected, options.names.owners, options.names.declarations);
+}
+
+export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
+    const selected: borrow<Selection> = selection.selected;
+    const shapes = shapesOf(program, selected, options);
     const links = selectLinks(shapes, options.names);
     if (is<Refusal>(links)) {
         return refused(links);

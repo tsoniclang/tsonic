@@ -818,10 +818,7 @@ export function main(): void {
     for (let i: int32 = 0; i < 100000; i += 1) head = new Chain(move(head), i);
 }
 `);
-    assert.match(
-        moduleSource(cwd),
-        /Work<CompilerServices\.UnwindChain>\.Push\(ref pending, ref [^;]+\._child\.Value\.Leave\(\)\);/,
-    );
+    assert.match(moduleSource(cwd), /Work<Chain>\.Push\(ref pending, ref [^;]+\._child\.Value\.Leave\(\)\);/);
 });
 
 test("a forwarded slice enters an activation before the first wait", () => {
@@ -1014,7 +1011,6 @@ export function main(): void {
 }`),
     );
     assert.match(code, /internal struct ReleaseToken\b/);
-    assert.doesNotMatch(code, /readonly struct ReleaseToken : Items<Token>/);
     assert.match(code, /internal Token _token;/);
     assert.match(code, /value\._token\.Close\(\)/);
 });

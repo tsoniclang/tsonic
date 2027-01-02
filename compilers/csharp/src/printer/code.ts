@@ -297,7 +297,8 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
                     ? `CompilerServices.N${value.method}`
                     : `${symbols.qualified(value.method)}`;
     const types = direct && !value.lexical && ctor === null;
-    const head = types ? name + symbols.given(value.applied) : name;
+    const own = value.types.len() === 0 ? "" : `<${symbols.spelling(value.types.join(", "))}>`;
+    const head = types ? name + symbols.given(value.applied) : name + own;
     const tail = value.retainsTask ? `.Retain(${symbols.admission()})` : "";
     const inputs =
         indent === null ? "(" + args.join(", ") + ")" : parameterList(indent + lead + head, args, tail + ";", indent);

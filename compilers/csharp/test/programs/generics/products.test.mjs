@@ -108,15 +108,12 @@ export function main(): void {
     }
 }`);
     assert.equal([...code.matchAll(/internal struct Pair</g)].length, 1);
-    assert.match(
-        code,
-        /struct Pair<A, B, AItems, BItems> where AItems : struct, Items<A> where BItems : struct, Items<B>/,
-    );
+    assert.match(code, /struct Pair<A, B>/);
     assert.match(code, /A _left;/);
     assert.match(code, /B _right;/);
     assert.match(code, /internal Pair\(A a, B b\)/);
-    assert.match(code, /new Pair<int, int, PlainItems<int>, PlainItems<int>>\(1, 2\)/);
-    assert.match(code, /new Pair<int, bool, PlainItems<int>, PlainItems<bool>>\(3, true\)/);
+    assert.match(code, /new Pair<int, int>\(1, 2\)/);
+    assert.match(code, /new Pair<int, bool>\(3, true\)/);
 });
 
 test("a constant owner argument remains concrete in its constructor and in an open caller", () => {
@@ -135,12 +132,12 @@ export function main(): void {
     if (left(first) !== 1 || left(second) !== 3) throw new Error("constant owner");
 }`);
     // The one struct keeps both parameters, also the one that is the same in every application.
-    assert.match(code, /struct Pair<A, B, AItems, BItems>/);
+    assert.match(code, /struct Pair<A, B>/);
     assert.match(code, /A _left;/);
     assert.match(code, /B _right;/);
     assert.match(code, /Pair\(A a, B b\)/);
-    assert.match(code, /int Left<V, VItems>\(in Pair<int, V, PlainItems<int>, VItems> pair\)/);
-    assert.match(code, /new Pair<int, bool, PlainItems<int>, PlainItems<bool>>\(3, true\)/);
+    assert.match(code, /int Left<V>\(in Pair<int, V> pair\)/);
+    assert.match(code, /new Pair<int, bool>\(3, true\)/);
 });
 
 test("a generic product over an array carries the selected item policy through its constructor", () => {
@@ -156,11 +153,11 @@ export function main(): void {
     if (numbers.rows[0] !== 12 || !flags.rows[0]) throw new Error("rows");
 }`);
     assert.equal([...code.matchAll(/internal struct Bucket/g)].length, 1);
-    assert.match(code, /struct Bucket<E, EItems> : StoredValue<Bucket<E, EItems>> where EItems : struct, Items<E>/);
-    assert.match(code, /ListBlock<E, EItems> _rows;/);
-    assert.match(code, /ListBlock<E, EItems>\.Adopt\(\[\]\)/);
-    assert.match(code, /new Bucket<int, PlainItems<int>>\(\)/);
-    assert.match(code, /new Bucket<bool, PlainItems<bool>>\(\)/);
+    assert.match(code, /struct Bucket<E> : IStored<Bucket<E>>/);
+    assert.match(code, /ListBlock<E> _rows;/);
+    assert.match(code, /ListBlock<E>\.Adopt\(\[\]\)/);
+    assert.match(code, /new Bucket<int>\(\)/);
+    assert.match(code, /new Bucket<bool>\(\)/);
 });
 
 test("a generic routine keeps its array product and element policy open at every use", () => {
@@ -182,13 +179,13 @@ export function main(): void {
     if (at(a, 0) !== 42 || !at(b, 0)) throw new Error("at");
 }`);
     assert.equal([...code.matchAll(/internal struct Rows/g)].length, 1);
-    assert.match(code, /(Rows\w*)<E, EItems> Empty<E, EItems>\(\)/);
-    assert.match(code, /return new Rows\w*<E, EItems>\(\);/);
-    assert.match(code, /uint Count<E, EItems>\(in Rows\w*<E, EItems> rows\)/);
-    assert.match(code, /void Append<E, EItems>\(ref Rows\w*<E, EItems> rows, E item\)/);
+    assert.match(code, /(Rows\w*)<E> Empty<E>\(\)/);
+    assert.match(code, /return new Rows\w*<E>\(\);/);
+    assert.match(code, /uint Count<E>\(in Rows\w*<E> rows\)/);
+    assert.match(code, /void Append<E>\(ref Rows\w*<E> rows, E item\)/);
     // The one body lends the element, because E may be a type that cannot be copied.
-    assert.match(code, /ref readonly E First<E, EItems>\(/);
-    assert.match(code, /E At<E, EItems>\(\n {8}scoped in Rows\w*<E, EItems> rows, uint position\)/);
+    assert.match(code, /ref readonly E First<E>\(/);
+    assert.match(code, /E At<E>\(\n {8}scoped in Rows\w*<E> rows, uint position\)/);
     assert.match(code, /return ref rows\._data\.At\(/);
 });
 
@@ -214,19 +211,13 @@ export function main(): void {
         throw new Error("items");
     }
 }`);
-    assert.match(
-        code,
-        /ref readonly E GetEntry<E, EItems>\(\n {8}scoped in ItemsBox<E, EItems> box, uint at\) where EItems : struct, Items<E>/,
-    );
-    assert.match(
-        code,
-        /ref E EditEntry<E, EItems>\(\n {8}scoped ref ItemsBox<E, EItems> box, uint at\) where EItems : struct, Items<E>/,
-    );
-    const edit = code.match(/ref E EditEntry<E, EItems>\([^]*?\n    \}/)?.[0];
+    assert.match(code, /ref readonly E GetEntry<E>\(\n {8}scoped in ItemsBox<E> box, uint at\)/);
+    assert.match(code, /ref E EditEntry<E>\(\n {8}scoped ref ItemsBox<E> box, uint at\)/);
+    const edit = code.match(/ref E EditEntry<E>\([^]*?\n    \}/)?.[0];
     assert.ok(edit, "missing generic edit");
     assert.match(edit, /(?:return ref|ref E \w+ = ref) box\._items\.At\(/);
     assert.doesNotMatch(edit, /ref (?:Letter|Flag) \w+ = ref/);
-    assert.match(code, /GetEntry<int, PlainItems<int>>\(numbers, 0U\)/);
+    assert.match(code, /GetEntry<int>\(numbers, 0U\)/);
 });
 
 test("imported products shadow the runtime even when only their neighbour is named", () => {
@@ -369,7 +360,7 @@ export function main(): void {
 }`);
     assert.equal(code.match(/public Rows\w*\(\)/g)?.length, 1);
     assert.equal(code.match(/internal static Rows\w*<[^>]+> Empty\b/g)?.length, 1);
-    assert.match(code, /return new Rows\w*<E, EItems>\(\);/);
+    assert.match(code, /return new Rows\w*<E>\(\);/);
     assert.doesNotMatch(code, /static Rows<[^\n]+> Constructor/);
 });
 
@@ -503,7 +494,7 @@ export function main(): void {
     }
     if (numbers.rows[0] !== 5 || flags.rows[0]) throw new Error("new");
 }`);
-    assert.match(code, /ListBlock<E, EItems> \w+ = ListBlock<E, EItems>\.Adopt\(\[\]\)/);
+    assert.match(code, /ListBlock<E> \w+ = ListBlock<E>\.Adopt\(\[\]\)/);
 });
 
 test("runtime indexed reads check a single selector against the live list or slice length before later operands", () => {
@@ -593,17 +584,14 @@ export function main(): void {
     if (again(new First()) !== 1 || again(new Second()) !== 2) throw new Error("static bound");
 }`);
     assert.equal(code.match(/    int Score\(in T self\);/g)?.length, 1);
-    assert.match(
-        code,
-        /int Ask<R, RItems>\(in R rule\) where RItems : struct, Items<R>, CompilerServices\.ScoreItems<R>/,
-    );
-    assert.match(code, /return default\(RItems\)\.Score\((?:in )?rule\);/);
+    assert.match(code, /int Ask<R>\(in R rule\)\s*where R : struct, (?:CompilerServices\.)?ScoreItems<R>/);
+    assert.match(code, /return default\(R\)\.Score\((?:in )?rule\);/);
     assert.equal(code.match(/internal static int (?:Ask|Again)\w*[<(]/g)?.length, 2);
     // A conversion to an interface would put the struct on the heap.
     assert.doesNotMatch(code, /\(ScoreItems<|\bas ScoreItems</);
 });
 
-test("a selected writable bound calls the member of the policy with the place itself", () => {
+test("a selected writable bound calls the member of the type with the place itself", () => {
     const code = run(`interface Step { next(this: mut<this>, n: int32): int32; }
 class First implements Step { next(this: mut<this>, n: int32): int32 { return n + 1; } }
 class Second implements Step { next(this: mut<this>, n: int32): int32 { return n + 2; } }
@@ -614,8 +602,8 @@ export function main(): void {
     if (advance(first, 4) !== 5 || advance(second, 4) !== 6) throw new Error("writable bound");
 }`);
     assert.match(code, /    int Next\(ref T self, int n\);/);
-    assert.match(code, /int Advance<R, RItems>\(\s*ref R value, int n\)/);
-    assert.match(code, /return default\(RItems\)\.Next\(ref value, n\);/);
+    assert.match(code, /int Advance<R>\(\s*ref R value, int n\)/);
+    assert.match(code, /return default\(R\)\.Next\(ref value, n\);/);
     assert.equal(code.match(/internal static int Advance/g)?.length, 1);
 });
 
@@ -725,8 +713,8 @@ export function main(): void {
     d.data.push(true);
     if (count(a) + count(b) + count(c) + count(d) !== 4) throw new Error("rows");
 }`);
-    assert.equal([...code.matchAll(/internal struct Rows\w*<E, EItems>/g)].length, 1);
-    assert.equal([...code.matchAll(/uint Count\w*<E, EItems>\(/g)].length, 1);
+    assert.equal([...code.matchAll(/internal struct Rows\w*<E>/g)].length, 1);
+    assert.equal([...code.matchAll(/uint Count\w*<E>\(/g)].length, 1);
 });
 
 test("a generic class keeps its declaration module across aliases of different applications", () => {
@@ -960,8 +948,8 @@ export function main(): void {
     let d = new Holder<Second>(new Second("d"));
     if (c.step(2) !== 4 || d.step(5) !== 12) throw new Error("step");
 }`);
-    assert.match(code, /return default\(RItems\)\.Next\(ref value, n\);/);
-    assert.match(code, /Advance<R, RItems>\(ref this\._rule, n\) \+ default\(RItems\)\.Size\(in this\._rule\)/);
+    assert.match(code, /return default\(R\)\.Next\(ref value, n\);/);
+    assert.match(code, /Advance<R>\(ref this\._rule, n\) \+ default\(R\)\.Size\(in this\._rule\)/);
     assert.equal(code.match(/internal struct Holder\b/g)?.length, 1);
     assert.equal(code.match(/internal static int Advance/g)?.length, 1);
 });
@@ -1041,5 +1029,5 @@ export function main(): void {
     throw new Error("propagation");
 }`);
     assert.equal(code.match(/internal static int Ask\w*[<(]/g)?.length, 1);
-    assert.match(code, /return default\(RItems\)\.Score\((?:in )?r, n\)/);
+    assert.match(code, /return default\(R\)\.Score\((?:in )?r, n\)/);
 });

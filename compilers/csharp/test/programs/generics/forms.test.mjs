@@ -18,7 +18,7 @@ export function main(): void {
     if (guarded<int32>(ns, 1, true) !== 0 || guarded<int32>(ns, 2, false) !== 2) throw new Error("number guard");
 }
 `);
-    assert.match(code, /static Cursor<T> Each<T, TItems>/);
+    assert.match(code, /static Cursor<T> Each<T>/);
 });
 
 test("a generator ends the items that nobody takes", () => {
@@ -44,7 +44,7 @@ export function main(): void {
     if ((first<string>(two<string>("a", "b")) ?? "") !== "a" || (first<int32>(all<int32>([7])) ?? 0) !== 7) throw new Error("plain");
 }
 `);
-    assert.match(code, /static Cursor<T> Two<T, TItems>/);
+    assert.match(code, /static Cursor<T> Two<T>/);
 });
 
 test("a union with a parameter has one struct for all applications", () => {

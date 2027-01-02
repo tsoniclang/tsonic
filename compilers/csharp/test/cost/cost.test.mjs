@@ -49,7 +49,7 @@ ${probes}
         });`
         : probes;
     const body = rows.some(row => row.waits && !row.sequence)
-        ? `        var caller = new Execution<Unit, PlainItems<Unit>>();
+        ? `        var caller = new Execution<Unit>();
 ${run}`
         : run;
     return `using Tsonic.Generated;

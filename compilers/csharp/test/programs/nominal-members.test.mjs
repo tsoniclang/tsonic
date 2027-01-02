@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { run } from "../support/generated-program.mjs";
 
-test("an enclosing product forwards collection policies and matches a key used only by members", () => {
+test("an enclosing product forwards its collections and matches a key used only by members", () => {
     const code = run(`class Key<T> {
     offset: uint32;
     constructor(at: uint32) { this.offset = at; }
@@ -34,11 +34,11 @@ export function main(): void {
     if (!flags.items.values[first.offset] || numbers.items.values[second.offset] !== 9) throw new Error("value");
 }`);
     assert.equal(code.match(/internal struct Shelf\b/g)?.length, 1);
-    assert.match(code, /struct Shelf<T, TItems>/);
-    assert.match(code, /Buffer<T, TItems> _items/);
+    assert.match(code, /struct Shelf<T>/);
+    assert.match(code, /Buffer<T> _items/);
     assert.match(code, /Key<T> Insert\(T value\)/);
     assert.match(code, /bool Contains\(in Key<T> key\)/);
-    assert.match(code, /Add<T, TItems>\(/);
+    assert.match(code, /Add<T>\(/);
 });
 
 test("a returned array element crosses scoped helpers and an ordinary struct receiver", () => {
@@ -65,7 +65,7 @@ export function main(): void {
         if (error.message === "unchecked") throw move(error);
     }
 }`);
-    assert.match(code, /ref readonly T Read<T, TItems>\(\s*scoped in Cells<T, TItems>/);
+    assert.match(code, /ref readonly T Read<T>\(\s*scoped in Cells<T>/);
     assert.match(code, /readonly ref readonly T At\(uint index\)/);
     assert.equal(code.match(/internal struct Store\b/g)?.length, 1);
     assert.doesNotMatch(code, /UnscopedRef/);
@@ -123,9 +123,9 @@ export function main(): void {
     const other = new Stamp<Row, boolean>(true);
     if (row.tag.value !== 23 || !other.value) throw new Error("phantom");
 }`);
-    assert.match(code, /struct Stamp<Row, T, TItems>/);
-    assert.match(code, /Stamp<Row, uint, PlainItems<uint>> _tag;/);
-    assert.match(code, /new Stamp<Row, bool, PlainItems<bool>>\(true\)/);
+    assert.match(code, /struct Stamp<Row, T>/);
+    assert.match(code, /Stamp<Row, uint> _tag;/);
+    assert.match(code, /new Stamp<Row, bool>\(true\)/);
 });
 
 test("a cyclic two-field key uses its source alias without running the constructor again", () => {
@@ -315,8 +315,7 @@ export function main(): void {
     right.add(new Second(8));
     if (left.rows.data[0].n + right.rows.data[0].n !== 13) throw new Error("elements");
 }`);
-    assert.match(code, /Put<T, TItems>\(/);
-    assert.match(code, /where TItems : struct, Items<T>/);
+    assert.match(code, /Put<T>\(/);
     assert.doesNotMatch(code, /Put(?:First|Second)\(ref rows, Take\(ref value\)\)/);
 });
 
@@ -363,7 +362,7 @@ export function main(): void {
     for (const c of word.value) { if (c.code !== 0) n += 1; }
     if (n !== check.value || word.value !== "x🌙" || extend("x", true) !== "x") throw new Error("result");
 }`);
-    assert.match(code, /Pocket<string, PlainItems<string>>/);
+    assert.match(code, /Pocket<string>/);
     assert.match(code, /string Extend\(string value, bool fail\)/);
     assert.match(code, /string\.Concat\(/);
     assert.match(code, /StringScalars\.TryNextScalar\(/);
@@ -502,7 +501,7 @@ export function main(): void {
     read(names, counts, false);
 }`);
     // One body for all values lends the entry. The caller reads a text or a number out of the loan.
-    assert.equal(code.match(/internal static ref readonly V Get<K, V, KItems, VItems>\(/g)?.length, 1);
+    assert.equal(code.match(/internal static ref readonly V Get<K, V>\(/g)?.length, 1);
     assert.match(code, /string\? prior = (?:[\w:]+\.)*Absent\.Reference\(in names\.Get\("name"\)\);/);
     assert.match(code, /uint\? count = (?:[\w:]+\.)*Absent\.Read\(in counts\.Get\("key"\)\);/);
     assert.match(code, /string\? selected = first\s+\? (?:[\w:]+\.)*Absent\.Reference\(in names\.Get\("name"\)\)/);

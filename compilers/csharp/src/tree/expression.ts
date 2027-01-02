@@ -161,6 +161,8 @@ export class Invoke {
     applied: Applied | null;
     // The member that a type answers: default(R).Keeps, CompilerServices.Hash<K>. Empty for every other call.
     member: string;
+    // What the call writes for the parameters of a function of .NET.
+    types: string[];
     // The class of the function value that is called, with its number of inputs.
     family: string;
     readonly requiresExecutor: boolean;
@@ -178,6 +180,7 @@ export class Invoke {
     constructor(method: uint32, requiresExecutor: boolean) {
         this.applied = null;
         this.member = "";
+        this.types = [];
         this.family = "";
         this.requiresExecutor = requiresExecutor;
         this.scopedWorker = null;

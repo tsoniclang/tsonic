@@ -43,7 +43,7 @@ export function main(): void {
     for (const name of ["Run", "Outer", "Join"]) {
         assert.equal(bodies(code, name), 1, name);
     }
-    assert.match(code, /interface TakeItems<R, K, V, KItems, VItems>/);
+    assert.match(code, /interface TakeItems<R, K, V>/);
 });
 
 test("a bound can name closed types, its own type and the parameters of a second bound", () => {

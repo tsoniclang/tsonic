@@ -14,16 +14,7 @@ import type { Selection } from "@program/targets/publication/select";
 import type { Facts } from "@program/targets/selection/facts";
 import { optionalPayload } from "@program/types/type-contents";
 import { roleSimdPacked } from "@source/facts";
-import {
-    floating,
-    kindArray,
-    kindCallable,
-    kindChar,
-    kindInterface,
-    kindUnion,
-    numeric,
-    produces,
-} from "@types/domains/domains";
+import { floating, kindArray, kindCallable, kindChar, kindUnion, numeric } from "@types/domains/domains";
 import { whole } from "@types/domains/integers";
 import type { Scalar } from "@types/domains/value";
 import { carrierBlock } from "@types/rows/carrier";
@@ -40,7 +31,7 @@ import { Literal } from "../tree/expression.js";
 import { distinct } from "../tree/item.js";
 import { Type } from "../tree/type.js";
 import { argumentsOf, laidOut, shapeOf, typed, typeOwner } from "./application.js";
-import { blockKind, nativeBlock, wide } from "./backing.js";
+import { nativeBlock, wide } from "./backing.js";
 import { applied, fieldAt, fieldRun, identity, inlineCount, openStruct, ownStruct, platformOwner } from "./class.js";
 import { Generics } from "./generic/classes.js";
 import { productName, qualifiedProduct, reservedProduct } from "./generic/naming.js";
@@ -536,6 +527,8 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
     result.retained = result.separate || shapes.selected.facts.hasDuty(type);
     result.called = shapes.selected.facts.needsExecutorRelease(type);
     result.union = program.types.kind(type).same(kindUnion);
+    // Shared has the answer for every type that a value has. A class that the program only names has no value.
+    result.moveOnly = program.rows.hasEvidence(type) && !program.copies(type);
     let seen = new Set<uint32>();
     let todo: TypeId[] = [type];
     for (let at: uint32 = 0; at < todo.len(); at += 1) {
@@ -547,7 +540,6 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
         const carrier = program.types.carrier(part);
         if (carrier !== null && !carrierBlock.same(carrier.kind)) {
             result.interior = true;
-            result.moveOnly = true;
             continue;
         }
         if (!result.retained && separate(shapes, part)) {
@@ -555,7 +547,6 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
         }
         if (platformOwner(program, part)) {
             result.retained = true;
-            result.moveOnly = true;
             continue;
         }
         if (kind.same(kindArray)) {
@@ -565,15 +556,6 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
         }
         if (wide(shapes, part) || identity(program, part) || nativeBlock(shapes, part)) {
             result.retained = true;
-            if (
-                produces(kind) ||
-                identity(program, part) ||
-                blockKind(kind) ||
-                kind.same(kindCallable) ||
-                kind.same(kindInterface)
-            ) {
-                result.moveOnly = true;
-            }
         } else if (kind.same(kindUnion)) {
             for (let i: uint32 = 0; i < program.types.memberCount(part); i += 1) {
                 todo.push(program.types.member(part, i));

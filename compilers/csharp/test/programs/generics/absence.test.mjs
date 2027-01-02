@@ -159,7 +159,7 @@ export function main(): void {
 }`);
 });
 
-test("policies of equal and of different type parameters reach the same body", () => {
+test("containers of equal and of different type parameters reach the same body", () => {
     const code = run(`import { Map, type Key } from "common:collections";
 import { Clone } from "lang:capabilities";
 function put<K extends Key, V>(map: mut<Map<K, V>>, key: owned<K>, value: owned<V>): void { map.set(move(key), move(value)); }

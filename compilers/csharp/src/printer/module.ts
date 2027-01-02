@@ -344,6 +344,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
             symbols.ends.set(item.type.struct(), move(lines));
         }
     }
+    symbols.host = "";
     for (const item of types) {
         const home = symbols.modules.homes.get(item.id);
         if (home !== null) {
@@ -355,7 +356,6 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
     }
     symbols.natives = new NativeMembers();
     symbols.active = null;
-    symbols.host = "";
     symbols.sourceRoot = root;
     return move(parts);
 }

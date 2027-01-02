@@ -30,7 +30,7 @@ export async function main(): Task<void> {
     if (items.len() !== 2 || numbers.len() !== 3) throw new Error("pass");
 }
 `);
-    assert.match(code, /static Job<T, TItems> Choose<T, TItems>/);
+    assert.match(code, /static Job<T> Choose<T>/);
 });
 
 test("an asynchronous generator and a field with a task serve several types", () => {
@@ -51,7 +51,7 @@ export async function main(): Task<void> {
     if (await both<string, int32>(give<string>("a"), give<int32>(4)) !== 4 || await both<int32, string>(give<int32>(1), give<string>("z")) !== "z") throw new Error("both");
 }
 `);
-    assert.match(code, /static Cursor<T> Slow<T, TItems>/);
+    assert.match(code, /static Cursor<T> Slow<T>/);
 });
 
 test("a function hands the executor only to the types that need it", () => {

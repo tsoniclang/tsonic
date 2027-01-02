@@ -174,14 +174,14 @@ export function main(): void {
     );
     const shared = [
         ...code.matchAll(
-            /struct ReleasePair(?:\([^)]*\))? : Items<Pair>[^]*?public static void End\((?:[^\n()]* executor, )?ref Pair value\)\s*\{([^]*?)\n        \}/g,
+            /struct Pair : [^{]*IStored<Pair>[^]*?\n {4}(?:internal|public) void End\([^\n)]*\)\s*\{([^]*?)\n {4}\}/g,
         ),
     ];
     assert.equal(shared.length, 1);
     const [, body] = shared[0];
-    assert.match(body, /value\._b\.End\(\)[^]*value\._a\.End\(\)/);
+    assert.match(body, /_b\.End\([^)]*\)[^]*_a\.End\([^)]*\)/);
     assert.match(body, /throw releaseError/);
-    const calls = /CompilerServices\.ReleasePair\.End\((?:executor, )?ref /g;
+    const calls = /\b(?:pair|value)\w*\.End\(/g;
     assert.ok(code.match(calls).length >= 2);
 });
 
@@ -649,7 +649,7 @@ export function main():void {
     if (removed !== 3 || values.len() !== 2 || values[0] !== 2 || final === null || final !== 8) throw new Error("list");
 }
 `);
-    assert.match(code, /ListBlock<int, PlainItems<int>> values = /);
+    assert.match(code, /ListBlock<int> values = /);
     // This literal is built incrementally. The dense aggregate path is covered by the counted range test.
     assert.match(code, /(\w+)\.Add\(7\);\s*\1\.Add\(2\);/);
 });
@@ -811,7 +811,7 @@ export function main(): void {
     if (describe(growing) !== "a:b" || describe(fixed) !== "x:y") throw new Error("range");
 }`);
     assert.match(code, /\.Adopt\(\[\]\)/);
-    assert.match(code, /Describe\(in ListBlock<string, PlainItems<string>> inputs\)/);
+    assert.match(code, /Describe\(in ListBlock<string> inputs\)/);
     assert.match(code, /return Listed\(inputs\.Part\(\)\);/);
     assert.match(code, /Describe\(growing\) != "a:b" \|\| Describe\(@fixed\) != "x:y"/);
 });

@@ -68,7 +68,7 @@ export function main(): void {
     if (head === null || head.last() !== "n999" || other.node.last() !== 7) throw new Error("chain");
 }`);
     assert.equal(structs(code, "Node"), 1);
-    assert.match(code, /OwnedItems<Node</);
+    assert.match(code, /Owner<Cell<Node</);
 });
 
 test("a long chain of shared objects ends in steps", () => {
@@ -295,7 +295,7 @@ export async function main(): Task<void> {
     if (size<Job>([new Job(later(1)), new Job(later(2)), new Job(later(3))]) !== 3) throw new Error("jobs");
     if (wrapped<Job>([new Job(later(4))]) !== 1) throw new Error("row");
 }`);
-    assert.match(code, /static uint Size<T, TItems>/);
+    assert.match(code, /static uint Size<T>/);
 });
 
 test("a list that a generic function only reads keeps the form of its owner", () => {
@@ -380,5 +380,5 @@ export async function main(): Task<void> {
     const done = await make(8);
     if (done.n !== 8) throw new Error("done");
 }`);
-    assert.match(code, /static Job<T, TItems> Put<T, TItems>/);
+    assert.match(code, /static Job<T> Put<T>/);
 });
