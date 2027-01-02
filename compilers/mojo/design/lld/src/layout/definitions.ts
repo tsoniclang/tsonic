@@ -48,7 +48,7 @@ export class FamilySelection {
     }
 }
 
-/** [lld] Resolve native obligations before forming groups. No output names or representative-dependent input. */
+/** [lld] The answers are the table of design/hld/01a-generic-answers.md, and each rule is one of its headings. Resolve native obligations before forming groups. No output names or representative-dependent input. */
 export class NativeForms implements Language {
     constructor(program: Program, layout: Layout, source: Definitions) {
         design();
