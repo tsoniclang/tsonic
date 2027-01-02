@@ -395,9 +395,11 @@ export class Launch implements ImplicitlyCopyable {
 }
 
 export class Global implements ImplicitlyCopyable {
+    qualification: Type | null;
     readonly path: string;
     readonly lazy: boolean;
     constructor(path: owned<string>, lazy: boolean) {
+        this.qualification = null;
         this.lazy = lazy;
         this.path = path;
     }

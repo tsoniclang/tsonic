@@ -815,7 +815,8 @@ test("a forwarded predicate retains an applied receiver with a fresh loan and bo
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /for<('[a-z]+)> Wrapper<\1, T>: Rule/);
+    assert.match(code, /impl\s*<T>\s+Rule for Wrapper<'_, T>\s+where\s+T: Query/);
+    assert.equal(code.match(/Rule for Wrapper</g)?.length, 1);
     assert.equal(code.match(/fn (?:wrap|forward)</g)?.length, 2);
     runClient(
         project,

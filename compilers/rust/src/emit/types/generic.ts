@@ -4,7 +4,8 @@ import { Read } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import type { Program } from "@program/rows/program";
 import { routineSubject } from "@program/targets/parameters/subject";
-import { DirectField } from "../../tree/choices.js";
+import { evaluationBounds } from "./evaluations.js";
+import { inferred, ownerCount } from "./inference.js";
 import { numericRule } from "../values/number.js";
 import { scalarType } from "../../layout/shape.js";
 import { readSelector, type Bounds, type Term } from "../../layout/bounds.js";
@@ -14,8 +15,9 @@ import { RustNames, typeWord } from "../../selection/names.js";
 import { nullable, readRecord } from "../../layout/union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { rowAt, rowCount } from "@platform/list";
-import { Cloned, TextValue, Address, Field, Invoke, Load, Truth, Variable as Local } from "../../tree/expression.js";
-import { Literal } from "../../tree/literal.js";
+import { Cloned } from "../../tree/expression.js";
+import { resultPassing } from "../../layout/loan.js";
+import { executorReference, valueExecutor } from "../../layout/driver.js";
 import type { Expression } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -30,7 +32,7 @@ import {
     kindArray,
     kindUInt32,
     kindStaticValue,
-    kindBlock,
+    kindCallable,
     kindList,
     kindSlice,
     kindNominal,
@@ -270,17 +272,21 @@ function scalarPredicates(tree: mut<Tree>, forms: Forms, id: InstanceId, rows: m
     }
 }
 
-function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32): Run<Type> | null {
-    let rows = new IdList<Type>();
-    const forms = new Forms(page.program, page.layout);
-    for (let i: uint32 = 0; i < rowCount(page.layout.families.bounds.clauses); i += 1) {
-        const bound = rowAt(page.layout.families.bounds.clauses, i);
+export function traitBounds(
+    tree: mut<Tree>,
+    forms: Forms,
+    id: InstanceId,
+    start: uint32,
+    rows: mut<IdList<Type>>,
+): void {
+    for (let i: uint32 = 0; i < rowCount(forms.layout.families.bounds.clauses); i += 1) {
+        const bound = rowAt(forms.layout.families.bounds.clauses, i);
         if (!bound.routine.same(id)) {
             continue;
         }
         let earlier = false;
         for (let j: uint32 = 0; j < i; j += 1) {
-            if (page.layout.families.bounds.sameSubject(i, j)) {
+            if (forms.layout.families.bounds.sameSubject(i, j)) {
                 earlier = true;
                 break;
             }
@@ -291,16 +297,16 @@ function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32
         let loans = new Quantifier(start);
         let subject = termType(tree, forms, bound.subject, loans, true);
         const slot = bound.subject.slot;
-        const key = rowAt(page.layout.families.bounds.witnesses, bound.witness).requirement;
-        if (slot !== null && is<OverloadKey>(key) && readSelector(page.program, key)) {
-            const read = readType(page.layout.families.bounds, id, slot);
+        const key = rowAt(forms.layout.families.bounds.witnesses, bound.witness).requirement;
+        if (slot !== null && is<OverloadKey>(key) && readSelector(forms.program, key)) {
+            const read = readType(forms.layout.families.bounds, id, slot);
             if (read !== null) {
                 subject = read;
             }
         }
         let traits = new IdList<Type>();
-        for (let j = i; j < rowCount(page.layout.families.bounds.clauses); j += 1) {
-            if (page.layout.families.bounds.sameSubject(i, j)) {
+        for (let j = i; j < rowCount(forms.layout.families.bounds.clauses); j += 1) {
+            if (forms.layout.families.bounds.sameSubject(i, j)) {
                 const trait = predicateTrait(tree, forms, j, loans);
                 traits.append(tree.types.add(trait));
             }
@@ -309,12 +315,19 @@ function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32
         subject.declared = loans.next - start;
         rows.append(tree.types.add(subject));
     }
+}
+
+function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32): Run<Type> | null {
+    let rows = new IdList<Type>();
+    const forms = new Forms(page.program, page.layout);
+    traitBounds(tree, forms, id, start, rows);
     readPredicates(tree, page, id, rows);
     scalarPredicates(tree, forms, id, rows);
+    evaluationBounds(tree, page, id, rows);
     return rows.count() === 0 ? null : tree.types.run(rows);
 }
 
-function constDomain(program: Program, actual: TypeId): string | null {
+export function constDomain(program: Program, actual: TypeId): string | null {
     const domain = program.types.staticDomain(actual);
     if (domain === null) {
         return null;
@@ -436,11 +449,6 @@ export function structParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, c
     return tree.types.run(rows);
 }
 
-function ownerCount(page: Source, id: InstanceId): uint32 {
-    const owner = page.program.instance(id).application.owner;
-    return owner === null ? 0 : page.layout.families.arity(page.program, owner);
-}
-
 function receiver(page: Source, id: InstanceId): TypeId | null {
     const owner = page.program.instance(id).application.owner;
     return owner !== null && page.layout.families.applied(owner) ? owner : null;
@@ -512,6 +520,47 @@ export function contractType(tree: mut<Tree>, forms: Forms, contract: TypeId, op
     return argument(tree, forms, contract, open, closed);
 }
 
+function pointerType(tree: mut<Tree>, forms: Forms, scope: InstanceId | TypeId | null, open: TypeId, id: TypeId): Type {
+    let args = new IdList<Type>();
+    for (let i: uint32 = 0; i < forms.program.types.parameterCount(id); i += 1) {
+        const closed = forms.program.types.parameterType(id, i);
+        const written = forms.program.types.parameterType(open, i);
+        const storage = contentType(tree, forms, closed, forms.program.types.parameterAccess(id, i), false);
+        if (storage === null) {
+            throw new Error("Missing input of a stored function pointer");
+        }
+        const input = argument(tree, forms, scope, written, closed);
+        const passed = wrapped(tree, storage, input);
+        args.append(tree.types.add(passed));
+    }
+    if (valueExecutor(forms.layout.selection, id)) {
+        const executor = executorReference(tree, forms.layout.executorPath());
+        if (executor === null) {
+            throw new Error("Missing executor of a stored function pointer");
+        }
+        args.append(tree.types.add(executor));
+    }
+    const output = forms.program.types.resultType(id);
+    const result = contentType(tree, forms, output, resultPassing(forms.program.types.resultBinding(id).access), false);
+    if (result === null) {
+        throw new Error("Missing result of a stored function pointer");
+    }
+    const writtenResult = forms.program.types.resultType(open);
+    let value = result;
+    if (forms.program.types.open(writtenResult)) {
+        const inner = argument(tree, forms, scope, writtenResult, output);
+        value = wrapped(tree, result, inner);
+    }
+    let pointer = new Type(
+        forms.layout.arrow(forms.program, id).plain ? "fn" : "try-fn",
+        tree.types.add(value),
+        null,
+        null,
+    );
+    pointer.actuals = tree.types.run(args);
+    return pointer;
+}
+
 export function argument(
     tree: mut<Tree>,
     forms: Forms,
@@ -531,6 +580,13 @@ export function argument(
             }
         }
         const kind = forms.program.types.kind(open);
+        if (
+            kind.same(kindCallable) &&
+            forms.program.types.open(open) &&
+            forms.layout.arrow(forms.program, id).pointer
+        ) {
+            return pointerType(tree, forms, scope, open, id);
+        }
         const present = optionalPayload(forms.program, open);
         const closed = optionalPayload(forms.program, id);
         if (present !== null && closed !== null) {
@@ -867,101 +923,6 @@ export function bindRoutine(tree: mut<Tree>, page: Source, item: mut<Routine>, i
         item.application = owner.position;
         item.ownerActuals = tree.types.run(args);
     }
-}
-
-// A typed place or scalar fixes its own type without the callee's help.
-// Contextual constructors such as None and an empty Vec do not.
-function determines(tree: Tree, id: Id<Expression>): boolean {
-    const value = tree.expressionAt(id);
-    if (is<Address>(value)) {
-        return determines(tree, value.place);
-    }
-    if (is<Load>(value)) {
-        return value.safe && determines(tree, value.pointer);
-    }
-    if (is<Field>(value)) {
-        return is<DirectField>(value.storage);
-    }
-    return is<Literal | TextValue | Truth | Local | Invoke>(value);
-}
-
-function constrains(forms: Forms, id: InstanceId, open: TypeId, closed: TypeId, slot: uint32): boolean {
-    const shape = forms.program.types.at(open).shape;
-    if (is<Variable>(shape)) {
-        const position = forms.layout.families.binder(forms.program, id, open);
-        return position !== null && position === slot;
-    }
-    const kind = forms.program.types.kind(open);
-    const payload = optionalPayload(forms.program, open);
-    if (payload !== null) {
-        const value = optionalPayload(forms.program, closed);
-        return value !== null && constrains(forms, id, payload, value, slot);
-    }
-    if (
-        !kind.same(kindList) &&
-        !kind.same(kindBlock) &&
-        !(
-            (kind.same(kindNominal) || kind.same(kindRecord) || kind.same(kindUnion)) &&
-            forms.layout.families.applied(closed)
-        )
-    ) {
-        return false;
-    }
-    const count = forms.layout.families.arity(forms.program, closed);
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const child = forms.layout.families.argument(forms.program, closed, open, i);
-        const actual = forms.layout.families.argument(forms.program, closed, closed, i);
-        if (constrains(forms, id, child, actual, slot)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-function inferred(tree: Tree, page: Source, id: InstanceId, inputs: Run<Expression>, forOwner: boolean): boolean {
-    const body = page.layout.families.written.body(id);
-    const offset: uint32 = body.signature.receiver === null ? 0 : 1;
-    const size = rowCount(body.signature.parameters);
-    if (size + offset !== inputs.count) {
-        return false;
-    }
-    const width = ownerCount(page, id);
-    const start: uint32 = forOwner ? 0 : width;
-    const count = forOwner ? width : page.program.instance(id).application.actuals.count;
-    const forms = new Forms(page.program, page.layout);
-    for (let slot: uint32 = 0; slot < count; slot += 1) {
-        if (!page.layout.families.varying(id, start + slot)) {
-            if (forOwner) {
-                return false;
-            }
-            continue;
-        }
-        let found = false;
-        for (let i: uint32 = 0; i < size; i += 1) {
-            const parameter = body.binding(rowAt(body.signature.parameters, i));
-            const open = parameter.declared;
-            const first = page.layout.families.groups().instance(id);
-            if (
-                parameter.mode.read() &&
-                is<Variable>(page.program.types.at(parameter.type).shape) &&
-                readType(page.layout.families.bounds, first, start + slot) !== null
-            ) {
-                continue;
-            }
-            if (
-                open !== null &&
-                constrains(forms, id, open, parameter.type, start + slot) &&
-                determines(tree, tree.expressions.item(inputs, offset + i))
-            ) {
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            return false;
-        }
-    }
-    return true;
 }
 
 export function ownerTypes(

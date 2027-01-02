@@ -70,7 +70,9 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         types/
           arrow.ts                The code of an arrow.
           environment.ts          The struct of what an arrow has captured, and its two ends.
+          evaluations.ts          Associated constants indexed by the free parameters of a computation.
           generic.ts              Declared parameters and arguments at type and call occurrences.
+          inference.ts            Which declared binder positions are fixed by typed operands at a call.
           interface.ts            The trait of an interface and its impl for each class.
           packing.ts              Physical field declarations and packed alignment.
           promise.ts              Implementations of Send and Sync that a class promises.

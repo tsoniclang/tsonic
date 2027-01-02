@@ -1,4 +1,5 @@
 /** [lld]
+ * Print a computed constant by the fully qualified trait path so two independent evaluations can both define VALUE.
  * For a qualified static operation emit its path and all arguments in order. Only ordinary method syntax consumes input zero as the receiver.
  * Parenthesize the operand of a borrow at unary precedence, just as for dereferencing.
  * A full text slice borrows the entire subject for a match. Parenthesize it before selecting the range.

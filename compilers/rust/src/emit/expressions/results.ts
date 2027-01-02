@@ -288,13 +288,19 @@ export function calculation(
     }
     const run = frame.tree.expressions.run(inputs);
     const event = eventAt(page.body, node.compute);
-    const fails = event.reachable && event.check !== null;
+    // An open calculation can acquire a failure departure from the
+    // joined operation even when it has no concrete fault descriptor.
+    const failure: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
+    const fails = event.reachable && (event.check !== null || is<Path>(failure));
     if (fails && !rule.checked) {
         throw new Error("A fallible calculation selected a total operation");
     }
     const value = frame.expression(new Builtin(method, run, fails));
     if (fails) {
         return checkedValue(frame, page, node.compute, value, false);
+    }
+    if (event.reachable && failure !== null) {
+        written(frame, page, event, signalFailed, failure);
     }
     return rule.checked ? frame.expression(new Method(value, "unwrap")) : value;
 }

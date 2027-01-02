@@ -1,5 +1,7 @@
 import type { OutputModules } from "../../selection/modules.js";
 /** [lld]
+ * Emit native associated items for the shared evaluations before writing structural contracts.
+ * An inherent generic receiver supplies one implementation per shared receiver family for a closed contract. Bind the owner parameters and require the supplying methods’ predicates. Overload selectors stay distinct.
  * Emit the scalar read trait once. Its owner borrows its own associated type. Text supplies str,
  * other scalars themselves. A lexical operation on a read uses the same referent in the trait,
  * its static implementation and its input.

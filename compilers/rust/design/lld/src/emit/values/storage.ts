@@ -1,4 +1,5 @@
 /** [lld]
+ * Dereference a scalar field once when the read parameter of a record stores it by address.
  * Owns: The stored form of a native field and its conversion to and from the source type.
  * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
  * Excludes: Finding the place or its evaluation order.

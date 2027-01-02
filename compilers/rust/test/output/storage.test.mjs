@@ -811,6 +811,7 @@ export function total(): int32 {
     assert.equal(text.match(/\bstruct Entry\b/g)?.length, 1);
     assert.match(text, /struct Entry<K, V>\s*\{[^}]*key: K,[^}]*value: V/);
     assert.match(text, /Entry<&'\w+ T, &'\w+ U>/);
+    assert.match(text, /amount\(\*item\.value\)/);
     runClient(project, "fn main(){assert_eq!(library::total().unwrap(),42);}");
 });
 
@@ -861,9 +862,10 @@ export function correct(): boolean {
 }`);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const text = project.files.find(file => file.path === "app/main.rs").text;
-    assert.equal(text.match(/\bfn via(?:_\d+)?</g)?.length, 2, text);
-    assert.match(text, /wrapping_div\(10u32\)/);
-    assert.match(text, /wrapping_div\(10u64\)/);
+    assert.equal(text.match(/\bfn via(?:_\d+)?</g)?.length, 1, text);
+    assert.equal(text.match(/\bfn quotient(?:_\d+)?</g)?.length, 1, text);
+    assert.match(text, /Quotient::divide\(/);
+    assert.match(text, /Literal>::literal\(10u128,/);
     const finish = /fn correct\(\) -> Result</.test(text) ? ".unwrap()" : "";
     runClient(project, `fn main(){assert!(library::correct()${finish});}`);
 });

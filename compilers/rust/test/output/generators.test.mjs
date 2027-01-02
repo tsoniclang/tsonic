@@ -150,11 +150,14 @@ import { comptime } from "lang:comptime";
         function kind<T extends Plain>(): uint8 {
             return comptime(is<T>(uint8(0))) ? 1 : 0;
         }
-        export function read(): uint8 { return kind<uint8>(); }
+        export function read(): uint8 { return kind<uint8>() + kind<uint16>(); }
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
     assert.doesNotMatch(code, /unreachable!\(\)/);
+    assert.equal(code.match(/fn kind</g)?.length, 1);
+    assert.match(code, /const VALUE: bool = true;/);
+    assert.match(code, /const VALUE: bool = false;/);
     runClient(project, "fn main() { assert_eq!(library::read(), 1u8); }");
 });
 

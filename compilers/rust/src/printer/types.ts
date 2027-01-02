@@ -21,6 +21,7 @@ import {
 } from "./release/header.js";
 import {
     typeParameters,
+    sequenceAlias,
     Names,
     namedArguments,
     binding,
@@ -302,6 +303,22 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     }
     if ((type.name === "boxed-object" || type.name === "read-object") && inner !== null) {
         return object(out, tree, type, tree.types.at(inner), names);
+    }
+    const inputs = type.actuals;
+    if ((type.name === "fn" || type.name === "try-fn") && inner !== null && inputs !== null) {
+        out.text("fn(");
+        for (let i: uint32 = 0; i < inputs.count; i += 1) {
+            if (i !== 0) out.text(", ");
+            printType(out, tree, tree.types.at(tree.types.item(inputs, i)));
+        }
+        out.text(type.name === "fn" ? ") -> " : ") -> Result<");
+        printType(out, tree, tree.types.at(inner));
+        if (type.name === "try-fn") {
+            out.text(", ");
+            out.path("tsonic_runtime::Failure");
+            out.text(">");
+        }
+        return;
     }
     if (type.name === "once" && inner !== null) {
         out.text("impl FnOnce() -> ");
@@ -1010,24 +1027,4 @@ export function published(tree: Tree, name: string): string {
         }
     }
     return name;
-}
-
-function sequenceAlias(out: mut<Writer>, tree: Tree, type: Type): boolean {
-    const inner = type.inner;
-    if (inner === null) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
-        const row = tree.publicNames.row(i);
-        const value = row.representation;
-        if (value === null || value.name !== type.name) {
-            continue;
-        }
-        const element = value.inner;
-        if (element !== null && element.same(inner)) {
-            out.text(concat("crate::types::", row.name));
-            return true;
-        }
-    }
-    return false;
 }

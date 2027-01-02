@@ -144,6 +144,12 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Converted | NativeField | Tuple>(row)) {
         conversion(out, tree, row);
     } else if (is<Global>(row)) {
+        const qualification = row.qualification;
+        if (qualification !== null) {
+            out.text("<() as ");
+            printType(out, tree, qualification);
+            out.text(">::");
+        }
         globalName(out, row);
     } else if (is<AtomicMethod>(row)) {
         new MachinePrinter(expression).atomic(out, tree, row);

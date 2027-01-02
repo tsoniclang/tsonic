@@ -338,6 +338,22 @@ export function namesOf(tree: mut<Tree>, lending: Lending, names: LentNames): ui
     return first;
 }
 
+// An open read field is an address even for an application whose scalar
+// could have been passed by value at a closed, non-generic boundary.
+export function borrowedScalar(forms: Forms, owner: TypeId, position: uint32): boolean {
+    if (!readRecord(forms.program, forms.layout.families.source, owner)) {
+        return false;
+    }
+    const pattern = forms.layout.families.source.record(owner);
+    const child = forms.program.types.argument(owner, position);
+    return (
+        pattern !== null &&
+        forms.program.types.open(forms.program.types.argument(pattern.pattern, position)) &&
+        scalarType(forms.program.types.kind(child)) !== null &&
+        !forms.layout.pointer(child, readPassing)
+    );
+}
+
 export function fieldType(tree: mut<Tree>, forms: Forms, owner: TypeId, position: uint32): Type | null {
     const fields = forms.program.fieldsOf(owner);
     if (fields === null) {
@@ -348,6 +364,9 @@ export function fieldType(tree: mut<Tree>, forms: Forms, owner: TypeId, position
     let type = contentType(tree, forms, field.type, field.content, false);
     if (type === null) {
         return null;
+    }
+    if (borrowedScalar(forms, owner, position)) {
+        type = new Type("&", tree.types.add(type), null, null);
     }
     if (forms.layout.selection.independentField(key)) {
         type.permanent = true;

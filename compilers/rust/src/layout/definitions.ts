@@ -36,7 +36,6 @@ import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 }
 import { rowAt, rowCount, appendRow, createList } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { type Target, Host, type SelectedBody } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/publication/select";
 import type { Definitions } from "@program/targets/definitions";
 import {
     kindArray,
@@ -48,7 +47,6 @@ import {
     kindInterface,
     kindList,
     kindNominal,
-    kindUnion,
 } from "@types/domains/domains";
 import { ClassType, StaticCalculation, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
@@ -120,82 +118,6 @@ export class NativeForms implements Language {
     }
 }
 
-function corresponding(program: Program, source: Definitions, type: TypeId, image: TypeId): boolean {
-    const binding = program.types.kind(type).same(kindRecord) ? source.record(type) : source.union(type);
-    if (binding === null || rowCount(binding.parameters) === 0) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(binding.parameters); i += 1) {
-        if (binding.argument(image, i) === null) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// Pair the single payload by its role, independently of the order of the arms.
-function supportedOpen(program: Program, source: Definitions, open: TypeId, closed: TypeId): boolean {
-    if (!program.types.at(open).open) {
-        return true;
-    }
-    const shape = program.types.at(open).shape;
-    if (is<Variable>(shape)) {
-        return !shape.asked;
-    }
-    const kind = program.types.kind(open);
-    if (kind.same(kindUnion)) {
-        const payload = optionalPayload(program, open);
-        if (payload === null) {
-            return corresponding(program, source, closed, open);
-        }
-        const value = optionalPayload(program, closed);
-        return value !== null && supportedOpen(program, source, payload, value);
-    }
-    if (kind.same(kindRecord)) {
-        return corresponding(program, source, closed, open);
-    }
-    if (
-        (!kind.same(kindList) &&
-            !kind.same(kindArray) &&
-            !kind.same(kindNominal) &&
-            program.types.carrier(open) === null) ||
-        !kind.same(program.types.kind(closed))
-    ) {
-        return false;
-    }
-    const count = program.types.argumentCount(open);
-    if (count !== program.types.argumentCount(closed)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < count; i += 1) {
-        if (!supportedOpen(program, source, program.types.argument(open, i), program.types.argument(closed, i))) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function supportedRecord(program: Program, selection: Selection, source: Definitions, type: TypeId): boolean {
-    const record = source.record(type);
-    const fields = program.fieldsOf(type);
-    if (record === null || fields === null || !corresponding(program, source, type, type)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const field = program.field(program.at(fields, i));
-        const pattern = program.types.argument(record.pattern, i);
-        if (
-            !supportedOpen(program, source, pattern, field.type) ||
-            (program.types.open(pattern) &&
-                (!field.content.owned() || selection.facts.contents.containsLoan(field.type)))
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// Some declared applications have no Rust type constructor. For example
 // Only storage that cannot be expressed in the declared binders needs a slot.
 function nativeArgument(program: Program, open: TypeId): boolean {
     if (!program.types.open(open)) {
@@ -246,7 +168,7 @@ class NativeFields {
     private readonly widths: Uint32Vector;
     private readonly declarations: PairIndex;
 
-    constructor(program: Program, source: Definitions, types: IdList<TypeRow>, selection: Selection) {
+    constructor(program: Program, source: Definitions, types: IdList<TypeRow>) {
         let positions = new PairIndex();
         let declared = new PairIndex();
         let storage = new PairIndex();
@@ -256,10 +178,6 @@ class NativeFields {
             const type = types.at(i);
             if (readRecord(program, source, type)) {
                 widths.replace(type.position, program.types.argumentCount(type));
-                continue;
-            }
-            if (program.types.kind(type).same(kindRecord) && supportedRecord(program, selection, source, type)) {
-                widths.replace(type.position, arity(program, source, type));
                 continue;
             }
             const layout = program.classLayout(type);
@@ -602,7 +520,7 @@ export class Families {
         this.program = program;
         this.requirements = requirements;
         this.written = rules.written;
-        this.nativeFields = new NativeFields(program, source, types, ends.selection);
+        this.nativeFields = new NativeFields(program, source, types);
         this.recordSlots = recordPositions(program, ends, source, groups, types);
         this.recordOperations = recordEnds(program, requirements, ends);
         this.receivers = releaseOwners(program, ends, groups, types);

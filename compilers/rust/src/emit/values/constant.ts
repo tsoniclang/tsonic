@@ -1,5 +1,6 @@
 import type { Source } from "../frame/source.js";
-import { SymbolicLiteral } from "@program/targets/control/events";
+import { evaluated } from "../types/evaluations.js";
+import { Computed, SymbolicLiteral } from "@program/targets/control/events";
 import { type OpenNumber } from "@types/builtins/open-numbers";
 import { lengthValue, writtenNumber } from "./number.js";
 import { parameter, scalarName } from "../types/generic.js";
@@ -59,6 +60,9 @@ export function constantInput(tree: mut<Tree>, page: Source, id: ConstantId | Sy
         return constant(tree, new Forms(page.program, page.layout), id);
     }
     const value = id.value;
+    if (is<Computed>(value)) {
+        return evaluated(tree, page, value);
+    }
     if (is<OpenNumber>(value)) {
         return writtenNumber(tree, value, scalarName(page, value.type));
     }

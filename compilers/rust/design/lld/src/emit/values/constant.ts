@@ -1,5 +1,6 @@
 import type { OutputModules } from "../../selection/modules.js";
 /** [lld]
+ * Resolve a computed expression through its associated constant with all its free arguments in order.
  * At a selected use read a closed id from the program or an open number
  * from its declared domain. Read a static binder in the enclosing routine
  * or its owner. Restore the source integer width when reading a Rust extent.

@@ -12,11 +12,11 @@ import type { Use } from "@program/targets/control/events";
 import { kindArray, kindList, kindNever, kindRecord } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
-import { coercedItem } from "./places.js";
+import { coercedItem, sharedReference } from "./places.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { Forms, valueType } from "../types/typing.js";
+import { Forms, valueType, borrowedScalar } from "../types/typing.js";
 import { deliverUnion } from "../values/union.js";
 import { fieldPath } from "../../layout/packed.js";
 import { Field, Variable } from "../../tree/expression.js";
@@ -99,6 +99,13 @@ export function installField(
     } else if (kind.same(kindRecord)) {
         const destination = page.program.types.argument(owner, field.position);
         delivered = deliverUnion(frame, page, field.value, value, destination);
+        if (
+            !page.program.types.open(destination) &&
+            borrowedScalar(new Forms(page.program, page.layout), type, field.position) &&
+            !frame.tree.isReference(delivered)
+        ) {
+            delivered = sharedReference(frame, delivered);
+        }
     } else if (fields !== null) {
         const member = page.program.field(page.program.at(fields, field.position));
         const declared = member.declared;

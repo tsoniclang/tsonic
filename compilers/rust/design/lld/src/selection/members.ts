@@ -1,5 +1,6 @@
 import type { Families } from "../layout/definitions.js";
 /** [lld]
+ * Reserve each associated constant trait in the types module using the shared evaluation position.
  * Claim the read projection name in the types module alongside its other traits.
  * Name a lexical overload trait from its source caller and Operation. Reserve it in the same namespace as the interface traits.
  * Prefer the selected record declaration name for a retained record family. Keep anonymous record naming for the other cases.

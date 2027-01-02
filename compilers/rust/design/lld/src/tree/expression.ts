@@ -6,6 +6,7 @@ import {
     type Adjustment,
 } from "./choices.js";
 /** [lld]
+ * A qualified constant refers to the trait applied to the exact determining arguments on the unit receiver.
  * Dispatch names an optional static trait path for an associated function with no implicit receiver. The failure convention is independent of the spelling.
  * Owns: Closed Rust expression rows of one tree.
  * Store each explicit type argument at its particular invocation.
@@ -317,6 +318,7 @@ export class Launch implements ImplicitlyCopyable {
 }
 
 export class Global implements ImplicitlyCopyable {
+    qualification: Type | null;
     readonly path: string;
     readonly lazy: boolean;
     constructor(path: owned<string>, lazy: boolean) {

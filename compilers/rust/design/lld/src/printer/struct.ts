@@ -1,4 +1,6 @@
 /** [lld]
+ * A trait declares its typed constant. Each implementation initializes it from its supplied answer.
+ * Quantify the receiver before the implemented trait. Put the method prerequisites after the receiver.
  * Print the associated read type as a bound on the trait and a definition in its implementations.
  * An associated function has no receiver. Its first formal is a0 and each recorded input uses its own source position, including conversions and the optional executor.
  * Forward each read marked by the trait plan as a value using one dereference. The receiver is input zero. No operand order or modes are recovered here.

@@ -537,6 +537,10 @@ export class Trait implements ImplicitlyCopyable {
     readonly end: TraitEnd | null;
     parents: Run<string> | null;
     readView: Type | null;
+    constantType: Type | null;
+    constantValue: Id<Expression> | null;
+    binders: Run<Type> | null;
+    predicates: Run<Type> | null;
 
     send: boolean;
     sync: boolean;
@@ -545,6 +549,10 @@ export class Trait implements ImplicitlyCopyable {
         this.parameters = null;
         this.parents = null;
         this.readView = null;
+        this.constantType = null;
+        this.constantValue = null;
+        this.binders = null;
+        this.predicates = null;
         this.lifetime = false;
         this.send = false;
         this.sync = false;

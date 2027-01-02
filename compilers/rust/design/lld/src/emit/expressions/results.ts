@@ -2,6 +2,7 @@ import type { Cast, Scalar } from "@core/bodies/expressions";
 import type { Calculation } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
 /** [lld]
+ * A joined calculation with a real failed departure uses the checked operation even without a fixed fault kind. Retain the checked exclusion when no failure can arise.
  * Owns: The value of an expression at its published event, and the exits its last operation takes.
  * Keep both arms when the lazy right expression needs the payload bound by its left test.
  * A short circuit containing a binding chain must retain the branch that gives the binding its scope.

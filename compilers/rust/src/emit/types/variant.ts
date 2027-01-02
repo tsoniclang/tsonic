@@ -37,6 +37,10 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         const type = variantStorage(tree, forms, union, arm, stored);
         const lent = variantStorage(tree, forms, union, arm, borrowedArm);
         const name = layout.structs.unions.variant(program, union, arm);
+        const alias = layout.structs.application(arm, true);
+        if (alias !== null) {
+            tree.usage.name(alias);
+        }
         loans.append(tree.variants.add(new Variant(name, lent, false, false, false)));
         // A known arm can leave another hook outside the linked program.
         const release = layout.ends(arm);

@@ -1,5 +1,7 @@
 import type { Run } from "../tree/run.js";
 /** [lld]
+ * A typed function pointer carries all inputs in actuals and its result in inner.
+ * Use the selected failure convention on the result.
  * Render closed scalar arguments with ordinary literal spelling.
  * Rust requires braces around a constructed wide integer in this position.
  * Render a named array length without resolving a closed application.

@@ -8,6 +8,7 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { EndPlan } from "./ends.js";
 /** [lld]
+ * Read ordinary record binders directly from the shared pattern. Only all-read storage or a field with a distinct representation changes the native width.
  * Classify an immutable read from its written parameter and the propagated operations.
  * A read-only binder takes ?Sized. An owner also needed by value keeps its own type.
  * First use the owner or a coherent associated view. Only when neither can express

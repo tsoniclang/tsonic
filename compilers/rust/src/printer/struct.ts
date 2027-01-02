@@ -10,6 +10,7 @@ import {
     smallRelease,
     StepOwner,
 } from "./release/header.js";
+import { expression } from "./code.js";
 import { TaskStart } from "../tree/expression.js";
 import { type owned, is, type mut, type uint32 } from "@platform/core";
 import { cleanupBody, descent, structureStep } from "./release/step.js";
@@ -28,7 +29,16 @@ import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
 import { typeParameters, declarationSite, lifetimePrefix, lifetimeArguments } from "./names.js";
-import { argumentsOf, generics, inputType, printType, renderType, stepHeader, releaseApplication } from "./types.js";
+import {
+    argumentsOf,
+    whereBounds,
+    generics,
+    inputType,
+    printType,
+    renderType,
+    stepHeader,
+    releaseApplication,
+} from "./types.js";
 import type { Writer } from "./writer.js";
 
 function packed(out: mut<Writer>, tree: Tree, row: Struct): void {
@@ -496,6 +506,10 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
 export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     const type = row.concrete;
     out.text(type === null ? "pub trait " : "impl ");
+    if (row.binders !== null) {
+        out.text(typeParameters(tree, row.binders, "", true));
+        out.text(" ");
+    }
     out.text(row.name);
     const args = row.parameters;
     if (args !== null) {
@@ -521,9 +535,22 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     if (type !== null) {
         out.text(" for ");
         printType(out, tree, type);
+        whereBounds(out, tree, row.predicates, 0);
     }
     out.text(" {");
     out.depth += 1;
+    const constant = row.constantType;
+    if (constant !== null) {
+        out.line();
+        out.text("const VALUE: ");
+        printType(out, tree, constant);
+        const answer = row.constantValue;
+        if (answer !== null) {
+            out.text(" = ");
+            expression(out, tree, answer);
+        }
+        out.text(";");
+    }
     const view = row.readView;
     if (view !== null) {
         out.line();

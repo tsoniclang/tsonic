@@ -1,9 +1,13 @@
+import type { Program } from "@program/rows/program";
 import type { BindingRef } from "@core/bodies/structure";
 import type { ExternalId } from "@core/storage/key";
 import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 /** [lld]
+ * Use the same structural prerequisites on a generic implementation and on the method that supplies its operation.
+ * A function pointer in an open field uses the declared arguments and result.
+ * Preserve the selected calling convention, failure channel and executor.
  * A read record returned from an open cursor has a reference for each
  * represented open field, even when one scalar application can copy the field.
  * Project finite mixed owners to their associated View. A read alone can be unsized on the
@@ -58,6 +62,7 @@ import type { Expression } from "../../tree/expression.js";
  * Project a foreign operation marker from the existing subject. No operation binder is added to
  * the method, its calls, a storage declaration or a Drop implementation.
  */
+import type { IdList } from "@base/identity/list";
 import { design } from "../../../design.js";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import type { mut, uint32 } from "@platform/core";
@@ -73,6 +78,16 @@ import type { Layout } from "../../layout/layout.js";
 import type { Forms } from "./typing.js";
 
 /** [lld] Use the source parameter name for a single direct read field and a name derived from the field otherwise. Select a different Rust word for each field. */
+export function traitBounds(
+    tree: mut<Tree>,
+    forms: Forms,
+    id: InstanceId,
+    start: uint32,
+    rows: mut<IdList<Type>>,
+): void {
+    design();
+}
+
 export function readParameters(tree: mut<Tree>, forms: Forms, type: TypeId): Run<Type> {
     design();
 }
@@ -207,5 +222,10 @@ export function releaseRoute(layout: Layout, name: string): string {
 
 /** [lld] Project the entire substituted argument of an implementation, preserving repeated positions and composite arguments. */
 export function predicateArgument(tree: mut<Tree>, forms: Forms, term: Term): Type {
+    design();
+}
+
+/** [lld] A declaration of a value parameter and a trait indexed by that value use the same native domain. */
+export function constDomain(program: Program, actual: TypeId): string | null {
     design();
 }

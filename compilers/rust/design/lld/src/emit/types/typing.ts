@@ -1,4 +1,5 @@
 /** [lld]
+ * A read of an open scalar field in an all-read pattern carries the same address as the open declaration. Keep the original loan on the field.
  * Keep the original signed integer, character or truth value for a native
  * const argument. The u32 extent uses an unsuffixed decimal for usize.
  * For a routine module use the selected visible unique alias of a complete application. Keep the underlying nominal path and arguments available to generic substitution and public exposure.
@@ -74,6 +75,10 @@ export function namesOf(tree: mut<Tree>, lending: Lending, names: LentNames): ui
 
 /** [lld] The type of a field with the names that its struct gives it. Called for the declaration of a struct. */
 /** [lld] An independent field stores a permanent environment, including behind Option. Never change a shared value row. */
+export function borrowedScalar(forms: Forms, owner: TypeId, position: uint32): boolean {
+    design();
+}
+
 export function fieldType(tree: mut<Tree>, forms: Forms, owner: TypeId, position: uint32): Type | null {
     design();
 }

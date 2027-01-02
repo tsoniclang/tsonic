@@ -136,3 +136,8 @@ export function payloadVariant(tree: Tree, label: uint32, id: Id<Binding>): stri
 export function typeParameters(tree: Tree, args: Run<Type> | null, initial: string, declares: boolean): string {
     design();
 }
+
+/** [lld] Resolve a public sequence alias by representation and element type. */
+export function sequenceAlias(out: mut<Writer>, tree: Tree, type: Type): boolean {
+    design();
+}

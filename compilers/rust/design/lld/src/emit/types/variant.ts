@@ -1,4 +1,6 @@
 /** [lld]
+ * A named application that supplies an arm name remains a declaration in its home.
+ * The payload of the arm is still the generic native type.
  * Count the binders of a selected tagged family once for both views and the selected release implementation.
  * Keep the selected physical release of the application when one generic enum represents several applications.
  * One declaration pair per tagged representative. Apply its declared type variables to the payloads of both the value enum and the loan enum. Preserve each applied payload’s original address and storage.
