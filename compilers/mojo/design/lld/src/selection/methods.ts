@@ -1,10 +1,10 @@
-/** [lld] When a method writes through even one carried loan, require writable origin arguments on its receiver. Self has only the general bound. */
+/** [lld] Require writable origins only for places the member changes. Match them against the declared range. */
 /** [lld] Resolve the module of a selected receiver after the family has a home. Accept a method only in that module. */
 import type { OutputOrder } from "./exports.js";
 import type { borrow } from "@platform/core";
-/** [lld] Classify native receiver eligibility once before grouping. Expose collision-free, directly named methods as possible witnesses to layout. Do not qualify an overloaded spelling or a field as a method. */
+/** [lld] Supply native receiver and naming facts to the member answer. A field or an unresolved overload cannot serve as a method. Placement makes no grouping decision. */
 /** [lld] A method sharing its own independent arguments outside the owner has a module definition. Use the same selected receiver as the first formal. No receiver is duplicated. */
-/** [lld] A loan carrier inside a field depends on the origin of Self, just like a nested owner with origin parameters. A shared abstract mutable origin also merges independent mutable fields. Retain their closed receiver and signature at module scope. A single direct pointer and independent shared pointers still admit a method. */
+/** [lld] Preserve nested carrier origins. Distinct mutable fields with independent origins can share a method. Test the actual projections and simultaneous accesses. */
 import type { Families } from "../layout/definitions.js";
 /** [lld] Place a method on a generic owner only if it has one body for the whole owner group. Keep a narrower specialization as a function with its receiver input. */
 /** [lld] Reserve the selected field names in the scope of the struct. Apply value spelling to authored methods and requirements. */

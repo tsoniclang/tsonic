@@ -1,3 +1,9 @@
+/** [lld]
+ * Admit every closed provider before grouping. Give shared ExternalForms the full set of resolved links. Equivalence uses
+ * declaration and overload with equality on native path, substitutions, passing modes, conversions, safety, result and effects.
+ * Shared checks equality within each bucket. For links X, Y, Y the two Y uses share one link even when X appeared first.
+ * Give the resolved link to the Call answer. Preserve entry and exported ABI identities independently of body sharing.
+ */
 /** [lld] Use the named selection’s public type set for both shared types and exports. */
 /** [lld]
  * Owns: One selection for the whole project, followed by emission against its immutable program.

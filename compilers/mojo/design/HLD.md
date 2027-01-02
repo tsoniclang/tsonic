@@ -6,7 +6,7 @@
 
 The backend takes the original mutable `Assembly` for selection and turns its selected `Program` into modules of Mojo, which `mojo build` makes into a native program. `Program` is closed: no open type, no choice of an overload, no decision about ownership is left. The backend decides how a value is represented in Mojo and how each operation is written. It never decides whether a program is right, when an owner ends, or whether something is copied, moved or lent.
 
-The shared compiler evaluates static arguments and fixed extents, including calculations that depend on generic arguments. The target sees closed values. This includes the constants of each class application used in fields and method signatures. It never evaluates a size expression or fits its integer type.
+The shared compiler evaluates static arguments and fixed extents, including calculations that depend on generic arguments. Each use supplies its closed values. The written definition retains their open terms and approved native forms. This includes the constants of each class application used in fields and method signatures. It never evaluates a size expression or fits its integer type.
 
 Read the selected Program through both shared parts. Build settings and native bindings cannot change a checked answer. Respect the allowed target differences. Locate unsupported uses. Missing required answers are compiler defects.
 
@@ -33,7 +33,7 @@ Unqualified part numbers refer to this target. P numbers refer to the recorded [
 
 Read one closed selection. A call has the selected ordinary target or one [machine instruction](hld/10-machine.md). Only selected executor demand adds an executor loan. The [output plan](hld/01-output.md#3-what-is-read-from-program) and [manifest](hld/07-command.md#5-manifest) use the same identities.
 
-For each selected instance or closure in its domain, read the [closed body](../../shared/design/hld/bodies.md#2-interface). Choose a home for each entry of `SelectedBody.bindings` with `binding`, request `cleanup(retained)` once and visit the root statement and its named children once. Only `statement` and `expression` provide executable forms. The [Mojo choices](hld/body-answers.md) and [native examples](hld/body-readings.md) apply to ordinary, generated, device and suspended code.
+For each published function or arrow in its domain, read the [verified body](../../shared/design/hld/bodies.md#2-interface). Choose a home for each entry of `SelectedBody.bindings` with `binding`, request `cleanup(retained)` once and visit the root statement and its named children once. Only `statement` and `expression` provide executable forms. The [Mojo choices](hld/body-answers.md) and [native examples](hld/body-readings.md) apply to ordinary, generated, device and suspended code.
 
 For `for (const x of xs) use(x)` read Traversal.protocol, request, deliver and close. Select a native loop only for equivalent behavior. For `s=s+part()` observe s at Use.observe and honor Use.save before the call. Use the selected access for each operand. Read the replacement entry at Store.replace and install exactly once on the specified paths.
 
@@ -95,7 +95,7 @@ Trace every change of owner through all writers. For `x = fresh()` shared decide
 
 | Subject | Form | Reason | Part |
 | --- | --- | --- | --- |
-| instances | one struct or function for each closed instance | Mojo makes one copy for each instance as well (P12) | [2](hld/02-values.md#2-the-form-of-each-type) |
+| instances | one struct per class and one body per verified definition | each closed use supplies its actuals and preserves its effects | [generic definitions](../../shared/design/hld/definitions.md) |
 | classes, records, arrays, unions, function and interface values | in place. A value can refer to a separate block, for example a recursive arm, an owned interface object or an escaping environment. | the same as by hand | [2](hld/02-values.md) |
 | observable or manually stored owners | explicit last use at the checked action, with `not Deinitable` where appropriate | prevents an early end or a hidden second end | [3](hld/03-loans-and-releases.md#7-releases) |
 | ordinary, unobserved storage | automatic destruction after the final native use | there is no specified observation of the instant and no remaining dependent address | [3](hld/03-loans-and-releases.md#7-releases) |

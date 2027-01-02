@@ -1,5 +1,6 @@
+import type { Groups } from "@program/targets/needs/groups";
 /** [lld] What a generic class or function asks of its parameters, and where a method names a condition. Only applications and unions can contribute nested storage arguments. A callable signature is not a list of stored values. */
-import type { Definitions, Representatives } from "@program/targets/definitions";
+import type { Definitions } from "@program/targets/definitions";
 import { design } from "../../design.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId } from "@core/storage/key";
@@ -14,18 +15,18 @@ export function powers(program: Program, layout: Layout, type: TypeId): uint32 {
     design();
 }
 
-/** [lld] After selection, settle the floors in place from this single read of the chosen representatives, body positions and open declarations. */
+/** [lld] Derive the admissible storage powers from the declared ranges and open positions. Read the corresponding body obligations from shared. */
 export class BoundInputs {
     readonly source: borrow<Definitions, source>;
     readonly generics: borrow<Generics, generics>;
-    readonly groups: borrow<Representatives, groups>;
+    readonly groups: borrow<Groups, groups>;
     readonly members: borrow<Uint32Vector, members>;
     readonly opened: borrow<Uint32Vector, opened>;
 
     constructor(
         source: Definitions,
         generics: Generics,
-        groups: Representatives,
+        groups: Groups,
         members: Uint32Vector,
         opened: Uint32Vector,
     ) {
@@ -38,8 +39,8 @@ export function memberBody(members: Uint32Vector, id: InstanceId): boolean {
     design();
 }
 
-/** [lld] The representative supplies the open positions for its whole group. */
-export function openBody(opened: Uint32Vector, groups: Representatives, id: InstanceId): boolean {
+/** [lld] The declaration supplies the open positions for every group. */
+export function openBody(opened: Uint32Vector, groups: Groups, id: InstanceId): boolean {
     design();
 }
 

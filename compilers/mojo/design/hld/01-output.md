@@ -4,21 +4,30 @@
 
 ## Native generic declarations
 
-Rule 62 holds without an exception: one struct for each generic class, `struct Map[K: Movable, V: Movable]`. No argument, end, copy, constructor or loan splits a struct. Read the body to write from `groups.written`. Read every field, binding, call and result with its declared type, so a parameter is known by its declaration and never by comparing closed types.
+Follow [shared rule 62](../../../shared/design/hld/definitions.md). Emit one struct per generic class, for example `struct Map[K: Movable, V: Movable]`. Every field, binding, call and result keeps the binder of its declaration. Decide each operation on the declared range, including unused implementations and native bindings. The first application, an extra caller or another file order cannot change a decision.
 
-**Header.** The parameters are those of the declaration, in their order and with their names, also with a single application. A type function has no form in Mojo, so it is no parameter. A static value is a value parameter: `Int`, `Bool` or `StaticString`. A field whose stored type cannot be written with the parameters adds one parameter for its storage, after those of the class and named after the field:
+| Need | Native Mojo form and limits |
+| --- | --- |
+| `Call` | Use native traits for member constraints, direct routines for ordinary calls, admitted operations for external links and the actual function convention for values. Match methods with their own parameters, associated inputs and borrowed or optional results under [part 4](04-functions.md#static-requirements). |
+| `Operate` | Keep the operator, operand conversions, arithmetic mode, check and exit together. Equality on a floating value must keep NaN unequal to itself. |
+| `Copy` | Copy at the checked site with the required conformance and result ownership. A move of an owned argument stays a move. |
+| `End` | Use the native destructor or the typed consuming end below. Retain each independent operation, the receiver, its executor, order and failure successor. |
+| `Lend` | Carry each origin with its own place and access. A returned projection can use `ref[o]` or `Pointer[T, o]`. A borrowed view can have a different shape from storage. |
+| `Constant` | Use a native value parameter for each source constant. Preserve its type and its role in an expression or extent. The program assigns numeric type identities. |
+| `Shape` | Preserve declared parameters, associated projections, origins and carrier arguments in fields, signatures and bodies. Retain distinct positions even with coincident actuals. |
+| `Choice` | Try a native compile-time predicate when it expresses the verified source predicate and both selected forms. An ordinary condition on `N` keeps both checked sides. |
 
-    class Tag<F extends typefn<1>> { readonly item: F<int32>; }
-    struct Tag[ItemStorage: Movable & Deinitable](Movable, …):
-        var item: Self.ItemStorage
+Shared carries requirements through calls and recursion, supplies each occurrence and groups applications within the verified forms. Mojo consumes that result for routines and arrows in the indicated domain. An additional static operand needs an agreed rule explaining the native obstruction. Another body requires an independent rule showing why supplying and forwarding the operand also fail. Apply this to helpers, entry wrappers and bridges too.
 
-Each parameter has one of two bounds: `Movable` if an application has a planned end for it, otherwise `Movable & Deinitable`. A class that stands in a field, an input or a body of another class asks no more of a parameter than that class does: `Entries[K, V]` has `V: Movable` because `Map` has it. No bound offers a copy, because a copy always goes through `copyany`. A bound never splits a struct. The struct is `Copyable where conforms_to(T, Copyable)` if the class has a copy whenever its arguments have one. It is `Deinitable where conforms_to(T, Deinitable)` if only its arguments can require an end. If the class itself has an end, it is `Planned, not Deinitable`. Otherwise it is `Planned` and `Deinitable where …` at the same time. Only a parameter that an object of the class owns appears in these conditions. The origins of its own loans follow the type parameters ([part 3 §2](03-loans-and-releases.md#2-the-forms-of-a-loan)). An argument brings its own origins along.
+**Header.** The parameters are those of the declaration, in their order and with their names, also with a single application. Represent an application of a type function by the corresponding native shape wherever the projection is expressible. Adding storage for an otherwise unspellable `F<int32>` as an extra type argument is a level 2 decision. A source value parameter uses its declared domain, such as `Int`, `Bool` or `StaticString`.
 
-**Members.** A method stands in the struct if its text is the same for every application. Moving, ending, reading, lending, copying and comparing a value of a parameter type have such a text: `x^`, `end`, `ReadOf`, `lendany`, `copyany` and `sameany`. The parameter is exposed where the text needs the native type: a conversion, arithmetic, an order, a text built from the value, a type test, a branch or a coalescing that joins such values, a capture, and a value kept over a wait. A call exposes what its callee exposes, except where a function chooses by the type. What none of the forms of this section can express is a closed function beside the struct whose first input names the application. Every such function is counted with its reason. Free functions follow the same rules with their own parameters.
+Each parameter has one of two bounds: `Movable` if the declared range admits a planned end, otherwise `Movable & Deinitable`. A class that stands in a field, an input or a body of another class asks no more of a parameter than that class does: `Entries[K, V]` has `V: Movable` because `Map` has it. Only the checked copy or the representation it requires can demand copy support. A bound never splits a struct. The struct is `Copyable where conforms_to(T, Copyable)` if the class has a copy whenever its arguments have one. It is `Deinitable where conforms_to(T, Deinitable)` if only its arguments can require an end. If the class itself has an end, it is `Planned, not Deinitable`. Otherwise it is `Planned` and `Deinitable where …` at the same time. Only a parameter that an object of the class owns appears in these conditions. The origins of its own loans follow the type parameters ([part 3 §2](03-loans-and-releases.md#2-the-forms-of-a-loan)). An argument brings its own origins along.
+
+**Members.** Keep a method in its struct when the declared receiver and contract allow it. A module function with an explicit receiver can preserve a generic operation. Its location alone decides neither trait conformance nor the number of bodies. Keep the exact requirements of conversions, arithmetic, ordering, captures, tests and suspended values. Determine each from its site.
 
 A parameter of a method that stands for one of the class is that parameter. `get<U extends NonNull>(this: Map<K, U>, key: K)` is a method of `struct Map[K, V]` without a parameter of its own, and U is written `Self.V`.
 
-**Functions and records.** They keep the parameters of their declaration like a class, also with a single application. A parameter of a function stays closed where its text needs the native type. A record struct stores a lent field as `ReadOf`, so one struct serves texts, numbers and objects:
+**Functions and records.** They keep the parameters of their declaration like a class, also with a single application. Use the published supply for any operation on the parameter. A record struct stores a lent field as `ReadOf`, so one struct serves texts, numbers and objects:
 
     struct Entry[K: Movable, V: Movable, origin_r: ImmOrigin](Movable, Copyable):
         var key: ReadOf[Self.K, Self.origin_r]
@@ -26,13 +35,7 @@ A parameter of a method that stands for one of the class is that parameter. `get
 
 A record has the bounds of a class. A parameter that the record only lends has the bound `Movable` and sets no condition on `Copyable`. A function beside a struct asks at least what the struct asks. Inside a method with a condition the condition refines the parameter, so a local of a field type is written from the value: `Optional[type_of(row).V]`.
 
-**Conditions of a method.** A body without a planned end among its own applications can hold an owned value that Mojo ends by itself. If another application of the struct has a planned end for the same parameter, the method names what its own applications have in common:
-
-    def remove(mut self, link: UInt32) -> Self.V where conforms_to(Self.V, Deinitable):
-
-A free function has the bound `Movable & Deinitable` in the same case. The need is carried from callee to caller. Every application that uses the method allows it, so the condition refuses no program.
-
-The text comes from the application with the most planned ends, because its body holds every end that one of the others needs. If that application has a number as another argument, a variable of this parameter type still moves with `^`: a copy of a number and a move have the same effect, and only the move is right for every type.
+**Conditions of a method.** A condition such as `where conforms_to(Self.V, Deinitable)` is admissible only if the declared contract entails it for every legal call. A method that only reads a value cannot impose a destructor on the class. Keep the joined body and the obligations of each application. Two applications can end different values at different sites. No ordering by count of ends proves the union.
 
 **Ends.** The runtime owns one trait and one function.
 
@@ -53,19 +56,9 @@ The text comes from the application with the most planned ends, because its body
 
 **Reading a parameter.** A read loan of a parameter type is `ReadOf[T, o]`: `StringSpan[o]` for a String, the value for a trivial register type, otherwise `Pointer[T, o]`. `lendany(place)` forms it, `copyany[T](loan)` makes the copy that a program asks for, and `sameany[T](a, b)` compares two texts, numbers or truth values. The result of `get` is `Optional[ReadOf[Self.V, origin_of(self)]]`. Its closed callers read it as `StringSpan`, a number or a pointer. A mutable loan is `Pointer[T, m]` for every T. The form follows the declared type of the input, so closed callers of `get(key: borrow<K>)` use it as well. The function names the origin of such an input as a parameter of its own with a default: `def get[o: ImmOrigin = ImmStaticOrigin](self, key: ReadOf[Self.K, o])`. Mojo infers it from a String or an object, and a number has none, so there the default counts. A caller never writes it. An optional or a union as argument is lent whole.
 
-**Work chosen by a type.** When the calls at one site of the written body go to different method bodies, write one function that chooses at compile time, and call it:
+**Calls in an open body.** Use the site's native binding, fixed body or supplied operation. There is no arity restriction. If `outer<A, B>` calls `inner<A>`, `inner<B>` and `inner<A>` again, the caller needs the operation on both binders, with a supply at all three calls. A direct closed call retains its own failure and cleanup.
 
-    def hash[K: Movable, origin_key: ImmOrigin = ImmStaticOrigin](key: ReadOf[K, origin_key]) raises Failure -> UInt32:
-        comptime if K == String:
-            return hash_string(rebind[StringSpan[origin_key]](key))
-        else:
-            return hash_uint32(rebind[UInt32](key))
-
-It has the name of the declaration and one branch for each application. Its applications are those of one declaration, whatever functions their bodies call, and all of them stay closed. The last branch needs no test, because `rebind` refuses a different type when the program is built. It serves functions with one parameter whose inputs are reads of that parameter and whose result does not name it. So the method with the call stays one body, and a closed caller calls the body of its type directly. An interface requirement with one native signature uses a trait, as before.
-
-**Static operations.** Choose once per interface member over all reachable answers. When all answer through native methods with one trait signature, use the trait. When an answer needs a module function, pass that member as a compile-time operation on every open path that needs it. The operation has the native spelling of the member. Add a number only to resolve a collision. Use the existing function or method itself, with its actual type and origin parameters. Do not add a forwarding method or a runtime argument.
-
-A closed caller binds the answer and each open caller passes it on. Collect requirements through recursive groups to a fixed point. Only routines that use or forward that requirement take the operation. A class does not acquire a parameter for a method's requirement. Match the declared receiver and arguments, including which ones can change, their passing modes, the execution domain, the error type and the selected cleanup. Bind the exact error type at each call. If a difference cannot be carried statically, charge the first distinguishing site under rule 62 and record the reason. For example, the two open callers of a merge can each pass the same operation on to the next one.
+**Static operations.** An approved operation parameter binds the existing method or module function with its real type and origin arguments. Keep each mutation, result, execution domain, error type and cleanup. Use the member's spelling and disambiguate collisions. Forward it only where required. No runtime lookup or additional method. The following is the spelling of such an operand.
 
     comptime Merge[K: Movable, V: Movable, R: Movable, E: AnyType] = def(
         mut R, Id[K], var Optional[Pointer[Id[V], _]], var Optional[Pointer[Id[V], _]]
@@ -78,12 +71,9 @@ A closed caller binds the answer and each open caller passes it on. Collect requ
 
 The distinct origin parameters of two mutable loans in Mojo express their separation. Shared proves it at the source, including through aliases, before a target receives the program.
 
-**Failures in a group.** The text comes from an application that fails, if there is one, because its body has every exit. An application that cannot fail then calls a method that raises. Where its caller has no exit for the failure, it keeps a body of its own, counted under exits.
+**Failures in a group.** Use the joined verified routes. At a total call supply the proven total operation. Do not invent a handler or replace an unrelated cleanup. An executor is available only along an edge that supplies it. A type selected for a native error parameter must preserve the exact error on that edge. Adding a parameter to distinguish effects is subject to the same rule as any other addition.
 
-**Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed class argument is a function beside the struct whose first input names that application. Constructors are always `__init__`. A closed self type uses the origins of the struct: `out self: Row[String, StringSpan[Self.origin_r], Self.origin_r]`. One that only moves its inputs serves all applications. One with a body for a single application names it in the type of `self`, and a number in its first input separates constructors with equal inputs: `def __init__(out self: Table[String, UInt32], which: Which[1], …)`. Two limits of Mojo have a key of their own:
-
-1. An end that needs the executor. `release` has no input for it. Example: a `clear` of `Map<string, Job>` whose `Job` waits while it closes.
-2. An input whose loan form `ReadOf` cannot express. Example: a caller that holds only the read view of a union with an arm that has no copy.
+**Methods and constructors.** Keep one class. A method beside a struct names its receiver and carries its origins. A constructor uses `__init__` with the original installation order. A selector introduced to distinguish native signatures is an added operand. An executor-dependent end or a loan outside `ReadOf` requires a separate check of the native alternatives and of a forwarded operation before another body can be considered.
 
 **Names.** Each parameter keeps its name from the declaration with the type style applied. Local conflicts are resolved once. Inside the struct a parameter belongs to `Self`, in a function to the function.
 
@@ -200,7 +190,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           sequence.ts            A typed sequence adapter and offer storage
           struct.ts              Type declarations, consuming methods and requested structural initializers
           traversal.ts           The native producer interface and request entry
-          chooser.ts             The function that chooses between the bodies of a routine by the type
+          chooser.ts             Static arguments and calls from the published supplies
           contracts.ts           Static trait signatures and conforming structs
           typing.ts              Native types and constrained origins for selected signatures and inputs
           variant.ts            the struct of a union with a tag

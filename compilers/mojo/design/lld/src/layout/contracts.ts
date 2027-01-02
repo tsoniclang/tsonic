@@ -1,14 +1,21 @@
+import type { Requirements } from "@program/targets/needs/carry";
+import type { Groups } from "@program/targets/needs/groups";
 /** [lld] Compare interface declaration identity, fixed arguments, associated names and projected native member effects across distinct enclosing binders. Do not require an identical source variable across unrelated routines. */
 /** [lld] Project the declared contract parameters at the open requirement, each matched to the enclosing formal before substitution. A varying argument obtains one associated name on its receiver. Keep positions, witnesses and types in separate maps. Preserve the identity of a fixed argument even if another position sometimes equals it. Check incompatible projections before accepting a common caller. Share a trait only under identical member and associated constraints. */
-/** [lld] Select the representation once per interface member from all reachable witnesses. A member requiring a module function uses a static operation consistently for all answers. Preserve the direct trait representation for other members. Resolve the declared subject of each operation in its own routine, propagate its need through open call edges until stable, and keep the actual target for the closed caller. Compare the domain, receiver and input access, result, failure type and cleanup before sharing. A differing native signature must have a recorded reason when it cannot be expressed by an argument. */
+/** [lld]
+ * Apply the native member contract to every declared implementation, whether used or unused.
+ * Preserve associated projections, method-local arguments, receiver and input access, stored and returned origins,
+ * error, executor, waiting and cleanup. Test name resolution and conformance for the actual projected signature.
+ * Method placement alone gives no answer. Consume final requirements for emitted traits and supplied operands.
+ * The ordered entries come from shared. There is no separate loop over reachable witnesses or callers.
+ */
 /** [lld] Project requirements by final caller, formal and contract. Reuse a projection with the same member identities and effects. Add conformance once per actual receiver. A fixed receiver needs no new bound. */
 import { design } from "../../design.js";
 import type { PairIndex } from "@base/identity/pair-index";
 import type { IdList } from "@base/identity/list";
-import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Definitions, Representatives } from "@program/targets/definitions";
+import type { Definitions } from "@program/targets/definitions";
 import type { Layout } from "./layout.js";
 
 import type { InstanceId, InstanceKey, RequirementKey } from "@core/storage/key";
@@ -39,7 +46,7 @@ export class Projection {
     add(this: mut<Projection>, key: RequirementKey, method: InstanceId): void {
         design();
     }
-    same(program: Program, source: Definitions, groups: Representatives, other: Projection): boolean {
+    same(program: Program, source: Definitions, groups: Groups, other: Projection): boolean {
         design();
     }
 }
@@ -47,7 +54,7 @@ export class Projection {
 export class Contracts {
     traits: List<Projection>;
     operands: Operations;
-    constructor(program: Program, layout: Layout, answers: Answers, groups: Representatives, positions: PairIndex) {
+    constructor(program: Program, layout: Layout, requirements: Requirements, groups: Groups, positions: PairIndex) {
         design();
     }
 
@@ -57,10 +64,6 @@ export class Contracts {
     resolved(type: TypeId, name: string): TypeId {
         design();
     }
-    refine(this: mut<Contracts>, groups: Representatives, keys: mut<Uint32Vector>): boolean {
-        design();
-    }
-
     /** [lld] A requirement is keyed by the routine representative and the full parameter position. A method's own positions follow its receiver parameters, including positions omitted from the native signature. */
     required(routine: InstanceId, position: uint32, trait: uint32): boolean {
         design();
@@ -74,18 +77,6 @@ export class Contracts {
     }
 }
 
-/** [lld] Decide at the declared member. An implementation outside its struct makes all its uses static operations. */
-export class Answers {
-    constructor(program: Program, layout: Layout, witnesses: Uint32Vector) {
-        design();
-    }
-    operation(key: RequirementKey): boolean {
-        design();
-    }
-    available(program: Program, layout: Layout, id: InstanceId): boolean {
-        design();
-    }
-}
 export class Operation implements ImplicitlyCopyable {
     readonly declared: TypeId;
     readonly position: uint32;
@@ -95,9 +86,9 @@ export class Operation implements ImplicitlyCopyable {
         design();
     }
 }
-/** [lld] The declared subject and member identify one operand. Keep its implementation per application. Pass it back along open edges until no caller needs another operand. */
+/** [lld] Project the final requirements once. Keep the exact operand for each occurrence. A call with an open argument supplies the position assigned by shared. */
 export class Operations {
-    constructor(program: Program) {
+    constructor(program: Program, requirements: Requirements) {
         design();
     }
     count(id: InstanceId): uint32 {
@@ -113,15 +104,6 @@ export class Operations {
         design();
     }
     add(this: mut<Operations>, id: InstanceId, row: Operation): boolean {
-        design();
-    }
-    forward(
-        this: mut<Operations>,
-        program: Program,
-        layout: Layout,
-        groups: Representatives,
-        positions: PairIndex,
-    ): void {
         design();
     }
     same(program: Program, layout: Layout, id: InstanceId, first: InstanceId): boolean {

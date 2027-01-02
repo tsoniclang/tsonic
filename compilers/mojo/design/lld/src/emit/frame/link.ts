@@ -187,10 +187,6 @@ export class Link {
     instance(this: mut<Link>, target: InstanceId): Id<Binding> {
         design();
     }
-    /** [lld] The function that chooses between the bodies of a routine by the type. */
-    chooser(this: mut<Link>, first: InstanceId): Id<Binding> {
-        design();
-    }
 
     closure(this: mut<Link>, id: ClosureId): Id<Binding> {
         design();

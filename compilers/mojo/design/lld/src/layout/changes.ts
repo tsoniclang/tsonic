@@ -1,6 +1,8 @@
 /** [lld]
  * The loans for change inside a type, each with an origin parameter of its own. Two of them in one value can then
  * change in one call, and Mojo keeps checking both. Read the positions from TypeContents in field order.
+ * At a formal parameter use the parameter's native type with its internal origins. A concretely expanded type
+ * has its own trailing origin positions. Use the published shape to distinguish them before traversing fields.
  * Descend only through union members and forms that take native arguments. A primitive contributes no arguments.
  */
 import { design } from "../../design.js";

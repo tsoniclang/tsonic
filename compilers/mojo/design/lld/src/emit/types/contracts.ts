@@ -1,7 +1,7 @@
 /** [lld] Declare each associated type with its native capabilities. Project the original contract member signature into Self, and the witness into the associated definitions of the conforming struct. A pair of interfaces can share an identical associated definition. */
 import type { Layout } from "../../layout/layout.js";
 import type { Contracts } from "../../layout/contracts.js";
-/** [lld] Each surviving projection declares a trait in the common module. Build method parameters from the selected method's original parameter names and modes, its result from the selected output and its error from Representatives.requirementFails. Require direct propagation for a newly failing call via requirementCallFails. */
+/** [lld] Each surviving projection declares a trait in the common module. Use the declared parameter names, receiver, input modes, result and range contract. Read the exact error and continuation at the published call site. Preserve a total direct call. */
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Link } from "../frame/link.js";
