@@ -246,7 +246,7 @@ export function closedUse(shapes: Shapes, target: Id<InstanceKey>): Use {
     const generics: borrow<Generics> = shapes.table.generics;
     const requirements: borrow<Requirements> = generics.asked.requirements;
     const key = program.instance(target).application;
-    const own = program.rows.sourceOwner(target);
+    const own = program.sourceOwner(target);
     let types = classArguments(shapes, key.owner);
     if (own === null) {
         return new Use(move(types), 0);
@@ -287,7 +287,7 @@ export function calledOf(
     const old = scopes.called(id.position);
     if (is<Id<InstanceKey>>(target)) {
         const body = shapes.table.routines.first(target.position);
-        const own = program.rows.sourceOwner(target);
+        const own = program.sourceOwner(target);
         if (old !== null) {
             return new Called(body, old);
         }
@@ -402,7 +402,7 @@ function application(shapes: Shapes, scopes: mut<Scopes>, body: uint32, scope: u
 // One application of a function outside of any body, such as an export.
 export function closedApplication(shapes: Shapes, target: Id<InstanceKey>): Applied {
     let scopes = new Scopes(new Root(null, null, null, ""));
-    const scope = scopes.enter(shapes.program.rows.sourceOwner(target), null, closedUse(shapes, target));
+    const scope = scopes.enter(shapes.program.sourceOwner(target), null, closedUse(shapes, target));
     return application(shapes, scopes, shapes.table.routines.first(target.position), scope);
 }
 

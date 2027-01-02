@@ -23,7 +23,7 @@ import {
     steps,
 } from "@types/domains/domains";
 import { type Carrier, carrierBlock, carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
-import type { TypeId } from "@types/rows/type-rows";
+import { ConstructorType, type TypeId } from "@types/rows/type-rows";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { CallableForm, CallableInput, callableName } from "../tree/callable.js";
 import { slotName, spanType, Type, unionLoanType } from "../tree/type.js";
@@ -99,6 +99,14 @@ function parameterType(shapes: Shapes, parameter: NativeParameter): Type {
     return type;
 }
 
+// The empty struct that stands for a type function.
+function functionType(program: Program, type: TypeId): Type {
+    if (program.types.open(type)) {
+        throw new Error("A type function with a parameter of its caller has no struct");
+    }
+    return new Type(`global::Tsonic.Generated.TypeFunction${type.position}`);
+}
+
 // A list or a union that the function only reads: ReadOnlySpan<int>, UnionLoan.
 function lentInput(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
     const kind = shapes.program.types.kind(written.type);
@@ -140,6 +148,9 @@ function spelled(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
         }
     }
     const type = written.type;
+    if (is<ConstructorType>(program.types.at(type).shape)) {
+        return functionType(program, type);
+    }
     const sample = shapes.sample(type);
     if (platformOwner(program, sample)) {
         return foreignWritten(shapes, scopes, written);

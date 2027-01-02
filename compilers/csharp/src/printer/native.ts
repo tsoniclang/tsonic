@@ -249,7 +249,6 @@ function capability(
     symbols: Symbols,
     input: Transport,
     i: uint32,
-    needed: boolean,
     inputs: mut<string[]>,
     before: mut<string[]>,
 ): boolean {
@@ -260,7 +259,8 @@ function capability(
     }
     if (form === "Fresh") {
         const token = "global::Tsonic.Runtime.Foreign.Create(token)";
-        const call = functionCall(symbols, callback, `read${i}`, [token], needed ? "executor" : "");
+        const caller = symbols.executor.callback(callback) ? "executor" : "";
+        const call = functionCall(symbols, callback, `read${i}`, [token], caller);
         before.push(`var read${i} = a${i};`);
         before.push(`global::System.Action<${input.native}>? body${i} = token => ${call};`);
         inputs.push(`new global::Tsonic.Native.ScopeBody<${input.native}>(ref body${i})`);
@@ -295,7 +295,7 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
         const callback = input.callback;
         const needed = callback !== null && symbols.executor.callback(callback);
         const caller = needed ? "executor, " : "";
-        if (capability(symbols, input, i, needed, inputs, before)) {
+        if (capability(symbols, input, i, inputs, before)) {
             continue;
         }
         if (input.conversion === "Fields") {

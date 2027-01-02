@@ -54,7 +54,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         declaration.constructs = program.types.kind(id).same(kindNominal);
         const source = program.classLayout(id);
         if (source !== null) {
-            const clone = program.rows.cloneMethod(program.types.nominalOwner(id));
+            const clone = program.cloneMethod(program.types.nominalOwner(id));
             declaration.clone = clone === null ? null : layout.shapes.table.routines.find(clone);
             declaration.notes = comments(program, siteOf(program, source.origin));
         }

@@ -46,7 +46,7 @@ export class Routines {
             }
             const first = numberOf(this.list, groups.body(this.list.identity(i)));
             this.firsts.replace(i, first);
-            const own = i < this.list.instances ? sources.program.rows.sourceOwner(new Id<InstanceKey>(i)) : null;
+            const own = i < this.list.instances ? sources.program.sourceOwner(new Id<InstanceKey>(i)) : null;
             if (own !== null) {
                 this.declared.set(own.position, first);
             }
@@ -82,7 +82,7 @@ export class Routines {
 
     // The function that declares a body, also for an arrow in it. Null outside of a generic function or class.
     owner(number: uint32): DeclarationId | null {
-        return this.program.rows.sourceOwner(this.root(number));
+        return this.program.sourceOwner(this.root(number));
     }
 
     // The function around an arrow, and any other function itself.

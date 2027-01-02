@@ -36,10 +36,14 @@ export function printLayouts(
 }
 
 // The length of a list on the heap as a type: LongList<int, Length1000>.
-export function printLengths(lengths: Set<uint32>): string {
+// A type function whose identity an argument carries is a type without a value.
+export function printLengths(lengths: Set<uint32>, functions: uint32[]): string {
     let lines: string[] = [];
     for (const length of lengths) {
         lines.push(`internal struct Length${length} : Number<uint> { public uint Value => ${length}U; }`);
+    }
+    for (const row of functions) {
+        lines.push(`internal struct TypeFunction${row};`);
     }
     return lines.len() === 0 ? "" : lines.join("\n") + "\n";
 }

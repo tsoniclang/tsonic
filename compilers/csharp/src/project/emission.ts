@@ -9,7 +9,8 @@ import type { Selection } from "@program/targets/publication/select";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { TypeNames } from "@program/types/public-names";
 import type { ModuleKey } from "@source/project";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import type { Types } from "@types/formation/formation";
+import { ConstructorType, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { emitModule, reserveModule } from "../emit/module.js";
 import { answers } from "../emit/types/answer.js";
 import { emitTypes } from "../emit/types/struct.js";
@@ -223,9 +224,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     let used = replace(layout.requests.runtime, new Runtime());
     used.bounded = options.nativeSources || selected.facts.driver.host !== null;
     includeSupport(used, selection, exports, layout.widths.contains(0), handles);
-    used.longLists = layout.lengths.len() !== 0;
-    used.variants = layout.shapes.table.variants.len() !== 0;
-    used.addresses = used.addresses || used.variants;
+    storageSupport(used, layout);
     let project = new CSharpProject(runtimeFiles(used), move(links));
     if (handles) {
         addHandles(project, exports);
@@ -270,6 +269,12 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     return new CSharpEmission(move(project), null);
 }
 
+function storageSupport(used: mut<Runtime>, layout: Layout): void {
+    used.longLists = layout.lengths.len() !== 0;
+    used.variants = layout.shapes.table.variants.len() !== 0;
+    used.addresses = used.addresses || used.variants;
+}
+
 function includeSupport(
     used: mut<Runtime>,
     selection: CSharpSelection,
@@ -312,7 +317,7 @@ function writeTypes(
     if (!support.isEmpty()) {
         layouts.push(support);
     }
-    const lengths = printLengths(layout.lengths);
+    const lengths = printLengths(layout.lengths, typeFunctions(layout.shapes));
     if (!lengths.isEmpty()) {
         layouts.push(lengths);
     }
@@ -810,4 +815,16 @@ function memberNames(members: Member[], modules: mut<SourceFiles>): void {
         }
         modules.renamed.set(conflict.key, replacements[owner]);
     }
+}
+
+function typeFunctions(shapes: Shapes): uint32[] {
+    const types: borrow<Types> = shapes.program.types;
+    let result: uint32[] = [];
+    for (let i: uint32 = 0; shapes.table.generics.heads.functions && i < types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (is<ConstructorType>(types.at(type).shape) && !types.open(type)) {
+            result.push(i);
+        }
+    }
+    return move(result);
 }

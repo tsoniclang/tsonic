@@ -811,7 +811,9 @@ function writeFormal(frame: mut<Frame>, source: Source, use: Use, type: TypeId, 
         return writeInto(frame, source, use, to, slot);
     }
     const body = source.layout.shapes.body(formal.body);
-    if (slot.union && read && unionInput(source.layout.shapes, body, formal.input)) {
+    // For T = Bad the input T | Bad gets a plain Bad.
+    const plain = !tagged(source.program, to) && !absence(source.program, to);
+    if (slot.union && read && (plain || unionInput(source.layout.shapes, body, formal.input))) {
         return writeInto(frame, source, use, to, slot);
     }
     if (!slot.view) {

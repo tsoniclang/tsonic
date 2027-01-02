@@ -12,6 +12,7 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Definitions, Formal } from "@program/targets/definitions";
 import type { Requirements } from "@program/targets/needs/carry";
+import type { Needs } from "@program/targets/needs/sites";
 import { variables } from "@program/targets/needs/substitution";
 import {
     Call,
@@ -22,6 +23,7 @@ import {
     FieldSite,
     Native,
     type Need,
+    type NeedId,
     type Remapped,
     type Requirement,
     type RequirementId,
@@ -29,7 +31,7 @@ import {
     type Subject,
 } from "@program/targets/needs/need";
 import { kindArray, kindRecord, kindUnion } from "@types/domains/domains";
-import { ValueInput } from "@types/formation/bounds";
+import { ConstructorInput, ValueInput } from "@types/formation/bounds";
 import { Application, ClassType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { distinct } from "../../tree/item.js";
 import { generic, shapeOf, typeOwner } from "../application.js";
@@ -183,6 +185,8 @@ export class Heads {
     private index: Map<uint32, uint32>;
     private shapes: Map<uint32, uint32>;
     private heads: Head[];
+    // Whether a type function is an argument, because its identity counts.
+    functions: boolean;
 
     // A method takes no name of its class, so the heads of the types come first.
     constructor(from: HeadSources) {
@@ -192,6 +196,7 @@ export class Heads {
         this.index = new Map<uint32, uint32>();
         this.shapes = new Map<uint32, uint32>();
         this.heads = [];
+        this.functions = from.lengths.functions();
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             const own = typeOwner(program, source, type);
@@ -411,29 +416,38 @@ class Writing {
             if (at !== null) {
                 rows[at].requirements.push(id);
             }
-            if (is<Copy | End>(requirements.need(row.need).fact)) {
-                this.store(rows, row);
-            }
+            this.store(rows, row.need, row.subject);
+        }
+        // Maybe<T> ends its own value, so the end of `T | null` asks nothing of a caller.
+        const needs: borrow<Needs> = requirements.declared();
+        const own = needs.of(this.own);
+        for (let i: uint32 = 0; i < own.count(); i += 1) {
+            const id = own.at(i);
+            this.store(rows, id, needs.at(id).subject);
         }
     }
 
     // A copy of T[] copies values of T.
-    private store(this: mut<Writing>, rows: mut<HeadParameter[]>, requirement: Requirement): void {
+    private store(this: mut<Writing>, rows: mut<HeadParameter[]>, id: NeedId, asked: Subject): void {
         const requirements: borrow<Requirements> = this.asked.requirements;
-        const range = requirements.range(requirement.need);
-        const plainCopies = scalars(this.program, requirements.need(requirement.need).subject, range);
+        const need: borrow<Need> = requirements.need(id);
+        if (!is<Copy | End>(need.fact)) {
+            return;
+        }
+        const range = requirements.range(id);
+        const plainCopies = scalars(this.program, need.subject, range);
         for (let i: uint32 = 0; i < rows.len(); i += 1) {
             const row: borrow<HeadParameter> = rows[i];
             if (row.form !== headType && row.form !== headField) {
                 continue;
             }
             const subject = row.subject;
-            const whole = sameSubject(subject, requirement.subject);
+            const whole = sameSubject(subject, asked);
             const plain = row.form === headType && is<TypeId>(subject) && this.program.implicit(subject);
             if (plain || (whole && plainCopies)) {
                 continue;
             }
-            rows[i].stored = rows[i].stored || whole || this.mentions(requirement.subject, subject);
+            rows[i].stored = rows[i].stored || whole || this.mentions(asked, subject);
         }
     }
 
@@ -518,7 +532,12 @@ function sources(from: HeadSources, own: DeclarationId, names: mut<Names>): Head
         const input = program.types.bounds.domain(shape.declaration, shape.position);
         // An own parameter of a method can stand for one of its class. One that no field stores can have no place in .NET.
         const renamed = source.receiverParameter(own, formal.type) !== null;
-        if (!is<ValueInput>(input) || renamed || limits.omits(shape.declaration.position, shape.position)) {
+        const identity = is<ConstructorInput>(input) && from.lengths.identity(shape.declaration, shape.position);
+        if (
+            !(is<ValueInput>(input) || identity) ||
+            renamed ||
+            limits.omits(shape.declaration.position, shape.position)
+        ) {
             continue;
         }
         result.push(new HeadParameter(headType, names.next(formal.name ?? `T${i + 1}`), i, formal.type));

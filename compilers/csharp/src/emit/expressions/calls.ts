@@ -115,12 +115,14 @@ export function invoke(
         output === null || source.program.types.kind(output.type).same(kindNever)
             ? null
             : outputSlot(source, frame.scopes, id, call, output);
+    // For T = Bad the result T | Bad is a struct with both alternatives, and the caller wants the Bad in it.
     const narrow =
         formal !== null &&
         output !== null &&
         output.content.owned() &&
-        tagged(source.program, destination) &&
-        (formal.optional !== wanted.optional || !sameStruct(source.program, output.type, destination))
+        (tagged(source.program, destination)
+            ? formal.optional !== wanted.optional || !sameStruct(source.program, output.type, destination)
+            : formal.union && !wanted.union)
             ? output.type
             : null;
     const home = frame.resultHome;

@@ -117,6 +117,14 @@ Every struct of the program ends and copies itself, generic or not. There is no 
 
 .NET compiles one body for each struct, knows the test there and calls the member directly. It makes no object. For a text it compares the type once. The executor is an input of the end. An object answers for itself, since `default(T)` is no object there: a function value ends its captures once, also after a failure and if nobody has called it.
 
+A function writes an end for its local `x: T`, `T | null` or `T[]` if its own body has one there, or if a function that it calls asks it for one. `Maybe<T>` and `ListBlock<T>` end their own values, so they ask nothing of a caller, and the body still has to call them:
+
+    function first<T>(items: owned<T[]>): void { let rest = move(items); const x = rest.pop(); }
+
+    finally { x.End(); }
+
+It writes none if `T` can only be a number, a `boolean` or a `char`.
+
 **A condition.** `Box<T>` can be cloned if `T` can. The struct always implements the member and asks `T` inside. The checker has refused every call for which the condition does not hold.
 
 **Another member.** A struct of the program answers by its interface, as in [native members](#native-members). A number, a `string` and a type of another assembly cannot implement it. One function for each member names them:
