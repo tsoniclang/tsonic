@@ -145,7 +145,15 @@ It names every type outside the program that the declarations admit, used or not
 
 No form allocates. Evidence: `generic-ask-type`, programs `one`, `two` and `three`.
 
-**One C# type has one answer.** This is the premise of the whole section. Two source types that are one type in C# must have the same copy, end and equality. The handle of a recursive value names its type for this reason, `Owner<Tree>`.
+**One C# type has one answer.** This is the premise of the whole section. Two source types that are one type in C# must have the same copy, end and equality. The handle of a shared object names its object for this reason:
+
+    internal struct Node<T> : OwnedValue<Node<T>>
+    {
+        internal Maybe<Owner<Cell<Node<T>>>> _next;
+        internal T _value;
+    }
+
+`Cell<Node<T>>` is the object, a class. `Owner<Node<T>>` is shorter and does not load: .NET refuses two structs that refer to each other through a struct with their own names as its arguments (`TypeLoadException`). An argument that is a class does not have to be loaded with the struct. The object knows its type, so the end of a handle is a virtual call on it. Evidence: programs `ownerload`, `ownerload2` and `ownerload3` of `generic-ask-type`, each run by the runtime compiler and as a native program.
 
 ## Two types of the source with one type in C#
 

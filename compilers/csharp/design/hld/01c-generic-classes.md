@@ -195,13 +195,13 @@ In a body with parameters a value whose declared type names a parameter keeps it
 
 ## A generic class with one shared object
 
-The handle of such an object is the `Owner` of every other shared object, and its struct holds the fields. A policy for the handle cannot be a `StoredItems`, since the handle does not know its struct. The struct ends the object through the handle, and `OwnedItems<Node<T, TItems>>` is the policy of a place that holds one:
+The handle of such an object is `Owner<Cell<Node<T>>>`, as for every other shared object, and its struct holds the fields. The struct ends the object through the handle. A place of type `T` that holds such a handle asks it like any other value, and the handle asks its object:
 
-    internal struct Node<T, TItems> : OwnedValue, PendingAction where TItems : struct, Items<T>
+    internal struct Node<T> : OwnedValue<Node<T>>, PendingAction
     {
-        internal Maybe<Owner> _next;
+        internal Maybe<Owner<Cell<Node<T>>>> _next;
         internal T _value;
-        void OwnedValue.Release(ref Owner value) => Work<Node<T, TItems>>.Run(ref value);
+        void OwnedValue<Node<T>>.Release(ref Owner<Cell<Node<T>>> value, object? caller) => Work<Node<T>>.Run(ref value);
     }
 
 A chain of such objects ends in steps, as a list of a recursive struct does. A field with the class itself goes to the stack of the pending ends with the struct as its action.
