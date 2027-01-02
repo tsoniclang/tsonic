@@ -4,7 +4,10 @@
  * Publish the joined body of each group for the function and for each arrow that the body keeps.
  */
 import { design } from "../../../design.js";
+import type { PairIndex } from "../../../base/identity/pair-index.js";
 import type { IdList } from "../../../base/identity/list.js";
+import type { BindingRef } from "../../../core/bodies/structure.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
 import type { ImplicitlyCopyable, borrow, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
@@ -32,16 +35,34 @@ export class Fixed implements ImplicitlyCopyable {
         design();
     }
 }
-/** [lld] One of several bodies. The requirement says which. */
+/** [lld] Every use has one form. */
 export type Form = AsWritten | ByParameter | Fixed;
+
+export class EndEffects implements ImplicitlyCopyable {
+    readonly needed: boolean;
+    readonly fails: boolean;
+    readonly executor: boolean;
+    constructor(needed: boolean, fails: boolean, executor: boolean) {
+        design();
+    }
+}
 
 export class WrittenDefinition {
     readonly body: borrow<SelectedBody, body>;
     readonly requirements: IdList<Requirement>;
-    constructor(body: SelectedBody, requirements: owned<IdList<Requirement>>) {
+    constructor(
+        body: SelectedBody,
+        requirements: owned<IdList<Requirement>>,
+        loans: PairIndex,
+        ends: owned<Uint32Vector>,
+    ) {
         design();
     }
     /** [lld] How this need is written at this site. A site can have several needs, each with its own form. */
+    end(binding: BindingRef): EndEffects {
+        design();
+    }
+
     form(need: NeedId, site: Site, requirements: Requirements): Form {
         design();
     }

@@ -1,14 +1,31 @@
-import type { IdList } from "../../../base/identity/list.js";
-import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
-import { Error, move, type ImplicitlyCopyable, type borrow, type owned, type uint32 } from "../../../platform/core.js";
-import type { List } from "../../../platform/list.js";
+import { Id } from "../../../base/identity/id.js";
+import { BodyList } from "../../rows/body-list.js";
+import { uncovered } from "./coverage.js";
+import { PairIndex } from "../../../base/identity/pair-index.js";
+import { IdList } from "../../../base/identity/list.js";
+import { BindingRef } from "../../../core/bodies/structure.js";
+import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import { EndValue, EndRange, EndOffer, type End } from "../control/cleanup.js";
+import { Host } from "../control/bodies.js";
+import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../../../core/storage/key.js";
+import {
+    Error,
+    is,
+    move,
+    type origins,
+    type ImplicitlyCopyable,
+    type borrow,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
+import { type List, appendRow, createList, rowAt, rowCount } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
-import type { Result, SelectedBody, Storage } from "../control/bodies.js";
+import { Result, type SelectedBody, type Storage } from "../control/bodies.js";
 import type { SiteCheck } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
 import type { Requirements, Supplier } from "./carry.js";
-import type { NeedId, Requirement, RequirementId, Site } from "./need.js";
+import { Parameter, type NeedId, type Requirement, type RequirementId, type Site } from "./need.js";
 
 export class AsWritten implements ImplicitlyCopyable {}
 export class ByParameter implements ImplicitlyCopyable {
@@ -25,38 +42,212 @@ export class Fixed implements ImplicitlyCopyable {
 }
 export type Form = AsWritten | ByParameter | Fixed;
 
-export class WrittenDefinition {
-    readonly body: borrow<SelectedBody, body>;
-    readonly requirements: IdList<Requirement>;
-    constructor(body: SelectedBody, requirements: owned<IdList<Requirement>>) {
-        this.body = body;
-        this.requirements = move(requirements);
-    }
-    form(need: NeedId, site: Site, requirements: Requirements): Form {
-        throw new Error("Unfinished supply checkpoint");
-    }
-    supply(need: NeedId, site: Site, requirements: Requirements): borrow<List<Supplier>, requirements> {
-        throw new Error("Unfinished supply checkpoint");
-    }
-    check(need: NeedId, site: Site, application: InstanceId | null, requirements: Requirements): SiteCheck | null {
-        throw new Error("Unfinished supply checkpoint");
-    }
-    storedLoan(place: Storage | Result): boolean {
-        throw new Error("Unfinished supply checkpoint");
-    }
-    interfaceLoan(place: Storage | Result): boolean {
-        throw new Error("Unfinished supply checkpoint");
+export class EndEffects implements ImplicitlyCopyable {
+    readonly needed: boolean;
+    readonly fails: boolean;
+    readonly executor: boolean;
+    constructor(needed: boolean, fails: boolean, executor: boolean) {
+        this.needed = needed;
+        this.fails = fails;
+        this.executor = executor;
     }
 }
 
+export class WrittenDefinition {
+    readonly body: borrow<SelectedBody, body>;
+    readonly requirements: IdList<Requirement>;
+    private readonly loans: borrow<PairIndex, loans>;
+    private readonly ends: Uint32Vector;
+
+    constructor(
+        body: SelectedBody,
+        requirements: owned<IdList<Requirement>>,
+        loans: PairIndex,
+        ends: owned<Uint32Vector>,
+    ) {
+        this.body = body;
+        this.requirements = move(requirements);
+        this.loans = loans;
+        this.ends = move(ends);
+    }
+
+    end(binding: BindingRef): EndEffects {
+        this.body.binding(binding);
+        const bits = this.ends.at(binding.position);
+        return new EndEffects((bits & 1) !== 0, (bits & 2) !== 0, (bits & 4) !== 0);
+    }
+
+    form(need: NeedId, site: Site, requirements: Requirements): Form {
+        requirements.supply(this.body.id, need, site);
+        const id = requirements.direct(need);
+        if (id !== null && is<Parameter>(requirements.answer(need))) {
+            return new ByParameter(id);
+        }
+        return new AsWritten();
+    }
+
+    supply(need: NeedId, site: Site, requirements: Requirements): borrow<List<Supplier>, requirements> {
+        return requirements.supply(this.body.id, need, site);
+    }
+
+    check(need: NeedId, site: Site, application: InstanceId | null, requirements: Requirements): SiteCheck | null {
+        return requirements.check(this.body.id, need, site, application);
+    }
+
+    private additional(node: uint32 | null, bit: uint32): boolean {
+        return node !== null && this.loans.lookup(node, bit) !== null;
+    }
+
+    storedLoan(place: Storage | Result): boolean {
+        if (is<Result>(place)) {
+            return place.storedLoan || this.additional(place.loanNode, 0);
+        }
+        return place.storedLoan || this.additional(place.loanNode, 0);
+    }
+
+    interfaceLoan(place: Storage | Result): boolean {
+        if (is<Result>(place)) {
+            return place.interfaceLoan || this.additional(place.loanNode, 1);
+        }
+        return place.interfaceLoan || this.additional(place.loanNode, 1);
+    }
+}
+
+function endBinding(work: End): BindingRef | null {
+    if (is<EndValue>(work)) {
+        const root = work.value.root;
+        return is<BindingRef>(root) ? root : null;
+    }
+    if (is<EndRange>(work)) {
+        return work.source;
+    }
+    return is<EndOffer>(work) ? work.value : work.binding;
+}
+
+function endings(selected: Selection, requirements: Requirements, body: SelectedBody): Uint32Vector {
+    const list = selected.facts.bodies;
+    const members = requirements.groups().members(body.id);
+    let ends = zeros(rowCount(body.bindings));
+    const written = requirements.declared().written;
+    for (let i: uint32 = 0; i < rowCount(members); i += 1) {
+        const id = rowAt(members, i);
+        const number = is<Id<InstanceKey>>(id) ? list.instance(id) : list.closure(id);
+        const closed = selected.body(number, new Host());
+        const work = closed.endingUses();
+        if (rowCount(work) === 0) {
+            continue;
+        }
+        let mapped = zeros(rowCount(closed.bindings));
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            const local = written.binding(id, new BindingRef(body.owner, j));
+            if (local !== null) {
+                mapped.replace(local.position, j + 1);
+            }
+        }
+        for (let j: uint32 = 0; j < rowCount(work); j += 1) {
+            const end = rowAt(work, j);
+            const place = endBinding(end);
+            if (place === null || mapped.at(place.position) === 0) {
+                continue;
+            }
+            const slot = mapped.at(place.position) - 1;
+            const type = is<EndValue>(end) ? end.type : is<EndRange>(end) ? end.element : closed.binding(place).type;
+            let bits = ends.at(slot) | 1;
+            if (selected.facts.failures.release(type)) {
+                bits = bits | 2;
+            }
+            if (selected.facts.needsExecutorRelease(type)) {
+                bits = bits | 4;
+            }
+            ends.replace(slot, bits);
+        }
+    }
+    return move(ends);
+}
+
 export class WrittenDefinitions {
+    private readonly list: BodyList;
+    private readonly rows: origins<List<WrittenDefinition>, requirements | selected>;
+    private readonly positions: PairIndex;
+    private readonly arrows: PairIndex;
+    private readonly absent: WrittenDefinition | null;
+
     constructor(program: Program, selected: Selection, requirements: Requirements) {
-        throw new Error("Unfinished supply checkpoint");
+        const list = new BodyList(program);
+        const needs = requirements.declared();
+        const groups = requirements.groups();
+        let positions = new PairIndex();
+        let arrows = new PairIndex();
+        let rows = createList<WrittenDefinition>();
+        for (let i: uint32 = 0; i < list.count; i += 1) {
+            if (!selected.facts.index.body(i)) {
+                continue;
+            }
+            const id = list.identity(i);
+            const first = needs.written.form(id);
+            const body = needs.written.body(selected, first);
+            const root = is<Id<InstanceKey>>(id) ? id : program.closure(id).owner;
+            const owner = program.rows.sourceOwner(root);
+            const template = list.code(program, i).body.rows.template;
+            if (template !== null && owner !== null) {
+                const missing = uncovered(program, selected, needs, requirements, body, id);
+                if (missing !== null) {
+                    throw new Error("Uncovered application of a written definition");
+                }
+            }
+            if (first === i) {
+                const head = owner === null ? new IdList<Requirement>() : requirements.of(owner);
+                positions.insert(i, 0, rowCount(rows));
+                appendRow(
+                    rows,
+                    new WrittenDefinition(
+                        body,
+                        move(head),
+                        requirements.loans(),
+                        endings(selected, requirements, body),
+                    ),
+                );
+            } else {
+                const index = positions.lookup(first, 0);
+                if (index === null) {
+                    throw new Error("Missing first application in a written group");
+                }
+                positions.insert(i, 0, index);
+            }
+            const enclosing = groups.body(root);
+            if (!is<Id<InstanceKey>>(enclosing)) {
+                throw new Error("A root cannot name a closure");
+            }
+            const row = positions.lookup(i, 0);
+            if (row !== null && template !== null && template.path !== 0) {
+                const prior = arrows.insert(enclosing.position, template.path, row);
+                if (prior !== null && prior !== row) {
+                    throw new Error("Two written arrows have the same source path");
+                }
+            }
+        }
+        this.list = move(list);
+        this.rows = move(rows);
+        this.positions = move(positions);
+        this.arrows = move(arrows);
+        this.absent = null;
     }
+
     at(id: BodyId): borrow<WrittenDefinition, this> {
-        throw new Error("Unfinished supply checkpoint");
+        const index = is<Id<InstanceKey>>(id) ? this.list.instance(id) : this.list.closure(id);
+        const row = this.positions.lookup(index, 0);
+        if (row === null) {
+            throw new Error("No written definition outside the selection");
+        }
+        return rowAt(this.rows, row);
     }
+
     arrow(own: InstanceId, path: uint32): borrow<WrittenDefinition | null, this> {
-        throw new Error("Unfinished supply checkpoint");
+        const root = this.at(own).body.id;
+        if (!is<Id<InstanceKey>>(root) || path === 0) {
+            throw new Error("Expected a function and an arrow path");
+        }
+        const row = this.arrows.lookup(root.position, path);
+        return row === null ? this.absent : rowAt(this.rows, row);
     }
 }

@@ -185,7 +185,7 @@ export function selected(yes: boolean): boolean {
     const template = new Part(move(bodies), move(keys), new References());
     let reports = budget();
     let question = new LiteralOnly();
-    const selection = select(question, template, template.closures, constants, reports, null);
+    const selection = select(question, template, template.closures, constants, reports);
     if (selection === null || !selection.changed) {
         return false;
     }
@@ -257,7 +257,7 @@ export function quiet(cleanup: boolean): boolean {
     let question = new LiteralOnly();
     const constants = new Arena<Constant>();
     let reports = budget();
-    const kept = active(question, code.body, code.ways, constants, reports, null);
+    const kept = active(question, code.body, code.ways, constants, reports);
     if (kept === null) {
         return false;
     }
@@ -384,7 +384,7 @@ export function labelConstants(effect: boolean): boolean {
     const template = new Part(move(bodies), new IdList<ClosureKey>(), new References());
     let reports = budget();
     let question = new LiteralOnly();
-    const selection = select(question, template, template.closures, constants, reports, null);
+    const selection = select(question, template, template.closures, constants, reports);
     if (selection === null || !selection.changed) {
         return false;
     }
@@ -426,7 +426,7 @@ export function labelSelection(guard: boolean, effect: boolean, answer: boolean)
     const template = new Part(move(bodies), new IdList<ClosureKey>(), new References());
     let reports = budget();
     let question = new LiteralOnly();
-    const selection = select(question, template, template.closures, constants, reports, null);
+    const selection = select(question, template, template.closures, constants, reports);
     if (selection === null || !selection.changed) {
         return false;
     }

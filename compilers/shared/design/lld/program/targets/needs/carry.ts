@@ -20,7 +20,9 @@
  * on anything else is a fault of the target.
  * Requirements only increase, groups only divide, and both are finite, so this ends.
  */
+import type { Arguments } from "./substitution.js";
 import { design } from "../../../design.js";
+import type { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
@@ -78,10 +80,6 @@ export interface Language {
      * receiver and method arguments substituted. Keep the first occurrence of each equal part.
      * The language refers to this need by id and adds only the parts of its outer operation. */
     supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply;
-    /** [lld]
-     * Asked only for a need Shape that is separate: the number of the native form of this closed type.
-     * Equal numbers share a body.
-     */
 }
 
 /** [lld] The remapped terms that exist. */
@@ -94,6 +92,17 @@ export class Terms {
      * previously remapped term at the same position. Targets receive only the immutable view.
      */
     intern(this: mut<Terms>, term: TypeId, arguments_: owned<List<Subject>>): Id<Remapped> {
+        design();
+    }
+    /** [lld] Compose the existing map with the caller's map. Restore the original
+     * term for identity, including after a permutation and its inverse. */
+    substitute(this: mut<Terms>, program: Program, subject: Subject, bindings: Arguments): Subject {
+        design();
+    }
+    term(subject: Subject): TypeId {
+        design();
+    }
+    part(this: mut<Terms>, program: Program, subject: Subject, at: uint32): Subject {
         design();
     }
     at(id: Id<Remapped>): borrow<Remapped, this> {
@@ -115,9 +124,10 @@ export class FromTerm implements ImplicitlyCopyable {
     }
 }
 export class Built {
+    readonly subject: Subject;
     readonly form: uint32;
     readonly parts: List<Supplier>;
-    constructor(form: uint32, parts: owned<List<Supplier>>) {
+    constructor(subject: Subject, form: uint32, parts: owned<List<Supplier>>) {
         design();
     }
 }
@@ -156,6 +166,11 @@ export class TestAnswer {
 
 export type Supplier = FromCaller | FromTerm | Built | Unreachable;
 
+/** [lld] Declare direct needs first. Each use reads the ordered requirements of
+ * the declarations that it mentions and subscribes to later insertions. A composed
+ * term can add a dependency on a hook, a method or a type below the outer term.
+ * Build the final ordered suppliers only after the queue empties. Do not depend
+ * on the order in which a requirement propagated through callers. */
 export class Requirements {
     constructor(
         program: Program,
@@ -166,7 +181,20 @@ export class Requirements {
     ) {
         design();
     }
+    /** [lld] Declared need or a copy or end introduced by a supplier part.
+     * Preserve the identity of each source need. */
+    /** [lld] The needs and occurrence map shared by publication and coverage. */
+    declared(): borrow<Needs, this> {
+        design();
+    }
+    need(id: NeedId): borrow<Need, this> {
+        design();
+    }
     at(id: RequirementId): borrow<Requirement, this> {
+        design();
+    }
+    /** [lld] Loan propagation across matching binding paths and selected witnesses. */
+    loans(): borrow<PairIndex, this> {
         design();
     }
     groups(): borrow<Groups, this> {
@@ -179,6 +207,10 @@ export class Requirements {
      * checked constant or, for a tag test, the positive alternatives in order.
      * A missing site without exclusion is an error. */
     test(application: BodyId, need: NeedId, site: Site): TestAnswer | Unreachable {
+        design();
+    }
+    /** [lld] Direct requirement of a definition, absent for a decomposed shape. */
+    direct(need: NeedId): RequirementId | null {
         design();
     }
     supplied(): borrow<List<Supplied>, this> {
@@ -198,7 +230,13 @@ export class Requirements {
      * a use of a type. A written type holds a field. A need absent at this site is an internal error.
      * An empty list means the use exists and the declaration has no requirements.
      */
-    supply(written: BodyId | TypeId, need: NeedId, site: Site): borrow<List<Supplier>, this> {
+    /** [lld] The suppliers written between the type arguments, in declaration
+     * order. A closed type has no enclosing binder. Reuse the same row at every
+     * occurrence of the term with the same enclosing binders. */
+    type(own: DeclarationId | null, term: TypeId): borrow<List<Supplier>, this> {
+        design();
+    }
+    supply(written: BodyId, need: NeedId, site: Site): borrow<List<Supplier>, this> {
         design();
     }
     /** [lld] Read the coverage row for this need at this site. Application is the enclosing

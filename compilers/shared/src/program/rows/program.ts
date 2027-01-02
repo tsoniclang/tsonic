@@ -163,6 +163,7 @@ export class ProgramRows {
     writtenAt: PairIndex;
     implementations: List<Implementation>;
     hooks: PairIndex;
+    enclosing: PairIndex;
     private declaredFailures: PairIndex;
     proofOf: PairIndex;
     omissions: PairIndex;
@@ -223,6 +224,7 @@ export class ProgramRows {
         this.writtenAt = new PairIndex();
         this.implementations = createList<Implementation>();
         this.hooks = new PairIndex();
+        this.enclosing = new PairIndex();
         this.declaredFailures = new PairIndex();
         this.proofOf = new PairIndex();
         this.omissions = new PairIndex();

@@ -1,67 +1,37 @@
 import { IdList } from "../../base/identity/list.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { Id } from "../../base/identity/id.js";
-import { PairIndex } from "../../base/identity/pair-index.js";
-import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { type BindingRef, ExpressionRef, StatementRef, Point } from "../../core/bodies/structure.js";
-import {
-    type BodyId,
-    type ExternalId,
-    type InstanceId,
-    InstanceKey,
-    RequirementKey,
-    ExternalKey,
-    ClosureKey,
-} from "../../core/storage/key.js";
+import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
+import { type InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
 import {
     Error,
     is,
     move,
     type ImplicitlyCopyable,
     type borrow,
-    type mut,
     type origins,
-    type owned,
     type uint32,
 } from "../../platform/core.js";
-import { appendRow, createList, exchangeRow, rowAt, rowCount, type List } from "../../platform/list.js";
-import { kindNominal, kindRecord, kindUnion, type Kind } from "../../types/domains/domains.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
+import { kindRecord, kindUnion, type Kind } from "../../types/domains/domains.js";
 import {
     ClassType,
     Claim,
     InterfaceType,
     SelfType,
     Variable,
-    StaticValue,
-    ConstructorType,
     type TypeId,
     type TypeRow,
 } from "../../types/rows/type-rows.js";
-import { MachineTarget, projection as machineProjection } from "../../core/operations/machine.js";
-import type { OperationRow } from "../../core/operations/operation.js";
-import type { Demand } from "../rows/demand.js";
-import type { Body, TemplateTypes } from "../../core/bodies/body.js";
-import type { BodyList } from "../rows/body-list.js";
+import type { TemplateTypes } from "../../core/bodies/body.js";
 import type { Program, StaticContract } from "../rows/program.js";
-import { Call, Compare, FunctionValue, type ExpressionKind } from "../../core/bodies/expressions.js";
+import { Call, Compare } from "../../core/bodies/expressions.js";
 import type { End } from "./control/cleanup.js";
-import type { Use, Suspension } from "./control/events.js";
-import {
-    Host,
-    type Invocation,
-    type Target,
-    Callable,
-    DispatchSlot,
-    Result,
-    type SelectedBody,
-    type Storage,
-} from "./control/bodies.js";
-import { type ExternalForms, selectedLinks } from "./external-forms.js";
-import { familyLoans, RequirementFailures } from "./family-loans.js";
-import { Written } from "./publication/written.js";
+import type { Use } from "./control/events.js";
+import { Host, type Invocation, type SelectedBody } from "./control/bodies.js";
 import type { Selection } from "./publication/select.js";
 import { arm, families, SharedShape } from "./families.js";
-import { TypeKeys } from "./type-keys.js";
 import { UnionNames } from "./unions.js";
 
 export type Subject = InstanceId | TypeId;
@@ -75,40 +45,6 @@ export class EndRequirement implements ImplicitlyCopyable {
     }
 }
 
-export class BranchChoice implements ImplicitlyCopyable {
-    readonly point: Point;
-    constructor(point: Point) {
-        this.point = point;
-    }
-}
-
-export class UnrepresentableParameter implements ImplicitlyCopyable {
-    readonly position: uint32;
-    constructor(position: uint32) {
-        this.position = position;
-    }
-}
-
-export class DomainChoice implements ImplicitlyCopyable {}
-
-export class ExitChoice implements ImplicitlyCopyable {
-    readonly entry: uint32;
-    readonly ordinal: uint32;
-    constructor(entry: uint32, ordinal: uint32) {
-        this.entry = entry;
-        this.ordinal = ordinal;
-    }
-}
-
-export class TargetLimit implements ImplicitlyCopyable {
-    readonly key: uint32;
-    constructor(key: uint32) {
-        this.key = key;
-    }
-}
-
-export type Split = BranchChoice | UnrepresentableParameter | DomainChoice | ExitChoice | TargetLimit;
-
 // Instantiation can introduce private variables after the written binders
 // (in particular for the holes of a type constructor). Only the parameters
 // published with the declaration are arguments of a source application.
@@ -121,18 +57,11 @@ class DefinitionScope {
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Selection, selected>;
     readonly sources: Uint32Vector;
-    readonly links: PairIndex;
 
-    constructor(program: Program, selected: Selection, links: owned<ExternalForms | null>) {
+    constructor(program: Program, selected: Selection) {
         this.program = program;
         this.selected = selected;
         this.sources = families(program, selected);
-        this.links = selectedLinks(program, selected, links);
-    }
-
-    external(id: ExternalId): ExternalId | null {
-        const first = this.links.lookup(id.position, 0);
-        return first === null ? null : new Id<ExternalKey>(first);
     }
 
     argument(subject: Subject, parameter: TypeId): TypeId | null {
@@ -173,636 +102,6 @@ class DefinitionScope {
         const fails = this.selected.facts.failures.release(actual);
         return new EndRequirement(fails || this.selected.facts.ends.visible(actual), fails);
     }
-}
-
-// A missing row is an unrelated parameter. The three ordered states are
-// no work, total end and fallible end. Join only inside a final partition.
-class Requirements {
-    private bounds: PairIndex;
-    private levels: Uint32Vector;
-
-    constructor() {
-        this.bounds = new PairIndex();
-        this.levels = new Uint32Vector(0xffff_ffff);
-    }
-
-    include(
-        this: mut<Requirements>,
-        scope: DefinitionScope,
-        group: uint32,
-        subject: Subject,
-        owner: DeclarationId | null,
-    ): void {
-        if (owner === null) {
-            return;
-        }
-        for (let i: uint32 = 0; ; i += 1) {
-            const parameter = parameterOf(scope.program, owner, i);
-            if (parameter === null) {
-                return;
-            }
-            const value = scope.end(subject, parameter);
-            const level: uint32 = value.fails ? 2 : value.needed ? 1 : 0;
-            const index = this.bounds.lookup(group, parameter.position);
-            if (index === null) {
-                const next = this.bounds.count();
-                this.bounds.insert(group, parameter.position, next);
-                this.levels.append(level);
-            } else if (this.levels.at(index) < level) {
-                this.levels.replace(index, level);
-            }
-        }
-    }
-
-    end(group: uint32, parameter: TypeId): EndRequirement {
-        const index = this.bounds.lookup(group, parameter.position);
-        if (index === null) {
-            throw new Error("Expected a parameter of this written group");
-        }
-        const level = this.levels.at(index);
-        return new EndRequirement(level !== 0, level === 2);
-    }
-}
-
-// A representative with every handler can supply the written control flow directly.
-// Rank only after partitioning, so this choice cannot split a recursive group.
-function witness(scope: DefinitionScope | null, member: uint32): uint32 {
-    if (scope === null) {
-        return 0;
-    }
-    if (scope.selected.facts.bodies.written(scope.program, member).body.rows.joinedFailures()) {
-        return 2;
-    }
-    return scope.selected.body(member, new Host()).signature.fails ? 0 : 1;
-}
-
-// A partition names its first member in program order. Keep ranking separate:
-// changing the spelling of a representative cannot affect a recursive decision.
-class Partition {
-    members: Uint32Vector;
-    groups: Uint32Vector;
-    reasons: List<Split | null>;
-
-    constructor(size: uint32) {
-        this.members = new Uint32Vector(size);
-        let groups = new Uint32Vector(size);
-        let reasons = createList<Split | null>();
-        for (let i: uint32 = 0; i < size; i += 1) {
-            groups.append(i);
-            appendRow<Split | null>(reasons, null);
-        }
-        this.groups = move(groups);
-        this.reasons = move(reasons);
-    }
-
-    include(this: mut<Partition>, origins: mut<PairIndex>, position: uint32, key: uint32, split: uint32): void {
-        const first = origins.insert(key, split, position);
-        this.members.append(position);
-        if (first !== null) {
-            this.groups.replace(position, first);
-        }
-    }
-
-    rank(this: mut<Partition>, ranks: Uint32Vector | null, scope: DefinitionScope | null): void {
-        let preferred = zeros(this.groups.count());
-        for (let i: uint32 = 0; i < this.members.count(); i += 1) {
-            const member = this.members.at(i);
-            const group = this.groups.at(member);
-            const prior = preferred.at(group);
-            const quality = witness(scope, member);
-            const last = prior === 0 ? quality : witness(scope, prior - 1);
-            if (
-                prior === 0 ||
-                quality < last ||
-                (quality === last && ranks !== null && ranks.at(member) < ranks.at(prior - 1))
-            ) {
-                preferred.replace(group, member + 1);
-            }
-        }
-        for (let i: uint32 = 0; i < this.members.count(); i += 1) {
-            const member = this.members.at(i);
-            const group = this.groups.at(member);
-            const best = preferred.at(group) - 1;
-            if (best === member && member !== group) {
-                const reason: Split | null = rowAt(this.reasons, group);
-                const chosen =
-                    scope !== null && is<BranchChoice>(reason)
-                        ? site(scope.selected.body(best, new Host()), reason.point)
-                        : reason;
-                exchangeRow<Split | null>(this.reasons, best, chosen);
-            }
-            this.groups.replace(member, best);
-        }
-    }
-}
-
-// Intern the ordered decisions of an application. The first edge with
-// another answer gives the reason for a new group. A shared prefix is
-// represented once, including when several methods call each other.
-class Decisions {
-    private edges: PairIndex;
-    private first: PairIndex;
-    private reasons: List<Split | null>;
-    private prefix: uint32;
-    private reason: Split | null;
-
-    constructor() {
-        this.edges = new PairIndex();
-        this.first = new PairIndex();
-        this.reasons = createList<Split | null>();
-        this.prefix = 0;
-        this.reason = null;
-    }
-
-    start(this: mut<Decisions>, group: uint32): void {
-        this.prefix = 0;
-        this.reason = null;
-        this.add(group, null);
-    }
-
-    add(this: mut<Decisions>, value: uint32, reason: Split | null): void {
-        const index = this.edges.count();
-        const prior = this.edges.insert(this.prefix, value, index);
-        if (prior !== null) {
-            this.prefix = prior + 1;
-            return;
-        }
-        const other = this.first.insert(this.prefix, 0, index);
-        if (other !== null && this.prefix !== 0) {
-            const previous: Split | null = rowAt(this.reasons, other);
-            this.reason = reason ?? previous;
-            if (this.reason === null) {
-                throw new Error("Missing reason for a written group");
-            }
-        }
-        appendRow<Split | null>(this.reasons, reason);
-        this.prefix = index + 1;
-    }
-
-    key(): uint32 {
-        return this.prefix;
-    }
-
-    split(): Split | null {
-        return this.reason;
-    }
-}
-
-function candidates(program: Program, selected: Selection): Partition {
-    let result = new Partition(program.instances());
-    let origins = new PairIndex();
-    for (let i: uint32 = 0; i < program.instances(); i += 1) {
-        const id = new Id<InstanceKey>(i);
-        if (!selected.facts.index.body(i) || selected.facts.index.entry(id)) {
-            continue;
-        }
-        const instance = program.instance(id);
-        const source: borrow<TemplateTypes | null> = instance.code.body.rows.template;
-        const key = instance.application;
-        if (source !== null && (key.owner !== null || key.actuals.count !== 0)) {
-            result.include(origins, i, instance.origin.node.position, 0);
-        }
-    }
-    return move(result);
-}
-
-function layouts(program: Program, selected: Selection, sources: Uint32Vector): Partition {
-    let wanted = zeros(program.types.count());
-    const demands: borrow<List<Demand>> = selected.facts.demand;
-    for (let i: uint32 = 0; i < rowCount(demands); i += 1) {
-        const subject = rowAt(demands, i).subject;
-        if (is<Id<TypeRow>>(subject)) {
-            wanted.replace(subject.position, 1);
-        }
-    }
-    let result = new Partition(program.types.count());
-    let origins = new PairIndex();
-    for (let i: uint32 = 0; i < wanted.count(); i += 1) {
-        const source = sources.at(i);
-        if (source !== 0) {
-            result.include(origins, i, source - 1, 1);
-            continue;
-        }
-        const type = new Id<TypeRow>(i);
-        if (
-            wanted.at(i) !== 0 &&
-            program.types.kind(type).same(kindNominal) &&
-            program.types.argumentCount(type) !== 0 &&
-            program.classLayout(type) !== null
-        ) {
-            result.include(origins, i, program.types.nominalOwner(type).position, 0);
-        }
-    }
-    return move(result);
-}
-
-function storage(scope: DefinitionScope, keys: Uint32Vector | null): Partition {
-    let types = layouts(scope.program, scope.selected, scope.sources);
-    if (keys === null) {
-        return move(types);
-    }
-    let first = new PairIndex();
-    let origins = new PairIndex();
-    for (let i: uint32 = 0; i < keys.count(); i += 1) {
-        const key = keys.at(i);
-        const kind = scope.program.types.kind(new Id<TypeRow>(i));
-        if (key !== 0 && !kind.same(kindRecord) && !kind.same(kindUnion)) {
-            throw new Error("Only records and unions accept layout keys");
-        }
-        const source = types.groups.at(i);
-        const prior = first.insert(source, 0, key);
-        const representative = origins.insert(source, key, i);
-        if (representative !== null) {
-            types.groups.replace(i, representative);
-        } else if (prior !== null) {
-            exchangeRow<Split | null>(types.reasons, i, new TargetLimit(key === 0 ? prior : key));
-            types.groups.replace(i, i);
-        }
-    }
-    return move(types);
-}
-
-function site(body: SelectedBody, point: Point): BranchChoice {
-    const node = point.node;
-    const local: StatementRef | ExpressionRef = is<StatementRef>(node)
-        ? new StatementRef(body.owner, node.position)
-        : body.expressionRef(node.position);
-    return new BranchChoice(new Point(local, point.phase));
-}
-
-function constants(scope: DefinitionScope, id: InstanceId, path: mut<Decisions>): void {
-    const actuals = scope.program.instance(id).application.actuals;
-    for (let i: uint32 = 0; i < actuals.count; i += 1) {
-        const actual = scope.program.at(actuals, i);
-        const shape = scope.program.types.at(actual).shape;
-        if (is<StaticValue>(shape) || is<ConstructorType>(shape)) {
-            path.add(actual.position, new UnrepresentableParameter(i));
-        }
-    }
-}
-
-function choices(body: SelectedBody, code: Body, source: TemplateTypes, path: mut<Decisions>): void {
-    const tree = code.structure();
-    const count = rowCount(source.choices);
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const decision = rowAt(source.choices, i);
-        const at = decision.destination;
-        const reason =
-            at < rowCount(tree.links)
-                ? site(body, tree.link(new Id<OperationRow>(at)).point)
-                : new BranchChoice(new Point(body.root, 0));
-        path.add(decision.source + 1, reason);
-        path.add(decision.yes ? 1 : 0, reason);
-    }
-    path.add(0, null);
-}
-
-// An arrow is one function for all bodies of one group, so its place in the source names it with the group of its owner.
-function invoked(
-    scope: DefinitionScope,
-    path: mut<Decisions>,
-    known: Partition,
-    body: uint32,
-    reason: BranchChoice,
-): void {
-    const identity = scope.selected.facts.bodies.identity(body);
-    if (!is<Id<ClosureKey>>(identity)) {
-        path.add(body, reason);
-        return;
-    }
-    const arrow = scope.program.closure(identity);
-    path.add(scope.program.instances() + arrow.origin.node.position, reason);
-    path.add(known.groups.at(arrow.owner.position), reason);
-}
-
-function reached(
-    scope: DefinitionScope,
-    path: mut<Decisions>,
-    known: Partition,
-    target: BodyId | ExternalId | null,
-    reason: BranchChoice,
-): void {
-    if (target === null) {
-        path.add(0, reason);
-    } else if (is<ExternalId>(target)) {
-        path.add(1, reason);
-        path.add(target.position, reason);
-    } else {
-        path.add(2, reason);
-        const bodies: borrow<BodyList> = scope.selected.facts.bodies;
-        invoked(scope, path, known, is<Id<ClosureKey>>(target) ? bodies.closure(target) : target.position, reason);
-    }
-}
-
-function suppliers(
-    scope: DefinitionScope,
-    path: mut<Decisions>,
-    call: Invocation,
-    known: Partition,
-    reason: BranchChoice,
-): void {
-    const target: borrow<Target> = call.target;
-    for (let i: uint32 = 0; i < rowCount(call.suppliers); i += 1) {
-        const set = rowAt(call.suppliers, i);
-        if (
-            set === null ||
-            rowCount(set) === 0 ||
-            (is<MachineTarget>(target) &&
-                machineProjection(target) === null &&
-                target.storedInput(scope.program.types, i) === null)
-        ) {
-            continue;
-        }
-        path.add(i + 1, reason);
-        path.add(rowCount(set), reason);
-        for (let j: uint32 = 0; j < rowCount(set); j += 1) {
-            const item = rowAt(set, j);
-            invoked(scope, path, known, item.invocation, reason);
-            path.add(item.callExecutor ? 1 : 0, reason);
-            path.add(item.endExecutor ? 1 : 0, reason);
-            path.add(item.ownerExecutor ? 1 : 0, reason);
-        }
-    }
-    path.add(0, reason);
-}
-
-function dependency(path: mut<Decisions>, known: Partition, position: uint32, site: BranchChoice): void {
-    const group = known.groups.at(position);
-    const reason: Split | null = rowAt(known.reasons, group);
-    path.add(group, reason === null || is<BranchChoice>(reason) || is<ExitChoice>(reason) ? site : reason);
-}
-
-// An arrow belongs to the body that creates it, so what differs inside the arrow separates its owners.
-function decide(
-    scope: DefinitionScope,
-    path: mut<Decisions>,
-    number: uint32,
-    prior: Partition,
-    identities: mut<TypeKeys>,
-): void {
-    const bodies: borrow<BodyList> = scope.selected.facts.bodies;
-    const identity = bodies.identity(number);
-    const code: borrow<Body> = is<Id<ClosureKey>>(identity)
-        ? scope.program.closure(identity).code.body
-        : scope.program.instance(new Id<InstanceKey>(number)).code.body;
-    const body = scope.selected.body(number, new Host());
-    const open: borrow<TemplateTypes | null> = code.rows.template;
-    if (open === null || rowCount(open.calls) !== body.expressionCount()) {
-        throw new Error("Missing open call positions");
-    }
-    choices(body, code, open, path);
-    identities.include(scope.program, body, open);
-    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
-        const ref = body.expressionRef(i);
-        const row = body.expression(ref);
-        const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
-        if (!row.reachable) {
-            continue;
-        }
-        if (is<FunctionValue<Use>>(call)) {
-            const arrow = call.functionId;
-            if (is<Id<ClosureKey>>(arrow)) {
-                path.add(i + 1, new BranchChoice(new Point(ref, 0)));
-                identities.enter(i);
-                decide(scope, path, bodies.closure(arrow), prior, identities);
-                identities.leave();
-            }
-            continue;
-        }
-        if (!is<Call<Use, Invocation>>(call)) {
-            continue;
-        }
-        const reason = new BranchChoice(new Point(ref, 0));
-        path.add(i + 1, reason);
-        const target: borrow<Target> = call.target.target;
-        if (!is<Host>(call.target.domain)) {
-            path.add(1, new DomainChoice());
-        } else {
-            path.add(0, new DomainChoice());
-        }
-        suppliers(scope, path, call.target, prior, reason);
-        if (is<Id<InstanceKey>>(target)) {
-            const source = rowAt(open.calls, i);
-            if (!is<RequirementKey>(source)) {
-                identities.forward(i, target.position);
-                const key = scope.program.instance(target).application;
-                // Without quotation arguments the owner and actual types identify
-                // one application of the declaration selected by the open call.
-                if (
-                    !is<InstanceKey>(source) ||
-                    source.made() ||
-                    source.quotes !== null ||
-                    (key.owner === null && key.actuals.count === 0)
-                ) {
-                    dependency(path, prior, target.position, reason);
-                }
-            }
-        } else if (is<Id<ExternalKey>>(target)) {
-            const shared = scope.external(target);
-            path.add(shared === null ? target.position : shared.position, reason);
-        } else if (is<Id<ClosureKey>>(target)) {
-            invoked(scope, path, prior, scope.selected.facts.bodies.closure(target), reason);
-        } else if (is<Callable>(target)) {
-            // The type of the function value selects how it is called, and the sets above say what it can be.
-            const callee: borrow<Use | null> = call.callee;
-            path.add(callee === null ? body.number : body.expression(callee.expression).type.position, reason);
-            path.add(target.exclusive ? 1 : 0, reason);
-            reached(scope, path, prior, target.known, reason);
-        } else if (is<DispatchSlot>(target)) {
-            path.add(target.position, reason);
-            for (let j: uint32 = 0; j < rowCount(target.suppliers); j += 1) {
-                reached(scope, path, prior, rowAt(target.suppliers, j), reason);
-            }
-        }
-    }
-    path.add(0, null);
-}
-
-class Solver {
-    private readonly scope: borrow<DefinitionScope, scope>;
-    private readonly keys: borrow<Uint32Vector | null, keys>;
-    private identities: Uint32Vector;
-    changed: boolean;
-
-    constructor(scope: DefinitionScope, keys: Uint32Vector | null) {
-        this.scope = scope;
-        this.keys = keys;
-        this.identities = zeros(scope.program.instances());
-        this.changed = false;
-    }
-
-    pass(this: mut<Solver>, prior: Partition): Partition {
-        this.changed = false;
-        let identities = new TypeKeys(this.identities);
-        let selected = zeros(prior.groups.count());
-        let paths = new Decisions();
-        let next = new Partition(prior.groups.count());
-        let origins = new PairIndex();
-        const keys: borrow<Uint32Vector | null> = this.keys;
-        for (let i: uint32 = 0; i < prior.members.count(); i += 1) {
-            const position = prior.members.at(i);
-            const first = prior.groups.at(position);
-            const id = new Id<InstanceKey>(position);
-            paths.start(first);
-            constants(this.scope, id, paths);
-            identities.start();
-            decide(this.scope, paths, position, prior, identities);
-            const identity = identities.key();
-            selected.replace(position, identity);
-            if (identity !== this.identities.at(position)) {
-                this.changed = true;
-            }
-            paths.add(identity, identity === 0 ? null : new UnrepresentableParameter(identities.first));
-            if (keys !== null) {
-                const key = keys.at(position);
-                paths.add(key, key === 0 ? null : new TargetLimit(key));
-            }
-            next.include(origins, position, first, paths.key());
-            if (next.groups.at(position) === position) {
-                const reason = position === first ? rowAt(prior.reasons, first) : paths.split();
-                if (position !== first) {
-                    this.changed = true;
-                    if (reason === null) {
-                        throw new Error("Unexplained method split");
-                    }
-                }
-                exchangeRow<Split | null>(next.reasons, position, reason);
-            }
-        }
-        this.identities = move(selected);
-        return move(next);
-    }
-}
-
-function requirements(scope: DefinitionScope, types: Partition, bodies: Partition): Requirements {
-    const program: borrow<Program> = scope.program;
-    let result = new Requirements();
-    for (let i: uint32 = 0; i < types.members.count(); i += 1) {
-        const position = types.members.at(i);
-        const id = new Id<TypeRow>(position);
-        result.include(scope, types.groups.at(position), id, ownerOf(program, id));
-    }
-    for (let i: uint32 = 0; i < bodies.members.count(); i += 1) {
-        const position = bodies.members.at(i);
-        const id = new Id<InstanceKey>(position);
-        const receiver = program.instance(id).application.owner;
-        const group = types.groups.count() + bodies.groups.at(position);
-        if (receiver !== null) {
-            result.include(scope, group, id, ownerOf(program, receiver));
-        }
-        result.include(scope, group, id, ownerOf(program, id));
-    }
-    return move(result);
-}
-
-export type { Representatives };
-
-class Representatives {
-    private readonly types: Partition;
-    private readonly bodies: Partition;
-    private readonly requirements: Requirements;
-    private readonly forms: Written;
-
-    private readonly raised: PairIndex;
-    private readonly failures: RequirementFailures;
-
-    constructor(scope: DefinitionScope, types: owned<Partition>, bodies: owned<Partition>) {
-        let failures = new RequirementFailures();
-        this.raised = familyLoans(scope.program, scope.selected, bodies.groups, failures);
-        this.failures = move(failures);
-        this.requirements = requirements(scope, types, bodies);
-        this.forms = new Written(scope.program, scope.selected, bodies.groups);
-        this.types = move(types);
-        this.bodies = move(bodies);
-    }
-
-    private additional(node: uint32 | null, bit: uint32): boolean {
-        return node !== null && this.raised.lookup(node, bit) !== null;
-    }
-
-    storedLoan(place: Storage | Result): boolean {
-        if (is<Result>(place)) {
-            return place.storedLoan || this.additional(place.loanNode, 0);
-        }
-        return place.storedLoan || this.additional(place.loanNode, 0);
-    }
-
-    interfaceLoan(place: Storage | Result): boolean {
-        if (is<Result>(place)) {
-            return place.interfaceLoan || this.additional(place.loanNode, 1);
-        }
-        return place.interfaceLoan || this.additional(place.loanNode, 1);
-    }
-
-    requirementFails(key: RequirementKey): boolean {
-        return this.failures.member(key);
-    }
-
-    requirementCallFails(body: SelectedBody, ref: ExpressionRef): boolean {
-        body.expression(ref);
-        const key = body.id;
-        return (
-            is<Id<InstanceKey>>(key) &&
-            is<Host>(body.domain) &&
-            this.failures.call(this.bodies.groups.at(key.position), ref.position)
-        );
-    }
-
-    reason(subject: Subject): Split | null {
-        return is<Id<InstanceKey>>(subject)
-            ? rowAt(this.bodies.reasons, this.routine(subject).position)
-            : rowAt(this.types.reasons, this.layout(subject).position);
-    }
-
-    end(subject: Subject, parameter: TypeId): EndRequirement {
-        const group = is<Id<InstanceKey>>(subject)
-            ? this.types.groups.count() + this.routine(subject).position
-            : this.layout(subject).position;
-        return this.requirements.end(group, parameter);
-    }
-
-    implementation(selected: Selection, id: InstanceId): borrow<SelectedBody, this | selected> {
-        return this.forms.implementation(selected, id.position);
-    }
-
-    written(selected: Selection, id: InstanceId): borrow<SelectedBody, this | selected> {
-        return this.forms.body(selected, this.routine(id).position);
-    }
-
-    choices(id: InstanceId, ref: ExpressionRef): List<InstanceId> {
-        return this.forms.choices(this.routine(id).position, ref);
-    }
-
-    routine(id: InstanceId): InstanceId {
-        return new Id<InstanceKey>(this.bodies.groups.at(id.position));
-    }
-
-    layout(type: TypeId): TypeId {
-        return new Id<TypeRow>(this.types.groups.at(type.position));
-    }
-}
-
-function solve(
-    scope: DefinitionScope,
-    layoutKeys: Uint32Vector | null,
-    routineKeys: Uint32Vector | null,
-    layoutRanks: Uint32Vector | null,
-    routineRanks: Uint32Vector | null,
-): Representatives {
-    let types = storage(scope, layoutKeys);
-    let bodies = candidates(scope.program, scope.selected);
-    let solver = new Solver(scope, routineKeys);
-    while (true) {
-        bodies = solver.pass(bodies);
-        if (!solver.changed) {
-            break;
-        }
-    }
-    if (layoutRanks !== null && routineRanks !== null) {
-        types.rank(layoutRanks, null);
-    }
-    bodies.rank(routineRanks, scope);
-    return new Representatives(scope, move(types), move(bodies));
 }
 
 export class Formal {
@@ -883,18 +182,12 @@ export class OperationSites {
 
 export class Definitions {
     private readonly scope: origins<DefinitionScope, program | selected>;
-    readonly groups: Representatives;
     private readonly names: UnionNames;
 
     constructor(program: Program, selected: Selection) {
-        const scope = new DefinitionScope(program, selected, null);
-        this.groups = solve(scope, null, null, null, null);
+        const scope = new DefinitionScope(program, selected);
         this.names = new UnionNames(program, selected);
         this.scope = move(scope);
-    }
-
-    external(id: ExternalId): ExternalId | null {
-        return this.scope.external(id);
     }
 
     formals(subject: InstanceId | TypeId | DeclarationId): List<Formal> {
@@ -988,25 +281,5 @@ export class Definitions {
 
     arm(union: TypeId, member: TypeId): TypeId | null {
         return arm(this.scope.program.types, union, member);
-    }
-
-    // The keys separate, they never join. The member with the lowest rank represents its group.
-    refine(
-        layoutKeys: Uint32Vector,
-        routineKeys: Uint32Vector,
-        layoutRanks: Uint32Vector,
-        routineRanks: Uint32Vector,
-    ): Representatives {
-        const types = this.scope.program.types.count();
-        const bodies = this.scope.program.instances();
-        if (
-            layoutKeys.count() !== types ||
-            layoutRanks.count() !== types ||
-            routineKeys.count() !== bodies ||
-            routineRanks.count() !== bodies
-        ) {
-            throw new Error("Expected one refinement key and rank per type and routine");
-        }
-        return solve(this.scope, layoutKeys, routineKeys, layoutRanks, routineRanks);
     }
 }

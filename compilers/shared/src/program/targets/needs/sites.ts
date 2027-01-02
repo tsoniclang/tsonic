@@ -125,7 +125,7 @@ function sameCall(program: Program, left: Call, right: Call): boolean {
     return is<Callable>(x) && is<Callable>(y) && x.exclusive === y.exclusive;
 }
 
-function equal(program: Program, a: Fact, b: Fact): boolean {
+export function sameFact(program: Program, a: Fact, b: Fact): boolean {
     if (is<Operate>(a)) {
         return is<Operate>(b) && a.same(b);
     }
@@ -188,7 +188,7 @@ class Collect {
         const bucket = prior ?? key;
         let index = this.heads.at(bucket);
         while (index !== 0) {
-            if (equal(this.program, rowAt(this.rows, index - 1).fact, fact)) {
+            if (sameFact(this.program, rowAt(this.rows, index - 1).fact, fact)) {
                 let row = editRow(this.rows, index - 1);
                 if (rowCount(row.sites) === 0 || !rowAt(row.sites, rowCount(row.sites) - 1).same(site)) {
                     appendRow(row.sites, site);

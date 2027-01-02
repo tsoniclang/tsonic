@@ -172,7 +172,7 @@ export class Parameter implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Level 3. The first rule says why level 1 fails, the second why level 2 fails. Never for a class. */
+/** [lld] One body, with any extra requirement justified by its rule. */
 export type Answer = Native | Parameter;
 
 /** [lld]

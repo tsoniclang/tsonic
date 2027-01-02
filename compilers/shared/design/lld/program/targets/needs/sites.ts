@@ -21,7 +21,12 @@ import type { borrow, origins, owned, uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
 import type { Written } from "../publication/written.js";
 import type { Selection } from "../publication/select.js";
-import type { Need, NeedId, Site } from "./need.js";
+import type { Fact, Need, NeedId, Site } from "./need.js";
+
+/** [lld] Equality of the operation, independent of the declaration and occurrence. */
+export function sameFact(program: Program, a: Fact, b: Fact): boolean {
+    design();
+}
 
 export class Question {
     readonly predicate: TypeId | null;

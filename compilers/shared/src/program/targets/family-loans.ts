@@ -1,7 +1,8 @@
 import type { TemplateTypes } from "../../core/bodies/body.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import type { Written } from "./publication/written.js";
+import { BindingRef } from "../../core/bodies/structure.js";
 import { LoanPeers } from "./selection/storage.js";
 import { Call, type ExpressionKind } from "../../core/bodies/expressions.js";
 import { type InstanceKey, RequirementKey } from "../../core/storage/key.js";
@@ -12,12 +13,16 @@ import { Host, type Invocation, Result, type SelectedBody, type Storage, type Ta
 import type { Use, Suspension } from "./control/events.js";
 import type { Selection } from "./publication/select.js";
 
-function family(peers: mut<LoanPeers>, a: SelectedBody, b: SelectedBody): void {
+function family(peers: mut<LoanPeers>, a: SelectedBody, b: SelectedBody, written: Written): void {
     peers.join(a.signature.result.loanNode, b.signature.result.loanNode);
     for (let i: uint32 = 0; i < rowCount(a.bindings); i += 1) {
         const left = rowAt(a.bindings, i);
         if (left.declared !== null) {
-            peers.join(left.storage.loanNode, rowAt(b.bindings, i).storage.loanNode);
+            const source = new BindingRef(a.owner, i);
+            const target = written.binding(b.id, source);
+            if (target !== null) {
+                peers.join(left.storage.loanNode, b.binding(target).storage.loanNode);
+            }
         }
     }
 }
@@ -36,47 +41,21 @@ function witness(peers: mut<LoanPeers>, a: SelectedBody, b: SelectedBody): void 
     }
 }
 
-export class RequirementFailures {
-    private members: PairIndex;
-    private calls: PairIndex;
-
-    constructor() {
-        this.members = new PairIndex();
-        this.calls = new PairIndex();
-    }
-    include(this: mut<RequirementFailures>, key: RequirementKey, family: uint32, position: uint32): void {
-        this.members.insert(key.contract.position, key.member.position, 1);
-        this.calls.insert(family, position, 1);
-    }
-    member(key: RequirementKey): boolean {
-        return this.members.lookup(key.contract.position, key.member.position) !== null;
-    }
-    call(family: uint32, position: uint32): boolean {
-        return this.calls.lookup(family, position) !== null;
-    }
-}
-
-export function familyLoans(
-    program: Program,
-    selected: Selection,
-    routines: Uint32Vector,
-    failures: mut<RequirementFailures>,
-): PairIndex {
+export function familyLoans(program: Program, selected: Selection, written: Written): PairIndex {
     let peers = new LoanPeers();
     let witnesses = new PairIndex();
-    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+    const bodies = selected.facts.bodies;
+    for (let i: uint32 = 0; i < bodies.count; i += 1) {
         if (!selected.facts.index.body(i)) {
             continue;
         }
-        const open: borrow<TemplateTypes | null> = program.instance(new Id<InstanceKey>(i)).code.body.rows.template;
+        const open: borrow<TemplateTypes | null> = bodies.code(program, i).body.rows.template;
         if (open === null) {
             continue;
         }
         const body = selected.body(i, new Host());
-        const first = routines.at(i);
-        if (first !== i) {
-            family(peers, selected.body(first, new Host()), body);
-        }
+        const first = written.form(bodies.identity(i));
+        family(peers, written.body(selected, first), body, written);
         for (let j: uint32 = 0; j < rowCount(open.calls); j += 1) {
             const key = rowAt(open.calls, j);
             if (!is<RequirementKey>(key)) {
@@ -91,9 +70,6 @@ export function familyLoans(
             if (!is<Id<InstanceKey>>(target) || !selected.facts.index.body(target.position)) {
                 continue;
             }
-            if (call.target.fails) {
-                failures.include(key, first, j);
-            }
             const prior = witnesses.insert(key.contract.position, key.member.position, target.position);
             if (prior !== null && prior !== target.position) {
                 witness(peers, selected.body(prior, new Host()), selected.body(target.position, new Host()));
@@ -103,7 +79,7 @@ export function familyLoans(
     return peers.close(selected.facts.storage, selected.facts.loans);
 }
 
-// What this application alone stores: 1 a loan, 2 an interface loan. Representatives answers for all that share a body.
+// What this application alone stores: 1 a loan, 2 an interface loan. The joined bits belong to the written definition.
 export function applicationLoan(place: Storage | Result): uint32 {
     if (is<Result>(place)) {
         return loanBits(place.storedLoan, place.interfaceLoan);

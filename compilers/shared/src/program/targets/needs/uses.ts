@@ -1,0 +1,181 @@
+import { Id } from "../../../base/identity/id.js";
+import { IdList } from "../../../base/identity/list.js";
+import type { TemplateTypes } from "../../../core/bodies/body.js";
+import { Call, TypeTest } from "../../../core/bodies/expressions.js";
+import { ExpressionRef, Point, type Occurrence, samePoint } from "../../../core/bodies/structure.js";
+import {
+    type BodyId,
+    type ExternalId,
+    type InstanceId,
+    type InstanceKey,
+    type ExternalKey,
+    ClosureKey,
+} from "../../../core/storage/key.js";
+import type { TypeRow } from "../../../types/rows/type-rows.js";
+import { Error, type borrow, is, move, type uint32 } from "../../../platform/core.js";
+import { type List, rowAt, rowCount } from "../../../platform/list.js";
+import type { Program } from "../../rows/program.js";
+import { Host, type Invocation, type SelectedBody } from "../control/bodies.js";
+import { SiteCheck, type Event, type Use } from "../control/events.js";
+import type { Selection } from "../publication/select.js";
+import type { Site } from "./need.js";
+import type { Needs } from "./sites.js";
+
+function events(body: SelectedBody, point: Occurrence): borrow<List<Event>, body> {
+    if (is<ExpressionRef>(point)) {
+        return body.expression(point).events;
+    }
+    return body.statement(point).events;
+}
+
+export class Uses {
+    private readonly program: borrow<Program, program>;
+    private readonly selected: borrow<Selection, selected>;
+    private readonly needs: borrow<Needs, needs>;
+
+    constructor(program: Program, selected: Selection, needs: Needs) {
+        this.program = program;
+        this.selected = selected;
+        this.needs = needs;
+    }
+
+    path(application: InstanceId, path: uint32): BodyId | null {
+        if (path === 0) {
+            return application;
+        }
+        const index = this.program.rows.proofOf.lookup(application.position, path);
+        if (index === null) {
+            return null;
+        }
+        const result = new Id<ClosureKey>(index);
+        const arrow = this.program.closure(result);
+        if (!arrow.owner.same(application)) {
+            throw new Error("Arrow belongs to another application");
+        }
+        return result;
+    }
+
+    private number(application: BodyId): uint32 {
+        const list = this.selected.facts.bodies;
+        return is<Id<InstanceKey>>(application) ? list.instance(application) : list.closure(application);
+    }
+
+    private member(application: BodyId, site: Site): borrow<TemplateTypes, this> {
+        const index = this.number(application);
+        const open: borrow<TemplateTypes | null> = this.selected.facts.bodies.code(this.program, index).body.rows
+            .template;
+        if (open === null || site.path !== open.path) {
+            throw new Error("Site does not belong to the selected path");
+        }
+        return open;
+    }
+
+    private source(application: BodyId, at: Point): Point {
+        const form = this.needs.written.form(application);
+        const written = this.selected.facts.bodies.written(this.program, form).body;
+        const source = written.sourcePhase(at);
+        if (source.conversion) {
+            throw new Error("An inserted conversion has no declared operation");
+        }
+        return source.point;
+    }
+
+    private local(application: BodyId, site: Site): Occurrence | null {
+        const point = site.at;
+        if (!is<Point>(point)) {
+            throw new Error("Expected a point of a written operation");
+        }
+        const member = this.member(application, site);
+        const position = this.needs.written.here(application, point.node);
+        if (position !== null) {
+            return position;
+        }
+        const source = this.source(application, point);
+        const node = source.node;
+        const absent = is<ExpressionRef>(node)
+            ? member.localExpression(node.position) === null
+            : member.localStatement(node.position) === null;
+        if (!absent || rowCount(member.choices) === 0) {
+            throw new Error("Missing operation without a checked exclusion");
+        }
+        return null;
+    }
+
+    test(application: BodyId, site: Site): boolean | IdList<TypeRow> | null {
+        const point = site.at;
+        if (!is<Point>(point) || !is<ExpressionRef>(point.node)) {
+            throw new Error("No type question at this site");
+        }
+        const source = this.source(application, point);
+        const member = this.member(application, site);
+        for (let i: uint32 = 0; i < rowCount(member.choices); i += 1) {
+            const branch = rowAt(member.choices, i);
+            if (branch.subject !== null && samePoint(source, branch.point)) {
+                return branch.yes;
+            }
+        }
+        const local = this.local(application, site);
+        if (local === null) {
+            return null;
+        }
+        if (!is<ExpressionRef>(local)) {
+            throw new Error("Type test mapped to a statement");
+        }
+        const closed = this.selected.body(this.number(application), new Host());
+        const kind = closed.expression(local).kind;
+        if (!is<TypeTest<Use>>(kind)) {
+            throw new Error("Type test has neither an answer nor selected arms");
+        }
+        let result = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < rowCount(kind.types); i += 1) {
+            result.append(rowAt(kind.types, i));
+        }
+        return move(result);
+    }
+
+    excluded(application: BodyId, site: Site): boolean {
+        return this.local(application, site) === null;
+    }
+
+    target(application: BodyId, site: Site): InstanceId | ExternalId | null {
+        const local = this.local(application, site);
+        if (local === null || !is<ExpressionRef>(local)) {
+            return null;
+        }
+        const member = this.selected.body(this.number(application), new Host());
+        const expression = member.expression(local);
+        const operation = expression.kind;
+        if (!expression.reachable || !is<Call<Use, Invocation>>(operation)) {
+            return null;
+        }
+        const target = operation.target.target;
+        if (is<Id<InstanceKey>>(target) || is<Id<ExternalKey>>(target)) {
+            return target;
+        }
+        return null;
+    }
+
+    check(application: BodyId, site: Site): SiteCheck | null {
+        const point = site.at;
+        if (!is<Point>(point)) {
+            throw new Error("No check at a non-operation site");
+        }
+        const local = this.local(application, site);
+        if (local === null) {
+            return null;
+        }
+        const index = this.number(application);
+        const member = this.selected.body(index, new Host());
+        const code = this.selected.facts.bodies.code(this.program, index).body;
+        const source = this.source(application, point);
+        const steps = events(member, local);
+        for (let i: uint32 = 0; i < rowCount(steps); i += 1) {
+            const step = rowAt(steps, i);
+            const original = code.sourcePhase(step.point);
+            if (!original.conversion && samePoint(original.point, source)) {
+                return step.reachable ? SiteCheck.fromEvent(step) : null;
+            }
+        }
+        throw new Error("Retained occurrence has no matching phase");
+    }
+}

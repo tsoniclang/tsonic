@@ -160,6 +160,7 @@ export class ProgramRows {
      * supplied the complete proof. Lookup of a path uses this name and the original path. */
     implementations: List<Implementation>;
     hooks: PairIndex;
+    enclosing: PairIndex;
     proofOf: PairIndex;
     /** [lld] One entry per published application missing direct template correspondence.
      * Key by instance and zero. Count distinct entries and count each reason bit separately. */

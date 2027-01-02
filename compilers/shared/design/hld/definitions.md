@@ -124,7 +124,7 @@ A language identifies a part by position in the outer term. Shared substitutes t
 
 A supplier that names a class carries the requirements of writing that class even when no other use names it. Order these requirements before those of its member or hook. In `Box<V>[]` the supplier of the list uses the supplier of its element at position zero. Shared forms `Box<V>` with the actual argument for `V`.
 
-**Writing a type.** A `Shape` that uses a class, named record or union carries the requirements placed on that declaration. Substitute the arguments of the written type and record each supplier at the site in the same way as for a call. Follow nested applications as well. Identify a use by its written body or type, its need and its site. If the need does not occur there, report an internal error. An empty supplier list is valid for a use with no requirements. A requirement of a method stays with the method. The answer to `Shape` itself can be native.
+**Writing a type.** A `Shape` that uses a class, named record or union carries the requirements placed on that declaration. Substitute the arguments of the written type and record each supplier at the site in the same way as for a call. Follow nested applications as well. Identify a call by its written body, its need and its site. Identify a written type by its enclosing definition and term, with no enclosing definition for a closed term. Keep the subject of each constructed supplier together with its parts, even when it is a remapped term. If the need does not occur there, report an internal error. An empty supplier list is valid for a use with no requirements. A requirement of a method stays with the method. The answer to `Shape` itself can be native.
 
     class Box<T> { value: T; }
     function show<T>(box: borrow<Box<T>>): void {}
@@ -149,6 +149,8 @@ First replace the terms and bring equal ones together. Only then a subject can g
 **A call that one application does not reach.** With `N = 0` the call above never runs, and the program has no application of `f` for the number below zero. Carrying follows only calls that an application reaches. The written call still has all its suppliers, formed from the terms of the caller alone, because its text is the same for every application and an ordinary `if` of the target checks both sides. That holds also for a call that no application reaches. If the target cannot form a supplier there, it has to answer that need in another way. It never prints an argument of another call or a made-up one. Some languages expand each call that they see and would never come to an end here. The range says so (`expands`), and the target answers for it like for any other need.
 
 **Place.** Each requirement has its own place, the definition or its class. What the fields, the native end and the written type of a class need belongs to the class. What one method uses belongs to the method where the language allows it. The place follows from the declaration, never from the number of uses.
+
+**New parts.** A target can name the copy or the end of an argument when explaining its implementation of a composed operation. If this introduces a new fact, assign its identity after the declared needs. Preserve the source site that asked for it. Each such fact has a declared range and a language answer like any other. A writer reads the fact by its id in the completed requirements.
 
 **Generic members.** A requirement on the method's own parameters belongs on the method. Express each implementation's requirements on these parameters in terms of the declared member's parameters. Carry their union in declaration order. Requirements on the receiver alone belong to its supplier.
 
@@ -222,7 +224,7 @@ A supplier is a requirement of the caller, a closed argument, or a form that the
 
 ## Types of the written definition
 
-Keep the type before substitution at each position. In `pair<A, B>(a: A, b: B)` both arguments can be text, and looking up the closed type cannot tell which parameter stands on `b`. A field, slot, result and expression has its open type beside its closed one.
+Keep the type before substitution at each position. In `pair<A, B>(a: A, b: B)` both arguments can be text, and looking up the closed type cannot tell which parameter stands on `b`. A written field, slot, result or expression has its open type. A selected application records its corresponding closed type only at a reached position. Read the need for cleanup, failure and the executor by binding in the written body. Two bindings of the same open type can have different ends.
 
 An open field can contain a union. Match its alternatives by identity or by their unique nominal declaration with the arguments of each. The number of a closed type orders one union only, and two such orders need not agree. Match the inputs and the result of a function type by position when qualifiers, access and origins are equal: `{ finish: () => T }` is one record for every `T`. Where two alternatives become one for some argument, record it at the site. It is a need `Shape` and divides no class.
 
