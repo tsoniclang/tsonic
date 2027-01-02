@@ -241,11 +241,14 @@ export class Backing {
     separated: Separation | null;
     /** [lld] Supply `Use.wholeBacking` at construction. */
     wholeBacking: Location | null;
+    /** [lld] Supply `Use.dropped` at construction. */
+    dropped: BindingRef | null;
     constructor(
         selectors: owned<List<BindingRef>>,
         support: owned<List<Support>>,
         separated: Separation | null,
         wholeBacking: owned<Location | null>,
+        dropped: BindingRef | null,
     ) {
         design();
     }
@@ -318,6 +321,12 @@ export class Use {
      * its effects and follow all checked cleanup and failure edges.
      */
     readonly discarded: boolean;
+    /** [lld]
+     * The temporary of a discarded result that needs no save, since the program cannot observe its end.
+     * A target that retains this binding for release declares it here. Every other target ignores it.
+     * Null for a use that is not discarded or has a save.
+     */
+    readonly dropped: BindingRef | null;
     /** [lld] Event where responsibility transfers to the parent, even if its invocation subsequently fails.
      * For an initializer this is its install point. Before that event a failure ends the saved
      * owner, including an owner produced by conversion. After it the receiver owns that part.

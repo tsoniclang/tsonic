@@ -456,6 +456,19 @@ export class Program {
         design();
     }
 
+    /** [lld]
+     * The declaration whose own parameters this function has. Null without any. A target names them and gives them a
+     * form through it, and never reads the rows behind it.
+     */
+    generic(id: InstanceId): DeclarationId | null {
+        design();
+    }
+
+    /** [lld] The name of a type parameter in the source. Null for any other type. */
+    parameterName(type: TypeId): string | null {
+        design();
+    }
+
     name(id: DeclarationId): borrow<string, this> {
         design();
     }

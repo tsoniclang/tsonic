@@ -727,6 +727,7 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
         const count = code.exits(id).count;
         const first: uint32 = count !== 0 && exits.entry(id, 0).position === exits.entry(id, 1).position ? 1 : 0;
         const request = new Request(exits, installs, id);
+        const entered = exits.enters(id);
         for (let j: uint32 = first; j <= count; j += 1) {
             const part = segment(exits, id, j);
             if (j > 0) {
@@ -737,7 +738,7 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
             }
             let start: StepRef | null = null;
             let read = createList<Guard>();
-            if (!equal(part.first, part.after)) {
+            if (entered && !equal(part.first, part.after)) {
                 if (j === 0) {
                     const number = rowCount(locals);
                     appendRow(locals, new Local(new GeneralRef(view.owner, number)));
@@ -758,7 +759,7 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
             }
             const next: Arrive | EntryKey = after === null ? new Arrive() : after;
             const route = new EntryRoute(part.key, part.scope, start === null ? new NoWork() : start, next, error);
-            const value = j === 0 ? installs.value(view, id) : null;
+            const value = entered && j === 0 ? installs.value(view, id) : null;
             if (value !== null && is<Guard>(value.occupied)) {
                 const guard = value.occupied;
                 let seen = false;
@@ -773,7 +774,7 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
             }
             // Every reference to this start enters at its first key, even
             // for a direct arrival, a failed end or a saved continuation.
-            const changes = j === first ? before(exits, id) : createList<Change>();
+            const changes = entered && j === first ? before(exits, id) : createList<Change>();
             appendRow(entries, new Entry(route, move(read), move(changes), null, move(value)));
         }
     }

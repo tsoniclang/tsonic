@@ -6,6 +6,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import type { Span } from "../../source/span.js";
 import { kindCallable, kindUnion } from "../../types/domains/domains.js";
+import { sameConvention } from "../../types/relations/relations.js";
 import { assembledType, sameHead } from "../../types/relations/substitution.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -223,27 +224,15 @@ function leaf(types: Types, proof: Coverage, column: TypeRange): TypeId | null {
 }
 
 function sameConstructor(types: Types, first: TypeId, other: TypeId): boolean {
+    if (types.kind(first).same(kindCallable)) {
+        return types.kind(other).same(kindCallable) && sameConvention(types, first, other);
+    }
     const left = types.at(first).contract;
     const right = types.at(other).contract;
     if (left === null ? right !== null : right === null || left.key() !== right.key()) {
         return false;
     }
-    if (!types.kind(first).same(kindCallable)) {
-        return sameHead(types, first, other) && types.argumentCount(first) === types.argumentCount(other);
-    }
-    if (
-        !types.kind(other).same(kindCallable) ||
-        !types.resultBindingId(first).same(types.resultBindingId(other)) ||
-        types.parameterCount(first) !== types.parameterCount(other)
-    ) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < types.parameterCount(first); i += 1) {
-        if (!types.parameterAccess(first, i).same(types.parameterAccess(other, i))) {
-            return false;
-        }
-    }
-    return true;
+    return sameHead(types, first, other) && types.argumentCount(first) === types.argumentCount(other);
 }
 
 function form(types: mut<Types>, first: TypeId, items: TypeList, reports: mut<Reports>, site: Span): TypeId | null {

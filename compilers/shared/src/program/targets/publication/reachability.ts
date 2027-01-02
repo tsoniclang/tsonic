@@ -53,7 +53,7 @@ import { slotOf, type Subject, type Verified } from "../../../core/bodies/verifi
 import { Call, type Target } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
 import { Write } from "../../../core/operations/transfer.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32, owned } from "../../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import type { LoopId } from "../../../core/storage/marks.js";
 import type { Outline } from "../../rows/outline.js";
@@ -595,14 +595,38 @@ class CatchEntries {
     }
 }
 
-// A checked failure that disappeared at selection cannot enter a finalizer.
+// The route of a start that an event of the body names. Continuations and failed ends begin only behind another route.
+function published(view: Observations, landings: Landings, id: StartId): RouteId | null {
+    const answer = view.code.answer(id);
+    const start = view.code.start(id);
+    const inner = is<FailedEnd>(start.site) || landings.continued(id) || view.homes.initial.owner(id) !== null;
+    return is<Possible>(answer) && !inner && selectedStart(view, start) ? answer.route : null;
+}
+
+// The waits and the cleanup routes that a selected departure can enter.
+export class SelectedRoutes {
+    private readonly waits: Uint32Vector;
+    private readonly live: Uint32Vector;
+
+    constructor(waits: owned<Uint32Vector>, live: owned<Uint32Vector>) {
+        this.waits = move(waits);
+        this.live = move(live);
+    }
+
+    waiting(id: WaitingId): boolean {
+        return this.waits.at(id.position) !== 0;
+    }
+
+    entered(route: RouteId): boolean {
+        return this.live.at(this.waits.count() + route.position) !== 0;
+    }
+}
+
+// A checked failure that disappeared at selection enters neither a finalizer nor a cleanup.
 // Interior starts, continuations and failed ends only run through their incoming transfer.
-export function selectedWaits(view: Observations, actions: Actions, landings: Landings): Uint32Vector {
+export function selectedRoutes(view: Observations, actions: Actions, landings: Landings): SelectedRoutes {
     const code: borrow<Verified> = view.code;
     const routes = code.waitingCount();
-    if (routes === 0) {
-        return zeros(0);
-    }
     const steps = routes + code.routeCount();
     let links = new Graph(steps + code.actionCount());
     const blocks: borrow<Outline> = view.homes.outline;
@@ -611,19 +635,12 @@ export function selectedWaits(view: Observations, actions: Actions, landings: La
     const root = links.count();
     links.addNode();
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
-        const id = new Id<Start>(i);
-        const answer = code.answer(id);
-        const start = code.start(id);
-        if (
-            !is<Possible>(answer) ||
-            is<FailedEnd>(start.site) ||
-            landings.continued(id) ||
-            view.homes.initial.owner(id) !== null ||
-            !selectedStart(view, start)
-        ) {
+        const first = published(view, landings, new Id<Start>(i));
+        if (first === null) {
             continue;
         }
-        const route = routes + answer.route.position;
+        const start = code.start(new Id<Start>(i));
+        const route = routes + first.position;
         const waiting = start.waiting;
         const handler = handlers.at(startBlock(blocks, start));
         const origin =
@@ -691,5 +708,14 @@ export function selectedWaits(view: Observations, actions: Actions, landings: La
     for (let i: uint32 = 0; i < routes; i += 1) {
         waits.append(live.at(i));
     }
-    return move(waits);
+    // A catch block is published even if no selected error enters it. Its own departures keep their cleanup.
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const first = published(view, landings, new Id<Start>(i));
+        const waiting = code.start(new Id<Start>(i)).waiting;
+        if (first !== null && (waiting === null || waits.at(waiting.position) !== 0)) {
+            live.replace(routes + first.position, 1);
+        }
+    }
+    links.spread(live);
+    return new SelectedRoutes(move(waits), move(live));
 }

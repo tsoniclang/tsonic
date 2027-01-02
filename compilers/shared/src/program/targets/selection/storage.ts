@@ -91,6 +91,8 @@ export class StorageScope {
 }
 
 export class StorageNeeds implements ImplicitlyCopyable {
+    // The storage of all bindings with this number has one representation.
+    readonly group: uint32;
     readonly lengthChange: boolean;
     readonly capacity: boolean;
     readonly removal: boolean;
@@ -99,7 +101,8 @@ export class StorageNeeds implements ImplicitlyCopyable {
 
     readonly readInput: boolean;
 
-    constructor(bits: uint32, readInput: boolean) {
+    constructor(group: uint32, bits: uint32, readInput: boolean) {
+        this.group = group;
         this.readInput = readInput;
         this.lengthChange = (bits & lengthChange) !== 0;
         this.capacity = (bits & capacity) !== 0;
@@ -151,7 +154,7 @@ export class StorageUses {
         const group = this.groups.at(node);
         const bits = this.marks.at(group);
         return (bits & (list | unknown)) === list
-            ? new StorageNeeds(bits, this.readInputs.lookup(body, group) !== null)
+            ? new StorageNeeds(group, bits, this.readInputs.lookup(body, group) !== null)
             : null;
     }
 

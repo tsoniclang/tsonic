@@ -117,6 +117,9 @@ class Partition {
     members: Uint32Vector;
     groups: Uint32Vector;
     reasons: List<Split | null>;
+    constructor(size: uint32) {
+        design();
+    }
 }
 
 export type { Representatives };

@@ -6,10 +6,10 @@
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Verified } from "../../../core/bodies/verified.js";
-import type { ClosingId, RouteId, Start, StartId } from "../../../core/bodies/release.js";
+import type { ClosingId, RouteId, Start, StartId, WaitingId } from "../../../core/bodies/release.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { LoopId } from "../../../core/storage/marks.js";
-import type { mut, uint32 } from "../../../platform/core.js";
+import type { mut, owned, uint32 } from "../../../platform/core.js";
 import type { Outline } from "../../rows/outline.js";
 import type { Occurrence, Point, StatementRef } from "../../../core/bodies/structure.js";
 import type { List } from "../../../platform/list.js";
@@ -117,6 +117,21 @@ export function selectedStart(view: Observations, start: Start): boolean {
     design();
 }
 
+/** [lld] The waits and the cleanup routes that a selected departure can enter, by their checked identities. */
+export class SelectedRoutes {
+    private readonly waits: Uint32Vector;
+    private readonly live: Uint32Vector;
+    constructor(waits: owned<Uint32Vector>, live: owned<Uint32Vector>) {
+        design();
+    }
+    waiting(id: WaitingId): boolean {
+        design();
+    }
+    entered(route: RouteId): boolean {
+        design();
+    }
+}
+
 /** [lld]
  * Select reachable waits and the work belonging to their continuations.
  * Seed with the published starts outside waits. Use the same failure
@@ -125,8 +140,9 @@ export function selectedStart(view: Observations, start: Start): boolean {
  * depends on that wait. A catch block is entered only from a selected
  * arrival in its surrounding context. Its normal completion cannot
  * create a finalizer case by itself. A cycle cannot make itself reachable.
- * Index the reachable cases by the original checked wait identity.
+ * A published catch block keeps the cleanup of its own departures, even if
+ * no selected error enters it. Any other unmarked route has no cleanup.
  */
-export function selectedWaits(view: Observations, actions: Actions, landings: Landings): Uint32Vector {
+export function selectedRoutes(view: Observations, actions: Actions, landings: Landings): SelectedRoutes {
     design();
 }

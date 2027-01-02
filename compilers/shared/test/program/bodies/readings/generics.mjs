@@ -123,6 +123,8 @@ export function genericCases() {
         unionDefinitions,
         frameDefinitions,
         ambiguousArms,
+        optionalArms,
+        callableFields,
         listDefinitions,
         identityDefinitions,
         literalDefinitions,
@@ -582,6 +584,89 @@ function unionDefinitions(api) {
     for (const type of owners) {
         assert.throws(() => api.writtenDefinitions(assembly, selected, type, null), /Only records and unions/);
     }
+}
+
+// The closed types of each field differ, and both belong to one definition. Every entry has to be there.
+function sameFields(groups, first, second, count) {
+    const offset = groups[0] + 1;
+    for (let field = 0; field < count; field += 1) {
+        const i = 1 + field * 3;
+        for (const types of [first, second]) {
+            assert.equal(Number.isInteger(types[i]), true, `type of field ${field}`);
+            assert.equal(Number.isInteger(types[i + 1]), true, `source of field ${field}`);
+            assert.equal(Number.isInteger(groups[offset + types[i]]), true, `group of field ${field}`);
+        }
+        assert.equal(first[i + 1], second[i + 1]);
+        assert.notEqual(first[i], second[i]);
+        assert.equal(groups[offset + first[i]], groups[offset + second[i]]);
+    }
+}
+
+// The one arm beside null is a record or a list. Its contents decide whether it is the same definition.
+function optionalArms(api) {
+    const source = `
+        class Slot<T> {
+            part: { value: T } | null;
+            rows: T[] | null;
+            other: { other: T } | null;
+            constructor() { this.part = null; this.rows = null; this.other = null; }
+            empty(): boolean { return this.part === null && this.rows === null && this.other === null; }
+        }
+        export function run(): boolean { return new Slot<int32>().empty() && new Slot<boolean>().empty(); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device))
+        .filter(row => row.definition.name === "empty");
+    assert.equal(rows.length, 2);
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const offset = groups[0] + 1;
+    const [first, second] = rows.map(row => api.originalTypes(assembly, selected, row.number));
+    sameFields(groups, first, second, 3);
+    assert.notEqual(first[2], first[8]);
+    assert.notEqual(groups[offset + first[1]], groups[offset + first[7]]);
+}
+
+// { call: () => T } has one definition for all T. Another convention of the function is another record.
+function callableFields(api) {
+    const source = `
+        class Work<T> {
+            job: { call: () => T } | null;
+            change: { call: (value: mut<T>) => void } | null;
+            read: { call: (value: T) => void } | null;
+            left: { call: (a: T, b: T) => borrow<T, a> } | null;
+            right: { call: (a: T, b: T) => borrow<T, b> } | null;
+            constructor() {
+                this.job = null;
+                this.change = null;
+                this.read = null;
+                this.left = null;
+                this.right = null;
+            }
+            empty(): boolean {
+                const calls = this.job === null && this.change === null && this.read === null;
+                return calls && this.left === null && this.right === null;
+            }
+        }
+        class Row { n: int32; constructor() { this.n = 1; } }
+        export function run(): boolean { return new Work<string>().empty() && new Work<Row>().empty(); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device))
+        .filter(row => row.definition.name === "empty");
+    assert.equal(rows.length, 2);
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const offset = groups[0] + 1;
+    const [first, second] = rows.map(row => api.originalTypes(assembly, selected, row.number));
+    sameFields(groups, first, second, 5);
+    assert.notEqual(groups[offset + first[4]], groups[offset + first[7]]);
+    // Only the input that lends the result differs.
+    assert.notEqual(groups[offset + first[10]], groups[offset + first[13]]);
 }
 
 // The list constructor has an installation and an implicit return. Its caller

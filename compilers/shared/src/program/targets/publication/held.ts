@@ -73,22 +73,29 @@ function directRights(code: Verified, maker: OperationId, use: Use, rights: List
     return true;
 }
 
-// A module constant, or a binding that nothing changes, empties or replaces while the use can still read it. Or a plain
-// field of one of them.
+// A module constant, a binding that nothing changes, empties or replaces while the use can still read it, or what an
+// input lends for reading. The loan of an input lasts for the whole call. Or a plain field of one of them.
 export function fixed(code: Verified, points: PointUses, homes: Homes, ref: ExpressionRef, site: OperationId): boolean {
     const place = points.place(ref);
-    const root = place === null ? null : code.body.place(place).root;
-    if (place === null || root === null || !plainFields(code, place, 0)) {
+    if (place === null) {
         return false;
     }
+    const view = code.body.place(place);
+    const root = view.root;
     // A module constant lies in static memory. Nothing changes, empties or ends it.
     if (!is<Id<Slot>>(root)) {
-        return true;
+        return plainFields(code, place, 0);
     }
     const slot = code.body.slot(root);
     const state = homes.state(root);
+    const lent =
+        is<InputSlot>(slot.role) &&
+        slot.content.read() &&
+        view.steps.count !== 0 &&
+        is<TargetStep>(code.body.step(code.body.at(view.steps, 0)));
     return (
-        slot.content.owned() &&
+        (lent || slot.content.owned()) &&
+        plainFields(code, place, lent ? 1 : 0) &&
         (is<InputSlot>(slot.role) || isLocal(slot)) &&
         state.stable &&
         !state.consumed &&

@@ -181,6 +181,25 @@ function fromPrinter(checker, node, seen = new Set()) {
     return fromPrinter(checker, origin.initializer, seen);
 }
 
+// The tree takes complete rows in a method of its own, as it does in its constructor: this.methods = move(rows).
+function takesRows(checker, node) {
+    const method = ts.findAncestor(node, ts.isFunctionLike);
+    if (node.expression?.kind !== ts.SyntaxKind.ThisKeyword || !method || !ts.isMethodDeclaration(method)) {
+        return false;
+    }
+    const owner = method.parent;
+    if (!ts.isClassDeclaration(owner) || !nativeTree(checker.getTypeAtLocation(owner))) {
+        return false;
+    }
+    const value = node.parent.right;
+    return (
+        ts.isCallExpression(value) &&
+        value.expression.getText() === "move" &&
+        value.arguments.length === 1 &&
+        ts.isIdentifier(value.arguments[0])
+    );
+}
+
 function outputAccess(checker, node, expr, key, fail) {
     if ((key === "replace" || key === "replaceAll") && fromPrinter(checker, expr)) {
         fail(node, "replacement in printed output");
@@ -221,6 +240,9 @@ function outputAccess(checker, node, expr, key, fail) {
             (ts.findAncestor(node, ts.isConstructorDeclaration) ||
                 (ts.isCallExpression(parent.right) && parent.right.expression.getText() === "replace"))
         ) {
+            return;
+        }
+        if (assigned(node) && takesRows(checker, node)) {
             return;
         }
         if (ts.isCallExpression(parent) && fromPrinter(checker, parent)) {

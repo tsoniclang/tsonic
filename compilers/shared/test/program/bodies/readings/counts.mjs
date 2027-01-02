@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { checkHomes } from "./homes.mjs";
 import { checkAccess } from "./access.mjs";
 import { checkNamedOutcomes } from "./outcomes.mjs";
+import { checkCalls, checkRelations } from "../relations.mjs";
 
 const sets = ["none", "all"];
 const fields = [
@@ -72,6 +73,8 @@ export function measure(api, assembly, library) {
         const rows = api.readings(assembly, selection);
         assert.ok(rows.length > 0, "empty selection");
         result.selections++;
+        const hosts = new Map();
+        const narrowed = (whole, part) => api.narrowedReading(assembly, whole, part);
         for (const { number, device, stamp, scopes, projections, proof } of rows) {
             const domain = device ? "device" : "host";
             const key = domain + "/" + number;
@@ -83,6 +86,10 @@ export function measure(api, assembly, library) {
             checkAccess(api, body, proof);
             checkHomes(api, body, proof);
             checkNamedOutcomes(api, body, proof);
+            checkRelations(api, body, narrowed);
+            if (!device && api.variantBody(body.id) === "Instance") {
+                hosts.set(body.id.value.position, body);
+            }
             result[domain]++;
             const { none, all } = projections;
             assert.equal(none.releases, 0, "storage omitted");
@@ -98,6 +105,7 @@ export function measure(api, assembly, library) {
                 add(result[mode], row);
             }
         }
+        hosts.forEach(body => checkCalls(api, body, hosts, narrowed));
     }
     return result;
 }

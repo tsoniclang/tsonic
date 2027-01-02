@@ -195,6 +195,7 @@ test("only the printer can enumerate output rows", () => {
         "for (let i=0; i<tree.expressions.len(); i++) inspect(tree.expressions[i]);",
         "tree.expressions[0] = replacement;",
         "tree.items = tree.items.filter(keep);",
+        "tree.items = move(rows);",
     ]) {
         const source = nativeImports + "function f(tree:Output,method:Routine) {" + code + "}";
         assert.match(sample(source, native).issues.join("\n"), /output tree collection outside printer/, code);
@@ -214,6 +215,32 @@ test("only the printer can enumerate output rows", () => {
         function other(t:{items:string[]}) {for(const s of t.items) write(s);}
     `;
     assert.deepEqual(sample(allowed, native).issues, []);
+});
+
+test("only a method of the tree itself takes complete rows", () => {
+    const method = (name, body) => `export class ${name} {items:any; enter(rows:any) {${body}}}`;
+    const inTree = body => sample("", [["compilers/js/src/tree/tree.ts", method("Tree", body)]]).issues;
+    assert.deepEqual(inTree("this.items = move(rows);"), []);
+    for (const body of [
+        "this.items = move();",
+        "this.items = move(rows, rows);",
+        "this.items = move(rows.kept);",
+        "this.items = rows;",
+        "this.items = sort(rows);",
+    ]) {
+        assert.match(inTree(body).join("\n"), /output tree collection outside printer/, body);
+    }
+    for (const code of [
+        "declare const tree: Output; tree.items = move(rows);",
+        "function emit(this:Output, rows:any) {this.items = move(rows);}",
+        "class Other {emit(this:Output, rows:any) {this.items = move(rows);}}",
+    ]) {
+        assert.match(
+            sample(nativeImports + code, native).issues.join("\n"),
+            /output tree collection outside printer/,
+            code,
+        );
+    }
 });
 
 test("printing cannot append to the tree or patch the generated text", () => {

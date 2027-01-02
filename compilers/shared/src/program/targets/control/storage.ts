@@ -24,6 +24,7 @@ import {
     sameNode,
     samePoint,
 } from "../../../core/bodies/structure.js";
+import { expressionInputs } from "../../../core/bodies/children.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
 import { ArrayBuild, Join, Widen } from "../../../core/operations/build.js";
@@ -786,6 +787,41 @@ function containingChild(points: PointUses, owner: ExpressionRef, at: Expression
     }
 }
 
+// The operand of the owner to which this operation belongs. Its conversion is recorded on the owner itself.
+function operandOf(code: Verified, points: PointUses, owner: ExpressionRef, id: OperationId): ExpressionRef | null {
+    const tree = code.body.structure();
+    const point = tree.link(id).point;
+    const node = point.node;
+    if (!is<ExpressionRef>(node)) {
+        return null;
+    }
+    if (!sameNode(node, owner)) {
+        return containingChild(points, owner, node);
+    }
+    const inputs = expressionInputs(rowAt(tree.expressions, owner.position));
+    for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
+        const input = rowAt(inputs, i);
+        const convert = input.convert;
+        if (convert !== null && samePoint(convert, point)) {
+            return input.expression;
+        }
+    }
+    return null;
+}
+
+// The value of this operand is finished with this operation: its own result, or the conversion of a computed result.
+// A converted read would need its own snapshot.
+function finishes(code: Verified, points: PointUses, operand: ExpressionRef, maker: OperationId): boolean {
+    const tree = code.body.structure();
+    const point = tree.link(maker).point;
+    const convert = points.edge(operand).convert;
+    if (convert === null) {
+        return sameNode(point.node, operand) && point.phase <= points.observed(operand).phase;
+    }
+    const row = rowAt(tree.expressions, operand.position);
+    return samePoint(convert, point) && !is<Read | Projection<Child> | Cast<Child>>(row.kind);
+}
+
 function laterSibling(
     code: Verified,
     points: PointUses,
@@ -794,21 +830,16 @@ function laterSibling(
     next: OperationId,
 ): boolean {
     const tree = code.body.structure();
-    const start = tree.link(maker).point;
-    const earlier = start.node;
     const owner = tree.link(site).point.node;
-    const work = tree.link(next).point.node;
-    if (!is<ExpressionRef>(earlier) || !is<ExpressionRef>(owner) || !is<ExpressionRef>(work)) {
+    if (!is<ExpressionRef>(owner)) {
+        return false;
+    }
+    const earlier = operandOf(code, points, owner, maker);
+    if (earlier === null || !finishes(code, points, earlier, maker)) {
         return false;
     }
     const edge = points.edge(earlier);
-    if (
-        !sameNode(points.parent(earlier), owner) ||
-        !sameNode(edge.take.node, owner) ||
-        start.phase > points.observed(earlier).phase ||
-        edge.decision !== null ||
-        edge.convert !== null
-    ) {
+    if (!sameNode(edge.take.node, owner) || edge.decision !== null) {
         return false;
     }
     const row = rowAt(tree.expressions, owner.position);
@@ -818,7 +849,7 @@ function laterSibling(
     }
     // The interval visits only later operations in this block. Strict
     // operands run in order, so a distinct child here is a later sibling.
-    const later = containingChild(points, owner, work);
+    const later = operandOf(code, points, owner, next);
     if (later === null || sameNode(later, earlier)) {
         return false;
     }

@@ -373,6 +373,10 @@ export function variantOccurrence(row: Occurrence): string {
     throw new Error("Unknown Occurrence variant");
 }
 
+export function variantNode(row: StatementRef | ExpressionRef): string {
+    return is<ExpressionRef>(row) ? "Expression" : "Statement";
+}
+
 export function variantTaskPrefix(row: StatementRef | Point): string {
     return is<StatementRef>(row) ? "StatementRef" : "Point";
 }

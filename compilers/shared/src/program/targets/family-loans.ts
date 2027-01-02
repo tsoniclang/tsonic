@@ -8,7 +8,7 @@ import { type InstanceKey, RequirementKey } from "../../core/storage/key.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import type { Program } from "../rows/program.js";
-import { Host, type Invocation, type SelectedBody, type Target } from "./control/bodies.js";
+import { Host, type Invocation, Result, type SelectedBody, type Storage, type Target } from "./control/bodies.js";
 import type { Use, Suspension } from "./control/events.js";
 import type { Selection } from "./publication/select.js";
 
@@ -101,4 +101,17 @@ export function familyLoans(
         }
     }
     return peers.close(selected.facts.storage, selected.facts.loans);
+}
+
+// What this application alone stores: 1 a loan, 2 an interface loan. Representatives answers for all that share a body.
+export function applicationLoan(place: Storage | Result): uint32 {
+    if (is<Result>(place)) {
+        return loanBits(place.storedLoan, place.interfaceLoan);
+    }
+    return loanBits(place.storedLoan, place.interfaceLoan);
+}
+
+function loanBits(stored: boolean, lent: boolean): uint32 {
+    const first: uint32 = stored ? 1 : 0;
+    return lent ? first + 2 : first;
 }

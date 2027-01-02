@@ -539,6 +539,11 @@ export function projectedPresence(program: Program, owner: BodyStamp): boolean {
     return false;
 }
 
+function localName(body: Body, position: uint32): string | null {
+    const name = body.slot(rowAt(body.structure().bindings, position).slot).name;
+    return name === null ? null : name.text;
+}
+
 export function patternNames(program: Program, owner: BodyStamp): string {
     const facts = select(program);
     const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
@@ -558,7 +563,7 @@ export function patternNames(program: Program, owner: BodyStamp): string {
     for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
         const row = rowAt(tree.statements, i);
         if (is<Declare<Child>>(row.kind)) {
-            const name = rowAt(tree.bindings, row.kind.binding.position).name;
+            const name = localName(view.code.body, row.kind.binding.position);
             appendText(trace, name ?? "_");
             appendText(trace, " ");
         } else if (is<Destructure<Child>>(row.kind)) {
@@ -569,12 +574,13 @@ export function patternNames(program: Program, owner: BodyStamp): string {
                     continue;
                 }
                 const target = destinations.lookup(binding.position, 0);
-                const local = rowAt(tree.bindings, target ?? binding.position);
-                const at = local.declaration;
-                if (local.name !== null && (at === null || at.position !== i)) {
+                const local = target ?? binding.position;
+                const at = rowAt(tree.bindings, local).declaration;
+                const name = localName(view.code.body, local);
+                if (name !== null && (at === null || at.position !== i)) {
                     return "wrong declaration";
                 }
-                appendText(trace, local.name ?? "_");
+                appendText(trace, name ?? "_");
                 appendText(trace, " ");
             }
         } else if (is<PatternCheck<Child>>(row.kind)) {
@@ -582,11 +588,14 @@ export function patternNames(program: Program, owner: BodyStamp): string {
             if (delivery !== null) {
                 const source = rowAt(tree.bindings, delivery.staged.position);
                 const target = rowAt(tree.bindings, delivery.binding.position);
-                if (source.name !== null || source.scope.position === target.scope.position) {
+                if (
+                    localName(view.code.body, delivery.staged.position) !== null ||
+                    source.scope.position === target.scope.position
+                ) {
                     return "wrong scope";
                 }
                 appendText(trace, "checked ");
-                appendText(trace, target.name ?? "_");
+                appendText(trace, localName(view.code.body, delivery.binding.position) ?? "_");
                 appendText(trace, " ");
             }
         }

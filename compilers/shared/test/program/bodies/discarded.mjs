@@ -54,6 +54,34 @@ export async function discardedResults(api) {
     const removeCall = api.textExpression(calls, droppedCall.expression).kind.value;
     assert.equal(removeCall.inputs[0].discarded, false);
 
+    // The end of the first result cannot be observed. That of the second one can.
+    const silent = `
+        class Text { names: string[]; constructor() { this.names = ["a"]; } }
+        class Token { id: int32; constructor() { this.id = 1; } @drop close(this: mut<Token>): void { this.id = 0; } }
+        function text(): Text { return new Text(); }
+        function token(): Token { return new Token(); }
+        function exchange<T>(rows: mut<T[]>, value: owned<T>): origins<T, rows> { rows.push(move(value)); return rows.remove(0); }
+        export function run(rows: mut<(Text | null)[]>): void {
+            text();
+            token();
+            const kept = text();
+            exchange<Text | null>(rows, text());
+        }
+    `;
+    const quiet = api.textBody(selection(api, { library: true, source: silent }, "run"), "run", null);
+    const unobserved = statement(api, quiet, 0).value;
+    assert.equal(unobserved.save, null);
+    const temporary = quiet.bindings[unobserved.dropped.position];
+    assert.equal(temporary.temporary, true);
+    assert.deepEqual(temporary.type, api.textExpression(quiet, unobserved.expression).type);
+    assert.equal(statement(api, quiet, 1).value.dropped, null);
+    assert.ok(statement(api, quiet, 1).value.save);
+    assert.equal(statement(api, quiet, 2).initial.dropped, null);
+    // The result moves between two temporaries. The plan ends the last one.
+    const exchanged = statement(api, quiet, 3).value;
+    assert.equal(exchanged.save, null);
+    assert.ok(exchanged.dropped);
+
     const pop = await corpus(api, "arrays/element-lifetimes", "pop-release-once");
     const dropped = pop("dropped");
     checkEnd(api, dropped, statement(api, dropped, 1).value);

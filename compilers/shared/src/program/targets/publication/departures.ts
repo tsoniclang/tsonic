@@ -5,7 +5,8 @@ import {
     protect,
     Reachability,
     selectedStart,
-    selectedWaits,
+    SelectedRoutes,
+    selectedRoutes,
 } from "./reachability.js";
 import { Id } from "../../../base/identity/id.js";
 import { zeros, Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -509,7 +510,7 @@ export class Departures {
     readonly actions: borrow<Actions, view>;
     readonly canSuspend: boolean;
     private readonly ready: borrow<ReadyTasks, ready>;
-    private readonly waits: Uint32Vector;
+    private readonly routes: SelectedRoutes;
     private readonly outline: Destinations;
     readonly entryCount: uint32;
     private readonly entries: Uint32Vector;
@@ -594,7 +595,7 @@ export class Departures {
                 }
             }
         }
-        this.waits = selectedWaits(view, actions, landings);
+        this.routes = selectedRoutes(view, actions, landings);
         this.owners = move(owners);
         this.actions = actions;
         this.view = view;
@@ -628,16 +629,22 @@ export class Departures {
         return new EntryKey(this.view.owner, skip ? n - 1 : n);
     }
 
+    // Whether a selected departure can begin or continue here. No cleanup is published for any other start.
+    enters(start: StartId): boolean {
+        const answer = this.view.code.answer(start);
+        return is<Possible>(answer) && this.routes.entered(answer.route);
+    }
+
     onward(start: StartId): EntryKey | null {
         const answer = this.view.code.answer(start);
-        if (!is<Possible>(answer)) {
-            return null;
-        }
-        const next = this.outline.landings.next(answer.route);
+        const next = is<Possible>(answer) ? this.outline.landings.next(answer.route) : null;
         return next === null ? null : this.entry(next, 0);
     }
 
     private departure(start: StartId, route: RouteId, shared: boolean): Departure {
+        if (!this.enters(start)) {
+            throw new Error("Departure into a cleanup that selection excludes");
+        }
         const view: borrow<Observations> = this.view;
         const code: borrow<Verified> = view.code;
         const transfer = code.route(route);
@@ -684,10 +691,7 @@ export class Departures {
         }
         const code: borrow<Verified> = this.view.code;
         const answer = code.answer(start);
-        if (!is<Possible>(answer)) {
-            return new Impossible();
-        }
-        if (!selectedStart(this.view, code.start(start))) {
+        if (!is<Possible>(answer) || !selectedStart(this.view, code.start(start))) {
             return new Impossible();
         }
         return new Path(this.departure(start, answer.route, shared), fault);
@@ -699,10 +703,7 @@ export class Departures {
             return null;
         }
         const id = rowAt(rows, context).replacement;
-        if (id === null || !is<Possible>(this.view.code.answer(id))) {
-            return null;
-        }
-        return this.entry(id, 0);
+        return id === null || !this.enters(id) ? null : this.entry(id, 0);
     }
 
     private outcomes(point: Point, index: uint32, origin: SourceSite, shared: boolean, phases: Uint32Vector): Outcomes {
@@ -719,7 +720,7 @@ export class Departures {
             }
             let to: Outcome | null = null;
             if (
-                (wait === null || this.waits.at(wait.position) !== 0) &&
+                (wait === null || this.routes.waiting(wait)) &&
                 next < count &&
                 phases.at(point.phase) !== 0 &&
                 phases.at(next) !== 0
@@ -790,7 +791,7 @@ export class Departures {
 
     private active(group: AlternativesAt): boolean {
         const waiting = this.view.code.start(group.first).waiting;
-        return waiting === null || this.waits.at(waiting.position) !== 0;
+        return waiting === null || this.routes.waiting(waiting);
     }
 
     private cases(at: Point, origin: SourceSite, phases: Uint32Vector): Outcomes | List<Outcomes> {
@@ -808,12 +809,17 @@ export class Departures {
             return move(waits);
         }
         const n = rowCount(groups);
-        if (n === 1 && !this.active(rowAt(groups, 0))) {
+        // Groups that agree have one answer. It is that of a group that a selected departure can enter.
+        let first: uint32 = 0;
+        while (first < n && !this.active(rowAt(groups, first))) {
+            first += 1;
+        }
+        if (n > 0 && first === n) {
             return createList<Outcomes>();
         }
         const agrees = n === 1 || (n > 1 && this.sameDelivery(groups));
         if (agrees && rowAt(groups, 0).left !== null && commonLeave(this.view.code, this.outline.landings, groups)) {
-            return this.outcomes(at, 0, origin, true, phases);
+            return this.outcomes(at, first, origin, true, phases);
         }
         const node = at.node;
         const local =
@@ -824,7 +830,7 @@ export class Departures {
         const escapes =
             agrees && rowAt(groups, 0).failed !== null && commonFailure(this.view.code, this.outline.landings, groups);
         if ((local || escapes) && (!is<ExpressionRef>(node) || !this.throwOperand(node))) {
-            return this.outcomes(at, 0, origin, true, phases);
+            return this.outcomes(at, first, origin, true, phases);
         }
         if (n <= 1) {
             return this.outcomes(at, 0, origin, false, phases);
@@ -839,11 +845,11 @@ export class Departures {
                 replacement.phase === at.phase &&
                 commonReplacement(code, this.outline.landings, groups)
             ) {
-                return this.outcomes(at, 0, origin, true, phases);
+                return this.outcomes(at, first, origin, true, phases);
             }
             const exhaustion = is<Traversal<Child, Pause, Point>>(row.kind) && row.kind.exhausted.phase === at.phase;
             if (agrees && exhaustion && commonLocal(code, this.outline.landings, groups, true)) {
-                return this.outcomes(at, 0, origin, true, phases);
+                return this.outcomes(at, first, origin, true, phases);
             }
         }
         let rows = createList<Outcomes>();

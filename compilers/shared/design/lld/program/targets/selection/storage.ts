@@ -45,6 +45,8 @@ const readProjection: uint32 = 32;
 const changeProjection: uint32 = 64;
 
 export class StorageNeeds implements ImplicitlyCopyable {
+    /** [lld] The storage group. All bindings with this number need one native representation, across calls too. */
+    readonly group: uint32;
     readonly lengthChange: boolean;
     readonly capacity: boolean;
     readonly removal: boolean;
@@ -54,7 +56,7 @@ export class StorageNeeds implements ImplicitlyCopyable {
     /** [lld] This whole list group includes a read input in the current body. */
     readonly readInput: boolean;
 
-    constructor(bits: uint32, readInput: boolean) {
+    constructor(group: uint32, bits: uint32, readInput: boolean) {
         design();
     }
 }

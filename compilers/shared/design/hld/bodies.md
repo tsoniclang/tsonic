@@ -235,13 +235,14 @@ Shared selects the access for each occurrence. Keep the verified body as the pro
 1. Which home could hold the value (`saving.ts`)? The role of the child names it: what an acquisition writes, the checked index, the root of a computed base, the backing of a lent new value, or the temporary that the use takes.
 2. Does the value have to wait (`held.ts`)? It waits if something between observation and use can change what the use would read, or can fail while cleanup needs the value. Cleanup that needs the home decides before every role.
 
-A steady value never waits in a synchronous body: a literal, a module constant or a plain field of it, a plain field of an owned local or input that nothing changes, and infallible arithmetic and comparison over steady operands. A loan of a plain place is steady too: the place is a local or an input, what a loan variable with one value refers to, or a plain field of one of them. The checker lets nothing change or take the lent value before the loan ends, and nothing moves the place. So `xs.push(next())` names `xs` in the call. The property belongs to the whole delivered expression and the whole interval. A conversion, a decision, a call, an operation that can fail or a read through a loan ends it. The old value of a compound update needs no home either: in `n += next()` the update holds `n` for change, so the checker refuses a right side that changes it. Only a frame keeps it across a pause.
+A steady value never waits in a synchronous body: a literal, a module constant or a plain field of it, a plain field of an owned local or input that nothing changes, and infallible arithmetic and comparison over steady operands. A loan of a plain place is steady too: the place is a local or an input, what a loan variable with one value refers to, or a plain field of one of them. The checker lets nothing change or take the lent value before the loan ends, and nothing moves the place. So `xs.push(next())` names `xs` in the call. The property belongs to the whole delivered expression and the whole interval. A conversion, a decision, a call, an operation that can fail or a read through a loan ends it. An input lent for reading is steady like an owned one: the caller keeps the loan for the whole call. So `n + (b ? 1 : 2)` names the input `n` in the sum. The old value of a compound update needs no home either: in `n += next()` the update holds `n` for change, so the checker refuses a right side that changes it. Only a frame keeps it across a pause.
 
 | Source | Home |
 | --- | --- |
 | `f(x.count, next())`, and nothing changes `x` | none, `x.count` stands in the call |
 | `f(x.count, x.add())` | a home for `x.count`, because the call changes `x` |
 | `f(first(), second())` | none, both stand in order |
+| `f(new Push(n), next())`, and the input is `Push \| Pop` | none, the value becomes the union before `next()` runs |
 | `xs.push(next())` | none, the place of `xs` is the same after `next()` |
 | `rows[at()].add(next())` | a home for the element, because the index is work |
 | `f(first(), a[index()])` with a home for the index | a home for `first()`, which has to run before the statement of the index |
@@ -249,7 +250,10 @@ A steady value never waits in a synchronous body: a literal, a module constant o
 | `const p: mut<T> = a[i]; i = 0; p.add()` | a home for `i`, because the variable changes before the last access with it |
 | `while (i < n) { total += a[i]; i += 1; }` | none for `i`. The change comes after the last access, and the next round reads `i` again |
 | `compare(5)` with a lent constant | none, the reader takes it at once |
+| `present("a")`, and the input is `string \| null` | none, the value becomes optional at the call and the reader takes it at once |
 | `start(5)` whose task keeps the loan | a home for the constant |
+
+A result that nobody takes and whose end the program cannot observe needs no home either: `make();` for a class that holds only a text. Most targets end it by themselves. `Use.dropped` names its temporary, which is the binding that the release plan ends if a target lists it. Such a target declares the temporary at the call.
 
 A target adds a home only where its own language cannot write the value at the use. It never removes one and never asks again whether the order permits a later evaluation.
 
@@ -323,7 +327,7 @@ After projection, give each possible failure its direct answer at the supplied e
 Represent the common work once per scope. Build a common suffix from the checked action identity, place and ownership, guard snapshot, changes, success and failure transitions and surviving context. Carry a differing reason or payload into that work as data. Do not duplicate it per reason, throwing expression or waiting parent. A late declaration can use a shorter entry into the same cleanup. For two conditional field orders keep the supplied selection. For an action whose failed successor differs, branch to that successor only. Never merge solely because two actions invoke the same function.
 
 1. Save the pending normal, return, error, break, continue or close transfer, including ownership of its payload. A native block can carry this implicitly. Distinguish only the alternatives still needed at a join.
-2. Sample guards on entry before any corresponding change. Clear the consumed duty before calling its end. A false guard performs neither the end nor its changes. Use the supplied order, including reverse acquisition for a partial object. A flag exists only for the tests that remain. When the projection drops its last test, it drops the flag with its first value and its changes.
+2. Sample guards on entry before any corresponding change. Clear the consumed duty before calling its end. A false guard performs neither the end nor its changes. Use the supplied order, including reverse acquisition for a partial object. A flag exists only for the tests that remain. When the projection drops its last test, it drops the flag with its first value and its changes. A cleanup exists only where a selected departure enters it. When selection proves that an end cannot fail, the cleanup after that failure has no steps, and its tests create no flag.
 3. Follow the checked success or failed-end transition. A later escaping failure replaces the pending failure. Continue the remaining required ends. Run a required installation exactly once after the old end, including its failed path, before a handler can observe the destination. A shortened collection exposes its new length before ending the removed items.
 4. Run each finalizer once for that activation. A locally handled failure leaves the enclosing pending transfer intact. On escaping failure, end the displaced payload at its specified boundary. Its failed end can change the outgoing error again. Select the saved continuation only where execution actually differs.
 5. Native ownership or a lexical cleanup suffices when it consumes precisely the live parts at the specified time, in order and with the same effects. An infallible unlock can still be observable. A native automatic end cannot report a fallible hook through an unrelated exception or panic. Use explicit typed control for any difference. No raw storage, address cast, invented initial value, per-action callback list or runtime copy of the verifier graph.
@@ -395,3 +399,18 @@ Evaluate Change.unless against the flag snapshot before applying the correspondi
 * Check a written switch with several labels, a conditional chain, a general loop with a step on continue, a traversal, an effectful left operand, a generic read that acquires a conversion, a generated clone with a failed second field and an expanded body used twice.
 * Compare native event logs for normal exit, each failed argument, failed replacement, failed cleanup alone, two failing ends, nested catch in a finalizer, lost return, cancellation, unopened and suspended close and ownership of an unclaimed offer.
 * Check all four dependency graphs and exported types. A writer cannot import verification steps, their walkers, typed front-end arenas or the old pattern searches through an alias, adapter or re-export. Verify public and installed clients too. No alternative body reader, including for native helpers or tests of generated output.
+
+### Relations of every selected body
+
+`test/program/bodies/relations.mjs` checks these relations for every body of the corpus and of the libraries, and `relations.test.mjs` proves that a single wrong field is reported. Targets rely on them without a check of their own.
+
+| Part | Relation |
+| --- | --- |
+| References | Each reference has the stamp of its body. |
+| Tree | Each expression and each statement has exactly one parent. Several labels of one switch may lead to the same statement. |
+| Events | An event is stored at its own point. A reachable event belongs to a reachable row. One context is stored directly, not as a list. |
+| Operands | An operand is observed at itself. Its handoff, conversion and decision name existing events. Exactly a loan is activated. The whole backing is the one whole support. |
+| Homes | A home has the type of its value, unless the value is converted. A saved value does not count as unchanged. |
+| Bindings | A binding is declared at most once and used only inside its scope. A read has the type of its binding, or a narrower one that a test has proved. |
+| Exits | The path of an exit ends, and no value is ended twice on it. |
+| Calls | A call gives every input. An input has the type of its parameter, unless it is converted, or a proof has chosen the function for some alternatives of the union that it reads. The call has the type of the result. If it is a union, one of the two can have fewer alternatives: a test has narrowed the call, or a proof has chosen the function for fewer alternatives. |

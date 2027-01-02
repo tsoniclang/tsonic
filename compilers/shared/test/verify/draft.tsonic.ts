@@ -141,7 +141,7 @@ export function kept(draft: mut<Draft>, type: uint32, scope: uint32, content: st
 }
 
 export function loan(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
-    draft.builder.loan(typeAt(type), modeOf(content), new Id<ScopeMark>(scope));
+    draft.builder.loan(typeAt(type), modeOf(content), new Id<ScopeMark>(scope), null);
 }
 
 // The slot of a handler has a name, and the one of a finalizer has none.

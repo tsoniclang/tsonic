@@ -23,6 +23,8 @@ function next(): int32 { return 3; }
 function at(): uint32 { return 1; }
 function failing(x: int32): int32 { if (x > 2) { throw new Error("too large"); } return x; }
 function odd(x: int32): boolean { return x % 2 !== 0; }
+function present(x: string | null): boolean { return x !== null; }
+function count(x: int32 | null): int32 { return x ?? 0; }
 function pin(x: int32): borrow<int32, x> { return x; }
 async function later(x: int32): Task<int32> { return x; }
 `;
@@ -61,6 +63,20 @@ for (const [name, text, expected] of [
         "function run(): int32 { let x = new Box(1); return pair(x.count + 1, x.add()); }",
         [false, false],
     ],
+    ["an absent value", "function run(): boolean { return present(null); }", [false]],
+    ["a text that becomes an optional one", "function run(): boolean { return present('a'); }", [false]],
+    ["a number that becomes an optional one", "function run(): int32 { return count(5); }", [false]],
+    ["a result that becomes an optional one", "function run(): int32 { return count(next()); }", [false]],
+    [
+        "a converted value whose loan comes back",
+        "function run(): int32 { return back(5) ?? 1; } function back(x: int32 | null): borrow<int32 | null, x> { return x; }",
+        [true],
+    ],
+    [
+        "a converted value and a later operand in order",
+        "function run(): int32 { return two(next(), next()); } function two(x: int32 | null, y: int32): int32 { return (x ?? 0) - y; }",
+        [false, false],
+    ],
     [
         "a loan of a local",
         "function run(): int32 { let x = new Box(1); return grow(x, failing(1)); } function grow(b: mut<Box>, n: int32): int32 { return b.add() + n; }",
@@ -82,6 +98,16 @@ for (const [name, text, expected] of [
         [true, false],
     ],
     ["two calls", "function run(): int32 { return pair(next(), failing(4)); }", [false, false]],
+    [
+        "a new value that becomes a union before another new value",
+        "function run(): int32 { return record(new Push(next()), new Pop(failing(4))); } class Push { n: int32; constructor(n: int32) { this.n = n; } } class Pop { n: int32; constructor(n: int32) { this.n = n; } } function record(a: owned<Push | Pop>, b: owned<Push | Pop>): int32 { return is<Push>(a) ? 1 : 2; }",
+        [false, false],
+    ],
+    [
+        "a field that becomes an optional before its owner changes",
+        "function run(): int32 { let x = new Box(1); return chosen(x.count, x.add()); } function chosen(a: int32 | null, b: int32): int32 { return (a ?? 0) - b; }",
+        [true, false],
+    ],
     ["a later index", "function run(): int32 { const a = [1, 2]; return pair(next(), a[at()]); }", [true, false]],
     [
         "a steady value before an index",
@@ -94,6 +120,21 @@ for (const [name, text, expected] of [
         "a result that lends its input",
         "function run(n: int32): int32 { return pair(pin(n + 1), next()); }",
         [true, false],
+    ],
+    [
+        "a read input before a choice",
+        "function run(n: int32, b: boolean): int32 { return pair(n, b ? failing(1) : 2); }",
+        [false, true],
+    ],
+    [
+        "a field of a read input before a choice",
+        "function run(x: Box, b: boolean): int32 { return pair(x.count, b ? failing(1) : 2); }",
+        [false, true],
+    ],
+    [
+        "a field of a changing input before a choice",
+        "function run(x: mut<Box>, b: boolean): int32 { return pair(x.count, b ? x.add() : 2); }",
+        [true, true],
     ],
     [
         "a call before a choice",

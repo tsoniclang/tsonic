@@ -23,6 +23,7 @@
  * Join only positions of the written body. Verification may append private error slots to one application. These have no position in the other application.
  */
 import { design } from "../../design.js";
+import type { Result, Storage } from "./control/bodies.js";
 import type { RequirementKey } from "../../core/storage/key.js";
 import type { mut, uint32 } from "../../platform/core.js";
 import type { PairIndex } from "../../base/identity/pair-index.js";
@@ -57,5 +58,14 @@ export function familyLoans(
     routines: Uint32Vector,
     failures: mut<RequirementFailures>,
 ): PairIndex {
+    design();
+}
+
+/** [lld]
+ * What one application alone stores, before joining: bit 1 a loan, bit 2 an
+ * interface loan. A target that keeps a second body per physical form groups
+ * by this answer. Representatives gives the joined answer of a shared body.
+ */
+export function applicationLoan(place: Storage | Result): uint32 {
     design();
 }

@@ -27,7 +27,9 @@ import type { Homes } from "../control/homes.js";
  * operands. A module constant lies in static memory, so nothing changes or ends it. The local or input must be
  * stable, in scope at the use, and neither consumed, partial nor conditional. Every operand is checked with its
  * operations: a conversion, a decision, a call, a failing scalar or a copy that runs code ends the property. A read
- * through a loan is never steady, since its referent can change without a write to this home.
+ * through a loan is not steady, since its referent can change without a write to this home. An input that is lent for
+ * reading is the exception: the caller keeps that loan for the whole call, so nothing can change the value or its plain
+ * fields before the body ends.
  *
  * An expression that only lends is steady if its place is fixed. The root is an owned local or input, or a loan local
  * or input with one value (`SlotState.sole`) followed by its target. Only plain fields follow. Changes of the value

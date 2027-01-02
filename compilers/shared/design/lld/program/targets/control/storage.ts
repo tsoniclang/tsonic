@@ -179,6 +179,9 @@ export function directSubjects(code: Verified, points: PointUses, counts: Uint32
  * calls as well as initializers of a single ArrayBuild operation.
  * Exclude separate installs and unpacking. A computed value with no source place
  * still follows ordinary strict evaluation.
+ * A conversion at the handoff belongs to its operand. It is done before a
+ * later sibling starts, so a converted computed value follows the same order.
+ * A converted read keeps its snapshot.
  * Keep a snapshot when the order or the consumer is uncertain.
  * The caller keeps suspended homes unconditionally. Supply the point
  * index only for a single operand with no separate storage duty.

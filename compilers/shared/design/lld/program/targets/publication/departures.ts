@@ -258,6 +258,15 @@ export class Departures {
     /** [lld] Exact number of reserved entries before any terminal destinations. */
     readonly entryCount: uint32;
 
+    /** [lld]
+     * Whether a selected departure can begin or continue at this start. A failure
+     * that disappeared at selection leaves its start without work, flags or
+     * installation. Its entry keeps its number and no transfer names it.
+     */
+    enters(start: StartId): boolean {
+        design();
+    }
+
     /** [lld] On success continue through the scope entries of a verified invisible completion. */
     onward(start: StartId): EntryKey | null {
         design();
