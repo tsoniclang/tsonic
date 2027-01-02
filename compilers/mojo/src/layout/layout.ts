@@ -1,12 +1,12 @@
 import type { Definitions } from "@program/targets/definitions";
 import type { Requirements } from "@program/targets/needs/carry";
 import type { WrittenDefinitions } from "@program/targets/needs/supply";
-import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
+import { Declared, Host, type Target, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
 import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
+import { type ClosureKey, type ExternalKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type origins, type owned, type uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/publication/select";
@@ -32,8 +32,9 @@ import { Contracts } from "./generic/contracts.js";
 import { Terms } from "./generic/terms.js";
 import { Members } from "@program/targets/needs/members";
 import { type List, rowAt, rowCount } from "@platform/list";
-import type { BodyId, ClosureId } from "@core/storage/key";
+import type { BodyId, ClosureId, InstanceId } from "@core/storage/key";
 import { Changes } from "./changes.js";
+import { tagged } from "./union.js";
 import { Views } from "./view.js";
 
 // Mojo must name the origins of loans in field types. Task[T] and AsyncSequence[T] spell T.
@@ -229,15 +230,66 @@ export class Layout {
         return (this.foreign.at(type.position) & launchedInput) !== 0 && this.valueLooped(type);
     }
 
+    // The written body behind a call, by its number.
     directBody(call: Invocation): uint32 | null {
         if (!is<Host>(call.domain)) {
             return null;
         }
         const target: borrow<Target> = call.target;
-        if (is<Id<InstanceKey>>(target)) {
-            return this.bodies.instance(target);
+        const id = this.called(target);
+        if (id !== null) {
+            return id.position;
         }
-        return is<Id<ClosureKey>>(target) ? this.bodies.closure(target) : null;
+        return is<Id<ClosureKey>>(target) ? this.routines.first(this.bodies.closure(target)) : null;
+    }
+
+    // The function behind a call, also where a body with parameters names it by its declaration: find<K>. Every function has
+    // the name, the inputs and the result of its first application. Null for an arrow, a bound member and a native function.
+    called(target: Target): InstanceId | null {
+        if (is<Id<InstanceKey>>(target)) {
+            return new Id<InstanceKey>(this.routines.first(target.position));
+        }
+        const key = is<Declared>(target) ? target.key : null;
+        return is<InstanceKey>(key) && !key.made()
+            ? new Id<InstanceKey>(this.routines.written(key.declaration()))
+            : null;
+    }
+
+    // The body that is written under this number: with the parameters of its declaration, except for a device.
+    body(number: uint32): borrow<SelectedBody, this> {
+        return number < this.bodies.count ? this.routines.body(number) : this.selected.body(number, new Host());
+    }
+
+    // Whether the struct of the type has an origin of its own for a loan. The arguments of a struct bring theirs.
+    ownReads(program: Program, type: TypeId): boolean {
+        return this.heads(program, type, false);
+    }
+    ownChanges(program: Program, type: TypeId): boolean {
+        return this.heads(program, type, true);
+    }
+
+    private heads(program: Program, type: TypeId, change: boolean): boolean {
+        if (!this.generics.applied(type)) {
+            return change ? this.changes(type) : this.reads(type);
+        }
+        if (tagged(program, type)) {
+            const pattern = this.generics.pattern(type);
+            for (let i: uint32 = 0; i < program.types.memberCount(pattern); i += 1) {
+                const arm = program.types.member(pattern, i);
+                if (change ? this.changes(arm) : this.reads(arm)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (let i: uint32 = 0; i < this.fields.count(type); i += 1) {
+            const content = this.fields.at(type, i).content;
+            const inside = this.fields.declared(type, i);
+            if (change ? content.mutable() || this.changes(inside) : content.read() || this.reads(inside)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Whether a foreign function takes over a value of the function type. Its adapter ends the value.

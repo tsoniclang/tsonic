@@ -1,10 +1,9 @@
-import { routineSubject } from "@program/targets/parameters/subject";
-import { loanForm, loanValue } from "../layout/loan.js";
-import type { OutputOrder } from "./exports.js";
-import type { Families } from "../layout/definitions.js";
+import { loanValue } from "../layout/loan.js";
+import type { Generics } from "../layout/generic/classes.js";
+import type { Routines } from "../layout/generic/routines.js";
 import { sourceOrder } from "./modules.js";
 import type { RecordUses } from "./constructors.js";
-import { Host, Ordinary, type Storage } from "@program/targets/control/bodies";
+import { Ordinary, type Storage } from "@program/targets/control/bodies";
 import { Cleanup } from "@core/storage/layout";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { CallableConstant, type Constant } from "@core/storage/constant";
@@ -15,9 +14,8 @@ import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "
 import { startsAt } from "@platform/strings";
 import { attrCname } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
-import { IdList } from "@base/identity/list";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { fieldAt, fieldRun, ownStruct, genericClass } from "../layout/class.js";
+import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
+import { ownStruct } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
 import { plainType } from "../layout/shape.js";
 import type { OutputStructs } from "./structs.js";
@@ -26,20 +24,16 @@ import { Stems, TakenNames } from "./taken.js";
 // §36. One receiver binding in the declaring struct for an ordinary
 // method. A function requested by another ABI keeps its module binding.
 
-function subject(
-    program: Program,
-    layout: Layout,
-    id: InstanceId,
-    used: Uint32Vector,
-    records: RecordUses,
-): TypeId | null {
+function subject(program: Program, layout: Layout, number: uint32, records: RecordUses): TypeId | null {
+    const id = new Id<InstanceKey>(number);
     const instance = program.instance(id);
     const owner = instance.application.owner;
-    const selected = layout.selected.body(layout.selected.facts.bodies.instance(id), new Host());
-    if (owner === null || !is<Ordinary>(selected.form)) {
+    const body = layout.body(number);
+    if (owner === null || !is<Ordinary>(body.form)) {
         return null;
     }
-    if (!instance.signature.receiver || instance.signature.inputs.count === 0 || used.at(owner.position) === 0) {
+    const receiver = body.signature.receiver;
+    if (!instance.signature.receiver || instance.signature.inputs.count === 0 || receiver === null) {
         return null;
     }
     const origin = program.classLayout(owner);
@@ -53,49 +47,47 @@ function subject(
     if (!program.site(origin.origin).module.same(instance.module)) {
         return null;
     }
-    const input = program.input(program.at(instance.signature.inputs, 0));
-    if (!input.type.same(owner)) {
+    const input = body.binding(receiver);
+    if (!itself(program, layout, owner, input.type)) {
         return null;
     }
-    if (layout.reads(owner) || layout.changes(owner)) {
-        const count = fieldRun(program, owner).count;
+    if (layout.ownReads(program, owner) || layout.ownChanges(program, owner)) {
         let mutable = false;
-        for (let position: uint32 = 0; position < count; position += 1) {
-            const field = fieldAt(program, owner, position);
-            if (layout.reads(field.type) || layout.changes(field.type)) {
+        for (let position: uint32 = 0; position < layout.fields.count(owner); position += 1) {
+            const inside = layout.fields.declared(owner, position);
+            const content = layout.fields.at(owner, position).content;
+            if (layout.reads(inside) || layout.changes(inside)) {
                 return null;
             }
             // Nested carriers retain Self's abstract origin at a closed boundary.
-            if (field.content.read()) {
-                const form = loanForm(program, field.type, false);
+            if (content.read()) {
+                const form = layout.forms.of(inside, false);
                 if (form.whole && !form.same(loanValue)) {
                     return null;
                 }
             }
             // Two mutable pointers with the same abstract origin cannot be
             // jointly projected by a native method, even to disjoint places.
-            if (field.content.mutable()) {
+            if (content.mutable()) {
                 if (mutable) {
                     return null;
                 }
                 mutable = true;
             }
         }
-        const receiver = selected.signature.receiver;
-        if (mutable && receiver !== null && records.order(selected).writesThrough.at(receiver.position) !== 0) {
+        if (mutable && records.order(body).writesThrough.at(receiver.position) !== 0) {
             return null;
         }
     }
-    if (input.content.owned()) {
+    if (input.mode.owned()) {
         // Mojo takes an object apart only in a method that ends it.
-        const object = selected.signature.receiver;
-        if (object === null || selected.canSuspend) {
+        if (body.canSuspend) {
             return null;
         }
-        const storage: borrow<Storage> = selected.binding(object).storage;
+        const storage: borrow<Storage> = input.storage;
         return storage.partial && !storage.conditional && !storage.sharedCell ? owner : null;
     }
-    if (input.content.read() && (layout.loans.cell(owner) || layout.loans.keeps(owner))) {
+    if (input.mode.read() && (layout.loans.cell(owner) || layout.loans.keeps(owner))) {
         return null;
     }
     if (startsAt(instance.name, 0, "__")) {
@@ -104,92 +96,51 @@ function subject(
     return owner;
 }
 
-function reserveFields(program: Program, structs: OutputStructs, names: mut<TakenNames>, type: TypeId): void {
-    const count = fieldRun(program, type).count;
+// Whether the receiver is the class with its own parameters. `this: Map<K, U>` is, because U only names V once more.
+// `this: Map<string, V>` is not: a method belongs to every application of its struct.
+function itself(program: Program, layout: Layout, owner: TypeId, receiver: TypeId): boolean {
+    if (!layout.generics.first(receiver).same(layout.generics.first(owner))) {
+        return false;
+    }
+    if (!layout.generics.applied(owner)) {
+        return true;
+    }
+    const count = program.types.argumentCount(receiver);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const argument = program.types.argument(receiver, i);
+        if (!is<Variable>(program.types.at(argument).shape)) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < i; j += 1) {
+            if (program.types.argument(receiver, j).same(argument)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+function reserveFields(layout: Layout, structs: OutputStructs, names: mut<TakenNames>, type: TypeId): void {
+    const count = layout.fields.count(type);
     for (let k: uint32 = 0; k < count; k += 1) {
-        names.take(type.position, structs.field(type, fieldAt(program, type, k).name));
+        names.take(type.position, structs.field(type, layout.fields.at(type, k).name));
     }
 }
 
-function needsTransfer(program: Program, type: TypeId): boolean {
-    if (!ownStruct(program, type) || program.fieldsOf(type) === null) {
+function needsTransfer(program: Program, layout: Layout, type: TypeId): boolean {
+    if (!ownStruct(program, type) || !layout.fields.has(type)) {
         return false;
     }
     const cleanup = program.cleanup(type);
     if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
         return false;
     }
-    const count = fieldRun(program, type).count;
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const field = fieldAt(program, type, i);
-        if (field.content.owned() && !plainType(program, field.type)) {
+    for (let i: uint32 = 0; i < layout.fields.count(type); i += 1) {
+        if (layout.fields.at(type, i).content.owned() && !plainType(program, layout.fields.declared(type, i))) {
             return true;
         }
     }
     return false;
-}
-
-export class Candidates {
-    readonly layout: borrow<Layout, layout>;
-    private readonly owners: Uint32Vector;
-    readonly witnesses: Uint32Vector;
-
-    constructor(program: Program, layout: Layout, order: OutputOrder, records: RecordUses) {
-        this.layout = layout;
-        const blocked = separate(program);
-        let owners = zeros(program.instances());
-        let witnesses = zeros(program.instances());
-        let reserved = new TakenNames();
-        let duplicates = new TakenNames();
-        let started = zeros(program.types.count());
-        for (let i: uint32 = 0; i < program.instances(); i += 1) {
-            const id = new Id<InstanceKey>(i);
-            const eligible =
-                layout.selected.facts.index.body(i) &&
-                blocked.at(i) === 0 &&
-                !layout.selected.facts.index.entry(id) &&
-                !program.kernels.deviceOnly(i) &&
-                layout.selected.facts.kernels.hostInstance(i) === null;
-            const type = eligible ? subject(program, layout, id, order.types, records) : null;
-            if (type === null) {
-                continue;
-            }
-            const group = type.position;
-            owners.replace(i, group + 1);
-            if (started.at(group) === 0) {
-                started.replace(group, 1);
-                reserved.take(group, "copy");
-                reserved.take(group, "release");
-                const count = fieldRun(program, type).count;
-                for (let j: uint32 = 0; j < count; j += 1) {
-                    reserved.take(group, order.spelling.value(fieldAt(program, type, j).name));
-                }
-            }
-            const word = order.spelling.value(program.instance(id).name);
-            if (!reserved.take(group, word)) {
-                duplicates.take(group, word);
-            }
-        }
-        for (let i: uint32 = 0; i < owners.count(); i += 1) {
-            const owner = owners.at(i);
-            if (owner === 0) {
-                continue;
-            }
-            const id = new Id<InstanceKey>(i);
-            const name = order.spelling.value(program.instance(id).name);
-            const home = layout.selected.facts.names.home(new Id<TypeRow>(owner - 1));
-            if (home !== null && home.same(program.instance(id).module) && !duplicates.has(owner - 1, name)) {
-                witnesses.replace(i, 1);
-            }
-        }
-        this.owners = move(owners);
-        this.witnesses = move(witnesses);
-    }
-
-    owner(id: InstanceId): TypeId | null {
-        const owner = this.owners.at(id.position);
-        return owner === 0 ? null : new Id<TypeRow>(owner - 1);
-    }
 }
 
 export class Methods {
@@ -197,57 +148,43 @@ export class Methods {
     private next: Uint32Vector;
     private names: List<string | null>;
     private transfers: List<string | null>;
-    // The type that represents the shared definition of each type.
-    private owners: IdList<TypeRow>;
-    // The instance whose body stands for each one.
-    private firsts: IdList<InstanceKey>;
     private offsets: Uint32Vector;
     private requirements: List<string>;
+    private readonly generics: borrow<Generics, layout>;
+    private readonly routines: borrow<Routines, layout>;
 
-    constructor(
-        program: Program,
-        candidates: Candidates,
-        structs: OutputStructs,
-        records: RecordUses,
-        families: Families,
-    ) {
+    constructor(program: Program, layout: Layout, structs: OutputStructs, records: RecordUses) {
         this.heads = zeros(program.types.count());
         this.next = zeros(program.instances());
         this.names = createList<string | null>();
         this.transfers = createList<string | null>();
-        this.owners = new IdList<TypeRow>();
-        this.firsts = new IdList<InstanceKey>();
         this.offsets = zeros(program.types.count());
         this.requirements = createList<string>();
-        const layout: borrow<Layout> = candidates.layout;
+        this.generics = layout.generics;
+        this.routines = layout.routines;
+        const blocked = separate(program, layout);
         let names = new TakenNames();
         let stems = new Stems();
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
+            appendRow<string | null>(this.names, null);
+            const own = layout.selected.facts.index.body(i) && layout.routines.first(i) === i && blocked.at(i) === 0;
+            const owner = own ? subject(program, layout, i, records) : null;
+            if (owner === null) {
+                continue;
+            }
             const id = new Id<InstanceKey>(i);
-            const owner = candidates.owner(id);
-            const type = owner === null ? null : families.groups.layout(owner);
-            const independent = !routineSubject(program, layout.selected, id).plain(program) && families.routine(id);
-            this.firsts.append(families.groups.routine(id));
-            if (
-                owner === null ||
-                type === null ||
-                independent ||
-                !families.groups.routine(id).same(id) ||
-                (genericClass(program, owner) && !families.member(id))
-            ) {
-                appendRow<string | null>(this.names, null);
+            const type = layout.generics.first(owner);
+            if (!structs.has(type)) {
                 continue;
             }
             const module = structs.at(type).module;
             if (module === null || !module.same(program.instance(id).module)) {
-                appendRow<string | null>(this.names, null);
                 continue;
             }
             const group = type.position;
             if (this.heads.at(group) === 0) {
-                names.take(group, "release");
-                names.take(group, "copy");
-                reserveFields(program, structs, names, type);
+                reserveEnds(names, group);
+                reserveFields(layout, structs, names, type);
             }
             this.next.replace(i, this.heads.at(group));
             this.heads.replace(group, i + 1);
@@ -257,14 +194,6 @@ export class Methods {
                 structs.spelling.value(layout.selected.facts.names.instance(id)),
                 program.instance(id).name,
             );
-            appendRow<string | null>(this.names, null);
-        }
-        let opened = zeros(program.types.count());
-        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-            const type = new Id<TypeRow>(i);
-            if (records.opens(type) && needsTransfer(program, type)) {
-                opened.replace(families.groups.layout(type).position, 1);
-            }
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
@@ -293,15 +222,12 @@ export class Methods {
                     }
                 }
             }
-            // All members of a shared definition have its method.
-            const first = families.groups.layout(type);
-            const taken = opened.at(first.position) !== 0;
-            if (taken && first.same(type) && this.heads.at(i) === 0) {
-                reserveFields(program, structs, names, type);
+            const taken =
+                layout.generics.first(type).same(type) && records.opens(type) && needsTransfer(program, layout, type);
+            if (taken && this.heads.at(i) === 0) {
+                reserveFields(layout, structs, names, type);
             }
-            const name = taken && first.same(type) ? names.free(i, "unpack") : null;
-            appendRow<string | null>(this.transfers, name);
-            this.owners.append(first);
+            appendRow<string | null>(this.transfers, taken ? names.free(i, "unpack") : null);
         }
     }
 
@@ -336,25 +262,44 @@ export class Methods {
     }
 
     transfer(type: TypeId): string | null {
-        return rowAt(this.transfers, this.owners.at(type.position).position);
+        return rowAt(this.transfers, this.generics.first(type).position);
     }
     name(id: InstanceId): string | null {
-        return rowAt(this.names, this.firsts.at(id.position).position);
+        return rowAt(this.names, this.routines.first(id.position));
     }
     first(type: TypeId): uint32 {
-        return this.heads.at(type.position);
+        return this.heads.at(this.generics.first(type).position);
     }
     after(i: uint32): uint32 {
         return this.next.at(i - 1);
     }
 }
 
-export function separate(program: Program): Uint32Vector {
+// The members that every struct with a planned end or a copy has, and the one that says how deep its parts are.
+function reserveEnds(names: mut<TakenNames>, group: uint32): void {
+    names.take(group, "release");
+    names.take(group, "copy");
+    names.take(group, "step");
+    names.take(group, "isdeep");
+}
+
+// A function that is called from outside, launched on a device or kept as a constant has no receiver in front.
+function separate(program: Program, layout: Layout): Uint32Vector {
     let blocked = zeros(program.instances());
     for (let i: uint32 = 0; i < program.values(); i += 1) {
         const value = program.value(new Id<Constant>(i));
         if (is<CallableConstant>(value) && is<Id<InstanceKey>>(value.target)) {
-            blocked.replace(value.target.position, 1);
+            blocked.replace(layout.routines.first(value.target.position), 1);
+        }
+    }
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        if (
+            layout.selected.facts.index.entry(id) ||
+            program.kernels.deviceOnly(i) ||
+            layout.selected.facts.kernels.hostInstance(i) !== null
+        ) {
+            blocked.replace(layout.routines.first(i), 1);
         }
     }
     return move(blocked);

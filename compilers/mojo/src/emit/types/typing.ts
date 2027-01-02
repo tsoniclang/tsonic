@@ -294,36 +294,11 @@ export function changesLoans(link: Link, type: TypeId): boolean {
 
 // Whether the struct itself has the parameter. The arguments of a generic class bring their own origins.
 export function ownReads(link: Link, type: TypeId): boolean {
-    return heads(link, type, false);
+    return link.layout.ownReads(link.program, type);
 }
 
 export function ownChanges(link: Link, type: TypeId): boolean {
-    return heads(link, type, true);
-}
-
-function heads(link: Link, type: TypeId, change: boolean): boolean {
-    const layout: borrow<Layout> = link.layout;
-    if (!layout.generics.applied(type)) {
-        return change ? layout.changes(type) : layout.reads(type);
-    }
-    const pattern = layout.generics.pattern(type);
-    if (tagged(link.program, type)) {
-        for (let i: uint32 = 0; i < link.program.types.memberCount(pattern); i += 1) {
-            const arm = link.program.types.member(pattern, i);
-            if (change ? layout.changes(arm) : layout.reads(arm)) {
-                return true;
-            }
-        }
-        return false;
-    }
-    for (let i: uint32 = 0; i < layout.fields.count(type); i += 1) {
-        const content = layout.fields.at(type, i).content;
-        const inside = layout.fields.declared(type, i);
-        if (change ? content.mutable() || layout.changes(inside) : content.read() || layout.reads(inside)) {
-            return true;
-        }
-    }
-    return false;
+    return link.layout.ownChanges(link.program, type);
 }
 
 // The stored form of a field: with the parameters of the class in its struct, and with the arguments of this type elsewhere.

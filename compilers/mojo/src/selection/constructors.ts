@@ -1,7 +1,7 @@
 import type { Selection } from "@program/targets/publication/select";
 import { propagate } from "./flow/writes.js";
-import type { Representatives } from "@program/targets/definitions";
-import type { Families } from "../layout/definitions.js";
+import type { Generics } from "../layout/generic/classes.js";
+import type { Routines } from "../layout/generic/routines.js";
 import { Cleanup } from "@core/storage/layout";
 import { AggregateConstant } from "@core/storage/constant";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -14,105 +14,66 @@ import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { OutputOrder } from "./exports.js";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
-// The functions that make an object. Each is an `__init__` of the struct and no function of a module.
+// The functions that make an object. Each is an `__init__` of the struct and no function of a module. All applications of a
+// class have the constructors of its declaration.
 export class Constructors {
-    // By instance: one more than the type of its object, or zero, and which constructor of this type it is.
+    // By instance: one more than the type of its object, or zero.
     private types: Uint32Vector;
+    // By the instance that is written: which constructor of its struct it is.
     private numbers: Uint32Vector;
-    // By type one more than its first constructor, and by instance one more than the next one of the same type.
+    // By struct one more than its first constructor, and by instance one more than the next one of the same struct.
     private heads: Uint32Vector;
     private rest: Uint32Vector;
-    // By type how many it has, and one if it is assembled from fields.
+    // By struct how many it has, and one if it is assembled from fields.
     private counts: Uint32Vector;
+    private readonly generics: borrow<Generics, layout>;
+    private readonly routines: borrow<Routines, layout>;
 
-    constructor(program: Program, order: OutputOrder) {
+    constructor(program: Program, layout: Layout, records: RecordUses) {
         const count = program.instances();
+        this.generics = layout.generics;
+        this.routines = layout.routines;
         this.types = zeros(count);
         this.numbers = zeros(count);
         this.heads = zeros(program.types.count());
         this.rest = zeros(count);
-        this.counts = zeros(program.types.count());
+        let counts = zeros(program.types.count());
         for (let position: uint32 = 0; position < count; position += 1) {
-            if (!order.selection.facts.index.body(position)) {
+            if (!layout.selected.facts.index.body(position)) {
                 continue;
             }
-            const selected = order.selection.body(position, new Host());
+            const selected = layout.selected.body(position, new Host());
             const form = selected.form;
             if (!is<ConstructorBody>(form)) {
                 continue;
             }
-            const type = selected.binding(form.receiver).type.position;
-            this.types.replace(position, type + 1);
-            const number = this.counts.at(type);
-            this.numbers.replace(position, number);
-            this.counts.replace(type, number + 1);
+            const type = selected.binding(form.receiver).type;
+            this.types.replace(position, type.position + 1);
+            if (layout.routines.first(position) === position) {
+                const first = layout.generics.first(type).position;
+                const number = counts.at(first);
+                this.numbers.replace(position, number);
+                counts.replace(first, number + 1);
+            }
         }
         for (let position = count; position > 0; position -= 1) {
             const type = this.types.at(position - 1);
-            if (type === 0) {
+            if (type === 0 || layout.routines.first(position - 1) !== position - 1) {
                 continue;
             }
-            const next = this.heads.at(type - 1);
-            this.rest.replace(position - 1, next);
-            this.heads.replace(type - 1, position);
-        }
-    }
-
-    // One struct has the constructors of all its applications, and the one that takes every field. Applications with the same
-    // body have one constructor.
-    share(this: mut<Constructors>, families: Families, records: RecordUses): void {
-        const count = this.counts.count();
-        const groups: borrow<Representatives> = families.groups;
-        let built = zeros(count);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            if (records.builds(new Id<TypeRow>(i))) {
-                built.replace(groups.layout(new Id<TypeRow>(i)).position, 1);
-            }
-        }
-        let counts = zeros(count);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            this.heads.replace(i, 0);
-        }
-        for (let i: uint32 = 0; i < this.types.count(); i += 1) {
-            const type = this.types.at(i);
-            if (type === 0 || !this.alone(families, i)) {
-                continue;
-            }
-            const first = groups.layout(new Id<TypeRow>(type - 1)).position;
-            const number = counts.at(first);
-            this.numbers.replace(i, number);
-            counts.replace(first, number + 1);
-        }
-        for (let i = this.types.count(); i > 0; i -= 1) {
-            const type = this.types.at(i - 1);
-            if (type === 0) {
-                continue;
-            }
-            if (!this.alone(families, i - 1)) {
-                const number = this.numbers.at(groups.routine(new Id<InstanceKey>(i - 1)).position);
-                this.numbers.replace(i - 1, number);
-                continue;
-            }
-            const first = groups.layout(new Id<TypeRow>(type - 1)).position;
+            const first = layout.generics.first(new Id<TypeRow>(type - 1)).position;
             const next = this.heads.at(first);
-            this.rest.replace(i - 1, next);
-            this.heads.replace(first, i);
+            this.rest.replace(position - 1, next);
+            this.heads.replace(first, position);
         }
-        let shared = zeros(count);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const first = groups.layout(new Id<TypeRow>(i)).position;
-            shared.replace(i, built.at(first) === 0 ? 0 : counts.at(first));
+        for (let i: uint32 = 0; i < counts.count(); i += 1) {
+            if (!records.builds(new Id<TypeRow>(i))) {
+                counts.replace(i, 0);
+            }
         }
-        this.counts = move(shared);
-    }
-
-    // Whether this body stands in the struct: the first one of a shared constructor, or one for its own application.
-    private alone(families: Families, body: uint32): boolean {
-        const id = new Id<InstanceKey>(body);
-        return !families.member(id) || families.groups.routine(id).same(id);
+        this.counts = move(counts);
     }
 
     // The type of the object that the function makes, or null if it is no constructor.
@@ -123,15 +84,15 @@ export class Constructors {
 
     // Zero for the first constructor of a type. Every further one has an input that names it.
     number(id: InstanceId): uint32 {
-        return this.numbers.at(id.position);
+        return this.numbers.at(this.routines.first(id.position));
     }
     // The number of one more `__init__` that takes every field: constants and copies.
     whole(type: TypeId): uint32 | null {
-        const count = this.counts.at(type.position);
+        const count = this.counts.at(this.generics.first(type).position);
         return count === 0 ? null : count;
     }
     first(type: TypeId): InstanceId | null {
-        return constructorAt(this.heads.at(type.position));
+        return constructorAt(this.heads.at(this.generics.first(type).position));
     }
     after(id: InstanceId): InstanceId | null {
         return constructorAt(this.rest.at(id.position));
@@ -148,11 +109,14 @@ export class RecordUses {
     private rows: List<Order>;
     private hosts: Uint32Vector;
     private devices: Uint32Vector;
+    // By struct.
     private made: Uint32Vector;
     private taken: Uint32Vector;
+    private readonly generics: borrow<Generics, layout>;
 
     constructor(program: Program, layout: Layout) {
         const selection: borrow<Selection> = layout.selected;
+        this.generics = layout.generics;
         const count = selection.facts.bodies.count + selection.facts.kernels.additionalHosts();
         this.rows = createList<Order>();
         this.hosts = zeros(count);
@@ -162,15 +126,19 @@ export class RecordUses {
         for (let i: uint32 = 0; i < selection.facts.index.constantCount(); i += 1) {
             const constant = program.value(selection.facts.index.constantAt(i));
             if (is<AggregateConstant>(constant)) {
-                this.made.replace(constant.type.position, 1);
+                this.make(constant.type);
             }
         }
         for (let i: uint32 = 0; i < count; i += 1) {
             if (i < selection.facts.bodies.count && !selection.facts.index.body(i)) {
                 continue;
             }
+            const first = i < selection.facts.bodies.count ? layout.routines.first(i) : i;
+            if (first !== i) {
+                continue;
+            }
             this.hosts.replace(i, rowCount(this.rows));
-            this.collect(program, selection.body(i, new Host()));
+            this.collect(program, layout.body(i));
         }
         propagate(layout, this.hosts, this.rows);
         for (let i: uint32 = 0; i < selection.facts.kernels.devices.count(); i += 1) {
@@ -179,36 +147,41 @@ export class RecordUses {
         }
     }
 
+    private make(this: mut<RecordUses>, type: TypeId): void {
+        this.made.replace(this.generics.first(type).position, 1);
+    }
+
     private collect(this: mut<RecordUses>, program: Program, body: SelectedBody): void {
         let walk = orderOf(body);
         for (let i: uint32 = 0; i < walk.assemblies.count(); i += 1) {
-            this.made.replace(walk.assemblies.at(i), 1);
+            this.make(new Id<TypeRow>(walk.assemblies.at(i)));
         }
         if (is<Host>(body.domain)) {
             for (let i: uint32 = 0; i < walk.transfers.count(); i += 1) {
-                this.taken.replace(walk.transfers.at(i), 1);
+                const moved = new Id<TypeRow>(walk.transfers.at(i));
+                this.taken.replace(this.generics.first(moved).position, 1);
             }
             const form = body.form;
             if (is<ConstructorBody>(form)) {
                 const type = body.binding(form.receiver).type;
-                if (is<Cleanup>(program.cleanup(type))) {
-                    this.made.replace(type.position, 1);
+                if (hooked(program, this.generics.first(type))) {
+                    this.make(type);
                 }
             }
             if (!body.canSuspend) {
                 for (let i: uint32 = 0; i < walk.moves.count(); i += 1) {
                     const binding = rowAt(body.bindings, walk.moves.at(i));
                     if (binding.storage.partial && binding.mode.owned()) {
-                        this.taken.replace(binding.type.position, 1);
-                        if (is<Cleanup>(program.cleanup(binding.type))) {
-                            this.made.replace(binding.type.position, 1);
+                        this.taken.replace(this.generics.first(binding.type).position, 1);
+                        if (hooked(program, this.generics.first(binding.type))) {
+                            this.make(binding.type);
                         }
                     }
                 }
             }
         } else {
             for (let i: uint32 = 0; i < walk.zeros.count(); i += 1) {
-                deviceZero(program, this.made, new Id<TypeRow>(walk.zeros.at(i)));
+                deviceZero(program, this.generics, this.made, new Id<TypeRow>(walk.zeros.at(i)));
             }
         }
         appendRow(this.rows, move(walk));
@@ -220,26 +193,31 @@ export class RecordUses {
     }
 
     builds(type: TypeId): boolean {
-        return this.made.at(type.position) !== 0;
+        return this.made.at(this.generics.first(type).position) !== 0;
     }
 
     opens(type: TypeId): boolean {
-        return this.taken.at(type.position) !== 0;
+        return this.taken.at(this.generics.first(type).position) !== 0;
     }
 }
 
+// The first application of a class stands for its declaration, and the hook is one for all.
+function hooked(program: Program, type: TypeId): boolean {
+    return is<Cleanup>(program.cleanup(type));
+}
+
 // The zero of a Plain device element is made from the zeros of its fields.
-function deviceZero(program: Program, made: mut<Uint32Vector>, type: TypeId): void {
+function deviceZero(program: Program, generics: Generics, made: mut<Uint32Vector>, type: TypeId): void {
     if (program.types.kind(type).same(kindArray)) {
-        deviceZero(program, made, program.types.argument(type, 0));
+        deviceZero(program, generics, made, program.types.argument(type, 0));
         return;
     }
     const fields = program.fieldsOf(type);
     if (fields === null) {
         return;
     }
-    made.replace(type.position, 1);
+    made.replace(generics.first(type).position, 1);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
-        deviceZero(program, made, program.field(program.at(fields, i)).type);
+        deviceZero(program, generics, made, program.field(program.at(fields, i)).type);
     }
 }

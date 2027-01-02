@@ -1,6 +1,6 @@
-import type { Contracts } from "../layout/contracts.js";
-
-import { Families, FamilySelection } from "../layout/definitions.js";
+import type { Routines } from "../layout/generic/routines.js";
+import { kindInterface, labelOf } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { TypeNames } from "@program/types/public-names";
 import { Refusal, siteOf } from "@program/targets/refusal";
@@ -23,7 +23,7 @@ import { homeOf } from "./kernels.js";
 import { concat } from "../platform/format.js";
 import { Callables } from "./callables.js";
 import { ClosureNames } from "./closures.js";
-import { Candidates, Methods } from "./methods.js";
+import { Methods } from "./methods.js";
 import { Constructors, RecordUses } from "./constructors.js";
 import { FrameNames } from "./frames.js";
 import type { FunctionLinks } from "./links.js";
@@ -31,17 +31,37 @@ import { OutputModules } from "./modules.js";
 import { OutputStructs, publicTypes } from "./structs.js";
 import { Stems, TakenNames } from "./taken.js";
 
-function traitNames(program: Program, families: Families, names: mut<TakenNames>, spelling: Spelling): List<string> {
-    const contracts: borrow<Contracts> = families.contracts;
-    let traits = createList<string>();
-    for (let i: uint32 = 0; i < rowCount(contracts.traits); i += 1) {
-        const contract = families.source.contract(rowAt(contracts.traits, i).contract);
-        if (contract === null) {
-            throw new Error("Missing selected constraint");
+// The names of what stands beside the program in the module of the shared types.
+class CommonNames {
+    // By trait, by member that all types answer and by type that an alias chooses.
+    readonly traits: List<string>;
+    readonly members: List<string>;
+    readonly terms: List<string>;
+
+    constructor(program: Program, layout: Layout, names: mut<TakenNames>, spelling: Spelling) {
+        const common = program.modules();
+        this.traits = createList<string>();
+        this.members = createList<string>();
+        this.terms = createList<string>();
+        for (let i: uint32 = 0; i < layout.contracts.count(); i += 1) {
+            const name = program.name(layout.contracts.at(i).contract);
+            appendRow(this.traits, names.free(common, spelling.type(name)));
         }
-        appendRow(traits, names.free(program.modules(), spelling.type(contract.name)));
+        for (let i: uint32 = 0; i < layout.members.count(); i += 1) {
+            const word = layout.members.at(i).word;
+            appendRow(this.members, names.free(common, spelling.routine(word)));
+        }
+        for (let i: uint32 = 0; i < layout.terms.count(); i += 1) {
+            const word = termWord(program, layout.terms.at(i).type);
+            appendRow(this.terms, names.free(common, spelling.type(word)));
+        }
     }
-    return move(traits);
+}
+
+// ItemToResult, or the name of the interface.
+function termWord(program: Program, type: TypeId): string {
+    const kind = program.types.kind(type);
+    return kind.same(kindInterface) ? concat("Any_", program.name(program.types.nominalOwner(type))) : labelOf(kind);
 }
 
 // The name of each function and constant in its module. They are fixed before the first module is written, because a module
@@ -86,7 +106,8 @@ function publicNames(
 
 export class OutputNames {
     readonly traitNames: List<string>;
-    readonly families: origins<Families, program | layout>;
+    readonly memberNames: List<string>;
+    readonly terms: List<string>;
     readonly visible: Uint32Vector;
     readonly spelling: Spelling;
     readonly modules: OutputModules;
@@ -101,9 +122,7 @@ export class OutputNames {
     // By instance and by module constant. Null if the output does not have it.
     private instances: List<string | null>;
     private hosts: List<string>;
-    // By the first application of a routine: the function that chooses between its bodies.
-    private choosers: PairIndex;
-    private chooserNames: List<string>;
+    private readonly routines: borrow<Routines, layout>;
     private constants: List<string | null>;
 
     constructor(program: Program, order: OutputOrder, layout: Layout, functions: owned<FunctionLinks>) {
@@ -117,40 +136,29 @@ export class OutputNames {
             names.take(position, "main");
         }
         const records = new RecordUses(program, layout);
-        let constructors = new Constructors(program, order);
+        const constructors = new Constructors(program, layout, records);
+        this.routines = layout.routines;
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
             appendRow<string | null>(this.instances, null);
         }
         publicNames(program, order, names, this.instances);
         const visible = publicTypes(program, layout.contents, order.selection.facts.entries);
-        const candidates = new Candidates(program, layout, order, records);
-        const families = new Families(program, layout, new FamilySelection(order.types, visible, candidates.witnesses));
-        constructors.share(families, records);
-        const structs = new OutputStructs(program, order, layout, names, families);
+        const structs = new OutputStructs(program, order, layout, names);
         this.visible = move(visible);
-        const methods = new Methods(program, candidates, structs, records, families);
-        this.traitNames = traitNames(program, families, names, spelling);
+        const methods = new Methods(program, layout, structs, records);
+        const common = new CommonNames(program, layout, names, spelling);
+        this.traitNames = move(common.traits);
+        this.memberNames = move(common.members);
+        this.terms = move(common.terms);
         this.records = move(records);
         this.modules = new OutputModules(program, order, structs);
-        this.choosers = new PairIndex();
-        this.chooserNames = createList<string>();
-        for (let position: uint32 = 0; position < program.instances(); position += 1) {
-            const id = new Id<InstanceKey>(position);
-            const first = families.template(id);
-            if (!families.asked(id) || this.choosers.lookup(first.position, 0) !== null) {
-                continue;
-            }
-            const row = program.instance(first);
-            this.choosers.insert(first.position, 0, rowCount(this.chooserNames));
-            appendRow(this.chooserNames, names.free(row.module.position, spelling.routine(row.name)));
-        }
         let stems = new Stems();
         let pending = new IdList<InstanceKey>();
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
             const id = new Id<InstanceKey>(position);
             if (
                 !order.selection.facts.index.body(position) ||
-                !families.groups.routine(id).same(id) ||
+                layout.routines.first(position) !== position ||
                 constructors.type(id) !== null ||
                 rowAt(this.instances, position) !== null
             ) {
@@ -182,14 +190,6 @@ export class OutputNames {
             );
             exchangeRow<string | null>(this.instances, id.position, name);
         }
-        for (let position: uint32 = 0; position < program.instances(); position += 1) {
-            const first = families.groups.routine(new Id<InstanceKey>(position));
-            if (first.position !== position) {
-                const name: string | null = rowAt(this.instances, first.position);
-                exchangeRow<string | null>(this.instances, position, name);
-            }
-        }
-        this.families = move(families);
         for (let position: uint32 = 0; position < program.constants(); position += 1) {
             const row = program.constant(new Id<ModuleConstantKey>(position));
             const wanted = spelling.value(constantName(program, row));
@@ -210,14 +210,10 @@ export class OutputNames {
 
     // Whether the program can call it. The hook of a type whose values are never made is none of these.
     reached(id: InstanceId): boolean {
-        return rowAt(this.instances, id.position) !== null;
+        return rowAt(this.instances, this.routines.first(id.position)) !== null;
     }
     instance(id: InstanceId): string {
-        return known(rowAt(this.instances, id.position));
-    }
-    chooser(first: InstanceId): string {
-        const position = this.choosers.lookup(first.position, 0);
-        return known(position === null ? null : rowAt(this.chooserNames, position));
+        return known(rowAt(this.instances, this.routines.first(id.position)));
     }
     host(index: uint32): string {
         return rowAt(this.hosts, index);

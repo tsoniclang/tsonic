@@ -1,4 +1,3 @@
-import type { Families } from "../layout/definitions.js";
 import { TextIndex } from "@base/text/text-index";
 import type { Spelling } from "./spelling.js";
 import { typeName } from "./spelling.js";
@@ -15,10 +14,11 @@ import type { TypeNames } from "@program/types/public-names";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
-import { kindSequence } from "@types/domains/domains";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { ownStruct, fieldAt, fieldName } from "../layout/class.js";
-import { PendingGroups } from "../layout/pending.js";
+import { kindNominal, kindSequence } from "@types/domains/domains";
+import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
+import { ownStruct, fieldName } from "../layout/class.js";
+import type { Fields } from "../layout/generic/fields.js";
+import type { Generics } from "../layout/generic/classes.js";
 import type { Layout } from "../layout/layout.js";
 import { dispatched, scalarUnion, tagged, wrappedArm } from "../layout/union.js";
 import { concat } from "../platform/format.js";
@@ -96,12 +96,20 @@ function declared(program: Program, type: TypeId): Origin | null {
     return seen === null ? null : seen.origin;
 }
 
-function emitted(program: Program, order: OutputOrder, type: TypeId): boolean {
-    if (order.types.at(type.position) === 0 || program.types.at(type).open) {
-        return false;
+// One struct stands for all applications of a declaration. It is written if the output names one of them.
+function emitted(program: Program, used: Uint32Vector, generics: Generics): Uint32Vector {
+    let result = zeros(used.count());
+    for (let i: uint32 = 0; i < used.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const kind = program.types.kind(type);
+        if (used.at(i) === 0 || program.types.open(type)) {
+            continue;
+        }
+        if (kind.same(kindSequence) || dispatched(kind) || ownStruct(program, type)) {
+            result.replace(generics.first(type).position, 1);
+        }
     }
-    const kind = program.types.kind(type);
-    return kind.same(kindSequence) || dispatched(kind) || ownStruct(program, type);
+    return move(result);
 }
 
 // Use the shared spelling of an alias before the words of a structural type.
@@ -110,25 +118,26 @@ function closedName(codes: TypeNames, type: TypeId): string {
     return typeName(prefix, codes.type(type));
 }
 
-function definitionHome(program: Program, codes: TypeNames, families: Families, type: TypeId): ModuleId | null {
-    if (!families.applied(type)) {
+function definitionHome(program: Program, codes: TypeNames, layout: Layout, type: TypeId): ModuleId | null {
+    if (!layout.generics.applied(type)) {
         return codes.home(type);
     }
-    const layout = program.classLayout(type);
-    const record = families.source.record(type);
-    const origin = layout !== null ? layout.origin : record === null ? null : record.origin;
+    const own = program.classLayout(type);
+    const record = layout.source.record(type);
+    const origin = own !== null ? own.origin : record === null ? null : record.origin;
     return origin === null ? codes.home(type) : program.site(origin).module;
 }
 
-function preferredName(program: Program, codes: TypeNames, families: Families, type: TypeId): string {
+function preferredName(program: Program, codes: TypeNames, layout: Layout, type: TypeId): string {
     if (tagged(program, type)) {
-        return families.source.unionName(type);
+        return layout.source.unionName(type);
     }
+    const generic = layout.generics.applied(type);
     const declaration = program.classLayout(type);
-    if (declaration !== null && families.applied(type)) {
+    if (declaration !== null && generic) {
         return declaration.name;
     }
-    const record = families.applied(type) ? families.source.record(type) : null;
+    const record = generic ? layout.source.record(type) : null;
     if (record !== null && record.name !== null) {
         return record.name;
     }
@@ -138,7 +147,7 @@ function preferredName(program: Program, codes: TypeNames, families: Families, t
 // The types that the output has a struct for, in the order of the program.
 export class OutputStructs {
     readonly spelling: Spelling;
-    readonly pending: PendingGroups;
+    private readonly generics: borrow<Generics, layout>;
     private rows: List<StructName>;
     private fieldKeys: TextIndex;
     private fieldPositions: PairIndex;
@@ -150,7 +159,7 @@ export class OutputStructs {
     // By type: one if the output names it.
     private readonly used: borrow<Uint32Vector, order>;
 
-    constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>, families: Families) {
+    constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>) {
         this.spelling = order.spelling;
         this.rows = createList<StructName>();
         this.fieldKeys = new TextIndex(0xffff_fff0);
@@ -160,18 +169,19 @@ export class OutputStructs {
         this.armWords = createList<string>();
         this.positions = zeros(program.types.count());
         this.used = order.types;
-        this.pending = new PendingGroups(program, layout, order.types);
+        this.generics = layout.generics;
+        const wanted = emitted(program, order.types, layout.generics);
         const codes: borrow<TypeNames> = order.selection.facts.names;
         const common = program.modules();
         let stems = new Stems();
         for (let position: uint32 = 0; position < this.used.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            if (emitted(program, order, type) && families.groups.layout(type).same(type)) {
-                const module = definitionHome(program, codes, families, type);
-                const source = preferredName(program, codes, families, type);
+            if (wanted.at(position) !== 0) {
+                const module = definitionHome(program, codes, layout, type);
+                const source = preferredName(program, codes, layout, type);
                 const plain = order.spelling.type(source);
                 const full =
-                    families.applied(type) || (module === null && tagged(program, type))
+                    layout.generics.applied(type) || (module === null && tagged(program, type))
                         ? plain
                         : order.spelling.type(closedName(codes, type));
                 stems.request(module === null ? common : module.position, plain, full, source);
@@ -179,15 +189,15 @@ export class OutputStructs {
         }
         for (let position: uint32 = 0; position < this.used.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            if (!emitted(program, order, type) || !families.groups.layout(type).same(type)) {
+            if (wanted.at(position) === 0) {
                 continue;
             }
-            const module = definitionHome(program, codes, families, type);
+            const module = definitionHome(program, codes, layout, type);
             const group = module === null ? common : module.position;
-            const source = preferredName(program, codes, families, type);
+            const source = preferredName(program, codes, layout, type);
             const plain = order.spelling.type(source);
             const full =
-                families.applied(type) || (module === null && tagged(program, type))
+                layout.generics.applied(type) || (module === null && tagged(program, type))
                     ? plain
                     : order.spelling.type(closedName(codes, type));
             const name = stems.choose(names, group, plain, full, source);
@@ -195,19 +205,10 @@ export class OutputStructs {
             const origin = declared(program, type) ?? (alias === null ? null : alias.origin);
             this.add(new StructName(type, module, name, origin, false));
         }
-        // The representative of a family can come after its members.
-        for (let position: uint32 = 0; position < this.used.count(); position += 1) {
-            const type = new Id<TypeRow>(position);
-            const first = families.groups.layout(type);
-            if (!first.same(type) && emitted(program, order, type)) {
-                const row = this.positions.at(first.position);
-                this.positions.replace(position, row);
-            }
-        }
         let exported = new TakenNames();
         for (let i: uint32 = 0; i < program.aliases(); i += 1) {
             const alias = program.alias(i);
-            const at = this.positions.at(alias.type.position);
+            const at = this.index(alias.type);
             const styled = order.spelling.type(alias.name);
             if (!codes.selected(alias.root) || at === 0 || !exported.take(at, styled)) {
                 continue;
@@ -220,7 +221,7 @@ export class OutputStructs {
                 appendRow(target.aliases, name);
             }
         }
-        this.fieldNames(program);
+        this.fieldNames(program, layout.fields);
         this.armNames(program, codes, names);
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
             let row = editRow(this.rows, i);
@@ -244,17 +245,13 @@ export class OutputStructs {
         }
     }
 
-    private fieldNames(this: mut<OutputStructs>, program: Program): void {
+    private fieldNames(this: mut<OutputStructs>, program: Program, fields: Fields): void {
         let names = new TakenNames();
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
             const type = this.row(i).type;
-            const fields = program.fieldsOf(type);
-            if (fields === null || !ownStruct(program, type)) {
-                continue;
-            }
             for (let pass: uint32 = 0; pass < 2; pass += 1) {
-                for (let k: uint32 = 0; k < fields.count; k += 1) {
-                    const source = fieldAt(program, type, k).name;
+                for (let k: uint32 = 0; k < fields.count(type); k += 1) {
+                    const source = fields.at(type, k).name;
                     const styled = this.spelling.value(source);
                     if ((styled === source) !== (pass === 0)) {
                         continue;
@@ -274,8 +271,7 @@ export class OutputStructs {
 
     field(type: TypeId, name: string): string {
         const key = this.fieldKeys.lookup(name);
-        const index = this.positions.at(type.position);
-        const owner = index === 0 ? type : this.row(index - 1).type;
+        const owner = this.generics.first(type);
         const position = key === null ? null : this.fieldPositions.lookup(owner.position, key);
         return position === null ? name : rowAt(this.fieldWords, position);
     }
@@ -288,12 +284,14 @@ export class OutputStructs {
             if (!tagged(program, type)) {
                 continue;
             }
-            for (let a: uint32 = 0; a < program.types.memberCount(type); a += 1) {
-                const arm = program.types.member(type, a);
-                const word = alternatives.free(type.position, this.spelling.value(closedName(codes, arm)));
+            const pattern = this.generics.pattern(type);
+            for (let a: uint32 = 0; a < program.types.memberCount(pattern); a += 1) {
+                const arm = program.types.member(pattern, a);
+                const source = this.armWord(program, codes, type, arm);
+                const word = alternatives.free(type.position, this.spelling.value(source));
                 this.armPositions.insert(type.position, arm.position, rowCount(this.armWords));
                 appendRow(this.armWords, word);
-                if (this.positions.at(arm.position) !== 0 || !wrappedArm(program, type, arm)) {
+                if (this.positions.at(arm.position) !== 0 || !wrappedArm(program, pattern, arm)) {
                     continue;
                 }
                 const name = names.free(program.modules(), "Character");
@@ -302,12 +300,37 @@ export class OutputStructs {
         }
     }
 
+    // The name of an alternative follows the declaration of the union: t for the T of Result<T>.
+    private armWord(program: Program, codes: TypeNames, union: TypeId, arm: TypeId): string {
+        if (!program.types.open(arm)) {
+            return closedName(codes, arm);
+        }
+        if (!is<Variable>(program.types.at(arm).shape)) {
+            return program.types.kind(arm).same(kindNominal) ? program.name(program.types.nominalOwner(arm)) : "value";
+        }
+        const rows = this.generics.named(union);
+        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+            const row = rowAt(rows, i);
+            const name = row.name;
+            if (row.type.same(arm) && name !== null) {
+                return name;
+            }
+        }
+        return "value";
+    }
+
     arm(union: TypeId, type: TypeId): string {
-        const position = this.armPositions.lookup(union.position, type.position);
+        const first = this.generics.first(union);
+        const position = this.armPositions.lookup(first.position, this.generics.arm(union, type).position);
         if (position === null) {
             throw new Error("An arm without a name in this union");
         }
         return rowAt(this.armWords, position);
+    }
+
+    // Whether the output has a struct for the type.
+    has(type: TypeId): boolean {
+        return this.index(type) !== 0;
     }
 
     uses(type: TypeId): boolean {
@@ -336,8 +359,12 @@ export class OutputStructs {
         return rowAt(this.rows, position);
     }
 
+    private index(type: TypeId): uint32 {
+        return this.positions.at(this.generics.first(type).position);
+    }
+
     at(type: TypeId): borrow<StructName, this> {
-        const position = this.positions.at(type.position);
+        const position = this.index(type);
         if (position === 0) {
             throw new Error("A type without a struct in the output");
         }

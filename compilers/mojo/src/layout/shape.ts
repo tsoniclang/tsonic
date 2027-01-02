@@ -190,6 +190,10 @@ export function typeName(program: Program, type: TypeId): Intrinsic | RuntimeNam
 
 // Whether a value of the type can be used again after it was moved. Then the text of the output shows no move.
 export function plainType(program: Program, type: TypeId): boolean {
+    // A parameter is plain if its declaration admits only numbers. Every other type with one can hold an owner.
+    if (program.types.open(type) && !dispatched(program.types.kind(type))) {
+        return is<Variable>(program.types.at(type).shape) && numbers(program, type);
+    }
     const kind = program.types.storageKind(type);
     return (
         scalar(kind) || dispatched(kind) || kind.same(kindAbsence) || kind.same(kindNever) || scalarUnion(program, type)

@@ -18,7 +18,7 @@ import { type StatementKind, Declare, Destructure, ReturnValue, Store } from "@c
 import { BindingRef } from "@core/bodies/structure";
 import { type borrow, is, move, type owned, type mut, type uint32 } from "@platform/core";
 import { editRow, type List, rowAt, rowCount } from "@platform/list";
-import { ConstructorBody, Host, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
+import { ConstructorBody, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
 import type { Use, ItemDelivery, Suspension, Location } from "@program/targets/control/events";
 import type { Layout } from "../../layout/layout.js";
 import type { Order } from "./order.js";
@@ -39,7 +39,7 @@ export function propagate(layout: Layout, hosts: Uint32Vector, rows: mut<List<Or
     let starts = zeros(hosts.count());
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < hosts.count(); i += 1) {
-        if (i < layout.bodies.count && !layout.demand.body(i)) {
+        if (i < layout.bodies.count && (!layout.demand.body(i) || layout.routines.first(i) !== i)) {
             continue;
         }
         starts.replace(i, count + 1);
@@ -52,7 +52,7 @@ export function propagate(layout: Layout, hosts: Uint32Vector, rows: mut<List<Or
         if (start === 0) {
             continue;
         }
-        const body = layout.selected.body(i, new Host());
+        const body = layout.body(i);
         const order = rowAt(rows, hosts.at(i));
         for (let j: uint32 = 0; j < order.writesThrough.count(); j += 1) {
             if (order.writesThrough.at(j) !== 0) {
@@ -116,7 +116,7 @@ function transfers(graph: mut<Transfers>, layout: Layout, body: SelectedBody, or
         if (number === null || graph.starts.at(number) === 0) {
             continue;
         }
-        const target = layout.selected.body(number, new Host());
+        const target = layout.body(number);
         const receiver = target.signature.receiver;
         const input: borrow<Use | null> = call.receiver;
         if (receiver !== null && input !== null && target.binding(receiver).mode.owned()) {

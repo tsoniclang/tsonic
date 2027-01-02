@@ -206,15 +206,17 @@ export class Generics {
         return shape === null || key === null ? null : this.source.arm(to, shape.pattern, key);
     }
 
-    tag(union: TypeId, member: TypeId): uint32 {
-        if (absence(this.program, member)) {
-            return 0;
-        }
-        const arm = this.image(this.first(union), union, member);
+    // The alternative of the declaration behind one of an application: T for the string of Result<string>.
+    arm(union: TypeId, member: TypeId): TypeId {
+        const arm = this.image(this.pattern(union), union, member);
         if (arm === null) {
             throw new Error("A union whose declaration does not decide its alternative");
         }
-        return arm.position + 1;
+        return arm;
+    }
+
+    tag(union: TypeId, member: TypeId): uint32 {
+        return absence(this.program, member) ? 0 : this.arm(union, member).position + 1;
     }
 
     // Whether the objects own a value of this parameter.
