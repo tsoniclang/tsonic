@@ -68,9 +68,11 @@ function copying(program: Program, layout: Layout, type: TypeId): boolean {
 // Refine matching positions by the native passing form and the release that a definition needs.
 class Paths {
     private index: PairIndex;
+    exact: PairIndex;
 
     constructor() {
         this.index = new PairIndex();
+        this.exact = new PairIndex();
     }
 
     // Zero starts a sequence. An unsupported representation gets its own key.
@@ -304,12 +306,15 @@ function routineKey(
         }
     }
     const subject = routineSubject(program, layout.selected, id);
-    let key = paths.step(0, count);
+    const header = paths.step(0, count);
+    let key = paths.step(header, layout.looped(body.number) ? 1 : 2);
     for (let i: uint32 = 0; i < subject.count; i += 1) {
         if (!exposures.at(id, i)) {
             continue;
         }
         const actual = subject.actual(program, i);
+        const exact = paths.exact.lookup(id.position, i) !== null;
+        key = paths.step(key, exact ? actual.position + 1 : 0);
         key = paths.argument(program, layout, key, actual);
         if (key === 0) {
             return 0;
@@ -653,7 +658,7 @@ export class Families {
                 moved = (record && key === 0 && generics.close(type)) || moved;
             }
         }
-        const exposures = dependence(program, layout, generics, source);
+        const exposures = dependence(program, layout, generics, source, paths.exact);
         for (let i: uint32 = 0; i < bodies; i += 1) {
             const id = new Id<InstanceKey>(i);
             let key: uint32 = 0;

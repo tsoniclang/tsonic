@@ -1,3 +1,4 @@
+import type { Use } from "@program/targets/control/events";
 import type { InstanceId } from "@core/storage/key";
 /** [lld] A mutable input used for changes in the body needs a MutOrigin parameter. Retain it at the matching position of the constructed receiver. When the only operation is storing the loan use the existing field origin. Project an existing immutable slot by its actual named place. */
 import type { Binding } from "../../tree/binding.js";
@@ -119,7 +120,12 @@ export function independentConstruction(link: Link, id: InstanceId): boolean {
     design();
 }
 
-/** [lld] Every selected return must construct such a value. No returns, a forwarded input and an empty binding alone prove nothing. */
+/** [lld] For a direct host value saved exactly once, apply the same proof as its constructor or its owned result signature. */
+export function independentValue(link: Link, body: SelectedBody, use: Use): boolean {
+    design();
+}
+
+/** [lld] Inspect the owned returns in the selected handoffs. Every one must construct such a value. No returns, a forwarded input and an empty binding alone prove nothing. */
 export function independentReturn(link: Link, body: SelectedBody): boolean {
     design();
 }

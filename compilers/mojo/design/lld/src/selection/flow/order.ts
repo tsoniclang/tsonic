@@ -59,7 +59,7 @@ export class Order {
     changes: Uint32Vector;
     /** [lld] By binding: one if an operand is saved in it. */
     saved: Uint32Vector;
-    /** [lld] Reachable returns and stores in constructors for projecting result origins. Preserve the original references and visit nested branches and loops in the same walk. */
+    /** [lld] Reachable borrowed returns and constructor stores for projecting result origins. Owned returns are in handoffs. Preserve the original references and visit nested branches and loops in the same walk. */
     retained: List<StatementRef>;
     /** [lld] The reachable finalizers. */
     finalizers: List<StatementRef>;

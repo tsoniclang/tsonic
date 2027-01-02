@@ -1,3 +1,4 @@
+import { independentValue } from "../frame/origins.js";
 import { projectField } from "./projection.js";
 import { grant, Owners } from "./origins.js";
 import type { Id } from "@base/identity/id";
@@ -764,7 +765,26 @@ export function savedOperand(
         }
         place = typedInput(frame, source, binding.type, false, place);
     }
-    return save(reading, frame, id, place);
+    return saveOperand(reading, frame, use, id, place);
+}
+
+function saveOperand(reading: Reading, frame: mut<Frame>, use: Use, id: BindingRef, value: ExpressionId): ExpressionId {
+    const binding = reading.body.binding(id);
+    if (
+        frame.kept(id) &&
+        binding.mode.owned() &&
+        !binding.mutable &&
+        rowAt(frame.storage, id.position).field === null &&
+        frame.outer.at(id.position) === 0 &&
+        frame.link.layout.reads(binding.type) &&
+        binding.type.same(reading.body.expression(use.expression).type) &&
+        frame.link.names.records.order(frame.body).refilled.at(id.position) === 0 &&
+        independentValue(frame.link, reading.body, use)
+    ) {
+        const origin = frame.link.plain(intrinsicStaticOrigin);
+        reserveWithOrigin(frame, id, origin);
+    }
+    return save(reading, frame, id, value);
 }
 
 export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
@@ -812,7 +832,7 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
         frame.bind(owner, place);
         return place;
     }
-    return save(reading, frame, owner, place);
+    return saveOperand(reading, frame, use, owner, place);
 }
 
 export function backingOwner(reading: Reading, use: Use): BindingRef | null {

@@ -1,3 +1,4 @@
+import type { TypeId } from "@types/rows/type-rows";
 /** [lld] Record the single signature origin and the current return expression while writing it. Only a local that joins this expression uses the signature origin. */
 /** [lld] A binding can keep its default representation, expose a view of an owned declaration, or refer directly to a borrowed whole union. */
 /** [lld] The advance of a local continue is the already selected simple assignment, or null when the loop header handles the transfer. */
@@ -213,6 +214,10 @@ export class Frame {
     /** [lld] Allocate a unique output name once per binding. */
     /** [lld] Store shared suggestions as Mojo names. Their order is preserved for allocation in the final scope. */
     proposed(this: mut<Frame>, names: Suggestion): Id<Binding> {
+        design();
+    }
+    /** [lld] An owned local or joined result moves when the active definition represents its declared type by a parameter. */
+    passing(this: mut<Frame>, name: Id<Binding>, declared: TypeId | null): void {
         design();
     }
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {

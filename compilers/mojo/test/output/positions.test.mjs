@@ -144,10 +144,25 @@ test("an owned interface behind Rc rejects a borrowed receiver and accepts an ow
             constructor(box: owned<Box>) { this.box = move(box); }
             read(): int32 { return this.box.n; }
         }
-        function make(): Core { return new Core(new Held(new Box(7))); }
+        class Output {
+            readonly core: Core;
+            constructor(n: int32) { this.core = new Core(new Held(new Box(n))); }
+            read(): int32 { return this.core.read(); }
+        }
+        function wrap(yes: boolean): Output {
+            if (yes) return new Output(7);
+            return new Output(3);
+        }
+        function make(): Core {
+            if (wrap(true).read() !== 7 || wrap(false).read() !== 3) throw new Error("wrapped");
+            return new Core(new Held(new Box(7)));
+        }
     `;
     const output = await emitInstalled("owned-sink", { "main.ts": owned }, undefined, ["lang:all"]);
-    assert.doesNotMatch(generated(output), /Core\[ImmUnsafeAnyOrigin\]/);
+    const code = generated(output);
+    assert.match(code, /def make\(.*-> Core\[ImmStaticOrigin\]/);
+    assert.match(code, /def wrap\(.*-> Output\[ImmStaticOrigin\]/);
+    assert.doesNotMatch(code, /(?:Core|Output)\[ImmUnsafeAnyOrigin\]/);
     await runInstalled(output);
 });
 

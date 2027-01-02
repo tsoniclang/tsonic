@@ -1,3 +1,4 @@
+import type { PairIndex } from "@base/identity/pair-index";
 import { EndValue, EndOffer, EndRange } from "@program/targets/control/cleanup";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -30,8 +31,25 @@ import { loanForm, loanPointer } from "./loan.js";
 import { plainType } from "./shape.js";
 import { onlyArm, scalar } from "./union.js";
 
+// A step takes a concrete type. Other operations can share their native form.
+class Positions {
+    forms: Uint32Vector;
+    steps: Uint32Vector;
+
+    constructor(count: uint32) {
+        this.forms = zeros(count);
+        this.steps = zeros(count);
+    }
+}
+
 // The marks of Mojo: which parameters a body needs in their closed form. Shared carries them to the callers.
-export function dependence(program: Program, layout: Layout, generics: Generics, source: Definitions): Dependence {
+export function dependence(
+    program: Program,
+    layout: Layout,
+    generics: Generics,
+    source: Definitions,
+    exact: mut<PairIndex>,
+): Dependence {
     const scope = new Scope(program, layout, generics, source);
     let needs = new Needs(program.instances());
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
@@ -42,12 +60,12 @@ export function dependence(program: Program, layout: Layout, generics: Generics,
         }
         const body = layout.selected.body(id.position, new Host());
         const owner = subject.owner;
-        let marks = zeros(subject.count);
-        for (let j: uint32 = 0; j < marks.count(); j += 1) {
+        let positions = new Positions(subject.count);
+        for (let j: uint32 = 0; j < subject.count; j += 1) {
             // The value of a static argument is written into the code. Only a generic class has its parameters in Mojo.
             const fixed = j < subject.offset && owner !== null && !genericClass(program, owner);
             if (fixed || program.types.kind(subject.actual(program, j)).same(kindStaticValue)) {
-                marks.replace(j, 1);
+                positions.forms.replace(j, 1);
             }
         }
         const receiver = body.signature.receiver;
@@ -57,11 +75,11 @@ export function dependence(program: Program, layout: Layout, generics: Generics,
         const result = source.result(id);
         closed = closed || !generics.written(program, layout, result, body.signature.result.type, null);
         if (result !== null && (!body.signature.result.mode.owned() || recorded(program, result))) {
-            shown(program, subject, result, body.signature.result.type, marks);
+            shown(program, subject, result, body.signature.result.type, positions.forms);
         }
-        closed = closed || slots(scope, body, subject, marks) || values(scope, body, id, subject, marks);
+        closed = closed || slots(scope, body, subject, positions.forms) || values(scope, body, id, subject, positions);
         if (!closed) {
-            endings(scope, subject, body, marks);
+            endings(scope, subject, body, positions.steps);
         }
         if (closed) {
             needs.close(id.position);
@@ -69,8 +87,11 @@ export function dependence(program: Program, layout: Layout, generics: Generics,
         if (!lends(program, body)) {
             needs.hide(id.position);
         }
-        for (let j: uint32 = 0; j < marks.count(); j += 1) {
-            if (marks.at(j) !== 0) {
+        for (let j: uint32 = 0; j < subject.count; j += 1) {
+            if (positions.steps.at(j) !== 0) {
+                exact.insert(i, j, 1);
+                needs.mark(i, j);
+            } else if (positions.forms.at(j) !== 0) {
                 needs.mark(id.position, j);
             }
         }
@@ -179,7 +200,13 @@ function slots(scope: Scope, body: SelectedBody, subject: Subject, marks: mut<Ui
 }
 
 // The values of its expressions. True if one of them has no form with the parameters.
-function values(scope: Scope, body: SelectedBody, id: InstanceId, subject: Subject, marks: mut<Uint32Vector>): boolean {
+function values(
+    scope: Scope,
+    body: SelectedBody,
+    id: InstanceId,
+    subject: Subject,
+    positions: mut<Positions>,
+): boolean {
     const program: borrow<Program> = scope.program;
     const layout: borrow<Layout> = scope.layout;
     const source: borrow<Definitions> = scope.source;
@@ -189,10 +216,10 @@ function values(scope: Scope, body: SelectedBody, id: InstanceId, subject: Subje
         const ref = body.expressionRef(i);
         const row = body.expression(ref);
         if (row.reachable) {
-            required(scope, subject, body, ref, marks);
+            required(scope, subject, body, ref, positions.forms);
             const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
             if (is<Call<Use, Invocation>>(kind)) {
-                storageEndPositions(scope, subject, kind, marks);
+                storageEndPositions(scope, subject, kind, positions.steps);
             }
         }
         const declared = row.reachable ? source.expression(id, ref) : null;
@@ -212,7 +239,7 @@ function values(scope: Scope, body: SelectedBody, id: InstanceId, subject: Subje
             source.requirement(id, ref) === null &&
             program.instance(target).application.owner !== null
         ) {
-            subject.mark(program, declared, marks);
+            subject.mark(program, declared, positions.forms);
         }
         // A number has no move of its own: its copy is the move of every other type.
         const gives = uses.given.lookup(id.position, ref.position);
@@ -224,9 +251,9 @@ function values(scope: Scope, body: SelectedBody, id: InstanceId, subject: Subje
         const use: uint32 = uses.formed.lookup(id.position, ref.position) ?? 0;
         const kind = program.types.kind(row.type);
         if (use === typedText || (use === typedEquality && !kind.same(kindString) && !scalar(kind))) {
-            exposed(program, declared, subject, marks, false);
+            exposed(program, declared, subject, positions.forms, false);
         } else {
-            shown(program, subject, declared, row.type, marks);
+            shown(program, subject, declared, row.type, positions.forms);
         }
     }
     return false;

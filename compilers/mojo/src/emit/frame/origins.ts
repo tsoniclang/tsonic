@@ -25,6 +25,7 @@ import {
     type Signature,
     type Invocation,
     Host,
+    Ordinary,
     ConstructorBody,
 } from "@program/targets/control/bodies";
 import { type TypeId, Variable } from "@types/rows/type-rows";
@@ -559,11 +560,36 @@ export function independentConstruction(link: Link, id: InstanceId): boolean {
     return stored;
 }
 
+export function independentValue(link: Link, body: SelectedBody, use: Use): boolean {
+    if (link.inDevice()) {
+        return false;
+    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(use.expression).kind;
+    if (!is<Call<Use, Invocation>>(kind) || !is<Host>(kind.target.domain)) {
+        return false;
+    }
+    const id = instanceTarget(kind);
+    if (id === null) {
+        return false;
+    }
+    const callee = link.layout.selected.body(id.position, new Host());
+    if (is<ConstructorBody>(callee.form)) {
+        return independentConstruction(link, id);
+    }
+    const result = callee.signature.result;
+    return (
+        is<Ordinary>(callee.form) &&
+        result.mode.owned() &&
+        link.program.types.binding(result.origins).count() === 0 &&
+        independentReturn(link, callee)
+    );
+}
+
 export function independentReturn(link: Link, body: SelectedBody): boolean {
-    const retained: borrow<List<StatementRef>> = link.names.records.order(body).retained;
+    const handoffs: borrow<List<StatementRef>> = link.names.records.order(body).handoffs;
     let returned = false;
-    for (let i: uint32 = 0; i < rowCount(retained); i += 1) {
-        const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(rowAt(retained, i)).kind;
+    for (let i: uint32 = 0; i < rowCount(handoffs); i += 1) {
+        const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(rowAt(handoffs, i)).kind;
         if (!is<ReturnValue<Use>>(node)) {
             continue;
         }

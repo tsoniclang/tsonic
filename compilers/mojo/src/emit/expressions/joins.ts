@@ -201,6 +201,9 @@ export function joinPlace(
         const empty = invoke0(frame.link.tree, make);
         frame.reserveChoice(new Variable(name, keep, empty));
     } else {
+        if (access.owned()) {
+            frame.passing(name, declared);
+        }
         frame.statement(new Variable(name, form, null));
     }
     return reference(frame.link.tree, name);

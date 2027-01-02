@@ -76,7 +76,7 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
     design();
 }
 
-/** [lld] Put a value into the variable of a binding: a constant alias, a filled Keep, a field of the frame, an enclosing native variable or a new native name. A loan that stays a place becomes a native reference (`ref name = place`), because Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. The caller that needs to read the variable uses `save`. */
+/** [lld] A fixed single-fill Keep of an owned temporary uses the origin proven by the called constructor or function when its result has the same type. Put a value into the variable of a binding: a constant alias, a filled Keep, a field of the frame, an enclosing native variable or a new native name. A loan that stays a place becomes a native reference (`ref name = place`), because Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. The caller that needs to read the variable uses `save`. */
 export function lendInitial(
     reading: Reading,
     frame: mut<Frame>,
