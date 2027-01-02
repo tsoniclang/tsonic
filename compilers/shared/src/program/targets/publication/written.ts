@@ -1,15 +1,13 @@
 import { PairIndex } from "../../../base/identity/pair-index.js";
-import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { TemplateTypes } from "../../../core/bodies/body.js";
-import { Id } from "../../../base/identity/id.js";
-import { InstanceKey, type InstanceId } from "../../../core/storage/key.js";
-import type { ExpressionRef } from "../../../core/bodies/structure.js";
-import { Call, type ExpressionKind } from "../../../core/bodies/expressions.js";
-import type { Suspension, Use } from "../control/events.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
-import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
+import type { Id } from "../../../base/identity/id.js";
+import type { BodyId, InstanceKey } from "../../../core/storage/key.js";
+import { type Occurrence, ExpressionRef, StatementRef, BindingRef } from "../../../core/bodies/structure.js";
+import { type borrow, Error, is, move, type uint32 } from "../../../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
-import { Host, type Invocation, type SelectedBody, type Target } from "../control/bodies.js";
+import { Host, type SelectedBody } from "../control/bodies.js";
 import { SelectionIssue } from "../selection/facts.js";
 import { ReadyTasks } from "../selection/ready.js";
 import { Suppliers } from "../selection/suppliers.js";
@@ -18,206 +16,151 @@ import { Observations, WrittenStamp } from "./observations.js";
 import { publishBody } from "./publish.js";
 import type { Selection } from "./select.js";
 
-// Only sites whose members select distinct written callees need a table.
-// Intern (site, application) once, preserving order of first encounter.
-class Alternatives {
-    private sites: PairIndex;
-    private targets: List<Uint32Vector>;
-
-    constructor() {
-        this.sites = new PairIndex();
-        this.targets = createList<Uint32Vector>();
-    }
-
-    private record(
-        this: mut<Alternatives>,
-        seen: mut<PairIndex>,
-        group: uint32,
-        position: uint32,
-        target: uint32,
-    ): void {
-        const next = rowCount(this.targets);
-        const prior = this.sites.insert(group, position, next);
-        if (prior === null) {
-            appendRow(this.targets, new Uint32Vector(0xffff_ffff));
-        }
-        const site = prior ?? next;
-        if (seen.insert(site, target, 1) === null) {
-            let values = editRow(this.targets, site);
-            values.append(target);
-        }
-    }
-
-    collect(
-        this: mut<Alternatives>,
-        program: Program,
-        selected: Selection,
-        groups: Uint32Vector,
-        counts: Uint32Vector,
-    ): void {
-        let seen = new PairIndex();
-        for (let i: uint32 = 0; i < groups.count(); i += 1) {
-            const group = groups.at(i);
-            if (counts.at(group) < 2) {
-                continue;
-            }
-            const open: borrow<TemplateTypes | null> = program.instance(new Id<InstanceKey>(i)).code.body.rows.template;
-            if (open === null) {
-                throw new Error("Missing template for a written group");
-            }
-            const body = selected.body(i, new Host());
-            for (let j: uint32 = 0; j < rowCount(open.calls); j += 1) {
-                if (!is<InstanceKey>(rowAt(open.calls, j))) {
-                    continue;
-                }
-                const expression = body.expression(body.expressionRef(j));
-                const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
-                if (expression.reachable && is<Call<Use, Invocation>>(call)) {
-                    const target: borrow<Target> = call.target.target;
-                    if (is<Id<InstanceKey>>(target)) {
-                        this.record(seen, group, j, target.position);
-                    }
-                }
-            }
-        }
-        // Drop the sites with only one written callee, including a single
-        // generic routine used at any number of different actual types.
-        let sites = new PairIndex();
-        let targets = createList<Uint32Vector>();
-        for (let i: uint32 = 0; i < this.sites.count(); i += 1) {
-            const values = rowAt(this.targets, i);
-            const first = groups.at(values.at(0));
-            for (let j: uint32 = 1; j < values.count(); j += 1) {
-                if (groups.at(values.at(j)) !== first) {
-                    sites.insert(this.sites.leftAt(i), this.sites.rightAt(i), rowCount(targets));
-                    let kept = new Uint32Vector(values.count());
-                    for (let k: uint32 = 0; k < values.count(); k += 1) {
-                        kept.append(values.at(k));
-                    }
-                    appendRow(targets, move(kept));
-                    break;
-                }
-            }
-        }
-        this.sites = move(sites);
-        this.targets = move(targets);
-    }
-
-    at(group: uint32, position: uint32): List<InstanceId> {
-        let result = createList<InstanceId>();
-        const site = this.sites.lookup(group, position);
-        if (site !== null) {
-            const values = rowAt(this.targets, site);
-            for (let i: uint32 = 0; i < values.count(); i += 1) {
-                appendRow(result, new Id<InstanceKey>(values.at(i)));
-            }
-        }
-        return move(result);
-    }
-}
-
-// A definition with formals is written with them, also for a single application.
-function formals(program: Program, position: uint32): boolean {
-    const row = program.instance(new Id<InstanceKey>(position));
-    const owner = row.application.owner;
-    return (
-        row.code.body.rows.template !== null &&
-        (row.application.actuals.count !== 0 || (owner !== null && program.types.argumentCount(owner) !== 0))
-    );
-}
-
+// Use the identity of the verified tree, including its path. It is shared only by
+// members of one proof. A target may group several proofs in one definition later.
 export class Written {
+    private readonly program: borrow<Program, program>;
+    private readonly selected: borrow<Selection, selected>;
+    private readonly forms: Uint32Vector;
     private readonly positions: PairIndex;
     private readonly rows: List<SelectedBody>;
-    private readonly ranges: PairIndex;
-    private readonly alternatives: Alternatives;
 
-    constructor(program: Program, selected: Selection, groups: Uint32Vector) {
-        let ranges = new PairIndex();
-        let counts = zeros(groups.count());
-        let failures = zeros(groups.count());
-        let shared = new Uint32Vector(groups.count());
-        for (let i: uint32 = 0; i < groups.count(); i += 1) {
-            const group = groups.at(i);
-            if (selected.facts.index.body(i) && selected.facts.failures.body(i)) {
-                failures.replace(group, 1);
+    constructor(program: Program, selected: Selection) {
+        const bodies = selected.facts.bodies;
+        let forms = zeros(bodies.count);
+        let failures = zeros(bodies.count);
+        let owners = new PairIndex();
+        let shared = new Uint32Vector(bodies.count);
+        for (let i: uint32 = 0; i < bodies.count; i += 1) {
+            if (!selected.facts.index.body(i)) {
+                continue;
             }
-            if (i === group && selected.facts.index.body(i)) {
-                const body = selected.body(i, new Host());
-                ranges.insert(i, body.owner.serial, body.expressionCount());
+            const proof = bodies.written(program, i).body;
+            const prior = owners.insert(proof.rows.owner.serial, 0, i);
+            const form = prior ?? i;
+            forms.replace(i, form + 1);
+            if (selected.facts.failures.body(i)) {
+                failures.replace(form, 1);
             }
-            const count = counts.at(group);
-            counts.replace(group, count + 1);
-        }
-        for (let i: uint32 = 0; i < groups.count(); i += 1) {
-            if (counts.at(i) > 1 || (i === groups.at(i) && selected.facts.index.body(i) && formals(program, i))) {
+            if (prior === null && proof.rows.template !== null) {
                 shared.append(i);
             }
         }
         let positions = new PairIndex();
         let rows = createList<SelectedBody>();
         if (shared.count() !== 0) {
-            const ready = new ReadyTasks(program, selected.facts.bodies);
+            const ready = new ReadyTasks(program, bodies);
             const suppliers = new Suppliers(program, selected.facts);
             const fields = new TaskFields(program, selected.facts);
             for (let i: uint32 = 0; i < shared.count(); i += 1) {
-                const group = shared.at(i);
-                const original = selected.body(group, new Host());
+                const number = shared.at(i);
+                const proof = bodies.written(program, number).body;
                 const view = new Observations(
                     program,
                     selected.facts,
-                    group,
+                    number,
                     new Host(),
-                    new WrittenStamp(original.owner, true, failures.at(group) !== 0),
+                    new WrittenStamp(proof.rows.owner, true, failures.at(number) !== 0),
                 );
                 const body = publishBody(view, ready, suppliers, fields, selected.facts.storage);
                 if (is<SelectionIssue>(body)) {
                     throw new Error(body.reason);
                 }
-                positions.insert(group, 0, rowCount(rows));
+                positions.insert(number, 0, rowCount(rows));
                 appendRow(rows, move(body));
-                if (view.code.body.rows.joinedFailures() || original.signature.fails !== view.fails) {
-                    const storage = new Observations(
-                        program,
-                        selected.facts,
-                        group,
-                        new Host(),
-                        new WrittenStamp(original.owner, false, view.fails),
-                    );
-                    const physical = publishBody(storage, ready, suppliers, fields, selected.facts.storage);
-                    if (is<SelectionIssue>(physical)) {
-                        throw new Error(physical.reason);
-                    }
-                    positions.insert(group, 1, rowCount(rows));
-                    appendRow(rows, move(physical));
-                }
             }
         }
-        let alternatives = new Alternatives();
-        if (shared.count() !== 0) {
-            alternatives.collect(program, selected, groups, counts);
-        }
-        this.alternatives = move(alternatives);
-        this.ranges = move(ranges);
+        this.program = program;
+        this.selected = selected;
+        this.forms = move(forms);
         this.positions = move(positions);
         this.rows = move(rows);
     }
 
-    choices(group: uint32, ref: ExpressionRef): List<InstanceId> {
-        const count = this.ranges.lookup(group, ref.owner.serial);
-        if (count === null || ref.position >= count) {
-            throw new Error("Expression does not belong to the written body");
+    private number(id: BodyId): uint32 {
+        const list = this.selected.facts.bodies;
+        return is<Id<InstanceKey>>(id) ? list.instance(id) : list.closure(id);
+    }
+
+    form(id: BodyId): uint32 {
+        const number = this.number(id);
+        if (number >= this.forms.count() || this.forms.at(number) === 0) {
+            throw new Error("Application is outside this selection");
         }
-        return this.alternatives.at(group, ref.position);
+        return this.forms.at(number) - 1;
     }
 
-    implementation(selected: Selection, group: uint32): borrow<SelectedBody, this | selected> {
-        const position = this.positions.lookup(group, 1);
-        return position === null ? selected.body(group, new Host()) : rowAt(this.rows, position);
+    body(selected: Selection, form: uint32): borrow<SelectedBody, this | selected> {
+        if (form >= this.forms.count() || this.forms.at(form) !== form + 1) {
+            throw new Error("Unknown written form");
+        }
+        const position = this.positions.lookup(form, 0);
+        return position === null ? selected.body(form, new Host()) : rowAt(this.rows, position);
     }
 
-    body(selected: Selection, group: uint32): borrow<SelectedBody, this | selected> {
-        const position = this.positions.lookup(group, 0);
-        return position === null ? selected.body(group, new Host()) : rowAt(this.rows, position);
+    binding(id: BodyId, at: BindingRef): BindingRef | null {
+        const form = this.form(id);
+        const joined = this.body(this.selected, form);
+        joined.binding(at);
+        const number = this.number(id);
+        const target = this.selected.body(number, new Host());
+        const bodies = this.selected.facts.bodies;
+        const source: borrow<TemplateTypes | null> = bodies.written(this.program, form).body.rows.template;
+        const member: borrow<TemplateTypes | null> = bodies.code(this.program, number).body.rows.template;
+        if (source === null && member === null) {
+            target.binding(at);
+            return at;
+        }
+        if (source === null || member === null || source.path !== member.path) {
+            throw new Error("Binding crosses a template path");
+        }
+        if (at.position >= source.bindingCount) {
+            return null;
+        }
+        const position = member.localBinding(source.sourceBinding(at.position));
+        if (position === null) {
+            return null;
+        }
+        const result = new BindingRef(target.owner, position);
+        target.binding(result);
+        return result;
+    }
+
+    here(id: BodyId, at: Occurrence): Occurrence | null {
+        const form = this.form(id);
+        const joined = this.body(this.selected, form);
+        if (is<ExpressionRef>(at)) {
+            joined.expression(at);
+        } else {
+            joined.statement(at);
+        }
+        const number = this.number(id);
+        const target = this.selected.body(number, new Host());
+        const bodies = this.selected.facts.bodies;
+        const source: borrow<TemplateTypes | null> = bodies.written(this.program, form).body.rows.template;
+        const member: borrow<TemplateTypes | null> = bodies.code(this.program, number).body.rows.template;
+        if (source === null && member === null) {
+            return at;
+        }
+        if (source === null || member === null || source.path !== member.path) {
+            throw new Error("Occurrence crosses a template path");
+        }
+        if (is<ExpressionRef>(at)) {
+            if (at.position >= source.expressions.count()) {
+                return null;
+            }
+            const position = member.localExpression(source.sourceExpression(at.position));
+            return position === null ? null : target.expressionRef(position);
+        }
+        if (at.position >= source.statementCount) {
+            return null;
+        }
+        const position = member.localStatement(source.sourceStatement(at.position));
+        if (position === null) {
+            return null;
+        }
+        const result = new StatementRef(target.owner, position);
+        target.statement(result);
+        return result;
     }
 }

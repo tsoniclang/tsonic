@@ -35,7 +35,8 @@ export class BodyList {
     }
 
     /** [lld] Proof for a written function or arrow. Use the enclosing instance and the
-     * declared path of the body. Return the original proof when no extra obligations apply.
+     * declared path of the body. Read the joined proof, or the one complete proof of its family.
+     * A path absent in a recorded joined group is an internal error. Preserve an ungrouped body.
      */
     written(program: Program, body: uint32): borrow<Verified, program> {
         design();

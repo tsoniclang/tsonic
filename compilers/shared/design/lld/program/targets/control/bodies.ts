@@ -3,6 +3,7 @@
  * Excludes: Operation ids, a second call graph or target-specific control recovery
  */
 
+import type { General } from "./cleanup.js";
 import type { DeclarationSite } from "./homes.js";
 import type { CountedLoop } from "../selection/counting.js";
 import type { Suggestion } from "../selection/suggestions.js";
@@ -894,6 +895,12 @@ export class SelectedBody {
 
     /** [lld] Return the selected ends for the requirements of this body without imposing a retention policy. */
     endingUses(): List<End> {
+        design();
+    }
+
+    /** [lld] Unfiltered verified regions, before a language projects storage.
+     * Preserve every action and its original entry and step. */
+    regions(): borrow<List<General>, this> {
         design();
     }
 

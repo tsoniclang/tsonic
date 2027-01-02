@@ -17,6 +17,9 @@ import type { SelectedBody } from "../control/bodies.js";
 import type { Selection } from "./select.js";
 
 export class Written {
+    /** [lld] Index the selected members of each verified form by the identity of the checked
+     * proof. A projection for publication has a stamp distinct from the application.
+     * Use the enclosing proof and the original path even for a renumbered arrow. */
     constructor(program: Program, selected: Selection) {
         design();
     }

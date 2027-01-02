@@ -16,12 +16,20 @@
 import { design } from "../../../design.js";
 import type { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
-import type { borrow } from "../../../platform/core.js";
+import type { borrow, origins, uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
+import type { Written } from "../publication/written.js";
 import type { Selection } from "../publication/select.js";
 import type { Need, NeedId, Site } from "./need.js";
 
 export class Needs {
+    readonly written: origins<Written, program | selected>;
+
+    /** [lld] Need ids are contiguous in declaration order. */
+    count(): uint32 {
+        design();
+    }
+
     constructor(program: Program, selected: Selection) {
         design();
     }

@@ -347,7 +347,7 @@ function choices(body: Body, kept: Kept): List<Branch> {
         const id = new Id<OperationRow>(i);
         const answer = kept.chosen(id);
         if (answer !== null) {
-            appendRow(decisions, new Branch(i, destination, answer, null));
+            appendRow(decisions, new Branch(i, destination, answer, null, body.structure().link(id).point));
         }
         const tested = kept.answered(id);
         if (tested !== null) {
@@ -355,7 +355,7 @@ function choices(body: Body, kept: Kept): List<Branch> {
             if (!is<Test>(test)) {
                 throw new Error("A recorded type answer must name its test");
             }
-            appendRow(decisions, new Branch(i, destination, tested, test.view));
+            appendRow(decisions, new Branch(i, destination, tested, test.view, body.structure().link(id).point));
         }
         destination += kept.width(id);
     }

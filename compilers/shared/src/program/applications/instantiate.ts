@@ -12,7 +12,7 @@ import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
 import { Call as InvocationNode, Literal, type ExpressionKind } from "../../core/bodies/expressions.js";
-import type { Child, ExpressionRow, Pause, OpenScalar, OpenQuotation } from "../../core/bodies/links.js";
+import { type Child, type ExpressionRow, type Pause, OpenScalar, type OpenQuotation } from "../../core/bodies/links.js";
 import { Call, CopyTarget, type Target, type EvaluationTarget, RequirementTarget } from "../../core/operations/call.js";
 import {
     type Body,
@@ -20,6 +20,7 @@ import {
     type PhaseShift,
     TemplatePositions,
     TemplateTypes,
+    CalculationSite,
     TypeIdentity,
 } from "../../core/bodies/body.js";
 import {
@@ -30,6 +31,7 @@ import {
     storedType,
     TextConstant,
     TypeKeyConstant,
+    StaticConstant,
 } from "../../core/storage/constant.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import {
@@ -160,6 +162,7 @@ export function origins(
         slots.append(body.rows.slots.at(new Id<Slot>(i)).type);
     }
     let declared = new IdList<TypeRow>();
+    let calculations = createList<CalculationSite>();
     let identities = createList<TypeIdentity>();
     let calls = createList<InstanceKey | RequirementKey | null>();
     const expressions: borrow<List<ExpressionRow>> = body.structure().expressions;
@@ -169,8 +172,16 @@ export function origins(
             expressions,
             i,
         ).kind;
+        if (is<OpenScalar>(kind)) {
+            const right = kind.right;
+            const type = right === null ? null : rowAt(expressions, right.expression.position).type;
+            appendRow(calculations, new CalculationSite(i, kind.operation.type, kind.operation, type));
+        }
         if (is<Literal>(kind)) {
             const value = shared.constants.at(kind.constant);
+            if (is<StaticConstant>(value)) {
+                appendRow(calculations, new CalculationSite(i, value.term, null, null));
+            }
             if (is<TypeKeyConstant>(value) && types.open(value.subject)) {
                 appendRow(identities, new TypeIdentity(i, value.subject));
             }
@@ -228,6 +239,7 @@ export function origins(
             : positions.copy(),
     );
     template.identities = move(identities);
+    template.calculations = move(calculations);
     template.calls = move(calls);
     return move(template);
 }

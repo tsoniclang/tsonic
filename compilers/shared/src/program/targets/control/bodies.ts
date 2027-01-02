@@ -1,3 +1,4 @@
+import type { General } from "./cleanup.js";
 import type { DeclarationSite } from "./homes.js";
 import type { CountedLoop } from "../selection/counting.js";
 import { Suggestion } from "../selection/suggestions.js";
@@ -684,6 +685,10 @@ export class SelectedBody {
 
     endingUses(): List<End> {
         return this.rows.cleanup.endingUses();
+    }
+
+    regions(): borrow<List<General>, this> {
+        return this.rows.cleanup.regions();
     }
 
     cleanup(retained: List<BindingRef>, through: Uint32Vector | null): Cleanup {

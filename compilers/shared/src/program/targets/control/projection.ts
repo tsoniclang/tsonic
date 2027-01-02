@@ -851,6 +851,10 @@ export class CleanupPlan {
         return move(result);
     }
 
+    regions(): borrow<List<General>, this> {
+        return this.all.generals;
+    }
+
     project(retained: List<BindingRef>, through: Uint32Vector | null): Cleanup {
         let bindings = zeros(rowCount(this.acquisitions));
         let count: uint32 = 0;

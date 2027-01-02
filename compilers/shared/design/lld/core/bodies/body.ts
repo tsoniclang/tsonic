@@ -6,6 +6,7 @@
  * Only a template associates an inferred binder with a prepared input row. During selection the same row can also carry the closed members still live. Do not copy either into a published body.
  */
 
+import type { OpenOperation } from "../../types/builtins/open-numbers.js";
 import { design } from "../../design.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { PairIndex } from "../../base/identity/pair-index.js";
@@ -39,7 +40,8 @@ export class Branch implements ImplicitlyCopyable {
 
     readonly subject: TypeId | null;
 
-    constructor(source: uint32, destination: uint32, yes: boolean, subject: TypeId | null) {
+    readonly point: Point;
+    constructor(source: uint32, destination: uint32, yes: boolean, subject: TypeId | null, point: Point) {
         design();
     }
 }
@@ -80,6 +82,19 @@ export class PhaseShift implements ImplicitlyCopyable {
     readonly phase: uint32;
     readonly origin: PhaseOrigin;
     constructor(position: uint32, phase: uint32, origin: PhaseOrigin) {
+        design();
+    }
+}
+
+/** [lld] Retain an open scalar operation at its declared expression, including the
+ * original second operand type. A bare compile-time term has no operator. */
+export class CalculationSite implements ImplicitlyCopyable {
+    readonly expression: uint32;
+    readonly subject: TypeId;
+    readonly operation: OpenOperation | null;
+    readonly right: TypeId | null;
+
+    constructor(expression: uint32, subject: TypeId, operation: OpenOperation | null, right: TypeId | null) {
         design();
     }
 }
@@ -160,6 +175,7 @@ export class TemplateTypes {
     readonly path: uint32;
     readonly choices: List<Branch>;
     identities: List<TypeIdentity>;
+    calculations: List<CalculationSite>;
     calls: List<InstanceKey | RequirementKey | null>;
     /** [lld] Declared types in the original place-step prefix. Substitution appends synthesized steps outside it. The retained declared steps stay a prefix after compaction. */
     readonly steps: IdList<TypeRow>;

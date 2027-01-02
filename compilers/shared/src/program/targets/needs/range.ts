@@ -1,4 +1,3 @@
-import type { Effects } from "../../../verify/effects/effects.js";
 import type { Program } from "../../rows/program.js";
 import type { Need, NeedId } from "./need.js";
 import type { IdList } from "../../../base/identity/list.js";
@@ -93,7 +92,7 @@ export class Range {
 }
 
 export class Ranges {
-    constructor(program: Program, effects: Effects) {
+    constructor(program: Program) {
         throw new Error("Unfinished range checkpoint");
     }
     at(this: mut<Ranges>, program: Program, id: NeedId, need: Need, call: CallRange): borrow<Range, this> {

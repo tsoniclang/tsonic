@@ -1,22 +1,514 @@
-import { Error } from "../../../platform/core.js";
-import type { IdList } from "../../../base/identity/list.js";
-import type { DeclarationId } from "../../../names/declarations/declaration.js";
-import type { borrow } from "../../../platform/core.js";
+import { Id } from "../../../base/identity/id.js";
+import { IdList } from "../../../base/identity/list.js";
+import { PairIndex } from "../../../base/identity/pair-index.js";
+import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import type { Declaration, DeclarationId } from "../../../names/declarations/declaration.js";
+import {
+    Error,
+    type borrow,
+    is,
+    move,
+    type mut,
+    type origins,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
+import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
+import {
+    children,
+    ClassType,
+    singleChild,
+    type TypeId,
+    type TypeRow,
+    type TypeRange,
+    Variable,
+} from "../../../types/rows/type-rows.js";
+import type { TemplateTypes } from "../../../core/bodies/body.js";
+import { Call as Invoke, FunctionValue } from "../../../core/bodies/expressions.js";
+import { BindingRef, Point, samePoint } from "../../../core/bodies/structure.js";
+import {
+    type BodyId,
+    type ExternalId,
+    ExternalKey,
+    ClosureKey,
+    InstanceKey,
+    RequirementKey,
+} from "../../../core/storage/key.js";
+import { MachineTarget } from "../../../core/operations/machine.js";
 import type { Program } from "../../rows/program.js";
 import type { Selection } from "../publication/select.js";
-import type { Need, NeedId, Site } from "./need.js";
+import { Written } from "../publication/written.js";
+import { Callable, DispatchSlot, type Invocation, type SelectedBody, type Target } from "../control/bodies.js";
+import { Action, EndOffer, EndRange, EndValue, Install } from "../control/cleanup.js";
+import type { Use } from "../control/events.js";
+import {
+    Call,
+    Choice,
+    Constant,
+    Copy,
+    End,
+    ExitSite,
+    type Fact,
+    FieldSite,
+    HeadSite,
+    Lend,
+    Need,
+    type NeedId,
+    Operate,
+    Shape,
+    Site,
+} from "./need.js";
+
+function copyTarget(target: Target): Target {
+    if (is<DispatchSlot>(target)) {
+        let suppliers = createList<BodyId | ExternalId>();
+        for (let i: uint32 = 0; i < rowCount(target.suppliers); i += 1) {
+            appendRow(suppliers, rowAt(target.suppliers, i));
+        }
+        return new DispatchSlot(target.position, move(suppliers), target.result);
+    }
+    return target;
+}
+
+function sameArguments(program: Program, left: TypeRange, right: TypeRange): boolean {
+    if (left.count !== right.count) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < left.count; i += 1) {
+        if (!program.types.argument(left, i).same(program.types.argument(right, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sameCall(program: Program, left: Call, right: Call): boolean {
+    const a = left.open;
+    const b = right.open;
+    if (is<RequirementKey>(a)) {
+        return (
+            is<RequirementKey>(b) &&
+            a.owner.same(b.owner) &&
+            a.member.same(b.member) &&
+            a.contract.same(b.contract) &&
+            a.signature.same(b.signature) &&
+            sameArguments(program, a.actuals, b.actuals)
+        );
+    }
+    if (is<InstanceKey>(a)) {
+        if (!is<InstanceKey>(b) || a.made() !== b.made() || (!a.made() && !a.declaration().same(b.declaration()))) {
+            return false;
+        }
+        const x = a.owner;
+        const y = b.owner;
+        return (x === null ? y === null : y !== null && x.same(y)) && sameArguments(program, a.actuals, b.actuals);
+    }
+    if (b !== null) {
+        return false;
+    }
+    const x = left.target;
+    const y = right.target;
+    if (is<Id<InstanceKey>>(x)) {
+        return is<Id<InstanceKey>>(y) && x.same(y);
+    }
+    if (is<Id<ExternalKey>>(x)) {
+        return is<Id<ExternalKey>>(y) && x.same(y);
+    }
+    if (is<Id<ClosureKey>>(x)) {
+        return is<Id<ClosureKey>>(y) && x.same(y);
+    }
+    if (is<DispatchSlot>(x)) {
+        return is<DispatchSlot>(y) && x.position === y.position;
+    }
+    return is<Callable>(x) && is<Callable>(y) && x.exclusive === y.exclusive;
+}
+
+function equal(program: Program, a: Fact, b: Fact): boolean {
+    if (is<Operate>(a)) {
+        return is<Operate>(b) && a.same(b);
+    }
+    if (is<Call>(a)) {
+        return is<Call>(b) && sameCall(program, a, b);
+    }
+    if (is<Choice>(a)) {
+        return is<Choice>(b) && samePoint(a.point, b.point);
+    }
+    if (is<Lend>(a)) {
+        return is<Lend>(b) && a.writes === b.writes;
+    }
+    if (is<Constant>(a)) {
+        return is<Constant>(b) && a.identity === b.identity;
+    }
+    return (is<Copy>(a) && is<Copy>(b)) || (is<End>(a) && is<End>(b)) || (is<Shape>(a) && is<Shape>(b));
+}
+
+// Each declaration has a contiguous interval. Within it, only facts about the same
+// subject can coincide. The list for a subject is normally one or two rows long.
+class Collect {
+    private readonly program: borrow<Program, program>;
+    private own: DeclarationId;
+    private last: PairIndex;
+    private heads: Uint32Vector;
+    private previous: Uint32Vector;
+    rows: List<Need>;
+    first: PairIndex;
+
+    constructor(program: Program) {
+        this.program = program;
+        this.own = new Id<Declaration>(0);
+        this.last = new PairIndex();
+        this.heads = new Uint32Vector(0xffff_ffff);
+        this.previous = new Uint32Vector(0xffff_ffff);
+        this.rows = createList<Need>();
+        this.first = new PairIndex();
+    }
+
+    begin(this: mut<Collect>, own: DeclarationId): void {
+        this.own = own;
+    }
+
+    private add(this: mut<Collect>, subject: TypeId, fact: owned<Fact>, site: Site): void {
+        if (!this.program.types.open(subject)) {
+            return;
+        }
+        const next = rowCount(this.rows);
+        const key = this.last.count();
+        const prior = this.last.insert(this.own.position, subject.position, key);
+        if (prior === null) {
+            this.heads.append(0);
+        }
+        const bucket = prior ?? key;
+        let index = this.heads.at(bucket);
+        while (index !== 0) {
+            if (equal(this.program, rowAt(this.rows, index - 1).fact, fact)) {
+                let row = editRow(this.rows, index - 1);
+                if (rowCount(row.sites) === 0 || !rowAt(row.sites, rowCount(row.sites) - 1).same(site)) {
+                    appendRow(row.sites, site);
+                }
+                return;
+            }
+            index = this.previous.at(index - 1);
+        }
+        let sites = createList<Site>();
+        appendRow(sites, site);
+        this.first.insert(this.own.position, 0, next);
+        this.previous.append(this.heads.at(bucket));
+        this.heads.replace(bucket, next + 1);
+        appendRow(this.rows, new Need(this.own, move(fact), subject, move(sites)));
+    }
+
+    private shape(this: mut<Collect>, type: TypeId, site: Site): void {
+        if (!this.program.types.open(type)) {
+            return;
+        }
+        let seen = new PairIndex();
+        let stack = new IdList<TypeRow>();
+        stack.append(type);
+        while (stack.count() !== 0) {
+            const next = stack.pop();
+            if (seen.insert(next.position, 0, 1) !== null || !this.program.types.open(next)) {
+                continue;
+            }
+            const row = this.program.types.at(next).shape;
+            if (is<Variable>(row)) {
+                continue;
+            }
+            this.add(next, new Shape(), site);
+            const one = singleChild(row);
+            if (one !== null) {
+                stack.append(one);
+            }
+            const parts = children(row);
+            if (parts !== null) {
+                for (let i = parts.count; i > 0; i -= 1) {
+                    stack.append(this.program.types.argument(parts, i - 1));
+                }
+            }
+        }
+    }
+
+    fields(this: mut<Collect>, type: TypeId): void {
+        const layout = this.program.classLayout(type);
+        if (layout === null) {
+            throw new Error("Missing class of a declared field");
+        }
+        for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+            const field = this.program.field(this.program.at(layout.fields, i));
+            const declared = field.declared;
+            if (declared === null) {
+                continue;
+            }
+            const site = new Site(0, new FieldSite(i));
+            this.shape(declared, site);
+            if (!field.content.owned()) {
+                this.add(declared, new Lend(field.content.mutable()), site);
+            }
+        }
+    }
+
+    private head(this: mut<Collect>, body: SelectedBody, path: uint32, ref: BindingRef, index: uint32): void {
+        const binding = body.binding(ref);
+        const type = binding.declared ?? binding.type;
+        const site = new Site(path, new HeadSite(index));
+        this.shape(type, site);
+        if (!binding.mode.owned()) {
+            this.add(type, new Lend(binding.mode.mutable()), site);
+        }
+    }
+
+    private call(
+        this: mut<Collect>,
+        open: TemplateTypes,
+        body: SelectedBody,
+        id: uint32,
+        invocation: Invoke<Use, Invocation>,
+    ): void {
+        const key = rowAt(open.calls, id);
+        const target = invocation.target.target;
+        const site = new Site(open.path, invocation.invoke);
+        let subject: TypeId | null = null;
+        if (key !== null) {
+            const owner = key.owner;
+            if (owner !== null && this.program.types.open(owner)) {
+                subject = owner;
+                this.shape(owner, site);
+            }
+            for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+                const argument = this.program.types.argument(key.actuals, i);
+                if (subject === null && this.program.types.open(argument)) {
+                    subject = argument;
+                }
+                this.shape(argument, site);
+            }
+            if (is<RequirementKey>(key)) {
+                this.shape(key.contract, site);
+            }
+        }
+        const callee = invocation.callee;
+        if (callee !== null) {
+            const type = body.expression(callee.expression).type;
+            this.shape(type, site);
+            if (subject === null && this.program.types.open(type)) {
+                subject = type;
+            }
+        }
+        const receiver = invocation.receiver;
+        if (subject === null && receiver !== null) {
+            subject = body.expression(receiver.expression).type;
+        }
+        if (subject === null && is<MachineTarget>(target)) {
+            subject = target.type;
+        }
+        if (subject !== null && this.program.types.open(subject)) {
+            this.add(subject, new Call(copyTarget(target), key), site);
+        }
+    }
+
+    private exits(this: mut<Collect>, body: SelectedBody, path: uint32): void {
+        const regions = body.regions();
+        for (let i: uint32 = 0; i < rowCount(regions); i += 1) {
+            const steps = rowAt(regions, i).steps;
+            for (let j: uint32 = 0; j < rowCount(steps); j += 1) {
+                const step = rowAt(steps, j);
+                if (!is<Action>(step)) {
+                    continue;
+                }
+                const work = step.work;
+                if (is<Install>(work)) {
+                    continue;
+                }
+                const site = new Site(path, new ExitSite(i, j));
+                if (is<EndValue>(work)) {
+                    this.add(work.type, new End(), site);
+                } else if (is<EndRange>(work)) {
+                    this.add(work.element, new End(), site);
+                } else {
+                    const ref = is<EndOffer>(work) ? work.value : work.binding;
+                    const binding = body.binding(ref);
+                    this.add(binding.declared ?? binding.type, new End(), site);
+                }
+            }
+        }
+    }
+
+    body(this: mut<Collect>, selected: Selection, number: uint32, body: SelectedBody): void {
+        const proof = selected.facts.bodies.written(this.program, number).body;
+        const open: borrow<TemplateTypes | null> = proof.rows.template;
+        if (open === null) {
+            return;
+        }
+        const path = open.path;
+        const signature = body.signature;
+        const receiver = signature.receiver;
+        let input: uint32 = 0;
+        if (receiver !== null) {
+            this.head(body, path, receiver, input);
+            input += 1;
+        }
+        for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
+            this.head(body, path, rowAt(signature.parameters, i), input);
+            input += 1;
+        }
+        const returns = new Site(path, new HeadSite(null));
+        const result = open.signature ?? open.result;
+        if (result !== null) {
+            this.shape(result, returns);
+            if (!signature.result.mode.owned()) {
+                this.add(result, new Lend(signature.result.mode.mutable()), returns);
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+            const binding = rowAt(body.bindings, i);
+            const type = binding.declared;
+            if (type !== null) {
+                const site = new Site(path, new BindingRef(body.owner, i));
+                this.shape(type, site);
+                if (!binding.mode.owned() && (binding.storage.storedLoan || binding.storage.interfaceLoan)) {
+                    this.add(type, new Lend(binding.mode.mutable()), site);
+                }
+            }
+        }
+        let identity: uint32 = 0;
+        let calculation: uint32 = 0;
+        for (let i: uint32 = 0; i < open.expressions.count(); i += 1) {
+            const ref = body.expressionRef(i);
+            const expression = body.expression(ref);
+            const kind = expression.kind;
+            const events = expression.events;
+            const point = rowCount(events) === 0 ? new Point(ref, 0) : rowAt(events, 0).point;
+            const site = new Site(path, point);
+            const type = open.expressions.at(i);
+            this.shape(type, site);
+            if (expression.copied) {
+                this.add(type, new Copy(), site);
+            }
+            if (is<Invoke<Use, Invocation>>(kind)) {
+                this.call(open, body, i, kind);
+            } else if (is<FunctionValue<Use>>(kind) && this.program.types.open(type)) {
+                this.add(type, new Call(kind.functionId, rowAt(open.calls, i)), new Site(path, kind.complete));
+            }
+            if (identity < rowCount(open.identities) && rowAt(open.identities, identity).expression === i) {
+                this.add(rowAt(open.identities, identity).subject, new Constant(true), site);
+                identity += 1;
+            }
+            if (calculation < rowCount(open.calculations) && rowAt(open.calculations, calculation).expression === i) {
+                const item = rowAt(open.calculations, calculation);
+                const operation = item.operation;
+                if (operation === null) {
+                    this.add(item.subject, new Constant(false), site);
+                } else {
+                    this.add(item.subject, new Operate(operation.form, item.right), site);
+                }
+                calculation += 1;
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(open.choices); i += 1) {
+            const choice = rowAt(open.choices, i);
+            const subject = choice.subject;
+            if (subject !== null) {
+                this.add(subject, new Choice(choice.point), new Site(path, choice.point));
+            }
+        }
+        this.exits(body, path);
+    }
+}
 
 export class Needs {
+    readonly written: origins<Written, program | selected>;
+    private readonly rows: List<Need>;
+    private readonly first: PairIndex;
+
     constructor(program: Program, selected: Selection) {
-        throw new Error("Unfinished sites checkpoint");
+        const written = new Written(program, selected);
+        const bodies = selected.facts.bodies;
+        let layouts = new PairIndex();
+        let sources = new PairIndex();
+        let owners = new Uint32Vector(0xffff_ffff);
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const id = new Id<TypeRow>(i);
+            const shape = program.types.at(id).shape;
+            if (is<ClassType>(shape) && shape.actuals.count !== 0 && program.classLayout(id) !== null) {
+                const owner = shape.declaration.position;
+                layouts.insert(owner, 0, i);
+                if (owner >= owners.count()) {
+                    owners.extend(owner + 1);
+                }
+            }
+        }
+        for (let i: uint32 = 0; i < bodies.count; i += 1) {
+            if (!selected.facts.index.body(i) || written.form(bodies.identity(i)) !== i) {
+                continue;
+            }
+            const root =
+                i < bodies.instances ? i : program.closure(new Id<ClosureKey>(i - bodies.instances)).owner.position;
+            const key = program.instance(new Id<InstanceKey>(root)).application;
+            if (key.made()) {
+                continue;
+            }
+            const owner = key.declaration().position;
+            if (owner >= owners.count()) {
+                owners.extend(owner + 1);
+            }
+            const rank = owners.at(owner);
+            sources.insert(owner, rank, i);
+            owners.replace(owner, rank + 1);
+        }
+        let found = new Collect(program);
+        for (let i: uint32 = 0; i < owners.count(); i += 1) {
+            const layout = layouts.lookup(i, 0);
+            if (layout === null && owners.at(i) === 0) {
+                continue;
+            }
+            found.begin(new Id<Declaration>(i));
+            if (layout !== null) {
+                found.fields(new Id<TypeRow>(layout));
+            }
+            for (let j: uint32 = 0; j < owners.at(i); j += 1) {
+                const number = sources.lookup(i, j);
+                if (number === null) {
+                    throw new Error("Missing definition in source order");
+                }
+                found.body(selected, number, written.body(selected, number));
+            }
+        }
+        this.rows = move(found.rows);
+        found.rows = createList<Need>();
+        this.first = move(found.first);
+        found.first = new PairIndex();
+        this.written = move(written);
     }
+
+    count(): uint32 {
+        return rowCount(this.rows);
+    }
+
     at(id: NeedId): borrow<Need, this> {
-        throw new Error("Unfinished sites checkpoint");
+        return rowAt(this.rows, id.position);
     }
+
     of(own: DeclarationId): IdList<Need> {
-        throw new Error("Unfinished sites checkpoint");
+        let result = new IdList<Need>();
+        const first = this.first.lookup(own.position, 0);
+        if (first !== null) {
+            for (let i = first; i < this.count() && rowAt(this.rows, i).own.same(own); i += 1) {
+                result.append(new Id<Need>(i));
+            }
+        }
+        return move(result);
     }
+
     here(own: DeclarationId, site: Site): IdList<Need> {
-        throw new Error("Unfinished sites checkpoint");
+        let result = new IdList<Need>();
+        const ids = this.of(own);
+        for (let i: uint32 = 0; i < ids.count(); i += 1) {
+            const need = this.at(ids.at(i));
+            for (let j: uint32 = 0; j < rowCount(need.sites); j += 1) {
+                if (rowAt(need.sites, j).same(site)) {
+                    result.append(ids.at(i));
+                    break;
+                }
+            }
+        }
+        return move(result);
     }
 }

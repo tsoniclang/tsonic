@@ -40,11 +40,11 @@ import type { Range } from "./range.js";
 
 export class Part implements ImplicitlyCopyable {
     readonly fact: NeedId | End | Copy;
-    readonly subject: Subject;
+    readonly at: uint32 | null;
     readonly onClass: boolean;
-    constructor(fact: NeedId | End | Copy, subject: Subject, onClass: boolean) {
+    constructor(fact: NeedId | End | Copy, at: uint32 | null, onClass: boolean) {
         this.fact = fact;
-        this.subject = subject;
+        this.at = at;
         this.onClass = onClass;
     }
 }
@@ -61,7 +61,8 @@ export class Supply {
 export interface Language {
     rules(): borrow<Rules, this>;
     answer(need: Need, range: Range): Answer;
-    supply(need: Need, subject: Subject, terms: Terms, grows: boolean): Supply | Separate;
+    onClass(need: Need): boolean;
+    supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply | Separate;
     form(need: Need, actual: TypeId): uint32;
 }
 

@@ -11,7 +11,15 @@ import type { TypeRow } from "../types/rows/type-rows.js";
 import type { InstanceKey, RequirementKey } from "../core/storage/key.js";
 import { Id } from "../base/identity/id.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { Body, BodyRows, Branch, TemplatePositions, TemplateTypes, TypeIdentity } from "../core/bodies/body.js";
+import {
+    Body,
+    BodyRows,
+    Branch,
+    TemplatePositions,
+    TemplateTypes,
+    TypeIdentity,
+    CalculationSite,
+} from "../core/bodies/body.js";
 import { type Capture, Widen } from "../core/operations/build.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
 import { type Operation, type OperationId, OperationRow } from "../core/operations/operation.js";
@@ -237,10 +245,12 @@ function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept
             after += kept.width(new Id<OperationRow>(before));
             before += 1;
         }
-        appendRow(choices, new Branch(branch.source, after, branch.yes, branch.subject));
+        appendRow(choices, new Branch(branch.source, after, branch.yes, branch.subject, branch.point));
     }
     let expressions = new IdList<TypeRow>();
     let identities = createList<TypeIdentity>();
+    let calculations = createList<CalculationSite>();
+    let next: uint32 = 0;
     let at: uint32 = 0;
     let calls = createList<InstanceKey | RequirementKey | null>();
     const owner = body.rows.owner;
@@ -251,6 +261,16 @@ function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept
                 appendRow(identities, new TypeIdentity(expressions.count(), rowAt(open.identities, at).subject));
             }
             at += 1;
+        }
+        if (next < rowCount(open.calculations) && rowAt(open.calculations, next).expression === i) {
+            const item = rowAt(open.calculations, next);
+            if (keep) {
+                appendRow(
+                    calculations,
+                    new CalculationSite(expressions.count(), item.subject, item.operation, item.right),
+                );
+            }
+            next += 1;
         }
         if (keep) {
             expressions.append(open.expressions.at(i));
@@ -267,6 +287,7 @@ function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept
         positions(body, uses, ids),
     );
     result.identities = move(identities);
+    result.calculations = move(calculations);
     result.calls = move(calls);
     rows.template = move(result);
 }

@@ -4,10 +4,11 @@
  * required for retained native storage. Departures owns the transfers.
  */
 
+import type { General } from "./cleanup.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { design } from "../../../design.js";
 import type { BindingRef, Enter, Point } from "../../../core/bodies/structure.js";
-import type { mut, owned } from "../../../platform/core.js";
+import type { borrow, mut, owned } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Cleanup, End } from "./cleanup.js";
 
@@ -40,6 +41,12 @@ export class CleanupPlan {
 
     /** [lld] Collect the end operations once per action in the unfiltered general steps, before projection selects ordered regions and retained storage. Exclude guards and installations. These are requirements, not a schedule. */
     endingUses(): List<End> {
+        design();
+    }
+
+    /** [lld] Unfiltered verified regions, before a language projects storage.
+     * Preserve every action and its original entry and step. */
+    regions(): borrow<List<General>, this> {
         design();
     }
 

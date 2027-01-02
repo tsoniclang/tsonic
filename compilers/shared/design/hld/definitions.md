@@ -116,8 +116,14 @@ An answer `Native` or `Parameter` leaves a requirement on the definition: a boun
 1. Every definition starts with the requirements of its own needs.
 2. For each call, take the requirements of the called definition and the arguments of this call.
 3. A closed argument ends the work. The call records the supplier.
-4. For an open argument the target says what it takes to supply the requirement: a list of requirements of the caller, or `Separate`.
+4. A bare parameter of the caller passes the same requirement directly. For a composed argument shared resolves the declared implementation of a member or an author-written copy or end. It substitutes the requirements of that definition in head order. The target names the form and any parts its own work adds, or gives `Separate`. Put those additional parts last. Keep the first occurrence of each equal part after substitution.
 5. A definition with a new requirement puts all its callers on the list of work again.
+
+An implementation can itself require another implementation. For example, `Wrap<K, R>.keeps` can call `R.keeps`. Supplying `keeps` for `Wrap<K, Wrap<K, R>>` builds two wrappers around the requirement on `R`. The target receives the identity of the original need so that it can refer to it in a part. It never searches for that identity or reads a method body to reconstruct requirements.
+
+A language identifies a part by position in the outer term. Shared substitutes the arguments and interns the part. A whole-term request passes the subject itself to the caller and is invalid on a growing chain. A language can prefer to place a requirement on the class. Shared does so only when the class supplies all the parameters it needs. A method whose own parameters are needed keeps its requirement.
+
+A supplier that names a class carries the requirements of writing that class even when no other use names it. Order these requirements before those of its member or hook. In `Box<V>[]` the supplier of the list uses the supplier of its element at position zero. Shared forms `Box<V>` with the actual argument for `V`.
 
 **Writing a type.** A `Shape` that uses a class, named record or union carries the requirements placed on that declaration. Substitute the arguments of the written type and record each supplier at the site in the same way as for a call. Follow nested applications as well. Identify a use by its written body or type, its need and its site. If the need does not occur there, report an internal error. An empty supplier list is valid for a use with no requirements. A requirement of a method stays with the method. The answer to `Shape` itself can be native.
 

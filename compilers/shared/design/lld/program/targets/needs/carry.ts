@@ -42,13 +42,16 @@ import type { Needs } from "./sites.js";
 
 /** [lld]
  * One thing that the caller has to have: a fact about a term of the caller, on the definition or on its class.
- * The fact is that of a need which exists, so a part refers to the need and copies no call.
+ * An existing fact is named by id. A null position requests the entire term except during growth.
+ * Otherwise index arguments in declaration order. A list, task, sequence or optional has its element
+ * first. A number indexes distinct free parameters in first occurrence order. Interpret onClass as a
+ * preference conditional on every free parameter belonging to the class. Shared alone substitutes terms.
  */
 export class Part implements ImplicitlyCopyable {
     readonly fact: NeedId | End | Copy;
-    readonly subject: Subject;
+    readonly at: uint32 | null;
     readonly onClass: boolean;
-    constructor(fact: NeedId | End | Copy, subject: Subject, onClass: boolean) {
+    constructor(fact: NeedId | End | Copy, at: uint32 | null, onClass: boolean) {
         design();
     }
 }
@@ -70,8 +73,13 @@ export class Supply {
 export interface Language {
     rules(): borrow<Rules, this>;
     answer(need: Need, range: Range): Answer;
-    /** [lld] An open term of the caller stands for the subject of the need. */
-    supply(need: Need, subject: Subject, terms: Terms, grows: boolean): Supply | Separate;
+    /** [lld] Placement preference for direct requirements and bare forwarded parameters. */
+    onClass(need: Need): boolean;
+    /** [lld] Ask only for a composed open subject. A bare parameter passes the need directly.
+     * Shared prepends the requirements of the implementing method or declared hook, with the
+     * receiver and method arguments substituted. Keep the first occurrence of each equal part.
+     * The language refers to this need by id and adds only the parts of its outer operation. */
+    supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply | Separate;
     /** [lld]
      * Asked only for a need Shape that is separate: the number of the native form of this closed type.
      * Equal numbers share a body.

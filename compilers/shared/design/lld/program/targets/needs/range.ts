@@ -9,7 +9,6 @@ import type { IdList } from "../../../base/identity/list.js";
 
 import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { Effects } from "../../../verify/effects/effects.js";
 import type { PassingMode, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Need, NeedId } from "./need.js";
@@ -96,7 +95,9 @@ export class Range {
 
 /** [lld] One range for equal bounds, member and CallRange. Form it at the first question and keep it. */
 export class Ranges {
-    constructor(program: Program, effects: Effects) {
+    /** [lld] Use declaration evidence published before either target selection or carrying.
+     * No graph of symbolic effects or closed application ids passes the program boundary. */
+    constructor(program: Program) {
         design();
     }
     at(this: mut<Ranges>, program: Program, id: NeedId, need: Need, call: CallRange): borrow<Range, this> {

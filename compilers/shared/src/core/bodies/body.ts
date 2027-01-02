@@ -1,3 +1,4 @@
+import type { OpenOperation } from "../../types/builtins/open-numbers.js";
 import { type BodyStamp, ExpressionRef, type Occurrence, Point, StatementRef } from "./structure.js";
 import {
     StructureRows,
@@ -96,7 +97,9 @@ export class Branch implements ImplicitlyCopyable {
 
     readonly subject: TypeId | null;
 
-    constructor(source: uint32, destination: uint32, yes: boolean, subject: TypeId | null) {
+    readonly point: Point;
+    constructor(source: uint32, destination: uint32, yes: boolean, subject: TypeId | null, point: Point) {
+        this.point = point;
         this.source = source;
         this.destination = destination;
         this.subject = subject;
@@ -221,6 +224,20 @@ function retainedPosition(source: uint32, count: uint32, column: Uint32Vector | 
     return column.at(found) === source ? found : null;
 }
 
+export class CalculationSite implements ImplicitlyCopyable {
+    readonly expression: uint32;
+    readonly subject: TypeId;
+    readonly operation: OpenOperation | null;
+    readonly right: TypeId | null;
+
+    constructor(expression: uint32, subject: TypeId, operation: OpenOperation | null, right: TypeId | null) {
+        this.expression = expression;
+        this.subject = subject;
+        this.operation = operation;
+        this.right = right;
+    }
+}
+
 export class TemplateTypes {
     private readonly positions: TemplatePositions;
     readonly statementCount: uint32;
@@ -229,6 +246,7 @@ export class TemplateTypes {
     readonly path: uint32;
     readonly choices: List<Branch>;
     identities: List<TypeIdentity>;
+    calculations: List<CalculationSite>;
     calls: List<InstanceKey | RequirementKey | null>;
     readonly steps: IdList<TypeRow>;
     readonly owner: BodyStamp;
@@ -261,6 +279,7 @@ export class TemplateTypes {
         this.slots = move(slots);
         this.expressions = move(expressions);
         this.identities = createList<TypeIdentity>();
+        this.calculations = createList<CalculationSite>();
         this.calls = createList<InstanceKey | RequirementKey | null>();
     }
 
