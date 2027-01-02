@@ -299,7 +299,7 @@ export function main(): void {
 });
 
 test("an identity cast after substitution keeps the stored enum for a second arm test", () => {
-    const { project } = checked(`
+    const { project, code } = checked(`
 class P {}
 class K {}
 class X {}
@@ -317,5 +317,6 @@ export function main(): void {
     if (classify<K>(ks, true) !== 1 || classify<X>(xs, true) !== 1) throw new Error("skip");
     if (classify<K>(ks, false) !== 3) throw new Error("empty");
 }`);
+    assert.equal(code.match(/\bfn classify</g)?.length, 1);
     run(project);
 });

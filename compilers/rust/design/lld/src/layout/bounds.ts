@@ -2,6 +2,7 @@ import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Operate, NeedId } from "@program/targets/needs/need";
 import type { Requirements } from "@program/targets/needs/carry";
 /** [lld]
+ * Compare actual arguments only to plan release. Variation in storage is a distinct relation on layouts. Quantification of routines comes from declared binders, including those with a single supplied type.
  * An atomic word already requires a sized scalar. The result and the non-temporary bindings
  * determine storage obligations. A returned reference or record of references does not by
  * itself require a second type. Ignore synthetic observations of the same parameter.
@@ -130,7 +131,7 @@ export class Variation {
         design();
     }
     /** [lld] Compare the substitutions at this position, including consuming end needs. */
-    compare(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+    compareEnds(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
         design();
     }
     /** [lld] Require an explicit end for mixed applications and elements consumed in ordered storage. */

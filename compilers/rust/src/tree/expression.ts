@@ -182,6 +182,7 @@ export class AtomicMethod implements ImplicitlyCopyable {
 }
 
 export class Builtin implements ImplicitlyCopyable {
+    qualification: Type | null;
     readonly path: string;
     readonly inputs: Run<Expression>;
     readonly propagate: boolean;
@@ -190,6 +191,7 @@ export class Builtin implements ImplicitlyCopyable {
     constructor(path: owned<string>, inputs: Run<Expression>, propagate: boolean) {
         this.convertFailure = false;
         this.typedIntegers = false;
+        this.qualification = null;
         this.path = path;
         this.inputs = inputs;
         this.propagate = propagate;

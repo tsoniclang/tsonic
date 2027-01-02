@@ -1,5 +1,8 @@
 import type { OutputModules } from "../../selection/modules.js";
 /** [lld]
+ * Refer to the conditional field capability of the selected structural question. Both tests and reads use its checked positive arms.
+ * Emit the type and operations of each native union projection together.
+ * Declare the family traits with the other native associated items.
  * Emit native associated items for the shared evaluations before writing structural contracts.
  * An inherent generic receiver supplies one implementation per shared receiver family for a closed contract. Bind the owner parameters and require the supplying methods’ predicates. Overload selectors stay distinct.
  * Emit the scalar read trait once. Its owner borrows its own associated type. Text supplies str,

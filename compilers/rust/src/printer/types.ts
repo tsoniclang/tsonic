@@ -304,7 +304,24 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     if ((type.name === "boxed-object" || type.name === "read-object") && inner !== null) {
         return object(out, tree, type, tree.types.at(inner), names);
     }
+    if (type.name === "associated-payload" && inner !== null) {
+        out.text("<() as ");
+        printType(out, tree, tree.types.at(inner));
+        out.text(">::Payload");
+        return;
+    }
     const inputs = type.actuals;
+    if (type.name === "tuple" && inputs !== null) {
+        out.text("(");
+        for (let i: uint32 = 0; i < inputs.count; i += 1) {
+            if (i !== 0) {
+                out.text(", ");
+            }
+            printType(out, tree, tree.types.at(tree.types.item(inputs, i)));
+        }
+        out.text(")");
+        return;
+    }
     if ((type.name === "fn" || type.name === "try-fn") && inner !== null && inputs !== null) {
         out.text("fn(");
         for (let i: uint32 = 0; i < inputs.count; i += 1) {

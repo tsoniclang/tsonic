@@ -5,6 +5,9 @@ import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 /** [lld]
+ * Refer to the conditional field capability of the selected structural question. Both tests and reads use its checked positive arms.
+ * Constrain a union payload by the complete ordered tuple of arms and project it before choosing any closed enum spelling.
+ * Bind an applied nominal constructor to its family trait. Keep the application as a projection of that binder, with the written arguments.
  * Use the same structural prerequisites on a generic implementation and on the method that supplies its operation.
  * A function pointer in an open field uses the declared arguments and result.
  * Preserve the selected calling convention, failure channel and executor.

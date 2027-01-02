@@ -70,8 +70,11 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         types/
           arrow.ts                The code of an arrow.
           environment.ts          The struct of what an arrow has captured, and its two ends.
+          constructors.ts         Native applications and associated type implementations.
           evaluations.ts          Associated constants indexed by the free parameters of a computation.
           generic.ts              Declared parameters and arguments at type and call occurrences.
+          joins.ts                Associated payloads, constructors and tests of an open union.
+          questions.ts            Checked record predicates and borrowed field projections.
           inference.ts            Which declared binder positions are fixed by typed operands at a call.
           interface.ts            The trait of an interface and its impl for each class.
           packing.ts              Physical field declarations and packed alignment.
@@ -96,11 +99,14 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         carrier.ts              Typed block, cell and atomic representations.
         class.ts                The struct of a class or a record: fields, what is derived.
         bounds.ts               Selected static trait witnesses and forwarded generic obligations.
+        constructors.ts         Nominal template identities, hole positions and associated type domains.
         definitions.ts          Rust storage and signature requirements on shared generic groups.
         ends.ts                 Physical destruction and native drop decisions before definition selection.
         deliveries.ts           The selected native callable representation.
         driver.ts               Selected hidden argument and its Rust type.
         environment.ts          Rust environment declarations, lifetimes and adapter names.
+        joins.ts                Open arm patterns that can coincide under substitution.
+        questions.ts            Record predicates on declared parameters.
         layout.ts               Native forms for selected types, loans and ends.
         loan.ts                 Choose the form under the checked access and support.
         origins.ts              The lifetimes of a signature, from the origins of its result.

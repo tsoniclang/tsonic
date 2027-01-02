@@ -1,3 +1,4 @@
+import { structuralField, structuralTest } from "../types/questions.js";
 import { DetachTask, RetainTask, StartTask } from "../../tree/choices.js";
 import { enterDecision, projectedArm } from "../statements/patterns.js";
 import { inputHome } from "../frame/bindings.js";
@@ -243,7 +244,8 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
     }
     if (is<TypeTest<Use>>(node)) {
         const input = operand(frame, page, node.value);
-        return test(frame, page, node, input);
+        const checked = structuralTest(frame, page, use.expression, input);
+        return checked ?? test(frame, page, node, input);
     }
     if (is<Cast<Use>>(node)) {
         if (readProjection(page, use, node)) {
@@ -363,7 +365,10 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
         return projectedArm(frame, page, use, owner, part.type);
     }
     if (is<SharedField>(part)) {
-        return common(frame.tree, forms, owner, part);
+        const base: borrow<PublishedExpression> = page.body.expression(node.base.expression).kind;
+        const subject = is<Read>(base) && is<BindingRef>(base.root) ? page.body.binding(base.root).type : type;
+        const checked = structuralField(frame, page, subject, part.name, value);
+        return checked ?? common(frame.tree, forms, owner, part);
     }
     const index = operand(frame, page, part.selector);
     return element(frame, page, node, use, new ElementOperands(value, index));

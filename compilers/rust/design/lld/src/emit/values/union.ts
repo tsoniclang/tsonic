@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the same associated operations for an injection into a projected union and the later tests of its arms.
  * At a written call use the declared signature for access and the caller's applied result for its arms.
  * Distinct declaration binders can name the same delivered type after substitution.
  * A declared call with a source result loan delivers the same loan of the arms as a callable. Preserve it through saves and return without taking a reference to each reference.

@@ -144,10 +144,7 @@ export class Variation {
         }
     }
 
-    compare(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
-        if (!a.same(b)) {
-            this.varying.insert(group, slot, 1);
-        }
+    compareEnds(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
         if (mixedEnd(ends, a, b)) {
             this.explicit.insert(group, slot, 1);
         }

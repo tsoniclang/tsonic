@@ -1,5 +1,8 @@
 import type { Families } from "../layout/definitions.js";
 /** [lld]
+ * Allocate a local trait for a checked record question about a type parameter. Other type tests use their own representation.
+ * Keep generated union projection names in the same namespace as the other native trait names.
+ * Each used constructor arity gets one collision-free trait name in the type module.
  * Reserve each associated constant trait in the types module using the shared evaluation position.
  * Claim the read projection name in the types module alongside its other traits.
  * Name a lexical overload trait from its source caller and Operation. Reserve it in the same namespace as the interface traits.

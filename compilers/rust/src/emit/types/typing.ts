@@ -1,3 +1,4 @@
+import { constructorType } from "./constructors.js";
 import type { ModuleKey } from "@source/project";
 import { IdList } from "@base/identity/list";
 import { type Carrier, carrierWord } from "@types/rows/carrier";
@@ -175,7 +176,7 @@ function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, spelling: Type):
     return applied;
 }
 
-function choiceType(tree: mut<Tree>, forms: Forms, id: TypeId, loan: boolean): Type | null {
+export function choiceType(tree: mut<Tree>, forms: Forms, id: TypeId, loan: boolean): Type | null {
     const path = forms.layout.structs.unions.path(forms.program, id, loan);
     tree.usage.name(path);
     let choice = new Type(path, null, null, null);
@@ -189,8 +190,7 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     // A closed constructor is interned with its captured arguments.
     // Its type witness is never read, evaluated or stored as data.
     if (program.types.kind(id).same(kindTypeConstructor)) {
-        const unit = tree.types.add(new Type("()", null, null, null));
-        return new Type("", unit, id.position + 1, null);
+        return constructorType(tree, forms, null, null, id);
     }
     const carrier = program.types.carrier(id);
     if (carrier !== null) {

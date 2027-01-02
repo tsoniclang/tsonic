@@ -5,6 +5,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { optionalPayload } from "@program/types/type-contents";
 import { kindBlock, kindList, kindNominal, kindRecord, kindUnion } from "@types/domains/domains";
 import { type TypeId, Variable } from "@types/rows/type-rows";
+import { openJoin } from "../../layout/joins.js";
 import { DirectField } from "../../tree/choices.js";
 import {
     type Expression,
@@ -48,6 +49,10 @@ function constrains(forms: Forms, id: InstanceId, open: TypeId, closed: TypeId, 
     if (is<Variable>(shape)) {
         const position = forms.layout.families.binder(forms.program, id, open);
         return position !== null && position === slot;
+    }
+    if (openJoin(forms.program, open)) {
+        // A projected associated type is not injective.
+        return false;
     }
     const kind = forms.program.types.kind(open);
     const payload = optionalPayload(forms.program, open);

@@ -1,9 +1,12 @@
+import { questionBounds } from "./questions.js";
 import { carrierWord } from "@types/rows/carrier";
 import type { PublishedExpression } from "@program/targets/control/bodies";
 import { Read } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import type { Program } from "@program/rows/program";
 import { routineSubject } from "@program/targets/parameters/subject";
+import { constructorType, familyBound, projection } from "./constructors.js";
+import { joinBounds, joinedType } from "./joins.js";
 import { evaluationBounds } from "./evaluations.js";
 import { inferred, ownerCount } from "./inference.js";
 import { numericRule } from "../values/number.js";
@@ -40,7 +43,14 @@ import {
     kindString,
     kindUnion,
 } from "@types/domains/domains";
-import { Variable, InterfaceType, type PassingMode, type TypeId } from "@types/rows/type-rows";
+import {
+    Variable,
+    Application,
+    ConstructorType,
+    InterfaceType,
+    type PassingMode,
+    type TypeId,
+} from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Run } from "../../tree/run.js";
@@ -324,6 +334,8 @@ function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32
     readPredicates(tree, page, id, rows);
     scalarPredicates(tree, forms, id, rows);
     evaluationBounds(tree, page, id, rows);
+    joinBounds(tree, forms, id, rows);
+    questionBounds(tree, forms, id, rows);
     return rows.count() === 0 ? null : tree.types.run(rows);
 }
 
@@ -374,6 +386,11 @@ function parameters(tree: mut<Tree>, offset: uint32, count: uint32, page: Source
                 const prior = slot.requirement;
                 slot.requirement = prior === null ? bound : concat(prior, concat(" + ", bound));
             }
+            slot.requirement = familyBound(
+                new Forms(page.program, page.layout),
+                subject.actual(page.program, position),
+                slot.requirement,
+            );
             const release = endOfParameter(page.layout, key, position);
             if (release !== null) {
                 const prior = slot.requirement;
@@ -577,6 +594,21 @@ export function argument(
             const slot = parameterSlot(forms, scope, shape, open);
             if (slot !== null) {
                 return parameter(slot);
+            }
+        }
+        if (scope !== null && is<Id<InstanceKey>>(scope) && forms.program.types.kind(open).same(kindUnion)) {
+            const joined = joinedType(tree, forms, scope, open);
+            if (joined !== null) {
+                return joined;
+            }
+        }
+        if (is<ConstructorType>(shape)) {
+            return constructorType(tree, forms, scope, open, id);
+        }
+        if (is<Application>(shape)) {
+            const projected = projection(tree, forms, scope, shape, id);
+            if (projected !== null) {
+                return projected;
             }
         }
         const kind = forms.program.types.kind(open);

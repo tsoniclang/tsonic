@@ -1,4 +1,7 @@
 /** [lld]
+ * A structural question matches a reference to its subject. Render each field as an optional loan from the accepting arm and no projection from a rejected arm.
+ * A joined union prints its associated payload and the injections and discriminators used by the routine. Collapsed arms use the value directly. Tagged arms use their stored variant.
+ * Declare Of over the bound entries and define it by the image only on an implementation.
  * A trait declares its typed constant. Each implementation initializes it from its supplied answer.
  * Quantify the receiver before the implemented trait. Put the method prerequisites after the receiver.
  * Print the associated read type as a bound on the trait and a definition in its implementations.

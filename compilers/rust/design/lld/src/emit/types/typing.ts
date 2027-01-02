@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the native constructor witness with its captures as the argument of a closed application.
  * A read of an open scalar field in an all-read pattern carries the same address as the open declaration. Keep the original loan on the field.
  * Keep the original signed integer, character or truth value for a native
  * const argument. The u32 extent uses an unsuffixed decimal for usize.
@@ -34,6 +35,11 @@ export class Forms {
     constructor(program: Program, layout: Layout) {
         design();
     }
+}
+
+/** [lld] Name the non-absent enum of a selected union, independent of the enclosing option. */
+export function choiceType(tree: mut<Tree>, forms: Forms, id: TypeId, loan: boolean): Type | null {
+    design();
 }
 
 export function armType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {

@@ -1,3 +1,4 @@
+import { question } from "../layout/questions.js";
 import { OverloadKey } from "@core/storage/key";
 import type { Families } from "../layout/definitions.js";
 import { Id } from "@base/identity/id";
@@ -348,6 +349,19 @@ function appliedUnions(program: Program, selected: Selected, families: Families,
 }
 
 function reserveContracts(program: Program, families: Families, words: mut<RustNames>, style: boolean): void {
+    const declared = families.requirements.declared();
+    for (let i: uint32 = 0; i < declared.count(); i += 1) {
+        if (question(program, declared, i) !== null) {
+            reserveType(words, "tsonic_types", "HasFields");
+            break;
+        }
+    }
+    if (families.joins.patterns.count() !== 0) {
+        reserveType(words, "tsonic_types", "Joined");
+    }
+    if (families.constructors.arities().count() !== 0) {
+        reserveType(words, "tsonic_types", "Family");
+    }
     if (families.requirements.evaluations.count() !== 0) {
         reserveType(words, "tsonic_types", "Evaluation");
     }
@@ -373,6 +387,17 @@ function contractNames(
     words: mut<RustNames>,
     style: boolean,
 ): void {
+    const declared = families.requirements.declared();
+    for (let i: uint32 = 0; i < declared.count(); i += 1) {
+        const name = question(program, declared, i) === null ? "" : words.claimType("tsonic_types", "HasFields");
+        appendRow(names.questions, name);
+    }
+    for (let i: uint32 = 0; i < families.joins.patterns.count(); i += 1) {
+        appendRow(names.joins, words.claimType("tsonic_types", "Joined"));
+    }
+    for (let i: uint32 = 0; i < families.constructors.arities().count(); i += 1) {
+        appendRow(names.constructors, words.claimType("tsonic_types", "Family"));
+    }
     for (let i: uint32 = 0; i < families.requirements.evaluations.count(); i += 1) {
         appendRow(names.evaluations, words.claimType("tsonic_types", "Evaluation"));
     }

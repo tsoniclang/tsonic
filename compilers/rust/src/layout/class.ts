@@ -17,6 +17,9 @@ export class StructNames {
     unions: UnionNames;
     contracts: List<string>;
     evaluations: List<string>;
+    joins: List<string>;
+    questions: List<string>;
+    constructors: List<string>;
     readForm: string;
     endMarker: string;
     endRoute: string;
@@ -30,6 +33,9 @@ export class StructNames {
     constructor(count: uint32) {
         this.contracts = createList<string>();
         this.evaluations = createList<string>();
+        this.joins = createList<string>();
+        this.questions = createList<string>();
+        this.constructors = createList<string>();
         this.readForm = "";
         this.endMarker = "";
         this.endRoute = "";

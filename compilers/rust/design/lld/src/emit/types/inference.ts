@@ -1,4 +1,5 @@
 /** [lld] Infer a list of arguments together, only when the checked input positions and
+ * A union payload projection does not determine any argument of its declaring trait.
  * their emitted values determine every declaration slot. Contextual constructors
  * and a projected read type alone never determine their owner. The receiver and
  * method arguments have disjoint scopes. The width of the first is the offset

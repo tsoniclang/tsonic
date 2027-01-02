@@ -38,6 +38,7 @@ import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { rowAt, rowCount } from "@platform/list";
+import { joinedArm, joinedTest } from "../types/joins.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { arrowPath, supplierTag } from "../../selection/names.js";
 import {
@@ -154,6 +155,16 @@ export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value:
     const forms = new Forms(page.program, page.layout);
     const loan = storedView(frame, page, row.value);
     const union = page.program.types.kind(type).same(kindUnion);
+    if (union && page.program.types.open(type)) {
+        let members = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < rowCount(row.types); i += 1) {
+            members.append(rowAt(row.types, i));
+        }
+        const answer = joinedTest(frame, page, type, value, members);
+        if (answer !== null) {
+            return answer;
+        }
+    }
     let tags = new IdList<VariantPath>();
     for (let i: uint32 = 0; i < rowCount(row.types); i += 1) {
         const member = rowAt(row.types, i);
@@ -496,6 +507,12 @@ export function convertUnion(
         absenceValue.annotation = valueType(frame.tree, forms, source.type);
         frame.statement(absenceValue);
         return frame.expression(new Optional(null));
+    }
+    if (page.program.types.open(target)) {
+        const joined = joinedArm(frame, page, target, source.type, source.value);
+        if (joined !== null) {
+            return joined;
+        }
     }
     if (!page.program.types.kind(source.type).same(kindUnion)) {
         return packPayload(frame, page, source, target, read);

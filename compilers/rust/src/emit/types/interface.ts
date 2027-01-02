@@ -1,4 +1,7 @@
+import { questionTraits } from "./questions.js";
 import { effectNever, type Contract } from "@program/targets/needs/range";
+import { joinTraits } from "./joins.js";
+import { familyTraits } from "./constructors.js";
 import { evaluationTraits } from "./evaluations.js";
 import { Witness, readSelector } from "../../layout/bounds.js";
 import { overloadSelector } from "@program/targets/needs/need";
@@ -471,6 +474,9 @@ function readForms(tree: mut<Tree>, forms: Forms): boolean {
 }
 
 export function staticTraits(tree: mut<Tree>, forms: Forms): boolean {
+    familyTraits(tree, forms);
+    joinTraits(tree, forms);
+    questionTraits(tree, forms);
     if (!readForms(tree, forms) || !evaluationTraits(tree, forms)) {
         return false;
     }

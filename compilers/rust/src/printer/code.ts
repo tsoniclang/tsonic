@@ -74,7 +74,7 @@ import {
     Variable,
     Vector,
 } from "../tree/expression.js";
-import { ArrowForm } from "../tree/type.js";
+import { ArrowForm, type Type } from "../tree/type.js";
 import { instructionCast, MachinePrinter } from "./machine.js";
 import { functionItem, jobCall, jobEnd, jobStart, printType } from "./types.js";
 import { adjustmentEnd, adjustmentStart, runtimeExpression } from "./runtime.js";
@@ -90,6 +90,14 @@ import { byteStep, character, textValue, template } from "./words.js";
 import { numberText, inferredInteger } from "./numbers.js";
 import type { Writer } from "./writer.js";
 import { rustTightest } from "../tree/operator.js";
+
+function qualify(out: mut<Writer>, tree: Tree, qualification: Type | null): void {
+    if (qualification !== null) {
+        out.text("<() as ");
+        printType(out, tree, qualification);
+        out.text(">::");
+    }
+}
 
 export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     printExpression(out, tree, id, true);
@@ -144,12 +152,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Converted | NativeField | Tuple>(row)) {
         conversion(out, tree, row);
     } else if (is<Global>(row)) {
-        const qualification = row.qualification;
-        if (qualification !== null) {
-            out.text("<() as ");
-            printType(out, tree, qualification);
-            out.text(">::");
-        }
+        qualify(out, tree, row.qualification);
         globalName(out, row);
     } else if (is<AtomicMethod>(row)) {
         new MachinePrinter(expression).atomic(out, tree, row);
@@ -616,6 +619,7 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
             out.text("match ");
         }
     } else if (is<Builtin>(row)) {
+        qualify(out, tree, row.qualification);
         out.path(row.path);
     } else {
         if (row.receiverSyntax && (groups === null || groups.at(0) === 0)) {

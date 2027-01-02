@@ -1,4 +1,5 @@
 /** [lld]
+ * Refer to the conditional field capability of the selected structural question. Both tests and reads use its checked positive arms.
  * Evaluate a negated input once before applying logical negation.
  * A generic comparison observes both operands by place in source order. Borrow the associated
  * read form of stored owners. A read of the same scalar through its base projection keeps

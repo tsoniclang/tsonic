@@ -6,6 +6,7 @@ import {
     type Adjustment,
 } from "./choices.js";
 /** [lld]
+ * A supplied operation may qualify its function by the trait that also determines its payload.
  * A qualified constant refers to the trait applied to the exact determining arguments on the unit receiver.
  * Dispatch names an optional static trait path for an associated function with no implicit receiver. The failure convention is independent of the spelling.
  * Owns: Closed Rust expression rows of one tree.
@@ -131,6 +132,7 @@ export class AtomicMethod implements ImplicitlyCopyable {
 }
 
 export class Builtin implements ImplicitlyCopyable {
+    qualification: Type | null;
     readonly path: string;
     readonly inputs: Run<Expression>;
     readonly propagate: boolean;

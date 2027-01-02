@@ -1,5 +1,8 @@
 import type { FieldStorage } from "../tree/choices.js";
 /** [lld]
+ * Keep structural question names indexed by the declared need.
+ * Name an associated payload by its full declared pattern, never by a single observed arm.
+ * Store the names of the applied constructor traits in native domain order.
  * Keep the name of each evaluation trait in shared order, distinct from source names.
  * Hold the allocated name of the local scalar read projection when required.
  * Allocate a separate Rust name for an application alias at its own module. This never redirects a position used for an open declaration.
@@ -24,6 +27,9 @@ export class StructNames {
     unions: UnionNames;
     contracts: List<string>;
     evaluations: List<string>;
+    joins: List<string>;
+    questions: List<string>;
+    constructors: List<string>;
     readForm: string;
     endMarker: string;
     /** [lld] The native associated marker of each consuming operation has its own local trait. */

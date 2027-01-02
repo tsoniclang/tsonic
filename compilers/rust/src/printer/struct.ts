@@ -503,6 +503,133 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     out.text(" }");
 }
 
+function structural(out: mut<Writer>, tree: Tree, row: Trait): void {
+    const question = row.question;
+    const args = row.parameters;
+    if (question === null || args === null) {
+        return;
+    }
+    const subject = tree.types.at(tree.types.item(args, 0));
+    const prefix = concat("crate::tsonic_types::", concat(row.name, "::"));
+    const arms = question.arms;
+    for (let i: uint32 = 0; i <= question.fields.count; i += 1) {
+        const method = i === 0 ? "accepts" : concat("read_", decimal(i - 1));
+        if (!tree.usage.names(concat(prefix, method))) {
+            continue;
+        }
+        out.line();
+        out.text(concat("fn ", method));
+        const constant = arms.count === 0 || (i === 0 && question.complete);
+        out.text(row.concrete !== null && constant ? "(_: &" : "(value: &");
+        printType(out, tree, subject);
+        out.text(") -> ");
+        if (i === 0) {
+            out.text("bool");
+        } else {
+            out.text("Option<&");
+            printType(out, tree, tree.types.at(tree.types.item(question.fields, i - 1)));
+            out.text(">");
+        }
+        if (row.concrete === null) {
+            out.text(";");
+        } else if (arms.count === 0) {
+            out.text(i === 0 ? " { false }" : " { None }");
+        } else if (i === 0 && question.complete) {
+            out.text(" { true }");
+        } else {
+            out.text(" { match value { ");
+            for (let j: uint32 = 0; j < arms.count; j += 1) {
+                const arm = tree.tags.at(tree.tags.item(arms, j));
+                if (arm.optional) {
+                    out.text("Some(");
+                }
+                if (arm.path !== "") {
+                    out.path(arm.path);
+                    out.text("(");
+                }
+                out.text(i === 0 ? "_" : "item");
+                if (arm.path !== "") {
+                    out.text(")");
+                }
+                if (arm.optional) {
+                    out.text(")");
+                }
+                if (i === 0) {
+                    out.text(" => true, ");
+                } else {
+                    const read = tree.projections.at(tree.projections.item(question.reads, (i - 1) * arms.count + j));
+                    out.text(" => Some(&item.");
+                    out.text(read.name);
+                    out.text("), ");
+                }
+            }
+            if (!question.complete) {
+                out.text(i === 0 ? "_ => false, " : "_ => None, ");
+            }
+            out.text("} }");
+        }
+    }
+}
+
+function joined(out: mut<Writer>, tree: Tree, row: Trait): void {
+    const arms = row.joined;
+    if (arms === null) {
+        return;
+    }
+    const payload = row.image;
+    out.line();
+    out.text("type Payload");
+    if (payload !== null) {
+        out.text(" = ");
+        printType(out, tree, payload);
+    }
+    out.text(";");
+    const prefix = concat("crate::tsonic_types::", concat(row.name, "::"));
+    for (let i: uint32 = 0; i < arms.count; i += 1) {
+        const arm = tree.variants.at(tree.variants.item(arms, i));
+        const inject = concat("inject_", decimal(i));
+        if (tree.usage.names(concat(prefix, inject))) {
+            out.line();
+            out.text(concat("fn ", inject));
+            out.text("(value: ");
+            printType(out, tree, arm.type);
+            out.text(") -> Self::Payload");
+            if (payload === null) {
+                out.text(";");
+            } else if (arm.name === "") {
+                out.text(" { value }");
+            } else {
+                out.text(" { ");
+                out.path(arm.name);
+                out.text("(");
+                if (arm.recursive) {
+                    out.path("tsonic_runtime::Block::new");
+                    out.text("(value)");
+                } else {
+                    out.text("value");
+                }
+                out.text(") }");
+            }
+        }
+        const test = concat("has_", decimal(i));
+        if (tree.usage.names(concat(prefix, test))) {
+            out.line();
+            out.text(concat("fn ", test));
+            out.text(payload !== null && arm.name === "" ? "(_: " : "(value: ");
+            out.text("&Self::Payload) -> bool");
+            if (payload === null) {
+                out.text(";");
+            } else if (arm.name === "") {
+                out.text(" { true }");
+            } else {
+                out.text(" { matches!(value, ");
+                out.path(arm.name);
+                out.text("(_)) }");
+            }
+        }
+    }
+}
+
 export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     const type = row.concrete;
     out.text(type === null ? "pub trait " : "impl ");
@@ -539,6 +666,20 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     }
     out.text(" {");
     out.depth += 1;
+    joined(out, tree, row);
+    structural(out, tree, row);
+    const family = row.family;
+    if (family !== null) {
+        out.line();
+        out.text("type Of");
+        out.text(typeParameters(tree, family, "", true));
+        const image = row.image;
+        if (image !== null) {
+            out.text(" = ");
+            printType(out, tree, image);
+        }
+        out.text(";");
+    }
     const constant = row.constantType;
     if (constant !== null) {
         out.line();

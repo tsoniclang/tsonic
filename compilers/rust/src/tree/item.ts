@@ -1,3 +1,4 @@
+import type { Projection, VariantPath } from "./expression.js";
 import { type GateMode } from "./choices.js";
 import type { owned, ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
@@ -529,6 +530,19 @@ export class TraitEnd implements ImplicitlyCopyable {
     }
 }
 
+export class Question implements ImplicitlyCopyable {
+    readonly fields: Run<Type>;
+    readonly arms: Run<VariantPath>;
+    readonly reads: Run<Projection>;
+    readonly complete: boolean;
+    constructor(fields: Run<Type>, arms: Run<VariantPath>, reads: Run<Projection>, complete: boolean) {
+        this.fields = fields;
+        this.arms = arms;
+        this.reads = reads;
+        this.complete = complete;
+    }
+}
+
 export class Trait implements ImplicitlyCopyable {
     readonly name: string;
     readonly concrete: Type | null;
@@ -537,6 +551,10 @@ export class Trait implements ImplicitlyCopyable {
     readonly end: TraitEnd | null;
     parents: Run<string> | null;
     readView: Type | null;
+    question: Question | null;
+    joined: Run<Variant> | null;
+    family: Run<Type> | null;
+    image: Type | null;
     constantType: Type | null;
     constantValue: Id<Expression> | null;
     binders: Run<Type> | null;
@@ -549,6 +567,10 @@ export class Trait implements ImplicitlyCopyable {
         this.parameters = null;
         this.parents = null;
         this.readView = null;
+        this.joined = null;
+        this.question = null;
+        this.family = null;
+        this.image = null;
         this.constantType = null;
         this.constantValue = null;
         this.binders = null;

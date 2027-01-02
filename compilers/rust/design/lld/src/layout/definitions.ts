@@ -6,8 +6,13 @@ import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Groups } from "@program/targets/needs/groups";
 import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Constructors } from "./constructors.js";
+import type { Joins } from "./joins.js";
 import type { EndPlan } from "./ends.js";
 /** [lld]
+ * Read each routine binder once from the declared subject, skipping aliases. Compare its applications only for different end handling, never for whether to quantify the binder.
+ * Retain the collapse-prone union patterns of the shared definitions next to their native layout choices.
+ * Share the local class declaration index between native copies and constructor projections.
  * Read ordinary record binders directly from the shared pattern. Only all-read storage or a field with a distinct representation changes the native width.
  * Classify an immutable read from its written parameter and the propagated operations.
  * A read-only binder takes ?Sized. An owner also needed by value keeps its own type.
@@ -115,6 +120,8 @@ export class BindingEnd implements ImplicitlyCopyable {
 }
 
 export class Families {
+    readonly joins: Joins;
+    readonly constructors: Constructors;
     /** [lld] All obligations for declarations and all suppliers by original call site. */
     readonly requirements: borrow<Requirements, requirements>;
     /** [lld] The joined body for each definition and each arrow built on a retained side. */

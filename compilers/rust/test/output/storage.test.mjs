@@ -84,15 +84,32 @@ test("a generic conversion can leave a bare payload or a tagged union", async ()
     const { project, diagnostic } = emit(row.content.source);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(
-        text,
-        /fn f_k\(b: Option<K>\) -> Option<K> \{\s*if b\.is_none\(\) \{\s*return None;\s*\}\s*Some\(b\.unwrap\(\)\)\s*\}/,
-    );
-    assert.match(
-        text,
-        /fn f_t2\(b: Option<(KOrT2|T2OrK)>\) -> Option<\1> \{\s*if b\.is_none\(\) \{\s*return None;\s*\}\s*Some\(b\.unwrap\(\)\)\s*\}/,
-    );
+    assert.equal(text.match(/\bfn f</g)?.length, 1);
+    assert.match(text, /type Payload = K;/);
+    assert.match(text, /type Payload = (?:KOrT2|T2OrK);/);
+    assert.match(text, /is_none\(\)/);
     checkClient(project, "assert_eq!(library::run(), 47);");
+});
+
+test("a joined union is selected by the full tuple of generic arms", () => {
+    const { project, diagnostic } = emit(`
+class First {}
+class Second {}
+function which<T, U>(x: owned<T | U | null>): T | U | null {
+    if (x === null) return null;
+    return move(x);
+}
+export function run(): boolean {
+    const one = which<First, First>(new First());
+    const two = which<First, Second>(new Second());
+    return one !== null && is<Second>(two);
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/\bfn which</g)?.length, 1);
+    assert.match(text, /type Payload = First;/);
+    assert.match(text, /type Payload = (?:FirstOrSecond|SecondOrFirst);/);
+    checkClient(project, "assert!(library::run());");
 });
 
 test("widening a read loan keeps the borrowed object address", () => {
@@ -379,11 +396,16 @@ test("a shape check on a closed scalar and a nullable record uses the selected a
 type Score = { score: int32 };
 function points<T>(x: T): int32 { if (has<Score>(x)) return x.score; return 0; }
 export function empty(n: int32): int32 { return points<int32>(n); }
-export function read(x: Score | null): int32 { return points<Score | null>(x); }`);
+export function read(x: Score | null): int32 { return points<Score | null>(x); }
+export function sample(): int32 { const v: Score = { score: 42 }; return read(v); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /if let Some\(_\) = \w+ \{/);
-    assert.match(text, /\.score/);
+    assert.equal(text.match(/\bfn points</g)?.length, 1);
+    assert.match(text, /Some\(item\) => Some\(&item\.(?:r#)?score\)/);
+    checkClient(
+        project,
+        "assert_eq!(library::empty(3), 0); assert_eq!(library::read(None), 0); assert_eq!(library::sample(), 42);",
+    );
 });
 
 test("a partially built record keeps the first field across a failing second call", () => {
@@ -770,6 +792,9 @@ test("type function parameters preserve different nominal heads and captured arg
         for (const owner of classes) {
             assert.equal(text.match(new RegExp("\\bstruct " + owner + "\\w*\\s*<", "g"))?.length, 1, owner);
         }
+        assert.match(text, /trait Family\w*\s*\{[^}]*type Of</);
+        assert.match(text, /\b\w+::Of</);
+        assert.equal(text.match(name === cases[0] ? /\bfn tag</g : /\bfn apply</g)?.length, 1);
         if (name === cases[1]) {
             assert.match(text, /Pair::<i32, String> \{ marker: PhantomData \}/);
             assert.match(text, /Pair::<String, i32> \{ marker: PhantomData \}/);

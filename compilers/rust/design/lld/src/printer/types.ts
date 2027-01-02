@@ -1,5 +1,7 @@
 import type { Run } from "../tree/run.js";
 /** [lld]
+ * An associated union payload uses the fully applied trait, including each independently bound arm.
+ * A partial constructor witness is a tuple of the head marker followed by its captured types.
  * A typed function pointer carries all inputs in actuals and its result in inner.
  * Use the selected failure convention on the result.
  * Render closed scalar arguments with ordinary literal spelling.

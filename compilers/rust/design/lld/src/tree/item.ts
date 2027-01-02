@@ -1,5 +1,9 @@
+import type { Projection, VariantPath } from "./expression.js";
 import { type GateMode } from "./choices.js";
 /** [lld]
+ * A structural question carries the field types, the accepted variants and one native projection per field per accepted variant, in field order.
+ * The ordered arms of a projected union identify its constructors and tests. An empty path on an implementation denotes the single bare payload.
+ * A family trait binds the arguments of its associated type. The implementation maps those arguments and its own captures to a type.
  * An associated constant records its declared type and the closed initializer on an implementation.
  * An implementation may quantify its receiver and carry the requirements of the methods it forwards.
  * A trait with a readView declares the associated bound or supplies its concrete type.
@@ -441,6 +445,16 @@ export class TraitEnd implements ImplicitlyCopyable {
     }
 }
 
+export class Question implements ImplicitlyCopyable {
+    readonly fields: Run<Type>;
+    readonly arms: Run<VariantPath>;
+    readonly reads: Run<Projection>;
+    readonly complete: boolean;
+    constructor(fields: Run<Type>, arms: Run<VariantPath>, reads: Run<Projection>, complete: boolean) {
+        design();
+    }
+}
+
 export class Trait implements ImplicitlyCopyable {
     readonly name: string;
     readonly concrete: Type | null;
@@ -449,6 +463,10 @@ export class Trait implements ImplicitlyCopyable {
     readonly end: TraitEnd | null;
     parents: Run<string> | null;
     readView: Type | null;
+    question: Question | null;
+    joined: Run<Variant> | null;
+    family: Run<Type> | null;
+    image: Type | null;
     constantType: Type | null;
     constantValue: Id<Expression> | null;
     binders: Run<Type> | null;

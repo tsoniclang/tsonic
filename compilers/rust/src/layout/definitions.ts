@@ -2,6 +2,8 @@ import { carrierWord } from "@types/rows/carrier";
 import { Atomic, MachineTarget } from "@core/operations/machine";
 import { classSubject, routineSubject } from "@program/targets/parameters/subject";
 import { Bounds, Variation, NativeRequirements } from "./bounds.js";
+import { Constructors } from "./constructors.js";
+import { Joins } from "./joins.js";
 import type { EndPlan } from "./ends.js";
 import { type FieldNames, fieldTaken } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
@@ -166,14 +168,12 @@ class NativeFields {
     private readonly positions: PairIndex;
     private readonly types: PairIndex;
     private readonly widths: Uint32Vector;
-    private readonly declarations: PairIndex;
 
     constructor(program: Program, source: Definitions, types: IdList<TypeRow>) {
         let positions = new PairIndex();
         let declared = new PairIndex();
         let storage = new PairIndex();
         let widths = zeros(program.types.count());
-        let declarations = new PairIndex();
         for (let i: uint32 = 0; i < types.count(); i += 1) {
             const type = types.at(i);
             if (readRecord(program, source, type)) {
@@ -183,10 +183,6 @@ class NativeFields {
             const layout = program.classLayout(type);
             if (layout === null || !program.types.kind(type).same(kindNominal)) {
                 continue;
-            }
-            const shape = program.types.at(type).shape;
-            if (is<ClassType>(shape) && layout.form.external === null) {
-                declarations.insert(shape.declaration.position, 0, type.position);
             }
             let width = arity(program, source, type);
             if (width === 0) {
@@ -210,16 +206,10 @@ class NativeFields {
         this.positions = move(positions);
         this.types = move(storage);
         this.widths = move(widths);
-        this.declarations = move(declarations);
     }
 
     width(type: TypeId): uint32 {
         return this.widths.at(type.position);
-    }
-
-    declaration(shape: ClassType): TypeId | null {
-        const row = this.declarations.lookup(shape.declaration.position, 0);
-        return row === null ? null : new Id<TypeRow>(row);
     }
 
     slot(type: TypeId, field: uint32): uint32 | null {
@@ -237,7 +227,6 @@ class NativeFields {
 function variation(
     program: Program,
     ends: EndPlan,
-    source: Definitions,
     requirements: Requirements,
     written: WrittenDefinitions,
 ): Variation {
@@ -249,17 +238,17 @@ function variation(
         }
         const id = new Id<InstanceKey>(i);
         const first = groups.instance(id);
-        const terms = routineSubject(program, ends.selection, id);
-        const body = written.body(id);
-        const current = ends.selection.body(i, new Host());
-        for (let j: uint32 = 0; j < terms.count; j += 1) {
-            if (terms.alias(program, j) === null) {
-                positions.varying.insert(first.position, j, 1);
-            }
-        }
+        const terms = routineSubject(program, ends.selection, first);
         if (first.same(id)) {
+            for (let j: uint32 = 0; j < terms.count; j += 1) {
+                if (terms.alias(program, j) === null) {
+                    positions.varying.insert(first.position, j, 1);
+                }
+            }
             continue;
         }
+        const body = written.body(id);
+        const current = ends.selection.body(i, new Host());
         const original = ends.selection.body(first.position, new Host());
         for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
             const binding = rowAt(body.bindings, j);
@@ -273,23 +262,11 @@ function variation(
                 positions.place(ends, first.position, j, original.binding(left).type, current.binding(right).type);
             }
         }
-        const a = program.instance(first).application;
-        const b = program.instance(id).application;
-        const left = a.owner;
-        const right = b.owner;
-        let offset: uint32 = 0;
-        if (left !== null && right !== null) {
-            offset = arity(program, source, left);
-            for (let j: uint32 = 0; j < offset; j += 1) {
-                const original = argument(program, source, left, left, j);
-                positions.compare(ends, first.position, j, original, argument(program, source, left, right, j));
+        const supplied = routineSubject(program, ends.selection, id);
+        for (let j: uint32 = 0; j < terms.count; j += 1) {
+            if (terms.alias(program, j) === null) {
+                positions.compareEnds(ends, first.position, j, terms.actual(program, j), supplied.actual(program, j));
             }
-        }
-        for (let j: uint32 = 0; j < a.actuals.count; j += 1) {
-            if (left !== null && routineSubject(program, ends.selection, first).alias(program, offset + j) !== null) {
-                continue;
-            }
-            positions.compare(ends, first.position, offset + j, program.at(a.actuals, j), program.at(b.actuals, j));
         }
     }
     return move(positions);
@@ -346,7 +323,11 @@ function layoutVariation(
         const width = arity(program, source, first);
         for (let j: uint32 = 0; j < width; j += 1) {
             const original = argument(program, source, first, first, j);
-            slots.compare(ends, first.position, j, original, argument(program, source, first, current, j));
+            const next = argument(program, source, first, current, j);
+            if (!original.same(next)) {
+                slots.varying.insert(first.position, j, 1);
+            }
+            slots.compareEnds(ends, first.position, j, original, next);
         }
         const left = program.fieldsOf(first);
         const right = program.fieldsOf(current);
@@ -463,6 +444,8 @@ export class BindingEnd implements ImplicitlyCopyable {
 }
 
 export class Families {
+    readonly joins: Joins;
+    readonly constructors: Constructors;
     readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
     readonly source: borrow<Definitions, rules>;
@@ -485,7 +468,7 @@ export class Families {
         const source: borrow<Definitions> = rules.source;
         const types: borrow<IdList<TypeRow>> = rules.types;
         const groups = requirements.groups();
-        const positions = variation(program, ends, source, requirements, rules.written);
+        const positions = variation(program, ends, requirements, rules.written);
         while (true) {
             let changed = false;
             let consuming = zeros(program.types.count());
@@ -520,6 +503,8 @@ export class Families {
         this.program = program;
         this.requirements = requirements;
         this.written = rules.written;
+        this.joins = new Joins(program, ends.selection, rules.written, groups);
+        this.constructors = new Constructors(program, ends.selection, types);
         this.nativeFields = new NativeFields(program, source, types);
         this.recordSlots = recordPositions(program, ends, source, groups, types);
         this.recordOperations = recordEnds(program, requirements, ends);
@@ -766,7 +751,7 @@ export class Families {
         if (!is<ClassType>(shape)) {
             return false;
         }
-        const owner = this.nativeFields.declaration(shape);
+        const owner = this.constructors.owner(shape);
         if (owner === null) {
             return false;
         }
