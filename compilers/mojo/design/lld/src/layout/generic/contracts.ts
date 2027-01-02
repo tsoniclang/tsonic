@@ -8,7 +8,6 @@ import type { List } from "@platform/list";
 import type { borrow, uint32 } from "@platform/core";
 import type { DeclarationId } from "@names/declarations/declaration";
 import type { Program } from "@program/rows/program";
-import type { Requirements } from "@program/targets/needs/carry";
 import type { Members } from "@program/targets/needs/members";
 import type { TypeId } from "@types/rows/type-rows";
 
@@ -16,15 +15,15 @@ export class Trait {
     readonly contract: DeclarationId;
     /** [lld] The entries of the shared member table that are methods of this trait, in the order of the declaration. */
     readonly members: List<uint32>;
-    /** [lld] For each parameter of the interface: whether it stands on the method, because one class answers for several arguments. Otherwise it is a member type of the trait. */
-    readonly generic: List<boolean>;
-    constructor(contract: DeclarationId, members: List<uint32>, generic: List<boolean>) {
+    /** [lld] One class answers for several arguments of the interface. Its parameters then stand on the method, and otherwise they are member types of the trait. */
+    readonly several: boolean;
+    constructor(contract: DeclarationId) {
         design();
     }
 }
 
 export class Contracts {
-    constructor(program: Program, requirements: Requirements, members: Members) {
+    constructor(program: Program, members: Members) {
         design();
     }
     count(): uint32 {
@@ -38,7 +37,7 @@ export class Contracts {
         design();
     }
     /** [lld] The traits that the struct of this class implements. */
-    implemented(type: TypeId): List<uint32> {
+    implemented(program: Program, type: TypeId): List<uint32> {
         design();
     }
 }
