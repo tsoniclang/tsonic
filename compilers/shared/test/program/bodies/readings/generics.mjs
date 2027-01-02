@@ -172,6 +172,7 @@ export function genericCases() {
         machineElementRequirements,
         selectedRangeEffects,
         conditionalFieldOperations,
+        storedHookOperations,
         nativeCellHolders,
         wholeChoice,
         permutedTests,
@@ -600,6 +601,51 @@ function storageJoinOrder(api) {
         for (const { number } of rows) {
             assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, source);
         }
+    }
+}
+
+function storedHookOperations(api) {
+    const storage = `
+        import { Block, end, allocate, put } from "lang:storage";
+        import { unsafe } from "lang:unsafe";
+        import { drop } from "lang:classes";
+        class Slot<T> {
+            data: Block<T>;
+            constructor(item:owned<T>) {
+                this.data=allocate<T>(1);
+                unsafe(()=>put(this.data,0,move(item)));
+            }
+            @drop close(this:mut<Slot<T>>):void { unsafe(()=>end(this.data,0)); }
+        }
+        class Holder<T> {
+            slot:Slot<T>;
+            constructor(slot:owned<Slot<T>>) { this.slot=move(slot); }
+        }
+        function inspect<T>(holder:Holder<T>):void {}
+        function relay<T>(holder:Holder<T>):void { inspect<T>(holder); }
+        function consume<T>(holder:owned<Holder<T>>):void {}
+    `;
+    const read = "relay<string>(holder);";
+    const finish = "consume<string>(move(holder));";
+    for (const calls of [read + finish, finish]) {
+        const source =
+            storage +
+            `export function run():void {
+            const holder=new Holder<string>(new Slot<string>("item"));
+            ${calls}
+        }`;
+        const { assembly, selected } = subjectRows(api, source, "consume");
+        const ends = name => {
+            const body = api.textBody(selected, name, null);
+            return api.fieldObligations(assembly, selected, body.number).filter(kind => kind >= 4);
+        };
+        if (calls !== finish) {
+            for (const name of ["inspect", "relay"]) {
+                const flags = ends(name);
+                assert.ok(flags.includes(4) && !flags.includes(5), name + " " + flags);
+            }
+        }
+        assert.ok(ends("consume").includes(5), "ending the owner activates the hook");
     }
 }
 

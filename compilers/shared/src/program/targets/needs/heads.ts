@@ -615,12 +615,16 @@ export function fieldOperation(need: Need): boolean {
 }
 
 export function conditional(facts: Questions, row: Requirement, operation: Request | null): boolean {
-    if (!row.fieldOnly || operation === null || operation.fieldOnly) {
+    if (operation === null || operation.fieldOnly === row.fieldOnly) {
         return row.fieldOnly;
     }
     const parent: borrow<Fact> = facts.need(operation.id).fact;
     const child: borrow<Fact> = facts.need(row.need).fact;
-    return !((is<Copy>(parent) && is<Copy>(child)) || (is<End>(parent) && is<End>(child)));
+    // A hook runs only when the operation that supplies it runs.
+    if ((is<Copy>(parent) && is<Copy>(child)) || (is<End>(parent) && is<End>(child))) {
+        return operation.fieldOnly;
+    }
+    return row.fieldOnly;
 }
 
 export class Request implements ImplicitlyCopyable {

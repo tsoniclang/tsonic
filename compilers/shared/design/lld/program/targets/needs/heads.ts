@@ -152,8 +152,11 @@ export function fieldOperation(need: Need): boolean {
     design();
 }
 
-/** [lld] Reading a declaration retains its field operations. When supplying an
- * actual copy or end of that composite, activate its matching field operations. */
+/** [lld] Reading a declaration retains its field operations. A matching copy or end
+ * inherits the condition of the operation that requests it. While collecting the
+ * end of a field, even a direct end inside its cleanup hook is conditional on
+ * ending the field. An actual end activates both. Keep direct calls to that hook
+ * and other uses independent. Merge at the receiving head by conjunction. */
 export function conditional(facts: Questions, row: Requirement, operation: Request | null): boolean {
     design();
 }
