@@ -126,6 +126,16 @@ export class Implementation {
     }
 }
 
+export class DeclaredSignature implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly receiver: PassingMode | null;
+
+    constructor(type: TypeId, receiver: PassingMode | null) {
+        this.type = type;
+        this.receiver = receiver;
+    }
+}
+
 export class StaticMember implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly name: string;
@@ -189,7 +199,8 @@ export class ProgramRows {
     hooks: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;
-    declaredSignatures: PairIndex;
+    private declaredSignatures: PairIndex;
+    private signatures: List<DeclaredSignature>;
     fieldOwners: PairIndex;
     fieldDeclarations: List<List<DeclaredField>>;
     private declaredFailures: PairIndex;
@@ -255,6 +266,7 @@ export class ProgramRows {
         this.enclosing = new PairIndex();
         this.receiverAliases = new PairIndex();
         this.declaredSignatures = new PairIndex();
+        this.signatures = createList<DeclaredSignature>();
         this.fieldOwners = new PairIndex();
         this.fieldDeclarations = createList<List<DeclaredField>>();
         this.declaredFailures = new PairIndex();
@@ -326,6 +338,21 @@ export class ProgramRows {
             ) &&
             indexedRows(this.cleanupOf, cleanups.count(), i => cleanups.at(new Id<Cleanup>(i)).type.position)
         );
+    }
+
+    recordSignature(this: mut<ProgramRows>, method: DeclarationId, type: TypeId, receiver: PassingMode | null): void {
+        if (this.declaredSignatures.insert(method.position, 0, rowCount(this.signatures)) !== null) {
+            throw new Error("Duplicate callable declaration");
+        }
+        appendRow(this.signatures, new DeclaredSignature(type, receiver));
+    }
+
+    declaredSignature(method: DeclarationId): DeclaredSignature {
+        const index = this.declaredSignatures.lookup(method.position, 0);
+        if (index === null) {
+            throw new Error("No checked signature for this written declaration");
+        }
+        return rowAt(this.signatures, index);
     }
 
     receiverParameter(method: DeclarationId, parameter: TypeId): TypeId | null {

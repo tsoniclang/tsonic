@@ -1,6 +1,7 @@
 /** [lld]
  * What a writer reads for one written definition. It joins the requirements, the groups and the joined
  * bodies and decides nothing. A writer has no way from here to the closed body of one application.
+ * Report a coverage gap with the definition, group and application, source path, site and property.
  * Publish the joined body of each group for the function and for each arrow that the body keeps.
  */
 import { design } from "../../../design.js";
@@ -85,7 +86,7 @@ export class WrittenDefinition {
     /** [lld] Look up this exact use. Several nested types or a call and a type can share a site.
      * Reject a need that is absent there.
      */
-    supply(need: NeedId, site: Site, requirements: Requirements): borrow<List<Supplier>, requirements> {
+    supply(need: NeedId, site: Site, solutions: Requirements): borrow<List<Supplier>, solutions> {
         design();
     }
     /** [lld] Read Requirements.check for this written body. Pass null for the declared domain.

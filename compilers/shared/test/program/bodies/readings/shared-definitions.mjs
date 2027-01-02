@@ -221,7 +221,10 @@ export function arrowDefinitions(api) {
     for (const name of ["same", "outer", "chosen", "asked", "local", "mapped"]) {
         const pair = rows.filter(body => body.definition.name === name);
         assert.equal(pair.length, 2, name);
-        assert.equal(groups[pair[0].number + 1] === groups[pair[1].number + 1], name !== "mapped", name);
+        assert.equal(groups[pair[0].number + 1], groups[pair[1].number + 1], name);
+        if (name === "mapped") {
+            for (const row of pair) assert.deepEqual(api.factPaths(assembly, selected, row.number, 3), [0]);
+        }
     }
 }
 
@@ -254,6 +257,14 @@ export function arrowIdentities(api) {
     for (const name of ["direct", "nested", "called", "above", "chosen", "plain"]) {
         const pair = rows.filter(body => body.definition.name === name);
         assert.equal(pair.length, 2, name);
-        assert.equal(groups[pair[0].number + 1] === groups[pair[1].number + 1], name === "plain", name);
+        assert.equal(groups[pair[0].number + 1], groups[pair[1].number + 1], name);
+        for (const row of pair) {
+            const identities = api.factPaths(assembly, selected, row.number, 0);
+            assert.deepEqual(identities, name === "direct" ? [1] : name === "nested" ? [2] : [], name);
+            if (name === "called" || name === "above") {
+                assert.deepEqual(api.factPaths(assembly, selected, row.number, 3), [name === "above" ? 0 : 1], name);
+            }
+            if (name === "chosen") assert.deepEqual(api.factPaths(assembly, selected, row.number, 2), [1], name);
+        }
     }
 }

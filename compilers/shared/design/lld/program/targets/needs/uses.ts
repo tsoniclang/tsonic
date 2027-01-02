@@ -14,6 +14,7 @@ import type { Point } from "../../../core/bodies/structure.js";
 import type { SiteCheck } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
 import type { Site } from "./need.js";
+import type { TestAnswer } from "./answers.js";
 import type { Needs } from "./sites.js";
 
 export class Uses {
@@ -23,6 +24,11 @@ export class Uses {
     path(application: InstanceId, path: uint32): BodyId | null {
         design();
     }
+    /** [lld] A reached site's unrestricted closed partition. A dropped occurrence has no answer. */
+    whole(application: BodyId, site: Site): TestAnswer | null {
+        design();
+    }
+
     test(application: BodyId, site: Site): boolean | IdList<TypeRow> | null {
         design();
     }

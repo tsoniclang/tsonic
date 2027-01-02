@@ -5,7 +5,7 @@ import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Ways } from "../../core/bodies/ways.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Block } from "../../core/storage/block.js";
-import type { Body } from "../../core/bodies/body.js";
+import type { Body, WholeTest } from "../../core/bodies/body.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { blocksOf } from "../../core/bodies/walk.js";
 import { Error, move, type mut, type uint32 } from "../../platform/core.js";
@@ -22,6 +22,7 @@ import {
 
 // The operations of a body that are left, and what each block then contains.
 export class Kept {
+    tests: List<WholeTest>;
     private inputs: Uint32Vector;
     private results: PairIndex;
     private matches: Uint32Vector;
@@ -38,6 +39,7 @@ export class Kept {
     count: uint32;
 
     constructor(operations: uint32) {
+        this.tests = createList<WholeTest>();
         this.inputs = new Uint32Vector(0xffff_ffff);
         this.results = new PairIndex();
         this.matches = new Uint32Vector(operations);

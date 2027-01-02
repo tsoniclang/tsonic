@@ -1,8 +1,7 @@
-import type { Types } from "../../../types/formation/formation.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import { Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../platform/list.js";
 import { kindAbsence } from "../../../types/domains/domains.js";
 import {
@@ -58,8 +57,7 @@ export function variables(program: Program, term: TypeId): IdList<TypeRow> {
 }
 
 export function argument(program: Program, term: TypeId, at: uint32): TypeId {
-    const types: borrow<Types> = program.types;
-    const shape = types.at(term).shape;
+    const shape = program.types.at(term).shape;
     if (is<StaticCalculation>(shape)) {
         const parameters = variables(program, term);
         if (at >= parameters.count()) {
@@ -69,10 +67,10 @@ export function argument(program: Program, term: TypeId, at: uint32): TypeId {
     }
     const parts = children(shape);
     if (parts !== null && is<UnionType>(shape) && parts.count === 2) {
-        const first = types.argument(parts, 0);
-        const second = types.argument(parts, 1);
-        const a = types.kind(first).same(kindAbsence);
-        const b = types.kind(second).same(kindAbsence);
+        const first = program.types.argument(parts, 0);
+        const second = program.types.argument(parts, 1);
+        const a = program.types.kind(first).same(kindAbsence);
+        const b = program.types.kind(second).same(kindAbsence);
         if (a || b) {
             if (at !== 0) {
                 throw new Error("An optional has one element");
@@ -81,7 +79,7 @@ export function argument(program: Program, term: TypeId, at: uint32): TypeId {
         }
     }
     if (parts !== null && at < parts.count) {
-        return types.argument(parts, at);
+        return program.types.argument(parts, at);
     }
     throw new Error("No such argument of a supplied term");
 }

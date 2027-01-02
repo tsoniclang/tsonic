@@ -131,6 +131,7 @@ export function genericCases() {
         checkedOperations,
         branchEnds,
         closedFunctionHead,
+        wholeChoice,
         voidCallbackField,
         arithmeticProof,
         loanLayout,
@@ -276,6 +277,30 @@ function subjectRows(api, source, name) {
         .map(({ number, device }) => api.readingBody(selected, number, device))
         .filter(row => row.definition.name === name);
     return { assembly, selected, rows };
+}
+
+function wholeChoice(api) {
+    // The second test on the union is locally true after the first return.
+    // As a supplier for the whole union it must still discriminate the tag.
+    for (const reverse of [false, true]) {
+        const calls = ['pick<string>("one")', "pick<boolean>(true)", "pick<string | boolean>(x)"];
+        if (reverse) calls.reverse();
+        const { assembly, selected, rows } = subjectRows(
+            api,
+            `
+            function pick<T>(value: T): int32 {
+                if (is<boolean>(value)) { return 1; }
+                if (is<string>(value)) { return 2; }
+                return 3;
+            }
+            export function run(x: string | boolean): int32 { return ${calls.join(" + ")}; }
+        `,
+            "pick",
+        );
+        assert.equal(rows.length, 3);
+        const results = api.supplierTests(assembly, selected, rows[0].number);
+        assert.deepEqual(results.sort(), [0, 1, 1, 2, 2]);
+    }
 }
 
 function closedFunctionHead(api) {
@@ -787,7 +812,10 @@ function literalDefinitions(api) {
         const pair = rows.filter(b => b.definition.name === name);
         assert.equal(pair.length, 2, name);
         const [a, b] = pair.map(body => groups[body.number + 1]);
-        assert.equal(a === b, name !== "size", name);
+        assert.equal(a, b, name);
+        for (const row of pair) {
+            assert.deepEqual(api.factPaths(assembly, selected, row.number, 1), name === "size" ? [0] : [], name);
+        }
     }
 }
 

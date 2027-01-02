@@ -313,7 +313,7 @@ class Solver {
     ): void {
         if (this.publishing) {
             const target = this.target(term, method);
-            this.supplied.record(new Supplied(term, id, contract, form, null, target));
+            this.supplied.record(new Supplied(term, id, contract, form, null, target, null));
         }
     }
 
@@ -703,6 +703,7 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
             for (let k: uint32 = 0; k < rowCount(row.sites); k += 1) {
                 const site = rowAt(row.sites, k);
                 const path = uses.path(root, site.path);
+                let test: TestAnswer | null = null;
                 let excluded: Site | null = null;
                 let answer: InstanceId | ExternalId | null = null;
                 if (path === null) {
@@ -713,7 +714,8 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
                     excluded = site;
                 } else if (is<Point>(site.at)) {
                     if (is<Choice>(fact)) {
-                        if (uses.test(path, site) === null) {
+                        test = uses.whole(path, site);
+                        if (test === null) {
                             excluded = site;
                         }
                     } else if (uses.excluded(path, site)) {
@@ -722,7 +724,7 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
                         answer = selectedTarget(groups, uses.target(path, site));
                     }
                 }
-                solver.supplied.record(new Supplied(term, id, contract, null, excluded, answer));
+                solver.supplied.record(new Supplied(term, id, contract, null, excluded, answer, move(test)));
             }
         }
     }

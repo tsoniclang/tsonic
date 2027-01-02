@@ -1,4 +1,3 @@
-import type { Types } from "../../../types/formation/formation.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Arena } from "../../../base/identity/arena.js";
@@ -200,12 +199,11 @@ class Alternatives {
 
     contract(program: Program, member: StaticMember): Contract {
         const signature = member.signature;
-        const types: borrow<Types> = program.types;
         let inputs = createList<PassingMode>();
-        for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
-            appendRow(inputs, types.parameterAccess(signature, i));
+        for (let i: uint32 = 0; i < program.types.parameterCount(signature); i += 1) {
+            appendRow(inputs, program.types.parameterAccess(signature, i));
         }
-        const result = types.resultBinding(signature);
+        const result = program.types.resultBinding(signature);
         let lends = false;
         let keeps = false;
         if (member.receiver !== null) {

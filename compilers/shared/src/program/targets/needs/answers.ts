@@ -232,13 +232,14 @@ export class Built {
         this.parts = move(parts);
     }
 }
-export class Supplied implements ImplicitlyCopyable {
+export class Supplied {
     readonly contract: Subject | null;
     readonly term: TypeId;
     readonly need: NeedId;
-    readonly form: uint32 | null;
+    form: uint32 | null;
     readonly excluded: Site | null;
-    readonly answer: InstanceId | ExternalId | null;
+    answer: InstanceId | ExternalId | null;
+    readonly test: TestAnswer | null;
     constructor(
         term: TypeId,
         need: NeedId,
@@ -246,10 +247,12 @@ export class Supplied implements ImplicitlyCopyable {
         form: uint32 | null,
         excluded: Site | null,
         answer: InstanceId | ExternalId | null,
+        test: owned<TestAnswer | null>,
     ) {
         this.contract = contract;
         this.term = term;
         this.need = need;
+        this.test = move(test);
         this.excluded = excluded;
         this.answer = answer;
         this.form = form;

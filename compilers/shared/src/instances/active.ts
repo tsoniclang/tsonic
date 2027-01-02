@@ -4,7 +4,7 @@ import { Table } from "../base/identity/table.js";
 import { Id } from "../base/identity/id.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import type { Block } from "../core/storage/block.js";
-import type { Body, BodyRows } from "../core/bodies/body.js";
+import { type Body, type BodyRows, WholeTest } from "../core/bodies/body.js";
 import { Widen } from "../core/operations/build.js";
 import { Arithmetic, Compare, Convert, Not, Test, Unary } from "../core/operations/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/storage/constant.js";
@@ -349,7 +349,17 @@ class Walk<Q extends Question> {
             return;
         }
         const place = this.members.place(this.question, operation.place, this.reports);
-        const division = this.question.test(this.rows, id, this.members.facts.get(place), this.reports);
+        const left = this.members.facts.get(place);
+        if (left !== null && this.question.closed()) {
+            const whole = this.question.test(this.rows, id, null, this.reports);
+            if (whole === null) {
+                return;
+            }
+            const constant: boolean | null = whole.truth === undecided ? null : whole.truth === surelyTrue;
+            const point = this.rows.structure().link(id).point;
+            appendRow(this.kept.tests, new WholeTest(point, constant, constant === null ? whole.yes : null));
+        }
+        const division = this.question.test(this.rows, id, left, this.reports);
         if (division === null) {
             return;
         }

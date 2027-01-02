@@ -118,6 +118,15 @@ export class Implementation {
     }
 }
 
+export class DeclaredSignature implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly receiver: PassingMode | null;
+
+    constructor(type: TypeId, receiver: PassingMode | null) {
+        design();
+    }
+}
+
 export class StaticMember implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly name: string;
@@ -182,7 +191,14 @@ export class ProgramRows {
     hooks: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;
-    declaredSignatures: PairIndex;
+    /** [lld] Store the receiver separately from the signature's ordinary arguments. */
+    recordSignature(this: mut<ProgramRows>, method: DeclarationId, type: TypeId, receiver: PassingMode | null): void {
+        design();
+    }
+
+    declaredSignature(method: DeclarationId): DeclaredSignature {
+        design();
+    }
     fieldOwners: PairIndex;
     fieldDeclarations: List<List<DeclaredField>>;
     proofOf: PairIndex;

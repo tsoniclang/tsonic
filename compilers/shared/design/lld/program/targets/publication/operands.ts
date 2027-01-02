@@ -88,7 +88,8 @@ export function savesWithin(view: Observations, known: mut<Uint32Vector>, use: U
 /** [lld]
  * How the called signature takes an input. The position counts the receiver of the call, if it has one. A receiver
  * that the signature does not declare has no answer. Null also for a machine operation, whose signature states only
- * the type of its result.
+ * the type of its result. For a declared invocation use the receiver mode of the declaration or
+ * interface requirement. Its function type counts ordinary inputs only.
  */
 export function formalMode(
     program: Program,

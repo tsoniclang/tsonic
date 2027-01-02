@@ -123,16 +123,17 @@ export function include(requests: mut<List<Request>>, program: Program, question
 }
 
 /** [lld] Record one supplier per subject, need and contract. Reached uses take
- * precedence over omitted uses. Two different live answers for a key are an error. */
+ * precedence over omitted uses. Two different live answers for a key are an error.
+ * Compare both the constant and ordered member list of a Choice. Construction updates cannot discard either. */
 export class Suppliers {
     rows: List<Supplied>;
     constructor() {
         design();
     }
-    at(term: TypeId, id: NeedId, contract: Subject | null): Supplied | null {
+    at(term: TypeId, id: NeedId, contract: Subject | null): borrow<Supplied | null, this> {
         design();
     }
-    record(this: mut<Suppliers>, row: Supplied): void {
+    record(this: mut<Suppliers>, row: owned<Supplied>): void {
         design();
     }
 }

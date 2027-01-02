@@ -390,23 +390,29 @@ export class Templates {
                 return false;
             }
         }
-        return (
-            this.verify(headers, group, reports, stamps) &&
-            headers.implementationDomains(bindings.syntax(), reports) &&
-            !reports.hasErrors()
-        );
+        if (!this.verify(headers, group, reports, stamps)) {
+            return false;
+        }
+        const expected: uint32 = group.count() === 0 ? 0 : 1;
+        if (this.groups.count() !== expected) {
+            throw new Error("Inconsistent final proof count");
+        }
+        return headers.implementationDomains(bindings.syntax(), reports) && !reports.hasErrors();
     }
 
     hasFinalProof(headers: Headers, group: Demand): boolean {
         const expected: uint32 = group.count() === 0 ? 0 : 1;
-        if (!group.symbolic || !this.sources.settled || this.groups.count() !== expected) {
+        if (!group.symbolic || !this.sources.settled || this.groups.count() < expected) {
             throw new Error("Inconsistent final symbolic table");
         }
         const bindings: borrow<Bindings> = group.bindings;
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             if (headers.hasBody(bindings, id) && generic(bindings, headers, id)) {
-                const position = this.at(id).root(id).position;
+                if (expected === 0 || this.owners.lookup(id.position, 0) !== 0) {
+                    throw new Error("Definition belongs to a different proof");
+                }
+                const position = this.proof(0).root(id).position;
                 if (position >= group.count() || group.key(position).made() || !group.at(position).same(id)) {
                     throw new Error("Missing definition in final symbolic table");
                 }

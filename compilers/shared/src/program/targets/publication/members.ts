@@ -10,7 +10,7 @@ import { type BodyStamp, ExpressionRef, type Point } from "../../../core/bodies/
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { InstanceKey, RequirementKey } from "../../../core/storage/key.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
-import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import type { TypeId } from "../../../types/rows/type-rows.js";
 import { Error, type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
@@ -120,11 +120,7 @@ function contract(program: Program, key: InstanceKey | RequirementKey): TypeId {
     if (is<RequirementKey>(key)) {
         return key.signature;
     }
-    const index = program.rows.declaredSignatures.lookup(key.declaration().position, 0);
-    if (index === null) {
-        throw new Error("No checked signature for this written declaration");
-    }
-    return new Id<TypeRow>(index);
+    return program.rows.declaredSignature(key.declaration()).type;
 }
 
 export class Members {

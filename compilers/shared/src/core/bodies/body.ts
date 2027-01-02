@@ -121,6 +121,17 @@ export class TypeIdentity implements ImplicitlyCopyable {
     }
 }
 
+export class WholeTest implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly constant: boolean | null;
+    readonly matched: TypeId | null;
+    constructor(point: Point, constant: boolean | null, matched: TypeId | null) {
+        this.point = point;
+        this.constant = constant;
+        this.matched = matched;
+    }
+}
+
 export class PhaseOrigin implements ImplicitlyCopyable {
     readonly point: Point;
     readonly conversion: boolean;
@@ -155,6 +166,7 @@ function copyPositions(values: Uint32Vector | null): Uint32Vector | null {
 // Each nonempty column maps the whole retained prefix to the original numbers in Template.whole.
 export class TemplatePositions {
     readonly owner: BodyStamp;
+    tests: List<WholeTest>;
     readonly phases: List<PhaseShift>;
     readonly slots: Uint32Vector | null;
     readonly expressions: Uint32Vector | null;
@@ -175,6 +187,7 @@ export class TemplatePositions {
         bindingCount: uint32,
     ) {
         this.owner = owner;
+        this.tests = createList<WholeTest>();
         this.phases = move(phases);
         this.slots = move(slots);
         this.expressions = move(expressions);
@@ -189,7 +202,7 @@ export class TemplatePositions {
         for (let i: uint32 = 0; i < rowCount(this.phases); i += 1) {
             appendRow(phases, rowAt(this.phases, i));
         }
-        return new TemplatePositions(
+        let result = new TemplatePositions(
             this.owner,
             move(phases),
             copyPositions(this.slots),
@@ -199,6 +212,10 @@ export class TemplatePositions {
             this.statementCount,
             this.bindingCount,
         );
+        for (let i: uint32 = 0; i < rowCount(this.tests); i += 1) {
+            appendRow(result.tests, rowAt(this.tests, i));
+        }
+        return move(result);
     }
 }
 
@@ -244,6 +261,9 @@ export class TemplateTypes {
     readonly bindingCount: uint32;
     // Position in Template.whole, before selection renumbers the surviving arrows.
     readonly path: uint32;
+    wholeTests(): borrow<List<WholeTest>, this> {
+        return this.positions.tests;
+    }
     readonly choices: List<Branch>;
     identities: List<TypeIdentity>;
     calculations: List<CalculationSite>;

@@ -18,7 +18,7 @@ import {
     type owned,
     type uint32,
 } from "../../../platform/core.js";
-import { type List, appendRow, createList, rowAt, rowCount, replaceRow } from "../../../platform/list.js";
+import { type List, appendRow, createList, rowAt, rowCount, replaceRow, editRow } from "../../../platform/list.js";
 import { type TypeId, type TypeRow, ClassType, InterfaceType, Variable, Claim } from "../../../types/rows/type-rows.js";
 import {
     type Fact,
@@ -36,7 +36,7 @@ import {
     type Subject,
 } from "./need.js";
 import { Ranges, CallRange } from "./range.js";
-import { type Language, Terms, Supplied } from "./answers.js";
+import { type Language, Terms, type Supplied, type TestAnswer } from "./answers.js";
 
 // A declaration wakes exactly the uses that read its requirements. Record
 // these dependencies during substitution including a member below a wrapper.
@@ -519,7 +519,20 @@ export function include(requests: mut<List<Request>>, program: Program, question
     appendRow(requests, request);
 }
 
+function sameTest(a: TestAnswer, b: TestAnswer): boolean {
+    if (a.constant !== b.constant || a.yes.count() !== b.yes.count()) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < a.yes.count(); i += 1) {
+        if (!a.yes.at(i).same(b.yes.at(i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 export class Suppliers {
+    private readonly absent: null;
     private positions: PairIndex;
     private previous: Uint32Vector;
     private heads: Uint32Vector;
@@ -529,13 +542,14 @@ export class Suppliers {
         this.positions = new PairIndex();
         this.previous = new Uint32Vector(0xffff_ffff);
         this.heads = new Uint32Vector(0xffff_ffff);
+        this.absent = null;
         this.rows = createList<Supplied>();
     }
 
-    at(term: TypeId, id: NeedId, contract: Subject | null): Supplied | null {
+    at(term: TypeId, id: NeedId, contract: Subject | null): borrow<Supplied | null, this> {
         const bucket = this.positions.lookup(term.position, id.position);
         if (bucket === null) {
-            return null;
+            return this.absent;
         }
         let cursor = this.heads.at(bucket);
         while (cursor !== 0) {
@@ -545,10 +559,10 @@ export class Suppliers {
             }
             cursor = this.previous.at(cursor - 1);
         }
-        return null;
+        return this.absent;
     }
 
-    record(this: mut<Suppliers>, row: Supplied): void {
+    record(this: mut<Suppliers>, row: owned<Supplied>): void {
         const next = rowCount(this.rows);
         const bucket = this.heads.count();
         const priorBucket = this.positions.insert(row.term.position, row.need.position, bucket);
@@ -565,7 +579,7 @@ export class Suppliers {
         if (cursor === 0) {
             this.previous.append(this.heads.at(index));
             this.heads.replace(index, next + 1);
-            appendRow(this.rows, row);
+            appendRow(this.rows, move(row));
             return;
         }
         const prior = cursor - 1;
@@ -585,8 +599,22 @@ export class Suppliers {
         if (old.excluded === null && row.excluded !== null) {
             return;
         }
-        const merged = new Supplied(row.term, row.need, row.contract, old.form ?? row.form, row.excluded, a ?? b);
-        replaceRow(this.rows, prior, merged);
+        const left: borrow<TestAnswer | null> = old.test;
+        const right: borrow<TestAnswer | null> = row.test;
+        if (left !== null && right !== null && !sameTest(left, right)) {
+            throw new Error("Two partitions for one closed type question");
+        }
+        const form = old.form ?? row.form;
+        const method = a ?? b;
+        if ((left === null && right !== null) || (old.excluded !== null && row.excluded === null)) {
+            row.form = form;
+            row.answer = method;
+            replaceRow(this.rows, prior, move(row));
+            return;
+        }
+        let retained = editRow(this.rows, prior);
+        retained.form = form;
+        retained.answer = method;
     }
 }
 

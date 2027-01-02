@@ -451,7 +451,7 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
         }
         if (is<CallableHeader>(header)) {
             rows.addGeneric(definition, id);
-            rows.declaredSignatures.insert(id.position, 0, header.signature.position);
+            rows.recordSignature(id, header.signature, header.receiver);
             const parent = bindings.parent(id);
             if (parent !== null && is<ClassHeader>(headers.at(parent))) {
                 rows.enclosing.insert(id.position, 0, parent.position);

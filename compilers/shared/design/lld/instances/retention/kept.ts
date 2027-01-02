@@ -8,7 +8,7 @@
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Ways } from "../../core/bodies/ways.js";
-import type { Body } from "../../core/bodies/body.js";
+import type { Body, WholeTest } from "../../core/bodies/body.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
@@ -16,6 +16,8 @@ import { type List } from "../../platform/list.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
 export class Kept {
+    /** [lld] Additional evidence for a supplier, independent of the flow at this place. */
+    tests: List<WholeTest>;
     /** [lld] Save the truth of a decided type test even when its value disappears.
      * Clear it on a loop rewind. A folded numeric condition has no such entry. */
     answer(this: mut<Kept>, id: OperationId, yes: boolean): void {

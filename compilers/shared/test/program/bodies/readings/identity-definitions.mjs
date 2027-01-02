@@ -31,6 +31,14 @@ export function identityDefinitions(api) {
         const pair = rows.filter(body => body.definition.name === name);
         assert.equal(pair.length, 2, name);
         const [a, b] = pair.map(body => groups[body.number + 1]);
-        assert.equal(a === b, name === "fixed" || name === "same", name);
+        assert.equal(a, b, name);
+        const [left, right] = pair.map(body => api.factPaths(assembly, selected, body.number, 0));
+        assert.deepEqual(left, name === "reserve" ? [0] : [], name);
+        assert.deepEqual(left, right, name);
+        if (name === "outer" || name === "route") {
+            assert.deepEqual(api.factPaths(assembly, selected, pair[0].number, 3), [0], name);
+            const callees = api.directApplications(assembly, selected, pair[0].number, null);
+            assert.equal(new Set(callees).size, 2, name);
+        }
     }
 }

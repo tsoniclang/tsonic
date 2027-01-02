@@ -118,7 +118,8 @@ export class Templates {
         design();
     }
 
-    /** [lld] Run the group's ProofWork with the assembly's source, including when proof stops early. */
+    /** [lld] Run the group's ProofWork with the assembly's source, including when proof stops early.
+     * Check the exact number of final groups before collection can request auxiliary proofs. */
     prove(
         this: mut<Templates>,
         bindings: Bindings,
@@ -131,7 +132,8 @@ export class Templates {
     }
 
     /** [lld] Require one settled group containing every generic definition with a body.
-     * Match every root to its own symbolic declaration. Null only for an empty symbolic table. */
+     * Require every generic root to belong to group zero and to name its own symbolic declaration.
+     * Later proofs have independent indices. False only for an empty final group. */
     hasFinalProof(headers: Headers, group: Demand): boolean {
         design();
     }

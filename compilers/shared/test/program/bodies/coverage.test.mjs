@@ -241,7 +241,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("an arrow without a parameter keeps one body around it", () => arrowDefinitions(api));
     await context.test("returned alternatives exclude their test", () => returnedAlternatives(api));
     await context.test("a returned local excludes its initializer", () => returnedLocal(api));
-    await context.test("what an arrow reads about a parameter separates its owners", () => arrowIdentities(api));
+    await context.test("a shared definition retains identity, call and choice sites in its own arrows", () =>
+        arrowIdentities(api),
+    );
     for (const check of genericCases()) {
         await context.test("written generic applications / " + check.name, () => check(api));
     }

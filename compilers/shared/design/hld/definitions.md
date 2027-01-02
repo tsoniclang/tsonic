@@ -154,6 +154,8 @@ First replace the terms and bring equal ones together. Only then a subject can g
 
 **Carried contracts.** When a requirement names a member of a bound, carry its contract together with its subject. Apply the same simultaneous substitution to both. The pair and the member identify the obligation. For example, substituting `S, V` for `R, K` in `R extends Rule<K>` carries `S` with `Rule<V>`. A contract may itself need a remapping. Neither the closed receiver nor the member name identifies that contract.
 
+**Receiver modes.** The declared callable stores the receiver mode separately from the function type. A declared call reads that mode for the receiver and reads ordinary arguments starting at zero in the signature. This also applies to a call through an interface requirement.
+
 **Receiver names.** An own parameter occurring directly as a single argument of the enclosing class in the method receiver renames the corresponding class parameter. Use that identity in the body, contract and head. A repeated parameter constrains two arguments and a compound argument constrains the shape. Neither is a simple renaming. Place a requirement on the class only if the entire subject and contract fit there.
 
 **Declared fields.** A checked class supplies field declarations in source order independently of closed layouts. A side retained only by the written proof can require such a class. Use the open types, access and names of those fields. Structural records supply their own names, types and access. Reading a declaration never requests an application.
@@ -172,6 +174,8 @@ One group contains every application of a definition. Its first member names the
 
 A `Choice` is one question on the observed value. Equal predicates or equal lists of nominal alternatives on the same subject share a question. Keep every site. Evaluate the operand once. The answer for a particular application may be a constant or a tag test with the exact alternatives selected by verification. Only the tested place gains the right, on its true edge, until invalidated. A second value of the same type gains no right. The two sides keep their own loans, moves and ends.
 
+**Answers for a type and a place.** The supplier of a `Choice` answers the question on the entire closed type. An earlier test can narrow one occurrence without changing this answer. When the place has already been narrowed, selection keeps the partition before narrowing alongside the local answer. Equal closed keys have the same Boolean answer or the same ordered alternatives, independently of the order of callers. The site reader uses the local proof. The supplier reader uses the full partition. An excluded occurrence supplies neither, and a reached occurrence takes precedence over exclusions.
+
 A supplier may be `Unreachable` only where the application's checked path excludes the site. Identify that site and keep the substituted subject and bound in the caller’s terms. A closed supplier can rely on exclusion only if every use of that same term, need and contract is excluded. Absence of a supplier or failure to find a correspondence proves nothing.
 
 All else must agree without a division. At each site compare the target, its suppliers, its modes, its waiting, its domain and the order of the ends. A site with a need may differ in what the need carries: the implementation, the value, the type, whether the end has work or can fail. A difference in another property of the same site is not covered. A witness for a member does not explain a different order of ends.
@@ -188,7 +192,7 @@ A loan that a native operation projects into its result or retains keeps the obl
 
 Check the whole open definition under the evidence of each feasible edge. Retain this proof for writing. Verify each selected application with its own decisions and use that evidence for coverage. An application gains no new operation, supplier or demand by sharing a written body.
 
-**Which proof supplies the evidence.** The final assembly owns two tables of applications until verification ends. One holds the applications of the program. The other holds every generic definition after evaluation, including the definitions with no closed application. Read an open body only with this second table and the effects and constants of its own proof. A position in one table has no meaning in the other. Neither table is part of a written definition.
+**Which proof supplies the evidence.** The final assembly owns two tables of applications until verification ends. One holds the applications of the program. The other holds every generic definition after evaluation, including the definitions with no closed application. Read an open body only with this second table and the effects and constants of its own proof. A position in one table has no meaning in the other. Neither table is part of a written definition. Seal the final group when the definitions have been checked. An auxiliary proof requested while collecting the program has its own demand. It cannot provide a root or change the group used to publish a definition.
 
 **What the joined body keeps.** Keep both feasible alternatives in the whole checked template. An ordinary condition on a number stays, with both sides:
 

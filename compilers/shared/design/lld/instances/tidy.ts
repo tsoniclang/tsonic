@@ -25,6 +25,7 @@ import { Uses } from "./retention/uses.js";
  * home or empty block has no source. A changed count may need a row even when no survivor
  * moved. Allocate a vector only for a changed numbering.
  */
+/** [lld] Preserve full-type answers by original point during further compaction. */
 export function positions(body: Body, uses: Uses, ids: Occurrences): TemplatePositions {
     design();
 }

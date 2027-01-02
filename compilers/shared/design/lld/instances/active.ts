@@ -1,4 +1,6 @@
 /** [lld]
+ * If an earlier test restricts the place, retain the full closed answer independently.
+ * Only the local answer controls the branch and the proof of its successors.
  * On replay, read only the recorded type tests by whole stamp and operation. Leave number terms open.
  * At an application, propagate constant scalar inputs through pure operations and
  * immutable transfers. Feed their comparisons into the same truth and choice walk

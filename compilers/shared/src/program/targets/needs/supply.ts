@@ -1,11 +1,13 @@
+import { appendNumber } from "../../../base/text/digits.js";
+import { appendText, createText, finishText } from "../../../platform/unicode.js";
 import type { TemplateTypes } from "../../../core/bodies/body.js";
 import type { Written } from "../publication/written.js";
 import { Id } from "../../../base/identity/id.js";
 import { BodyList } from "../../rows/body-list.js";
-import { uncovered, endBinding } from "./coverage.js";
+import { uncovered, endBinding, type Gap } from "./coverage.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { IdList } from "../../../base/identity/list.js";
-import { BindingRef } from "../../../core/bodies/structure.js";
+import { BindingRef, Point, ExpressionRef } from "../../../core/bodies/structure.js";
 import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { EndValue, EndRange } from "../control/cleanup.js";
 import { Host } from "../control/bodies.js";
@@ -28,7 +30,15 @@ import type { SiteCheck } from "../control/events.js";
 import type { Selection, UnionSupply } from "../publication/select.js";
 import type { Requirements } from "./carry.js";
 import type { Supplier } from "./answers.js";
-import { Parameter, type NeedId, type Requirement, type RequirementId, type Site } from "./need.js";
+import {
+    Parameter,
+    HeadSite,
+    FieldSite,
+    type NeedId,
+    type Requirement,
+    type RequirementId,
+    type Site,
+} from "./need.js";
 
 export class AsWritten implements ImplicitlyCopyable {}
 export class ByParameter implements ImplicitlyCopyable {
@@ -142,8 +152,8 @@ export class WrittenDefinition {
         return new AsWritten();
     }
 
-    supply(need: NeedId, site: Site, requirements: Requirements): borrow<List<Supplier>, requirements> {
-        return requirements.supply(this.body.id, need, site);
+    supply(need: NeedId, site: Site, solutions: Requirements): borrow<List<Supplier>, solutions> {
+        return solutions.supply(this.body.id, need, site);
     }
 
     check(need: NeedId, site: Site, application: InstanceId | null, requirements: Requirements): SiteCheck | null {
@@ -210,6 +220,55 @@ function endings(selected: Selection, requirements: Requirements, body: Selected
     return move(ends);
 }
 
+function explainGap(body: SelectedBody, first: uint32, number: uint32, gap: Gap): string {
+    let message = createText();
+    appendText(message, "Uncovered application of ");
+    const name: borrow<string | null> = body.definition.name;
+    if (name === null) {
+        appendText(message, body.definition.site.source);
+        appendText(message, " at ");
+        appendNumber(message, body.definition.site.start);
+    } else {
+        appendText(message, name);
+    }
+    appendText(message, " in group ");
+    appendNumber(message, first);
+    appendText(message, ", application ");
+    appendNumber(message, number);
+    appendText(message, ", path ");
+    appendNumber(message, gap.site.path);
+    const at = gap.site.at;
+    if (is<Point>(at)) {
+        const node = at.node;
+        appendText(message, is<ExpressionRef>(node) ? ", expression " : ", statement ");
+        appendNumber(message, is<ExpressionRef>(node) ? node.position : node.position);
+        appendText(message, ", phase ");
+        appendNumber(message, at.phase);
+    } else if (is<BindingRef>(at)) {
+        appendText(message, ", binding ");
+        appendNumber(message, at.position);
+    } else if (is<HeadSite>(at)) {
+        const input = at.input;
+        if (input === null) {
+            appendText(message, ", result");
+        } else {
+            appendText(message, ", input ");
+            appendNumber(message, input);
+        }
+    } else if (is<FieldSite>(at)) {
+        appendText(message, ", field ");
+        appendNumber(message, at.position);
+    } else {
+        appendText(message, ", region ");
+        appendNumber(message, at.entry);
+        appendText(message, ", step ");
+        appendNumber(message, at.step);
+    }
+    appendText(message, ", property ");
+    appendNumber(message, gap.property);
+    return finishText(message);
+}
+
 class WrittenHead {
     readonly number: uint32;
     readonly requirements: IdList<Requirement>;
@@ -250,7 +309,7 @@ export class WrittenDefinitions {
             if (template !== null && owner !== null) {
                 const missing = uncovered(program, selected, needs, requirements, body, id);
                 if (missing !== null) {
-                    throw new Error("Uncovered application of a written definition");
+                    throw new Error(explainGap(body, first, i, missing));
                 }
             }
             if (first === i) {

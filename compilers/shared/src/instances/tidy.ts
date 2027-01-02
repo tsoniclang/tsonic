@@ -219,7 +219,7 @@ export function positions(body: Body, uses: Uses, ids: Occurrences): TemplatePos
     const keptExpressions = move(expressions).take();
     const keptStatements = move(statements).take();
     const keptBindings = move(bindings).take();
-    return new TemplatePositions(
+    let result = new TemplatePositions(
         prior === null ? owner : prior.owner,
         ids.shifts(body),
         move(keptSlots),
@@ -229,6 +229,13 @@ export function positions(body: Body, uses: Uses, ids: Occurrences): TemplatePos
         statementCount,
         bindingCount,
     );
+    if (prior !== null) {
+        const tests = prior.wholeTests();
+        for (let i: uint32 = 0; i < rowCount(tests); i += 1) {
+            appendRow(result.tests, rowAt(tests, i));
+        }
+    }
+    return move(result);
 }
 
 function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept, ids: Occurrences): void {

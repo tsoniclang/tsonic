@@ -3,11 +3,19 @@ import { Definitions } from "../../../src/program/targets/definitions.js";
 import { Groups } from "../../../src/program/targets/needs/groups.js";
 import { Needs } from "../../../src/program/targets/needs/sites.js";
 import { Requirements } from "../../../src/program/targets/needs/carry.js";
-import { FromTerm, type Language, type Part, Supply } from "../../../src/program/targets/needs/answers.js";
+import {
+    type TestAnswer,
+    FromTerm,
+    type Language,
+    type Part,
+    Supply,
+} from "../../../src/program/targets/needs/answers.js";
 import {
     type Fact,
     type Answer,
     Call as CallNeed,
+    Constant as ConstantNeed,
+    Choice as ChoiceNeed,
     Native,
     type Need,
     type NeedId,
@@ -353,6 +361,115 @@ export function instanceHead(assembly: Assembly, selected: Selection, number: ui
             throw new Error("A supplier does not match its position in the declaration");
         }
         appendRow(result, supplier.term.position);
+    }
+    return move(result);
+}
+
+// Observe the source paths retained in a definition, including the arrows.
+// 0 and 1 are type identity and a value parameter. 2 is a choice, 3 a call.
+export function factPaths(assembly: Assembly, selected: Selection, number: uint32, kind: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const owner = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (owner === null) {
+        throw new Error("Missing declaration of a written routine");
+    }
+    const ids = needs.of(owner);
+    let result = createList<uint32>();
+    for (let i: uint32 = 0; i < ids.count(); i += 1) {
+        const need = needs.at(ids.at(i));
+        const fact: borrow<Fact> = need.fact;
+        if (
+            is<ConstantNeed>(fact)
+                ? fact.identity
+                    ? kind !== 0
+                    : kind !== 1
+                : is<ChoiceNeed>(fact)
+                  ? kind !== 2
+                  : !is<CallNeed>(fact) || kind !== 3
+        ) {
+            continue;
+        }
+        if (!program.types.open(need.subject)) {
+            throw new Error("A fixed operation became a parameter");
+        }
+        for (let j: uint32 = 0; j < rowCount(need.sites); j += 1) {
+            const site = rowAt(need.sites, j);
+            if (needs.here(owner, site).count() === 0) {
+                throw new Error("Need lost its source site");
+            }
+            appendRow(result, site.path);
+        }
+    }
+    return move(result);
+}
+
+// Each reached answer contributes one code. Zero and one are constant,
+// two or more carry the size of the selected set, plus one.
+export function supplierTests(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const id = new Id<InstanceKey>(number);
+    const owner = program.rows.sourceOwner(id);
+    if (owner === null) {
+        throw new Error("Expected a declared test");
+    }
+    const records = requirements.supplied();
+    let results = createList<uint32>();
+    for (let i: uint32 = 0; i < rowCount(records); i += 1) {
+        const record = rowAt(records, i);
+        const need = requirements.need(record.need);
+        const answer: borrow<TestAnswer | null> = record.test;
+        if (record.excluded !== null || !is<ChoiceNeed>(need.fact)) {
+            if (answer !== null) {
+                throw new Error("Only a reached question has a test");
+            }
+            continue;
+        }
+        if (!need.own.same(owner)) {
+            continue;
+        }
+        if (answer === null || (answer.constant === null) !== (answer.yes.count() !== 0)) {
+            throw new Error("Incomplete closed test");
+        }
+        let result: uint32 = answer.constant === true ? 1 : 0;
+        if (answer.constant === null) {
+            result = answer.yes.count() + 1;
+            for (let j: uint32 = 0; j < answer.yes.count(); j += 1) {
+                let found = false;
+                for (let k: uint32 = 0; k < program.types.memberCount(record.term); k += 1) {
+                    if (program.types.member(record.term, k).same(answer.yes.at(j))) {
+                        found = true;
+                    }
+                }
+                if (!found) {
+                    throw new Error("Tag test names a member outside its term");
+                }
+            }
+        }
+        appendRow(results, result);
+    }
+    return move(results);
+}
+
+export function writtenCallbacks(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const form = needs.written.form(new Id<InstanceKey>(number));
+    const written = needs.written.body(selected, form);
+    let result = createList<uint32>();
+    for (let i: uint32 = 0; i < written.expressionCount(); i += 1) {
+        const kind: borrow<PublishedExpression> = written.expression(written.expressionRef(i)).kind;
+        if (is<Call<Use, Invocation>>(kind)) {
+            for (let j: uint32 = 0; j < rowCount(kind.target.suppliers); j += 1) {
+                const suppliers = rowAt(kind.target.suppliers, j);
+                if (suppliers !== null) {
+                    appendRow(result, rowCount(suppliers));
+                }
+            }
+        }
     }
     return move(result);
 }

@@ -462,7 +462,12 @@ export class Selection {
             const rows = new BodyRows(stamps.next());
             const ids = new Occurrences(input, rows, numbers);
             // The first trim defines the numbering. Only an application projects that numbering.
-            const source = this.closed ? positions(input, row.uses, ids) : null;
+            let source = this.closed ? positions(input, row.uses, ids) : null;
+            if (source !== null) {
+                for (let j: uint32 = 0; j < rowCount(row.kept.tests); j += 1) {
+                    appendRow(source.tests, rowAt(row.kept.tests, j));
+                }
+            }
             const body = write(input, row.uses, literals, move(rows), ids);
             references.collect(body, rowCount(left));
             let ways = new Ways();
@@ -507,7 +512,7 @@ export function select<Q extends Question, C extends Codes>(
         if (kept === null) {
             return null;
         }
-        if (kept.count !== body.rows.operations.count() || kept.hasMatches()) {
+        if (kept.count !== body.rows.operations.count() || kept.hasMatches() || rowCount(kept.tests) !== 0) {
             changed = true;
         }
         const uses = new Uses(body, kept);

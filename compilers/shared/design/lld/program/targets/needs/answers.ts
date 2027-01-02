@@ -118,14 +118,16 @@ export class Built {
     }
 }
 /** [lld] What the written call passes. It is the same for every application of the body, so it always exists, also where some application does not reach the call. */
-/** [lld] A concrete answer is keyed by term, need and substituted contract. */
-export class Supplied implements ImplicitlyCopyable {
+/** [lld] A concrete answer is keyed by term, need and substituted contract.
+ * A reached Choice has exactly the test for that whole term. An excluded row or another fact has none. */
+export class Supplied {
     readonly contract: Subject | null;
     readonly term: TypeId;
     readonly need: NeedId;
-    readonly form: uint32 | null;
+    form: uint32 | null;
     readonly excluded: Site | null;
-    readonly answer: InstanceId | ExternalId | null;
+    answer: InstanceId | ExternalId | null;
+    readonly test: TestAnswer | null;
     constructor(
         term: TypeId,
         need: NeedId,
@@ -133,6 +135,7 @@ export class Supplied implements ImplicitlyCopyable {
         form: uint32 | null,
         excluded: Site | null,
         answer: InstanceId | ExternalId | null,
+        test: owned<TestAnswer | null>,
     ) {
         design();
     }

@@ -65,6 +65,17 @@ export class TypeIdentity implements ImplicitlyCopyable {
 
 /** [lld] A point of the whole template and whether the planner added a conversion to it.
  * An explicit conversion in the source is an original phase. */
+/** [lld] A partition of the original type at a point that was already narrowed.
+ * Store either the Boolean answer or the matched members as one interned type. */
+export class WholeTest implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly constant: boolean | null;
+    readonly matched: TypeId | null;
+    constructor(point: Point, constant: boolean | null, matched: TypeId | null) {
+        design();
+    }
+}
+
 export class PhaseOrigin implements ImplicitlyCopyable {
     readonly point: Point;
     readonly conversion: boolean;
@@ -108,6 +119,7 @@ export class TemplatePositions {
     /** [lld] Required even for identity. This stamp belongs to the body at the same path in Template.whole.
      * An empty phase list certifies that every surviving phase kept its number and owner occurrence. */
     readonly owner: BodyStamp;
+    tests: List<WholeTest>;
     readonly phases: List<PhaseShift>;
     readonly slots: Uint32Vector | null;
     readonly expressions: Uint32Vector | null;
@@ -177,6 +189,9 @@ export class TemplateTypes {
     }
     /** [lld] The position of the body in Template.whole. Zero is the function. Arrows keep their positions across selections. */
     readonly path: uint32;
+    wholeTests(): borrow<List<WholeTest>, this> {
+        design();
+    }
     readonly choices: List<Branch>;
     identities: List<TypeIdentity>;
     calculations: List<CalculationSite>;

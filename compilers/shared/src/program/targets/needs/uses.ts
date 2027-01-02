@@ -19,6 +19,7 @@ import type { Program } from "../../rows/program.js";
 import { type PublishedExpression, type Target, Host, type Invocation, type SelectedBody } from "../control/bodies.js";
 import { SiteCheck, type Event, type Use } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
+import { TestAnswer } from "./answers.js";
 import type { Site } from "./need.js";
 import type { Needs } from "./sites.js";
 
@@ -114,6 +115,39 @@ export class Uses {
             throw new Error("Missing operation without a checked exclusion");
         }
         return null;
+    }
+
+    whole(application: BodyId, site: Site): TestAnswer | null {
+        const answer = this.test(application, site);
+        if (answer === null) {
+            return null;
+        }
+        const at = site.at;
+        if (!is<Point>(at)) {
+            throw new Error("Missing point of a type question");
+        }
+        const source = this.source(application, at);
+        const tests = this.member(application, site).wholeTests();
+        for (let i: uint32 = 0; i < rowCount(tests); i += 1) {
+            const item = rowAt(tests, i);
+            if (!corresponds(source, item.point)) {
+                continue;
+            }
+            let yes = new IdList<TypeRow>();
+            const matched = item.matched;
+            if (matched !== null) {
+                for (let j: uint32 = 0; j < this.program.types.memberCount(matched); j += 1) {
+                    yes.append(this.program.types.member(matched, j));
+                }
+            } else if (item.constant === null) {
+                throw new Error("Missing matched members of an open test");
+            }
+            return new TestAnswer(item.constant, move(yes));
+        }
+        if (is<IdList<TypeRow>>(answer)) {
+            return new TestAnswer(null, move(answer));
+        }
+        return new TestAnswer(answer, new IdList<TypeRow>());
     }
 
     test(application: BodyId, site: Site): boolean | IdList<TypeRow> | null {

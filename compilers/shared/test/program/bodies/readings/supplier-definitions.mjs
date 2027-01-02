@@ -14,7 +14,11 @@ export function supplierDefinitions(api) {
         return bodies.map(body => {
             const calls = body.rows.expressions.filter(row => api.variantExpression(row.kind) === "Call");
             assert.equal(calls.length, 1);
-            return { group: groups[body.number + 1], suppliers: calls[0].kind.value.target.suppliers };
+            return {
+                group: groups[body.number + 1],
+                suppliers: calls[0].kind.value.target.suppliers,
+                joined: api.writtenCallbacks(assembly, selected, body.number),
+            };
         });
     }
 
@@ -54,7 +58,9 @@ export function supplierDefinitions(api) {
     assert.equal(left.suppliers[0].length, 1);
     assert.equal(right.suppliers[0].length, 1);
     assert.notEqual(left.suppliers[0][0].invocation, right.suppliers[0][0].invocation);
-    assert.notEqual(left.group, right.group);
+    assert.equal(left.group, right.group);
+    assert.deepEqual(left.joined, [2]);
+    assert.deepEqual(right.joined, [2]);
 
     const [first, second] = applications(
         `

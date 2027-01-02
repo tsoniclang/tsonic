@@ -32,7 +32,8 @@ import { type Slot, type SlotId, isTemporary } from "../../../core/storage/slot.
 import { Error, type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { type List, appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
-import type { InputHome, Invocation } from "../control/bodies.js";
+import { RequirementKey } from "../../../core/storage/key.js";
+import { Declared, type InputHome, type Invocation } from "../control/bodies.js";
 import {
     type Access,
     type Activation,
@@ -376,7 +377,16 @@ export function formalMode(
         const first: uint32 = received && !signature.receiver ? 1 : 0;
         return position < first ? null : program.input(program.at(signature.inputs, position - first)).content;
     }
-    return is<MachineTarget>(call.target) ? null : program.types.parameterAccess(signature, position);
+    const target = call.target;
+    if (is<Declared>(target) && received) {
+        if (position === 0) {
+            const key = target.key;
+            const method = is<RequirementKey>(key) ? key.member : key.declaration();
+            return program.rows.declaredSignature(method).receiver;
+        }
+        return program.types.parameterAccess(signature, position - 1);
+    }
+    return is<MachineTarget>(target) ? null : program.types.parameterAccess(signature, position);
 }
 
 // Work backwards only to decide which earlier evaluations precede a
