@@ -165,6 +165,8 @@ starts another. Call a Rust export without a selected executor.
 
 ## 4. Native runs
 
+For [read and owner types](04-functions.md#read-and-owner-types), keep the positive and negative Rust programs together in `test/architecture/read-types.test.mjs`. Check borrowing on a move-only key, an owned text read as a slice and a local associated type on a foreign owner. Reject a shared sized binder for unlike views, overlapping associated types and a copy requirement on a move-only read. These programs establish the limits of the native forms. Check emitted heads separately against the declared requirements and count each additional read type under rule 62.
+
 | Programs | Built with |
 | --- | --- |
 | all of `programs` | the dev profile, the release profile with `panic = "abort"`, and the release profile with `panic = "unwind"`. Results and traces are equal. |

@@ -29,7 +29,8 @@ Read the following table in the declared range of the subject. A closed call nam
 | `Copy` | A selected copy | Native. Use `Copy` for a bitwise copy and `Clone` for the corresponding copy operation. Never copy a move. |
 | `End` | Destruction with the required order, timing and effects | Native. Use ordinary destruction or a consuming trait. `Drop` alone cannot return a failure. |
 | `End` | A runtime trait on a foreign leaf | Native. Use the fixed marker or its projection under [A foreign release](#a-foreign-release). |
-| `Lend` | Input, stored loan or result | Native. Keep independent lifetimes, mutability, projections, unsized views and optional references. Return the original address. A compact read by value may need `Copy`. Returning a reference alone imposes no such bound. |
+| `Lend` | Read and owner forms of the same parameter | [Read and owner types](#read-and-owner-types). Use the native parameter or its associated type first. Only the unresolved mixed form permits an additional read type. |
+| `Lend` | Other inputs, stored loans and results | Native. Keep independent lifetimes, mutability, projections, unsized views and optional references. Return the original address. A compact read by value may need `Copy`. Returning a reference alone imposes no such bound. |
 | `Constant` | A source constant, a value expression or a bare const argument | Native. Use a const parameter of the exact type or the expression over it. Keep ordinary conditions open. |
 | `Constant` | A type number | Native. Keep the identity on the source binder if the value representation alone loses it. See [A program type number](#a-program-type-number). |
 | `Shape` | Named types, loans, associated types, arrays of a bare parameter and applications of a type function | Native. Preserve fixed arguments, repeated positions, layout and lifetimes. See [Applied types](#applied-types). |
@@ -37,6 +38,31 @@ Read the following table in the declared range of the subject. A closed call nam
 | `Choice` | The checker removed different statements | Open under D6. Keep the checked alternatives and report them independently. No approved `Separate` answer. |
 
 No row authorizes a step by itself. Record each agreement with the corresponding rule before enabling the answer. A new unsupported range is a design question. No writer may resolve it by specializing.
+
+#### Read and owner types
+
+Choose the form from the declaration and its forwarded requirements. A read alone uses the source parameter directly. Permit unsized referents with `Q: ?Sized`. This accepts `&str` without constructing a `String`. Keep an exact loan of the owner wherever its address or a mutable operation requires that owner.
+
+When the declaration also needs the owner `K`, first try the same native type for both roles. If the declaration determines a coherent view of each owner, a local trait can supply an associated type even on foreign owners. Neither the first application nor the set of observed calls establishes that fact.
+
+An open domain may require both `String` read as `str` and a type read as itself. The following two attempts fail on Rust 1.98.1.
+
+    fn direct<K>(_: &K, _: &K) {}
+    let s = String::from("x");
+    direct(&s, s.as_str()); // E0308
+
+    trait Input { type View: ?Sized; }
+    impl Input for String { type View = str; }
+    impl<T> Input for T { type View = T; } // E0119
+
+Only when these roles coexist and a native projection cannot cover the declared domain may one additional read parameter serve the owner. This is a level 2 answer under rule 62. Use the standard `Borrow` relation. Put equality and hashing requirements on the actual read type when used. Preserve the source operation, including its failure behavior.
+
+    fn read<K, Q: ?Sized>(owner: &K, key: &Q) -> bool
+    where K: std::borrow::Borrow<Q>, Q: PartialEq {
+        owner.borrow() == key
+    }
+
+A copy of the read into its owner additionally needs `Q: ToOwned<Owned = K>` when that operation supplies the checked copy. Do not require this of a read alone. Rust reports E0277 for a move-only key with no `ToOwned` implementation. Forward the same read type through every call that needs it. A read must preserve the loan and never allocate a temporary owner to satisfy a signature.
 
 #### A foreign release
 

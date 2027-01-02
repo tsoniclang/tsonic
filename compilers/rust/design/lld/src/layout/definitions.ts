@@ -8,6 +8,11 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { EndPlan } from "./ends.js";
 /** [lld]
+ * Classify an immutable read from its written parameter and the propagated operations.
+ * A read-only binder takes ?Sized. An owner also needed by value keeps its own type.
+ * First use the owner or a coherent associated view. Only when neither can express
+ * the declared range may an additional read type be supplied under rule 62.
+ * Count each such head separately with the owner position and the read requirement.
  * A storage end for a record needs both its consuming operation and the bounds of its owned fields.
  * Retain the whole subject for an ordinary use. On expansion retain only proper parts, so the
  * supplier never asks the same growing question of itself. Give shared the original End on each owned part.

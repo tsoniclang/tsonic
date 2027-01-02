@@ -4,6 +4,10 @@ import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 /** [lld]
+ * Use the read form chosen by the definition at both the formal and its forwarded sites.
+ * For an extra read type Q of owner K, print Q: ?Sized and K: Borrow<Q>. Constrain
+ * the read on its observed operations. Require Q: ToOwned<Owned = K> only to copy
+ * into K by that operation. Never convert an input to an owner just to make the call.
  * A lexical scalar operation uses the same propagated Rust predicate as a member. Its receiver is the selected type, independently of the way an input is lent.
  * Bind every impl to the storage requirements of its owner, even if the method does not access the field.
  * Use one native associated cell per open word and print its bound on both storage and operations. A closed word has the corresponding concrete representation.
