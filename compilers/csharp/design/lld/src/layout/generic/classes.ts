@@ -55,7 +55,13 @@ export class Generics {
     readonly policies: Policies;
     readonly heads: Heads;
 
-    constructor(program: Program, definitions: Definitions, heads: owned<Heads>, policies: owned<Policies>, style: boolean) {
+    constructor(
+        program: Program,
+        definitions: Definitions,
+        heads: owned<Heads>,
+        policies: owned<Policies>,
+        style: boolean,
+    ) {
         design();
     }
 

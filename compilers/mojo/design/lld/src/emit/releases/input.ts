@@ -38,11 +38,6 @@ export function stepCall(
 }
 
 /** [lld] Append each supplied step using the exact call edge, including calls inside an arrow. */
-export function passStep(
-    link: mut<Link>,
-    target: InstanceId,
-    call: Site,
-    args: mut<IdList<Type>>,
-): void {
+export function passStep(link: mut<Link>, target: InstanceId, call: Site, args: mut<IdList<Type>>): void {
     design();
 }

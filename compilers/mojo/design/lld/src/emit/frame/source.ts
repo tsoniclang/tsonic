@@ -12,7 +12,11 @@ import type { Domain, SelectedBody } from "@program/targets/control/bodies";
 import type { WrittenDefinitions } from "@program/targets/needs/supply";
 
 /** [lld] Resolve the published body for this definition, including an arrow, in its admitted domain. Borrow from this publication only. */
-export function selectedBody(written: WrittenDefinitions, number: uint32, domain: Domain): borrow<SelectedBody, written> {
+export function selectedBody(
+    written: WrittenDefinitions,
+    number: uint32,
+    domain: Domain,
+): borrow<SelectedBody, written> {
     design();
 }
 

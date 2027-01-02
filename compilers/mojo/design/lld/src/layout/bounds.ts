@@ -23,13 +23,7 @@ export class BoundInputs {
     readonly members: borrow<Uint32Vector, members>;
     readonly opened: borrow<Uint32Vector, opened>;
 
-    constructor(
-        source: Definitions,
-        generics: Generics,
-        groups: Groups,
-        members: Uint32Vector,
-        opened: Uint32Vector,
-    ) {
+    constructor(source: Definitions, generics: Generics, groups: Groups, members: Uint32Vector, opened: Uint32Vector) {
         design();
     }
 }
