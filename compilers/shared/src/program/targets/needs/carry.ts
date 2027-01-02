@@ -688,15 +688,28 @@ class Solver {
         return true;
     }
 
+    // A declared shape reads the requirements of its declaration through inputs.
+    // An intrinsic one has no such head. Its native constructor can require bounds.
+    private outerShape(this: mut<Solver>, language: Language, use: NeedId): boolean {
+        if (is<Parameter>(this.facts.answer(use))) {
+            return true;
+        }
+        const need = this.needs.at(use);
+        if (callee(this.program, this.needs, need) !== null) {
+            return false;
+        }
+        const subject = need.subject;
+        const answer = this.query(language, use, subject, false);
+        return rowCount(rowAt(this.answers, answer).parts) !== 0;
+    }
+
     private evaluate(this: mut<Solver>, language: Language, use: NeedId): List<Supplier> {
         let values = createList<Supplier>();
+        const shape = is<Shape>(this.needs.at(use).fact);
+        const outer = !shape || this.outerShape(language, use);
         const current = this.needs.at(use);
         const own = current.own;
-        if (
-            !is<Call>(current.fact) &&
-            this.direct(use) === null &&
-            (!is<Shape>(current.fact) || is<Parameter>(this.facts.answer(use)))
-        ) {
+        if (outer && !is<Call>(current.fact) && this.direct(use) === null) {
             const request = new Request(use, current.subject, bound(current), language.onClass(current));
             const supplier = this.provide(language, use, own, request);
             appendRow<Supplier>(values, move(supplier));

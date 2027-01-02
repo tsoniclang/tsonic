@@ -114,7 +114,7 @@ An answer `Native` or `Parameter` leaves a requirement on the definition: a boun
 
 `inner` requires `keeps` of `R`. The call in `outer` passes the open `R` of `outer`, so `outer` requires `keeps` too. The last line passes `Above`, which is closed. It supplies the member and nobody requires anything further.
 
-1. Every definition starts with the requirements of its own needs.
+1. Every definition starts with the requirements of its own needs. A native type with no declaration of its own can still require a bound on an argument. Ask the target what it takes to supply that shape. An empty answer adds no requirements. An application with a declaration carries the requirements of that declaration through its arguments, including when nested inside another shape.
 2. For each call, take the requirements of the called definition and the arguments of this call.
 3. A closed argument ends the work. The call records the supplier.
 4. A bare parameter of the caller passes the same requirement directly. For a composed argument shared resolves the declared implementation of a member or an author-written copy or end. It substitutes the requirements of that definition in head order. The target names the form and any parts its own work adds. Put those additional parts last. Keep the first occurrence of each equal part after substitution.

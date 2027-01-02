@@ -169,6 +169,7 @@ export function genericCases() {
         checkedOperations,
         branchEnds,
         closedFunctionHead,
+        nativeCellHolders,
         wholeChoice,
         discardedCalls,
         absenceQuestion,
@@ -507,6 +508,37 @@ function storageJoinOrder(api) {
         for (const { number } of rows) {
             assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, source);
         }
+    }
+}
+
+function nativeCellHolders(api) {
+    for (const [type, input] of [
+        ["B<T>", "b"],
+        ["B<T> | null", "b"],
+        ["B<T>[]", "[move(b)]"],
+    ]) {
+        const { assembly, selected, rows } = subjectRows(
+            api,
+            `
+            import { Word, init } from "lang:atomic";
+            import { Copy } from "lang:capabilities";
+            class A<T extends Copy> {
+                w: Word<T>;
+                constructor(v:T) { this.w = init<T>(v); }
+            }
+            class B<T extends Copy> {
+                a:A<T>;
+                constructor(v:T) { this.a = new A<T>(v); }
+            }
+            function hold<T extends Copy>(x:${type}): void {}
+            export function run(): void {
+                const b = new B<int32>(2);
+                hold<int32>(${input});
+            }`,
+            "hold",
+        );
+        assert.equal(rows.length, 1);
+        assert.equal(api.wordHeads(assembly, selected, rows[0].number), 3, type);
     }
 }
 

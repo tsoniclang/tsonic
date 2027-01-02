@@ -11,6 +11,8 @@
  * Keep this decision at the site, including for a native loan whose outer work requires no parts.
  * The first answer to a supply question is reused during propagation and publication.
  * Growth is a distinct question, since only proper parts may be requested then.
+ * Ask once for the outer supply of a native Shape without a declaration. Carry any requested
+ * parts in first occurrence order. Leave the supplied list empty if the shape asks for nothing.
  * A Shape that writes an interface, class, named record or union is a use of its declaration. Carry the requirements
  * placed on that declaration through its arguments, including nested uses, even for a native Shape.
  * A contract in a head is written at its placement. A constructed argument writes the

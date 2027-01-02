@@ -60,7 +60,14 @@ import { BindingRef, ExpressionRef, StatementRef, Point, samePoint } from "../..
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
-import { kindList, kindUnion, kindUInt32, kindInt32, kindRecord } from "../../../src/types/domains/domains.js";
+import {
+    kindWord,
+    kindList,
+    kindUnion,
+    kindUInt32,
+    kindInt32,
+    kindRecord,
+} from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import { Application, ClassType, InterfaceType, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { OverloadProof, type Assembly, type Program, type StaticContract } from "../../../src/program/rows/program.js";
@@ -856,6 +863,79 @@ export function endConstruction(assembly: Assembly, selected: Selection, number:
         return requirements.terms().term(inner.subject).same(program.types.argument(need.subject, 0));
     }
     return false;
+}
+
+class CellLanguage implements Language {
+    private readonly names: Rules;
+    private readonly program: borrow<Program, program>;
+
+    constructor(program: Program) {
+        this.names = new Rules();
+        this.program = program;
+    }
+
+    rules(): borrow<Rules, this> {
+        return this.names;
+    }
+    answer(_need: Need, _range: Range): Answer {
+        return new Native();
+    }
+    onClass(need: Need): boolean {
+        return is<FieldSite>(rowAt(need.sites, 0).at);
+    }
+    supply(id: NeedId, need: Need, subject: TypeId, _grows: boolean): Supply {
+        let parts = createList<Part>();
+        if (is<ShapeNeed>(need.fact) && this.program.types.kind(subject).same(kindWord)) {
+            appendRow(parts, new Part(id, null, this.onClass(need)));
+        }
+        return new Supply(0, move(parts));
+    }
+}
+
+// Count only head requirements. An empty native answer leaves no such rows.
+function cellHeads(program: Program, selected: Selection, needs: Needs, language: Language, number: uint32): uint32 {
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const own = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (own === null) {
+        throw new Error("Expected a generic holder");
+    }
+    let seen = new PairIndex();
+    let heads: uint32 = 0;
+    for (let i: uint32 = 0; i < needs.count(); i += 1) {
+        const need = needs.at(new Id<Need>(i));
+        if (!is<FieldSite>(rowAt(need.sites, 0).at) && !need.own.same(own)) {
+            continue;
+        }
+        if (seen.insert(need.own.position, 0, 1) !== null) {
+            continue;
+        }
+        const head = requirements.of(need.own);
+        let found = false;
+        for (let j: uint32 = 0; j < head.count(); j += 1) {
+            const row = requirements.at(head.at(j));
+            if (is<ShapeNeed>(requirements.need(row.need).fact)) {
+                if (
+                    found ||
+                    !is<Native>(row.answer) ||
+                    !program.types.kind(requirements.terms().term(row.subject)).same(kindWord)
+                ) {
+                    throw new Error("Expected one native word bound on each holder");
+                }
+                found = true;
+                heads += 1;
+            }
+        }
+    }
+    return heads;
+}
+
+export function wordHeads(assembly: Assembly, selected: Selection, number: uint32): uint32 {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    if (cellHeads(program, selected, needs, new TestLanguage(), number) !== 0) {
+        throw new Error("A target with no cell predicate gained a requirement");
+    }
+    return cellHeads(program, selected, needs, new CellLanguage(program), number);
 }
 
 class TestLanguage implements Language {
