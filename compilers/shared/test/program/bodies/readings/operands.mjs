@@ -761,6 +761,37 @@ export function foldedDecision(api) {
 }
 
 export function computedInputs(api) {
+    const assembly = checked(api, {
+        library: true,
+        source: `
+            import { comptime } from "lang:comptime";
+            function smaller(a: uint32, b: uint32): boolean { return a < b; }
+            function decide<A extends comptime<uint32>, B extends comptime<uint32>>(): uint8 {
+                return comptime(smaller(A, B)) ? 1 : 0;
+            }
+            function via<N extends comptime<uint32>, M extends comptime<uint32>>(): uint8 {
+                return decide<N,M>() + decide<M,N>() + decide<N,N>() + decide<N,3>() + decide<N,M>();
+            }
+            export function run(): uint8 { return via<1,2>() + via<4,1>(); }
+        `,
+    });
+    const selected = api.textSelection(assembly, "run");
+    const tuples = name => {
+        const body = api
+            .readings(assembly, selected)
+            .map(({ number, device }) => api.readingBody(selected, number, device))
+            .find(row => row.definition.name === name);
+        const inputs = api.forwardedEvaluations(assembly, selected, body.number);
+        const pairs = [];
+        for (let i = 0; i < inputs.length; i += 2) {
+            pairs.push(inputs.slice(i, i + 2).join(","));
+        }
+        return pairs.sort();
+    };
+    assert.deepEqual(tuples("decide"), ["1,2"]);
+    assert.deepEqual(tuples("via"), ["1,1", "1,2", "1,3", "2,1"]);
+    assert.deepEqual(tuples("run"), []);
+
     for (const [parameters, expression, arguments_] of [
         ["T extends Plain, U extends Plain", "is<T>(uint8(0))", ["uint8, int32", "uint16, uint8", "uint8, uint16"]],
         ["N extends comptime<int32>, U extends Plain", "N === 0", ["0, int32", "3, uint8", "0, uint16"]],

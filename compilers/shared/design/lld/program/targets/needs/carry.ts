@@ -68,7 +68,7 @@ import type { Answer, Need, NeedId, Requirement, RequirementId } from "./need.js
 import type { Site, Subject } from "./need.js";
 import type { Groups } from "./groups.js";
 import type { Range, DeclaredAnswer, Provider } from "./range.js";
-import type { Evaluations } from "./evaluations.js";
+import type { Evaluations, EvaluationUse } from "./evaluations.js";
 import type { Needs } from "./sites.js";
 import type { Language, Terms, Supplied, Supplier, TestAnswer, Unreachable } from "./answers.js";
 
@@ -94,6 +94,15 @@ export class Requirements {
     /** [lld] A direct call in a written body names the selected definition by declaration.
      * A declaration with no output body has no group. This lookup never creates an application. */
     functionBody(source: DeclarationId): InstanceId | null {
+        design();
+    }
+    /** [lld] Count the distinct open evaluation tuples at this definition after the same work queue
+     * has settled for the individual needs. Preserve first discovery order. */
+    evaluationCount(own: DeclarationId): uint32 {
+        design();
+    }
+    /** [lld] Read one tuple in the receiving binders. Its site indexes evaluations. */
+    evaluationAt(own: DeclarationId, index: uint32): borrow<EvaluationUse, this> {
         design();
     }
     /** [lld] All requirement identities are dense from zero up to this count. */

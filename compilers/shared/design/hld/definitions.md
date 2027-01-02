@@ -230,6 +230,8 @@ Check the whole open definition under the evidence of each feasible edge. Retain
 
 For each selected application give those parameters' closed arguments in the same order and the checked constant with its closed type, or the specific site that verification excluded. Equal tuples must give equal typed constants. Missing evidence for a reachable value is an error. A branch using this result remains in the one body and tests the supplied value. No target infers inputs from variation among examples.
 
+Carry the evaluation site and its ordered arguments together wherever a definition requires that evaluation. Apply the same mapping as for the individual inputs, including the receiver's parameters. Keep repeated arguments and fixed positions. A definition has one such requirement for each distinct site and tuple with an open argument. A closed tuple uses its checked value. The individual input needs remain available independently. The same limits on growing substitutions apply to both forms.
+
 **Source operations.** A written calculation retains its own operator, ordered operands and computation point. Its numeric domain belongs to the supplied operation. A call through a bound or a declaration without a selected callee keeps its checked declaration key and signature. A symbolic id is local to its proof. It cannot index the application's routines, slots, operations or constants. Match every application through the same path and original occurrence before reading its effects. A side with no selected occurrence uses the declaration proof.
 
 **What is joined.** For each property take what the most demanding member needs:

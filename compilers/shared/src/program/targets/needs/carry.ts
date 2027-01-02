@@ -12,7 +12,7 @@ import { familyLoans } from "../family-loans.js";
 import { Point } from "../../../core/bodies/structure.js";
 import { Uses } from "./uses.js";
 import { Arguments, argument, sameSubject, owner } from "./substitution.js";
-import { Evaluations } from "./evaluations.js";
+import { Evaluations, EvaluationUses, type EvaluationUse } from "./evaluations.js";
 import { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
 import {
@@ -122,6 +122,7 @@ class Solver {
     private readonly program: borrow<Program, program>;
     readonly needs: borrow<Needs, needs>;
     private readonly methods: MethodInputs;
+    tuples: EvaluationUses;
     private work: Work;
     private roots: PairIndex;
     private source: PairIndex;
@@ -150,6 +151,7 @@ class Solver {
         this.program = program;
         this.needs = needs;
         this.methods = new MethodInputs(program);
+        this.tuples = new EvaluationUses();
         this.work = new Work(needs.count());
         this.roots = new PairIndex();
         this.source = new PairIndex();
@@ -382,6 +384,11 @@ class Solver {
     ): void {
         if (!this.publishing) {
             this.work.watch(use, target);
+            const own = this.needs.at(use).own;
+            const expanding = this.facts.ranges.get(use).expands;
+            if (this.tuples.carry(this.program, this.terms, target, own, map, expanding)) {
+                this.work.changed(own);
+            }
         }
         const head = this.heads.of(target);
         for (let i: uint32 = 0; i < head.count(); i += 1) {
@@ -1044,6 +1051,7 @@ export class Requirements {
         let result = new Solver(program, selected, needs, language, groups);
         result.indexImages(program, selected);
         closedUses(program, selected, result, groups, uses);
+        result.tuples.seed(this.evaluations, needs);
         result.solve(language);
         result.closeApplications(selected, language);
         result.terms.prepare(program);
@@ -1060,6 +1068,14 @@ export class Requirements {
 
     count(): uint32 {
         return this.solved.heads.count();
+    }
+
+    evaluationCount(own: DeclarationId): uint32 {
+        return this.solved.tuples.count(own);
+    }
+
+    evaluationAt(own: DeclarationId, index: uint32): borrow<EvaluationUse, this> {
+        return this.solved.tuples.at(own, index);
     }
 
     declared(): borrow<Needs, this> {

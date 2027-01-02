@@ -26,15 +26,20 @@ import {
     type borrow,
     type ImplicitlyCopyable,
     type owned,
+    type mut,
     type uint32,
 } from "../../../platform/core.js";
 import { Host, type PublishedExpression } from "../control/bodies.js";
 import { SymbolicLiteral, Computed } from "../control/events.js";
-import { Site } from "./need.js";
+import { Site, type Subject } from "./need.js";
 import { applicationArguments } from "./heads.js";
 import type { Program } from "../../rows/program.js";
 import type { Selection } from "../publication/select.js";
 import type { Needs } from "./sites.js";
+import type { DeclarationId } from "../../../names/declarations/declaration.js";
+import type { Arguments } from "./substitution.js";
+import type { Terms } from "./answers.js";
+import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Uses } from "./uses.js";
 
 export class ExcludedValue implements ImplicitlyCopyable {
@@ -259,5 +264,113 @@ export class Evaluations {
             throw new Error("Unknown computed value");
         }
         return position;
+    }
+}
+
+export class EvaluationUse {
+    readonly site: uint32;
+    readonly arguments: List<Subject>;
+
+    constructor(site: uint32, inputs: owned<List<Subject>>) {
+        this.site = site;
+        this.arguments = move(inputs);
+    }
+}
+
+export class EvaluationUses {
+    private rows: List<EvaluationUse>;
+    private counts: Uint32Vector;
+    private index: PairIndex;
+    private prefixes: PairIndex;
+    private ends: PairIndex;
+
+    constructor() {
+        this.rows = createList<EvaluationUse>();
+        this.counts = new Uint32Vector(0xffff_ffff);
+        this.index = new PairIndex();
+        this.prefixes = new PairIndex();
+        this.ends = new PairIndex();
+    }
+
+    seed(this: mut<EvaluationUses>, entries: Evaluations, needs: Needs): void {
+        for (let i: uint32 = 0; i < entries.count(); i += 1) {
+            const entry = entries.entry(i);
+            if (entry.parameters.count() === 0) {
+                continue;
+            }
+            const own = needs.at(needs.inputs(entry.value).at(0)).own;
+            let inputs = createList<Subject>();
+            for (let j: uint32 = 0; j < entry.parameters.count(); j += 1) {
+                appendRow<Subject>(inputs, entry.parameters.at(j));
+            }
+            this.include(own, i, move(inputs));
+        }
+    }
+
+    count(own: DeclarationId): uint32 {
+        return own.position < this.counts.count() ? this.counts.at(own.position) : 0;
+    }
+
+    at(own: DeclarationId, index: uint32): borrow<EvaluationUse, this> {
+        const found = this.index.lookup(own.position, index);
+        if (found === null) {
+            throw new Error("Missing evaluation tuple in a definition");
+        }
+        return rowAt(this.rows, found);
+    }
+
+    private step(this: mut<EvaluationUses>, prefix: uint32, part: uint32): uint32 {
+        const next = this.prefixes.count() + 1;
+        return this.prefixes.insert(prefix, part, next) ?? next;
+    }
+
+    private include(this: mut<EvaluationUses>, own: DeclarationId, site: uint32, inputs: owned<List<Subject>>): void {
+        let prefix = this.step(0, site);
+        for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
+            const part = rowAt(inputs, i);
+            prefix = this.step(prefix, is<Id<TypeRow>>(part) ? 0 : 1);
+            prefix = this.step(prefix, is<Id<TypeRow>>(part) ? part.position : part.position);
+        }
+        const slot = own.position;
+        if (this.ends.insert(slot, prefix, 0) !== null) {
+            return;
+        }
+        if (slot >= this.counts.count()) {
+            this.counts.extend(slot + 1);
+        }
+        const next = this.counts.at(slot);
+        this.index.insert(slot, next, rowCount(this.rows));
+        this.counts.replace(slot, next + 1);
+        appendRow(this.rows, new EvaluationUse(site, move(inputs)));
+    }
+
+    carry(
+        this: mut<EvaluationUses>,
+        program: Program,
+        terms: mut<Terms>,
+        source: DeclarationId,
+        own: DeclarationId,
+        bindings: Arguments,
+        expands: boolean,
+    ): boolean {
+        const size = this.count(source);
+        const before = rowCount(this.rows);
+        for (let i: uint32 = 0; i < size; i += 1) {
+            const entry = this.at(source, i);
+            const site = entry.site;
+            let inputs = createList<Subject>();
+            let open = false;
+            let growing = false;
+            for (let j: uint32 = 0; j < rowCount(entry.arguments); j += 1) {
+                const input = terms.substitute(program, rowAt(entry.arguments, j), bindings);
+                open = open || program.types.open(terms.term(input));
+                growing = growing || (expands && !is<Id<TypeRow>>(input));
+                appendRow<Subject>(inputs, input);
+            }
+            if (open && !growing) {
+                this.include(own, site, move(inputs));
+            }
+        }
+        return rowCount(this.rows) !== before;
     }
 }

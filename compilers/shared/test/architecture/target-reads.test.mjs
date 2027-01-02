@@ -410,7 +410,8 @@ test("a writer reads constructor holes and computed inputs without forming a typ
         import type { Types } from "@types/formation/formation";
         import type { BoundEntry, Fields, TypeId } from "@types/rows/type-rows";
         import type { Needs } from "@program/targets/needs/sites";
-        import type { Evaluations } from "@program/targets/needs/evaluations";
+        import type { Evaluations, EvaluationUse } from "@program/targets/needs/evaluations";
+        function input(tuple: EvaluationUse) { return tuple.site; }
         import type { Computed } from "@program/targets/control/events";
         function read(types: Types, t: TypeId, fields: Fields, hole: BoundEntry, needs: Needs, value: Computed, rows: Evaluations) {
             const record = fields.record;
@@ -421,6 +422,7 @@ test("a writer reads constructor holes and computed inputs without forming a typ
         }
     `;
     check(reader);
+    assert.throws(() => check(reader.replace("tuple.site", "(tuple.site = 1)")), /write to EvaluationUse.site/);
     assert.throws(() => check(reader.replace("fields.record", "(fields.record = t)")), /write to Fields.record/);
     assert.throws(() => check(reader.replace("constructorInfo(t)", "knownUnion(t)")), /Types.knownUnion/);
     assert.throws(() => check(reader.replace("hole.position", "(hole.position = 0)")), /write to BoundEntry.position/);

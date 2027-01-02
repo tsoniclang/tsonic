@@ -12,12 +12,15 @@ import type { BodyId } from "../../../core/storage/key.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { TypeRow } from "../../../types/rows/type-rows.js";
 import type { List } from "../../../platform/list.js";
-import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
-import type { Site } from "./need.js";
+import type { mut, borrow, ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
+import type { Site, Subject } from "./need.js";
 import type { Program } from "../../rows/program.js";
 import type { Selection } from "../publication/select.js";
 import type { Needs } from "./sites.js";
 import type { Uses } from "./uses.js";
+import type { DeclarationId } from "../../../names/declarations/declaration.js";
+import type { Arguments } from "./substitution.js";
+import type { Terms } from "./answers.js";
 import type { Computed } from "../control/events.js";
 
 export class ExcludedValue implements ImplicitlyCopyable {
@@ -63,6 +66,47 @@ export class Evaluations {
         design();
     }
     at(value: Computed): borrow<Evaluation, this> {
+        design();
+    }
+}
+
+/** [lld] The site is the index of the written evaluation. Arguments keep the parameter order
+ * of that site, even when a call repeats, reorders or closes some of the parameters. */
+export class EvaluationUse {
+    readonly site: uint32;
+    readonly arguments: List<Subject>;
+    constructor(site: uint32, inputs: owned<List<Subject>>) {
+        design();
+    }
+}
+
+/** [lld] One set per receiving declaration. Seed nonempty tuples at their written owners.
+ * During propagation read a snapshot of the callee's set, including on recursive calls.
+ * Substitute the whole tuple with the call's receiver and method arguments. Discard a closed
+ * tuple and stop at a growing remapping, whose supply is resolved by the individual needs.
+ * Intern by site and ordered subjects. Wake existing readers only on a new entry. */
+export class EvaluationUses {
+    constructor() {
+        design();
+    }
+    seed(this: mut<EvaluationUses>, entries: Evaluations, needs: Needs): void {
+        design();
+    }
+    count(own: DeclarationId): uint32 {
+        design();
+    }
+    at(own: DeclarationId, index: uint32): borrow<EvaluationUse, this> {
+        design();
+    }
+    carry(
+        this: mut<EvaluationUses>,
+        program: Program,
+        terms: mut<Terms>,
+        source: DeclarationId,
+        own: DeclarationId,
+        bindings: Arguments,
+        expands: boolean,
+    ): boolean {
         design();
     }
 }

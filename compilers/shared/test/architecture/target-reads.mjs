@@ -297,7 +297,7 @@ allow(
     "Part Supply Language Terms FromCaller FromTerm Built Supplied Unreachable TestAnswer Supplier",
 );
 allow("program/targets/needs/carry", "Requirements");
-allow("program/targets/needs/evaluations", "Evaluations Evaluation Evaluated ExcludedValue");
+allow("program/targets/needs/evaluations", "Evaluations Evaluation Evaluated ExcludedValue EvaluationUse");
 allow("program/targets/needs/members", "MemberForms Member Members");
 allow("program/targets/needs/groups", "Groups");
 allow(
@@ -390,10 +390,11 @@ const fields = new Map([
     [
         "program/targets/needs/carry.Requirements",
         words(
-            "evaluations declared need at groups terms test direct supplied range providers answer answers of instance type supply check functionBody",
+            "evaluations evaluationCount evaluationAt declared need at groups terms test direct supplied range providers answer answers of instance type supply check functionBody",
         ),
     ],
     ["program/targets/needs/evaluations.Evaluations", words("at entry count position")],
+    ["program/targets/needs/evaluations.EvaluationUse", words("site arguments")],
     ["program/targets/needs/evaluations.Evaluation", words("value parameters rows")],
     ["program/targets/needs/evaluations.Evaluated", words("application actuals result")],
     ["program/targets/needs/evaluations.ExcludedValue", words("site")],

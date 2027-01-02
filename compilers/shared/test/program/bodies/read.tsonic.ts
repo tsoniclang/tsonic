@@ -1806,6 +1806,41 @@ export function boundLiterals(assembly: Assembly, selected: Selection, number: u
     return false;
 }
 
+export function forwardedEvaluations(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const requirements = new Requirements(program, selected, needs, null, new TestLanguage());
+    const own = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (own === null || requirements.evaluations.count() !== 1) {
+        throw new Error("Expected one computed occurrence and a source definition");
+    }
+    const first = program.types.parameterAt(own, 0);
+    const second = program.types.parameterAt(own, 1);
+    let values = createList<uint32>();
+    for (let i: uint32 = 0; i < requirements.evaluationCount(own); i += 1) {
+        const entry = requirements.evaluationAt(own, i);
+        if (entry.site !== 0 || rowCount(entry.arguments) !== 2) {
+            throw new Error("Wrong evaluation or a lost argument");
+        }
+        for (let j: uint32 = 0; j < rowCount(entry.arguments); j += 1) {
+            const input = rowAt(entry.arguments, j);
+            if (!is<Id<TypeRow>>(input)) {
+                throw new Error("Unexpected remapping of a simple input");
+            }
+            if (first !== null && input.same(first)) {
+                appendRow<uint32>(values, 1);
+            } else if (second !== null && input.same(second)) {
+                appendRow<uint32>(values, 2);
+            } else if (!program.types.open(input)) {
+                appendRow<uint32>(values, 3);
+            } else {
+                throw new Error("Tuple carried in the wrong binders");
+            }
+        }
+    }
+    return move(values);
+}
+
 export function evaluatedBooleans(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const program: borrow<Program> = assembly.program;
     const needs = new Needs(program, selected);
