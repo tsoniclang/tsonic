@@ -7,8 +7,8 @@ import type { Spelling } from "../../selection/spelling.js";
  * An operand saved before the next argument may be an absent union arm too. Represent it with the same guard as a named union with a planned end.
  */
 
-import type { Loose } from "../../selection/splits.js";
-import type { Order } from "../../selection/order.js";
+import type { Loose } from "../../selection/flow/splits.js";
+import type { Order } from "../../selection/flow/order.js";
 import { design } from "../../../design.js";
 import type { EntryKey } from "@program/targets/control/events";
 import type { Cleanup, Step, StepRef, Work } from "@program/targets/control/cleanup";

@@ -44,7 +44,7 @@ import { integer, binary, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { DeferredExit } from "../frame/frame.js";
 import type { Frame, CatchBoundary } from "../frame/frame.js";
-import { type Held, exposed, heldOf, heldRead, holding, initialized } from "../frame/held.js";
+import { type Held, converted, exposed, heldOf, resultHeld, heldValue, holding, initialized } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { failing, handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
@@ -52,17 +52,28 @@ import {
     valueType,
     declaredContent,
     contentType,
-    directBody,
     wholeResult,
     resultPointer,
     readFrom,
+    wildcard,
 } from "../types/typing.js";
-import { typedInput } from "../values/union.js";
+import { InputType, typedInput } from "../values/union.js";
 import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
 import { temporary } from "../../tree/binding.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
 import { operatorEqual } from "../../tree/operator.js";
-import { If, Inferred, Assign, Evaluate, Handler, Protect, Stop, Variable, While } from "../../tree/statement.js";
+import {
+    BeforeCall,
+    If,
+    Inferred,
+    Assign,
+    Evaluate,
+    Handler,
+    Protect,
+    Stop,
+    Variable,
+    While,
+} from "../../tree/statement.js";
 import type { Statement } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 
@@ -211,13 +222,22 @@ function provedCall(reading: Reading, frame: Frame, call: Call<Use, Invocation>,
     return !possible && frame.link.layout.selected.facts.failures.value(type);
 }
 
+// A protected expression can have several independent origins, some unnamed until the call is typed.
+function beforeCall(frame: mut<Frame>, form: Id<Type>, call: ExpressionId | null): ExpressionId {
+    const name = frame.link.tree.bindings.add(temporary("result", 1));
+    if (call !== null && wildcard(frame.link, form)) {
+        frame.statement(new BeforeCall(name, call));
+    } else {
+        frame.statement(new Variable(name, form, null));
+    }
+    return reference(frame.link.tree, name);
+}
+
 // try: t_1 = call() except: unreached()
 export function unraised(frame: mut<Frame>, form: Id<Type> | null, value: ExpressionId): ExpressionId | null {
     let result: ExpressionId | null = null;
     if (form !== null) {
-        const name = frame.link.tree.bindings.add(temporary("result", 1));
-        frame.statement(new Variable(name, form, null));
-        result = reference(frame.link.tree, name);
+        result = beforeCall(frame, form, value);
     }
     frame.begin();
     if (result === null) {
@@ -319,6 +339,9 @@ function callStorage(
         return new CallStorage(form, value);
     }
     const named = readFrom(frame.link, form, origin, origin);
+    if (given.held.same(heldValue)) {
+        return new CallStorage(named, converted(frame.link, named, value));
+    }
     const place = exposed(frame.link, value, given.held);
     return new CallStorage(named, grant(frame.link, origin, place, given.held));
 }
@@ -344,13 +367,13 @@ export function callResult(
     const type = is<CallSignature>(signature) ? signature.result : expression.type;
     const target: borrow<Target> = call.target.target;
     const mode = givenMode(reading, call.target);
-    const body = directBody(frame.link, call.target);
+    const body = frame.link.layout.directBody(call.target);
     const whole = wholeResult(frame.link, body, type, mode);
     const declared = declaredAt(frame, node);
-    const held = whole ? heldRead : heldOf(frame.link, declared, type, mode);
+    const held = resultHeld(heldOf(frame.link, declared, type, mode), whole);
     const kind = frame.link.program.types.kind(type);
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);
-    const arrives = returns ? new GivenResult(declared, type, mode, held, whole) : null;
+    const arrives = returns ? new GivenResult(declared, type, mode, held, whole && held.parameter === null) : null;
     // The author of a native function chooses its Mojo result, so only our own functions give `Never`.
     const stops = kind.same(kindNever) && !is<Id<ExternalKey>>(target);
     const event = eventAt(reading.body, point);
@@ -386,9 +409,7 @@ export function callResult(
         if (form === null) {
             result = null;
         } else {
-            const name = frame.link.tree.bindings.add(temporary("result", 1));
-            frame.statement(new Variable(name, form, null));
-            result = reference(frame.link.tree, name);
+            result = beforeCall(frame, form, storage.value);
             named = true;
         }
         const nativeCall = protectedBody(frame, block, storage.value, result, stops);
@@ -441,7 +462,9 @@ export function callResult(
         return null;
     }
     const given = exposed(frame.link, result, held);
-    return type.same(expression.type) ? given : typedInput(frame, type, expression.type, mode.owned(), given);
+    return type.same(expression.type)
+        ? given
+        : typedInput(frame, type, new InputType(expression.type, declared), mode.owned(), given);
 }
 
 export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base: ExpressionId): ExpressionId | null {
@@ -545,9 +568,7 @@ export function checkedOperation(
         let result = value;
         if (type !== null) {
             const form = valueType(frame.link, type);
-            const name = frame.link.tree.bindings.add(temporary("result", 1));
-            frame.statement(new Variable(name, form, null));
-            result = reference(frame.link.tree, name);
+            result = beforeCall(frame, form, value);
         }
         frame.begin();
         if (type === null) {

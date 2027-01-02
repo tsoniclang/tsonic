@@ -1,4 +1,4 @@
-/** [lld] What a generic class or function asks of its parameters, and where a method names a condition. */
+/** [lld] What a generic class or function asks of its parameters, and where a method names a condition. Only applications and unions can contribute nested storage arguments. A callable signature is not a list of stored values. */
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { design } from "../../design.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";

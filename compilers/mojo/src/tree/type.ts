@@ -64,6 +64,17 @@ export function changeOrigin(name: string): OriginName {
 
 export const originChange = new OriginName("origin_m", "MutOrigin");
 
+// A named compile-time argument can bind an inferred parameter of a function used as a value.
+export class NamedArgument implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly value: Id<Type>;
+
+    constructor(name: string, value: Id<Type>) {
+        this.name = name;
+        this.value = value;
+    }
+}
+
 // A function that is computed from types when the program is built, such as the number of words of a union.
 export class ComputedName implements ImplicitlyCopyable {
     readonly callee: Id<Binding>;
@@ -129,9 +140,11 @@ export class PlaceType implements ImplicitlyCopyable {
     readonly owner: Id<Binding>;
     readonly field: string | null;
 
-    constructor(owner: Id<Binding>, field: string | null) {
+    readonly indirect: boolean;
+    constructor(owner: Id<Binding>, field: string | null, indirect: boolean) {
         this.owner = owner;
         this.field = field;
+        this.indirect = indirect;
     }
 }
 
@@ -259,6 +272,7 @@ export type TypeName =
     | TruthName
     | TextName
     | OriginName
+    | NamedArgument
     | ComputedName
     | Id<Binding>;
 

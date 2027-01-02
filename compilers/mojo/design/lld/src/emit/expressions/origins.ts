@@ -1,5 +1,13 @@
+import type { BindingRef } from "@core/bodies/structure";
+/** [lld] Follow a plain optional injection to its supplying use. Neither its temporary nor an injected null is a new source of the loan. */
+import type { CallSignature } from "@core/storage/signature";
 /** [lld]
  * Owns: The origin of a loan that several branches can supply, and the one cast to a proven origin.
+ * A branch already in optional form can supply a read loan just like its present arm. Use the selected origins of a call or the support of the place. The absent branch supplies no owner.
+ * A saved read through a local reference names the reference. A local optional pointer supplies type_of(local.value()).origin, including on paths where it is empty. This is a type query and never reads an absent payload. Stop at a second indirection and use the declared support instead.
+ * The present arm of a saved optional pointer has the origin of its payload. Its arm projection does not cross another loan.
+ * Follow the reachable arms of a nested choice before either runs. A tagged read uses the suppliers of the selected places before injection, leaving the conversion to the union writer.
+ * For an owned record whose only origin is its read parameter, follow each carried result through the selected call inputs. Ignore absence, including under an optional injection or a coalescing expression.
  * Excludes: The owner of a returned loan, which returning.ts selects, and the variable of the choice.
  */
 
@@ -20,6 +28,7 @@ import type { Link } from "../frame/link.js";
 import type { Reading } from "../frame/source.js";
 
 /** [lld] Collect the places that one loan can refer to. An input or an owned local, or a field inside it, names itself through Use.place. Take every other place from Use.support. The path of a lent input starts with its loan, which lasts as long as the function. A span names the origin of its bytes: left.origin. Follow the fields of a place up to the first element or payload, so that a loan of self.rows excludes no other field. A loan behind a stored one has the origin parameter of its record. Without a name for every supplier, or for a change, the erased origin stays: Mojo refuses two elements of one list for change in one call. */
+/** [lld] For a stable read reference, a field, saved index or arm of the owner keeps the reference origin. For a read companion, use the projected origin of its active arm, including a read field tied to that arm. Never cross a further loan on an ordinary path. */
 export class Owners {
     constructor(mode: PassingMode) {
         design();
@@ -29,11 +38,28 @@ export class Owners {
         design();
     }
 
+    /** [lld] Take the supplier of a call from each original position in its result binding. A carried origin belongs to the record at that position. */
+    call(
+        this: mut<Owners>,
+        reading: Reading,
+        frame: mut<Frame>,
+        call: Call<Use, Invocation>,
+        signature: CallSignature,
+    ): void {
+        design();
+    }
+
+    /** [lld] For a read stored in a step local all backing fields must belong to the suspension frame. Use the fields through self, never the caller or the task handle. For a read callback stored at function entry, every supporting place must already be an input or a plain field of it. A fixed reference can name its initial input place. Ignore the home itself, which stores the callback. A local owner, a changed reference or an unknown supplier prevents the use of an entry origin. */
+    entry(this: mut<Owners>, reading: Reading, frame: mut<Frame>, id: BindingRef): Id<Type> | null {
+        design();
+    }
+
+    /** [lld] A projection of a still unnamed call result takes its read suppliers from the temporary's whole storage support. A cell input's pointer supplies its own origin. */
     add(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
         design();
     }
 
-    /** [lld] The loans that a record brings along: reader.origin_r. */
+    /** [lld] A saved record supplies reader.origin_r. For a nested call follow its selected result binding. An interface built by lending its receiver takes the origin of that receiver. Never count the temporary of a call as a supplier. */
     carried(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
         design();
     }
@@ -49,7 +75,7 @@ export function capturedOrigins(reading: Reading, frame: mut<Frame>, node: Funct
     design();
 }
 
-/** [lld] Map the origins of the call signature to the receiver and inputs of this call. */
+/** [lld] Map the origins of the call signature to the receiver and inputs of this call. An owned record with only a read origin retains the same suppliers across the protected call. */
 export function calledOrigin(
     reading: Reading,
     frame: mut<Frame>,

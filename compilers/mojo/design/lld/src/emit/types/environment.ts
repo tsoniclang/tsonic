@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Typed closure fields, invocation object and release convention.
+ * Resolve the environment of a boxed closure in the calling or consuming method from the enclosing callable's read origin. Only its construction sees individual captures.
  * Excludes: Matching function origins or reading a capture through a proof slot.
  */
 
@@ -34,6 +35,11 @@ export function captureCount(link: Link, id: ClosureId): uint32 {
 
 /** [lld] Read the requested origin mode from layout.environments.convention(id). */
 export function lends(link: Link, id: ClosureId, change: boolean): boolean {
+    design();
+}
+
+/** [lld] The object behind the box of this callable, with the callable's own read origin. */
+export function boxedEnvironment(link: mut<Link>, id: ClosureId): Id<Type> {
     design();
 }
 

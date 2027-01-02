@@ -1,6 +1,5 @@
 import { parameterWord } from "../types/parameters.js";
 import { type Id } from "@base/identity/id";
-import { openField } from "../../layout/generic.js";
 import { opens } from "../releases/ending.js";
 import type { Field } from "@core/storage/layout";
 import { Associated, PlaceType, type Type } from "../../tree/type.js";
@@ -8,13 +7,13 @@ import { Reference, Take } from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldRun } from "../../layout/class.js";
+import { fieldAt, fieldRun, openField } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { type Binding, temporary } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Destructure, Evaluate, Inferred } from "../../tree/statement.js";
-import { projectField } from "../expressions/places.js";
+import { projectField } from "../expressions/projection.js";
 import {
     type ExpressionId,
     invoke,
@@ -61,7 +60,7 @@ function partType(
     const word = declared === null ? null : parameterWord(frame.link, type, declared);
     if (word === null) {
         const name = frame.link.names.structs.field(type, field.name);
-        return frame.link.plain(new PlaceType(owner, name));
+        return frame.link.plain(new PlaceType(owner, name, false));
     }
     const value = frame.link.plain(owner);
     return frame.link.plain(new Associated(value, word));

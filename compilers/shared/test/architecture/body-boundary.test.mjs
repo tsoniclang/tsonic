@@ -231,6 +231,7 @@ test("only a method of the tree itself takes complete rows", () => {
         assert.match(inTree(body).join("\n"), /output tree collection outside printer/, body);
     }
     for (const code of [
+        "declare const tree: Output; tree.items = move(rows);",
         "function emit(this:Output, rows:any) {this.items = move(rows);}",
         "class Other {emit(this:Output, rows:any) {this.items = move(rows);}}",
     ]) {

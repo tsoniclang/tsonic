@@ -1,3 +1,5 @@
+import type { Id } from "@base/identity/id";
+import type { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 /** [lld] Return a block for an invocation implemented by several statements. Keep already evaluated operands outside it. Include the entire growth loop so that a throwing clone takes the same failure transfer as a single call. Leave detached owner cleanup to the selected replacement. */
 /** [lld]
@@ -18,6 +20,11 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import type { Expression } from "../../tree/expression.js";
+
+/** [lld] Both callee choice and receiver placement refer to the same static operation at the original expression. */
+export function operationBinding(frame: Frame, call: Call<Use, Invocation>): Id<Binding> | null {
+    design();
+}
 
 /** [lld] Address the supplied device number directly and pass context, receiver, selected arguments and diagnostic site once. */
 export function deviceCall(

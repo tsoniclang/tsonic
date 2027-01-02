@@ -1,3 +1,6 @@
+import { instanceTarget } from "@program/targets/parameters/dependence";
+import { routineSubject } from "@program/targets/parameters/subject";
+import { forwarded } from "./step-input.js";
 import { Id } from "@base/identity/id";
 import { TextIndex } from "@base/text/text-index";
 import { IdList } from "@base/identity/list";
@@ -15,13 +18,13 @@ import type { Definitions, Representatives } from "@program/targets/definitions"
 import { kindVoid } from "@types/domains/domains";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
-import { genericClass } from "./generic.js";
+import { genericClass } from "./class.js";
 import type { Layout } from "./layout.js";
 import { scalar } from "./union.js";
 
 function witness(body: SelectedBody, ref: ExpressionRef): InstanceId | null {
     const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(ref).kind;
-    if (!is<Call<Use, Invocation>>(call) || call.target.requiresExecutor) {
+    if (!is<Call<Use, Invocation>>(call) || !is<Host>(call.target.domain) || call.target.requiresExecutor) {
         return null;
     }
     const target: borrow<Target> = call.target.target;
@@ -51,25 +54,8 @@ function direct(program: Program, source: Definitions, key: RequirementKey, targ
     const instance = program.instance(target);
     const signature = instance.signature;
     const type = instance.application.owner;
-    if (
-        contract === null ||
-        type === null ||
-        program.types.argumentCount(type) !== 0 ||
-        key.actuals.count !== 0 ||
-        instance.application.actuals.count !== 0 ||
-        !signature.content.owned()
-    ) {
+    if (contract === null || type === null || program.types.argumentCount(type) !== 0) {
         return false;
-    }
-    const result = program.types.kind(signature.result);
-    if (!result.same(kindVoid) && !scalar(result)) {
-        return false;
-    }
-    for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
-        const input = program.input(program.at(signature.inputs, i));
-        if (!scalar(program.types.kind(input.type))) {
-            return false;
-        }
     }
     for (let i: uint32 = 0; i < rowCount(contract.members); i += 1) {
         const member = rowAt(contract.members, i);
@@ -88,38 +74,246 @@ function direct(program: Program, source: Definitions, key: RequirementKey, targ
     return false;
 }
 
-export function available(
-    program: Program,
-    layout: Layout,
-    source: Definitions,
-    id: InstanceId,
-    witnesses: Uint32Vector,
-): boolean {
-    const body = layout.selected.body(id.position, new Host());
-    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
-        const ref = body.expressionRef(i);
-        if (!body.expression(ref).reachable) {
-            continue;
+// Collect before considering individual callers. A single module answer changes the convention of the member.
+export class Answers {
+    private operands: PairIndex;
+    constructor(program: Program, layout: Layout, witnesses: Uint32Vector) {
+        this.operands = new PairIndex();
+        for (let i: uint32 = 0; i < program.instances(); i += 1) {
+            if (!layout.demand.body(i)) {
+                continue;
+            }
+            const id = new Id<InstanceKey>(i);
+            const body = layout.selected.body(i, new Host());
+            for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
+                const ref = body.expressionRef(j);
+                if (!body.expression(ref).reachable) {
+                    continue;
+                }
+                const key = layout.source.requirement(id, ref);
+                if (key === null) {
+                    continue;
+                }
+                const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(ref).kind;
+                const method = instanceTarget(call);
+                if (method !== null && witnesses.at(method.position) === 0) {
+                    this.operands.insert(key.member.position, 0, 1);
+                }
+            }
         }
-        const key = source.requirement(id, ref);
-        if (key === null) {
-            continue;
+    }
+
+    operation(key: RequirementKey): boolean {
+        return this.operands.lookup(key.member.position, 0) !== null;
+    }
+
+    available(program: Program, layout: Layout, id: InstanceId): boolean {
+        const body = layout.selected.body(id.position, new Host());
+        for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+            const ref = body.expressionRef(i);
+            if (!body.expression(ref).reachable) {
+                continue;
+            }
+            const key = layout.source.requirement(id, ref);
+            if (key === null) {
+                continue;
+            }
+            const target = witness(body, ref);
+            if (target === null || !supplies(layout.source, id, key) || !fixedSignature(program, key, target)) {
+                return false;
+            }
+            const method = layout.selected.body(target.position, new Host());
+            if (method.canSuspend || rowCount(method.signature.implicit) !== 0) {
+                return false;
+            }
+            if (this.operation(key)) {
+                if (!callable(program, layout, target)) {
+                    return false;
+                }
+            } else if (!direct(program, layout.source, key, target)) {
+                return false;
+            }
         }
-        const target = witness(body, ref);
-        if (
-            target === null ||
-            witnesses.at(target.position) === 0 ||
-            !supplies(source, id, key) ||
-            !direct(program, source, key, target)
-        ) {
-            return false;
-        }
-        const method = layout.selected.body(target.position, new Host());
-        if (method.canSuspend || rowCount(method.signature.implicit) !== 0) {
+        return true;
+    }
+}
+
+// The receiver travels as a type parameter. Other arguments currently have a fixed scalar representation.
+function fixedSignature(program: Program, key: RequirementKey, target: InstanceId): boolean {
+    const instance = program.instance(target);
+    const signature = instance.signature;
+    if (key.actuals.count !== 0 || instance.application.actuals.count !== 0 || !signature.content.owned()) {
+        return false;
+    }
+    const result = program.types.kind(signature.result);
+    if (!result.same(kindVoid) && !scalar(result)) {
+        return false;
+    }
+    for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
+        const input = program.input(program.at(signature.inputs, i));
+        if (!scalar(program.types.kind(input.type))) {
             return false;
         }
     }
     return true;
+}
+
+function callable(program: Program, layout: Layout, target: InstanceId): boolean {
+    const type = program.instance(target).application.owner;
+    const method = layout.selected.body(target.position, new Host());
+    const receiver = method.signature.receiver;
+    return (
+        type !== null &&
+        !genericClass(program, type) &&
+        receiver !== null &&
+        !method.binding(receiver).mode.owned() &&
+        !layout.looped(method.number) &&
+        !layout.loans.keeps(type) &&
+        !layout.loans.cell(type)
+    );
+}
+
+export class Operation implements ImplicitlyCopyable {
+    readonly declared: TypeId;
+    readonly position: uint32;
+    readonly key: RequirementKey;
+    readonly method: InstanceId;
+    constructor(declared: TypeId, position: uint32, key: RequirementKey, method: InstanceId) {
+        this.declared = declared;
+        this.position = position;
+        this.key = key;
+        this.method = method;
+    }
+}
+
+// Keep the answer on each application. The word in an open caller refers to a declaration, not a
+// substituted type. Two parameters may have the same concrete value at a particular call.
+export class Operations {
+    private rows: List<List<Operation>>;
+    constructor(program: Program) {
+        this.rows = createList<List<Operation>>();
+        for (let i: uint32 = 0; i < program.instances(); i += 1) {
+            appendRow(this.rows, createList<Operation>());
+        }
+    }
+    count(id: InstanceId): uint32 {
+        return rowCount(rowAt(this.rows, id.position));
+    }
+    at(id: InstanceId, index: uint32): Operation {
+        return rowAt(rowAt(this.rows, id.position), index);
+    }
+    find(id: InstanceId, declared: TypeId, key: RequirementKey): uint32 | null {
+        for (let i: uint32 = 0; i < this.count(id); i += 1) {
+            const row = this.at(id, i);
+            if (row.declared.same(declared) && row.key.member.same(key.member)) {
+                return i;
+            }
+        }
+        return null;
+    }
+    uses(id: InstanceId, position: uint32): boolean {
+        for (let i: uint32 = 0; i < this.count(id); i += 1) {
+            if (this.at(id, i).position === position) {
+                return true;
+            }
+        }
+        return false;
+    }
+    add(this: mut<Operations>, id: InstanceId, row: Operation): boolean {
+        if (this.find(id, row.declared, row.key) !== null) {
+            return false;
+        }
+        appendRow(editRow(this.rows, id.position), row);
+        return true;
+    }
+    forward(
+        this: mut<Operations>,
+        program: Program,
+        layout: Layout,
+        groups: Representatives,
+        positions: PairIndex,
+    ): void {
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (let i: uint32 = 0; i < program.instances(); i += 1) {
+                if (!layout.demand.body(i)) {
+                    continue;
+                }
+                const id = new Id<InstanceKey>(i);
+                const caller = routineSubject(program, layout.selected, id);
+                if (caller.count === 0) {
+                    continue;
+                }
+                const first = groups.routine(id);
+                const body = layout.selected.body(i, new Host());
+                for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
+                    const ref = body.expressionRef(j);
+                    const row = body.expression(ref);
+                    const target = row.reachable ? instanceTarget(row.kind) : null;
+                    if (target === null || this.count(target) === 0) {
+                        continue;
+                    }
+                    const key = layout.source.call(id, ref);
+                    if (key === null) {
+                        continue;
+                    }
+                    const callee = routineSubject(program, layout.selected, target);
+                    const count = this.count(target);
+                    for (let k: uint32 = 0; k < count; k += 1) {
+                        const op = this.at(target, k);
+                        const declared = forwarded(program, caller, callee, key, op.declared);
+                        if (declared === null) {
+                            continue;
+                        }
+                        const position = caller.position(program, declared);
+                        if (position === null || positions.lookup(first.position, position) === null) {
+                            continue;
+                        }
+                        if (this.add(id, new Operation(declared, position, op.key, op.method))) {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // The same member on the same open receiver must keep its native call contract at every application.
+    same(program: Program, layout: Layout, id: InstanceId, first: InstanceId): boolean {
+        if (this.count(id) !== this.count(first)) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < this.count(id); i += 1) {
+            const a = this.at(id, i);
+            const b = this.at(first, i);
+            if (a.position !== b.position || !a.key.member.same(b.key.member)) {
+                return false;
+            }
+            const left = layout.selected.body(a.method.position, new Host());
+            const right = layout.selected.body(b.method.position, new Host());
+            const x = program.instance(a.method).signature;
+            const y = program.instance(b.method).signature;
+            if (
+                left.signature.fails !== right.signature.fails ||
+                !x.result.same(y.result) ||
+                x.inputs.count !== y.inputs.count
+            ) {
+                return false;
+            }
+            for (let j: uint32 = 0; j < x.inputs.count; j += 1) {
+                const p = program.input(program.at(x.inputs, j));
+                const q = program.input(program.at(y.inputs, j));
+                if (
+                    p.content.mutable() !== q.content.mutable() ||
+                    p.content.owned() !== q.content.owned() ||
+                    (j !== 0 && !p.type.same(q.type))
+                ) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 }
 
 export class Association implements ImplicitlyCopyable {
@@ -296,8 +490,11 @@ export class Contracts {
     private conflicts: IdList<InstanceKey>;
     traits: List<Projection>;
 
+    operands: Operations;
     private conformances: PairIndex;
-    constructor(program: Program, layout: Layout, source: Definitions, groups: Representatives, positions: PairIndex) {
+    constructor(program: Program, layout: Layout, answers: Answers, groups: Representatives, positions: PairIndex) {
+        const source: borrow<Definitions> = layout.source;
+        this.operands = new Operations(program);
         this.mappings = new PairIndex();
         this.labels = new TextIndex(0xffff_fff0);
         this.resolvedTypes = new PairIndex();
@@ -326,6 +523,14 @@ export class Contracts {
                 }
                 const formal = program.types.at(key.owner).shape;
                 if (!is<Variable>(formal) || positions.lookup(first.position, offset + formal.position) === null) {
+                    continue;
+                }
+                if (answers.operation(key)) {
+                    const target = witness(body, ref);
+                    if (target === null) {
+                        throw new Error("Missing static operation");
+                    }
+                    this.operands.add(id, new Operation(key.owner, offset + formal.position, key, target));
                     continue;
                 }
                 if (groups.requirementFails(key) && !groups.requirementCallFails(body, ref)) {
@@ -374,6 +579,14 @@ export class Contracts {
                 const trait = this.intern(program, source, groups, row);
                 editRow(this.traits, trait).bounds.insert(first.position, offset + formal.position, 1);
                 this.conformances.insert(target.position, trait, 1);
+            }
+        }
+        this.operands.forward(program, layout, groups, positions);
+        for (let i: uint32 = 0; i < program.instances(); i += 1) {
+            const id = new Id<InstanceKey>(i);
+            const first = groups.routine(id);
+            if (!id.same(first) && !this.operands.same(program, layout, id, first)) {
+                this.conflicts.append(id);
             }
         }
     }
@@ -454,6 +667,9 @@ export class Contracts {
     }
     // Whether the body calls a requirement of this parameter.
     bounded(routine: InstanceId, position: uint32): boolean {
+        if (this.operands.uses(routine, position)) {
+            return true;
+        }
         for (let i: uint32 = 0; i < rowCount(this.traits); i += 1) {
             if (this.required(routine, position, i)) {
                 return true;

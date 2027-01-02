@@ -1,3 +1,4 @@
+/** [lld] When a method writes through even one carried loan, require writable origin arguments on its receiver. Self has only the general bound. */
 /** [lld] Resolve the module of a selected receiver after the family has a home. Accept a method only in that module. */
 import type { OutputOrder } from "./exports.js";
 import type { borrow } from "@platform/core";
@@ -24,7 +25,13 @@ import type { OutputStructs } from "./structs.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 
 /** [lld] The struct that takes the function as a method, or null. A direct loan can use the receiver's field origin. A nested field type parameterized by read or change origins has different native types under Self and at a closed boundary. Keep the original function and closed receiver for that owner. A function that takes over its receiver becomes a `deinit` method only if fields move out of the receiver, because Mojo allows that nowhere else. The receiver inherits the origins of its struct. */
-function subject(program: Program, layout: Layout, id: InstanceId, used: Uint32Vector): TypeId | null {
+function subject(
+    program: Program,
+    layout: Layout,
+    id: InstanceId,
+    used: Uint32Vector,
+    records: RecordUses,
+): TypeId | null {
     design();
 }
 
@@ -73,7 +80,7 @@ export function separate(program: Program): Uint32Vector {
 export class Candidates {
     readonly layout: borrow<Layout, layout>;
     readonly witnesses: Uint32Vector;
-    constructor(program: Program, layout: Layout, order: OutputOrder) {
+    constructor(program: Program, layout: Layout, order: OutputOrder, records: RecordUses) {
         design();
     }
     owner(id: InstanceId): TypeId | null {

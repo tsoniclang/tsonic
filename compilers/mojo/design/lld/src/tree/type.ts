@@ -62,6 +62,16 @@ export function changeOrigin(name: string): OriginName {
 
 export const originChange = new OriginName("origin_m", "MutOrigin");
 
+/** [lld] The formal name and type of a named compile-time argument, including an inferred parameter supplied explicitly. */
+export class NamedArgument implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly value: Id<Type>;
+
+    constructor(name: string, value: Id<Type>) {
+        design();
+    }
+}
+
 export class ComputedName implements ImplicitlyCopyable {
     readonly callee: Id<Binding>;
 
@@ -217,6 +227,7 @@ export type TypeName =
     | TruthName
     | TextName
     | OriginName
+    | NamedArgument
     | ComputedName
     | Id<Binding>;
 
@@ -251,12 +262,15 @@ export const conventionEnd = new Convention("deinit ");
 export const conventionPlace = new Convention("ref ");
 
 /** [lld] type_of(row), or type_of(row.key) for a projected field. */
+/** [lld] Select the pointee of a saved pointer only for the slots of the record behind it. */
 export class PlaceType implements ImplicitlyCopyable {
     readonly owner: Id<Binding>;
     readonly field: string | null;
 
-    constructor(owner: Id<Binding>, field: string | null) {
+    readonly indirect: boolean;
+    constructor(owner: Id<Binding>, field: string | null, indirect: boolean) {
         this.owner = owner;
         this.field = field;
+        this.indirect = indirect;
     }
 }

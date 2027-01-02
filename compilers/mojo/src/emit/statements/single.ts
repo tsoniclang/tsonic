@@ -16,7 +16,7 @@ import type { Reading } from "../frame/source.js";
 import { still } from "../slots/moved.js";
 import { declareArrow } from "./arrows.js";
 import { offer } from "../suspension/resume.js";
-import { typedInput } from "../values/union.js";
+import { InputType, typedInput } from "../values/union.js";
 import { Evaluate as Discard, Variable } from "../../tree/statement.js";
 
 export function keepsBlock(reading: Reading, frame: Frame, id: StatementRef): boolean {
@@ -75,7 +75,13 @@ export function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementR
                 !wholeLocal(reading, frame, node.binding, input, value)
             ) {
                 const operand = loan ? readInput(reading, frame, initial, value) : value;
-                const given = typedInput(frame, input, target.type, target.mode.owned(), operand);
+                const given = typedInput(
+                    frame,
+                    input,
+                    new InputType(target.type, target.declared),
+                    target.mode.owned(),
+                    operand,
+                );
                 settle(reading, frame, node.binding, given);
             }
         }
@@ -112,7 +118,7 @@ export function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef
     const value = required(reading, frame, node.value);
     const target = reading.program.types.argument(reading.body.signature.result.type, 0);
     const start = frame.written();
-    const given = typedInput(frame, deliveredType(reading, node.value), target, true, value);
+    const given = typedInput(frame, deliveredType(reading, node.value), new InputType(target, null), true, value);
     complete(reading, frame, node.transfer);
     const named = frame.answered(start, given);
     const moves = !named.same(given) && !still(reading.program, target);

@@ -1,3 +1,4 @@
+import type { Binding } from "../../tree/binding.js";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { viewCall } from "../values/view.js";
@@ -233,6 +234,20 @@ export class PreparedCall implements ImplicitlyCopyable {
     }
 }
 
+export function operationBinding(frame: Frame, call: Call<Use, Invocation>): Id<Binding> | null {
+    const caller = frame.link.genericRoutine;
+    const node = call.invoke.node;
+    if (caller === null || frame.link.operationBindings.count() === 0 || !is<ExpressionRef>(node)) {
+        return null;
+    }
+    const key = frame.link.names.families.source.requirement(caller, node);
+    if (key === null) {
+        return null;
+    }
+    const index = frame.link.names.families.contracts.operands.find(caller, key.owner, key);
+    return index === null ? null : frame.link.operationBindings.at(index);
+}
+
 // The callee as the declaration of the caller names it.
 export function calledSource(frame: Frame, call: Call<Use, Invocation>): InstanceKey | null {
     const caller = frame.body.id;
@@ -262,7 +277,10 @@ export function writeTarget(
     } else {
         let args = new IdList<Expression>();
         const receiver: borrow<Use | null> = call.receiver;
-        const localMethod = is<Id<InstanceKey>>(chosen) && frame.link.names.methods.name(chosen) !== null;
+        const localMethod =
+            is<Id<InstanceKey>>(chosen) &&
+            frame.link.names.methods.name(chosen) !== null &&
+            operationBinding(frame, call) === null;
         const start: uint32 = receiver !== null || localMethod ? 1 : 0;
         if (is<Id<InstanceKey>>(chosen) && frame.link.names.constructors.type(chosen) !== null) {
             const number = frame.link.names.constructors.number(chosen);

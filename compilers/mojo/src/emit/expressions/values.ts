@@ -40,10 +40,10 @@ import {
     deliveredRead,
     borrowedValue,
     readInput,
-    projectField,
     backingOwner,
     readCarrier,
 } from "./places.js";
+import { projectField } from "./projection.js";
 import { selects } from "./use.js";
 import { eventAt } from "../frame/events.js";
 import { invoke, reference, shown, truth, typeValue } from "../frame/expression.js";
@@ -60,7 +60,7 @@ import { filled } from "../values/array.js";
 import { settleCaptures } from "../values/captures.js";
 import { constantLoan, declaredPlace, constantOperand } from "../values/constant.js";
 import { typedAs, single, convert, arithmetic } from "../values/number.js";
-import { typedInput, widen } from "../values/union.js";
+import { InputType, typedInput, widen } from "../values/union.js";
 import { UnionBase, armPlace, sharedPlace } from "../values/unions.js";
 import { view } from "../values/view.js";
 import { fieldAt } from "../../layout/class.js";
@@ -201,17 +201,18 @@ export function castValue(
         const converted = convert(frame.link, conversion, value, where);
         result = checkedOperation(reading, frame, event, converted, expression.type);
     } else {
+        const destination = new InputType(expression.type, declaredAt(frame, id));
         const delivery = node.delivery;
         if (delivery !== null) {
             const seen = reading.program.delivery(delivery).seen;
             const visible = view(frame, delivery, value, node.value.mode.owned());
-            result = typedInput(frame, seen, expression.type, node.value.mode.owned(), visible);
+            result = typedInput(frame, seen, destination, node.value.mode.owned(), visible);
         } else {
             const owned = leaves || node.value.mode.owned();
             const loan =
                 !owned && !node.value.mode.mutable() && reading.program.types.kind(expression.type).same(kindUnion);
             const operand = loan ? readInput(reading, frame, node.value, value) : value;
-            result = widen(frame, from, expression.type, owned, operand);
+            result = widen(frame, from, destination, owned, operand);
             if (shows && reading.program.types.kind(expression.type).same(kindUnion)) {
                 const form = loanForm(reading.program, expression.type, false);
                 result = copyLoan(frame, expression.type, form, result);

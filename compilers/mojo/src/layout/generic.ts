@@ -1,11 +1,12 @@
+import { loanForm, loanPointer } from "./loan.js";
+import type { Definitions } from "@program/targets/definitions";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Cleanup, type Field } from "@core/storage/layout";
-import { is, type mut, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import { rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Definitions } from "@program/targets/definitions";
 import type { Subject } from "@program/targets/parameters/subject";
 import {
     type Kind,
@@ -20,9 +21,36 @@ import {
     kindUnsafeCell,
 } from "@types/domains/domains";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { fieldRun, ownStruct } from "./class.js";
+import { fieldRun, genericClass } from "./class.js";
 import type { Layout } from "./layout.js";
 import { onlyArm, tagged } from "./union.js";
+
+// Keep the binder of the selected open union. If its formal arguments cannot
+// all be recovered, only complete arms can be parameters for this family.
+export function payloadBinders(program: Program, source: Definitions): Uint32Vector {
+    let arms = zeros(program.types.count());
+    for (let i: uint32 = 0; i < arms.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const first = source.groups.layout(type).position;
+        if (arms.at(first) !== 0 || !tagged(program, type)) {
+            continue;
+        }
+        const family = source.union(type);
+        if (family === null) {
+            continue;
+        }
+        if (rowCount(family.parameters) === 0) {
+            arms.replace(first, 1);
+        }
+        for (let j: uint32 = 0; j < rowCount(family.parameters); j += 1) {
+            if (family.argument(type, j) === null) {
+                arms.replace(first, 1);
+                break;
+            }
+        }
+    }
+    return move(arms);
+}
 
 // The forms that take the types inside them as parameters in Mojo as well.
 export function open(kind: Kind): boolean {
@@ -33,26 +61,6 @@ export function open(kind: Kind): boolean {
         kind.same(kindBlock) ||
         kind.same(kindUnsafeCell) ||
         kind.same(kindArray)
-    );
-}
-
-// The type of a field as its declaration or the open record writes it.
-export function openField(program: Program, source: Definitions, type: TypeId, position: uint32): TypeId | null {
-    const field = program.field(program.at(fieldRun(program, type), position));
-    if (field.declared !== null) {
-        return field.declared;
-    }
-    const family = source.record(type);
-    return family === null ? null : program.types.argument(family.pattern, position);
-}
-
-// Whether one struct stands for all applications of this class.
-export function genericClass(program: Program, type: TypeId): boolean {
-    return (
-        program.types.kind(type).same(kindNominal) &&
-        program.types.argumentCount(type) !== 0 &&
-        ownStruct(program, type) &&
-        program.packed(type) === null
     );
 }
 
@@ -137,7 +145,7 @@ export class Generics {
     private reading: Uint32Vector;
     private changing: Uint32Vector;
 
-    constructor(program: Program, layout: Layout, source: Definitions) {
+    constructor(program: Program, layout: Layout) {
         const count = program.types.count();
         this.stored = new Stored(program);
         this.extras = new PairIndex();
@@ -165,13 +173,13 @@ export class Generics {
             for (let i: uint32 = 0; i < count; i += 1) {
                 const type = new Id<TypeRow>(i);
                 if (!program.types.open(type) && genericClass(program, type)) {
-                    moved = this.visit(program, layout, source, type) || moved;
+                    moved = this.visit(program, layout, type) || moved;
                 }
             }
         }
     }
 
-    private visit(this: mut<Generics>, program: Program, layout: Layout, source: Definitions, type: TypeId): boolean {
+    private visit(this: mut<Generics>, program: Program, layout: Layout, type: TypeId): boolean {
         const owner = program.types.nominalOwner(type).position;
         let moved = false;
         if (layout.copyable(program, type) && this.copies.at(owner) === 0) {
@@ -188,7 +196,7 @@ export class Generics {
             const declared = field.declared;
             const open = declared !== null && program.types.open(declared);
             let extra = this.extras.lookup(owner, i) !== null;
-            if (!extra && open && !this.fits(program, layout, field, source)) {
+            if (!extra && open && !this.fits(program, layout, field)) {
                 const next = this.extraCounts.at(owner);
                 this.extras.insert(owner, i, next);
                 this.fields.insert(owner, next, i);
@@ -218,21 +226,24 @@ export class Generics {
         return mark(this.changing, owner, changes) || moved;
     }
 
-    // Whether the stored form of the field has the same text for every application. A loan of a bare parameter has not: Mojo
-    // lends a number by its value and a text by its span.
-    private fits(program: Program, layout: Layout, field: Field, source: Definitions): boolean {
+    // A read of a bare parameter may be a number or a span. A mutable loan uses the field's
+    // own pointer origin whenever all applications have the pointer convention.
+    private fits(program: Program, layout: Layout, field: Field): boolean {
         const declared = field.declared;
-        if (declared === null || !this.written(program, layout, declared, field.type, source)) {
+        if (declared === null || !this.written(program, layout, declared, field.type)) {
             return false;
         }
         if (field.content.owned()) {
             return true;
         }
+        if (field.content.mutable() && is<Variable>(program.types.at(declared).shape)) {
+            return loanForm(program, field.type, true).same(loanPointer);
+        }
         const arm = onlyArm(program, declared) ?? declared;
         return open(program.types.kind(arm)) && !is<Variable>(program.types.at(arm).shape);
     }
 
-    // The record gets a struct without parameters, which a body with parameters cannot name.
+    // The record or union gets a struct without parameters, which a body with parameters cannot name.
     close(this: mut<Generics>, type: TypeId): boolean {
         const old = this.plain.at(type.position);
         this.plain.replace(type.position, 1);
@@ -240,13 +251,7 @@ export class Generics {
     }
 
     // Whether the type with the parameters of the declaration names the same native type for every application.
-    written(
-        program: Program,
-        layout: Layout,
-        declared: TypeId | null,
-        type: TypeId,
-        source: Definitions | null,
-    ): boolean {
+    written(program: Program, layout: Layout, declared: TypeId | null, type: TypeId): boolean {
         if (declared === null || !program.types.at(declared).open) {
             return true;
         }
@@ -261,17 +266,17 @@ export class Generics {
             if (actual === null || (layout.boxes.has(actual) && !this.boxed(program, actual))) {
                 return false;
             }
-            return this.written(program, layout, arm, actual, source);
+            return this.written(program, layout, arm, actual);
         }
-        if (source !== null && tagged(program, declared) && tagged(program, type)) {
-            const family = source.union(type);
-            if (family === null) {
+        if (tagged(program, declared) && tagged(program, type)) {
+            const family = layout.source.union(type);
+            if (family === null || this.plain.at(type.position) !== 0) {
                 return false;
             }
             for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
                 const formal = family.argument(declared, i);
                 const argument = family.argument(type, i);
-                if (formal === null || argument === null || !this.written(program, layout, formal, argument, source)) {
+                if (formal === null || argument === null || !this.written(program, layout, formal, argument)) {
                     return false;
                 }
             }
@@ -296,7 +301,7 @@ export class Generics {
         for (let i: uint32 = 0; i < count; i += 1) {
             const left = program.types.argument(declared, i);
             const right = program.types.argument(type, i);
-            if (!this.written(program, layout, left, right, source)) {
+            if (!this.written(program, layout, left, right)) {
                 return false;
             }
         }

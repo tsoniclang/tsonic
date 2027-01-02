@@ -35,12 +35,12 @@ import type { Link } from "../frame/link.js";
 import { movedOut, still } from "../slots/moved.js";
 import { frameArgument } from "../frame/arguments.js";
 import { ownReads } from "../types/typing.js";
-import { genericClass, openField } from "../../layout/generic.js";
 import { releaseName } from "../../layout/view.js";
-import { fieldRun, ownStruct } from "../../layout/class.js";
+import { fieldRun, ownStruct, genericClass, openField } from "../../layout/class.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched } from "../../layout/union.js";
-import { concat, decimal } from "../../platform/format.js";
+import { stepCall, stepRelease } from "./input.js";
+import { calledRoutine } from "../types/chooser.js";
 import {
     runtimeEndvalue,
     runtimeFailure,
@@ -67,11 +67,6 @@ import { Assign, Evaluate, Handler, If, Inferred, Protect, Raise, Variable } fro
 import type { Statement } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 import { conventionEnd, type Type, TypeParameter } from "../../tree/type.js";
-
-// The name of the function that releases a value by steps.
-export function stepRelease(number: uint32): string {
-    return concat("release_", decimal(number));
-}
 
 // Whether a value of the type has a function `release` without inputs, as the containers of the runtime call it.
 export function planned(link: Link, type: TypeId): boolean {
@@ -254,6 +249,11 @@ export function opens(link: Link, source: TypeId | null): boolean {
     return link.variables !== null && source !== null && link.names.families.generics.owns(link.program, source);
 }
 
+// The generic end needs a bound that can release a value without an executor or a typed step.
+export function boundEnd(link: Link, source: TypeId | null, type: TypeId): boolean {
+    return !link.layout.typedEnd(type) && opens(link, source);
+}
+
 export function openRelease(link: mut<Link>, type: TypeId, value: ExpressionId): ExpressionId {
     if (!link.layout.releasing.throws(type)) {
         return runtimeCall(link, runtimeEnd, value);
@@ -270,7 +270,14 @@ export function declaredEnding(
     value: ExpressionId,
     loop: ExpressionId | null,
 ): Statement {
-    return opens(link, source) ? new Evaluate(openRelease(link, type, value), true) : ending(link, type, value, loop);
+    const step = stepCall(link, source, type, value, loop);
+    if (step !== null) {
+        return new Evaluate(step, true);
+    }
+    if (!boundEnd(link, source, type)) {
+        return ending(link, type, value, loop);
+    }
+    return new Evaluate(openRelease(link, type, value), true);
 }
 
 // A run of releases in plan order. Only a step that can fail needs a handler.
@@ -386,14 +393,14 @@ export class Endings {
         this: mut<Endings>,
         link: mut<Link>,
         name: string,
-        source: TypeId | null,
+        parameter: boolean,
         type: TypeId,
         loop: ExpressionId | null,
     ): void {
         const self = link.tree.addExpression(receiver);
         const place = member(link.tree, self, name);
         const throws = link.layout.releasing.throws(type);
-        if (opens(link, source)) {
+        if (parameter && !link.layout.typedEnd(type)) {
             const owner = take(link.tree, place);
             const end = openRelease(link, type, owner);
             this.add(link, new Evaluate(end, true), throws);
@@ -463,9 +470,13 @@ export function hooked(
         const receiverMethod = member(link.tree, value, method);
         return invoke(link.tree, receiverMethod, inputs);
     }
+    inputs.append(value);
+    if (link.names.families.stepInputs.at(hook) !== null && link.names.families.routine(hook)) {
+        const supplied = calledRoutine(link, hook, null, inputs);
+        return invoke(link.tree, supplied, inputs);
+    }
     const binding = link.instance(hook);
     const callee = reference(link.tree, binding);
-    inputs.append(value);
     return invoke(link.tree, callee, inputs);
 }
 
@@ -514,7 +525,8 @@ export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): Str
     if (shares(link, type)) {
         const held = heldParameters(link, type);
         if (link.names.families.ends(type)) {
-            end = new StructEnd(link.runtime(runtimePlanned), null, endsAlways(link, type) ? null : held);
+            const trait = planned(link, type) ? link.runtime(runtimePlanned) : null;
+            end = new StructEnd(trait, null, endsAlways(link, type) ? null : held);
         }
         const copyable = link.names.families.copyable(link.program, link.layout, type);
         copied = copyable ? held : null;

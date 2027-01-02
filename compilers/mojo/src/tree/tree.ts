@@ -114,6 +114,9 @@ export class Tree {
     used(binding: Id<Binding>): boolean {
         return this.uses.lookup(binding.position, 0) !== null;
     }
+    markUsed(this: mut<Tree>, binding: Id<Binding>): void {
+        this.uses.insert(binding.position, 0, 1);
+    }
     markText(this: mut<Tree>, binding: Id<Binding>, span: boolean): void {
         this.texts.insert(binding.position, 0, span ? 2 : 1);
     }
@@ -211,7 +214,7 @@ export class Tree {
             const form = this.texts.lookup(row.binding.position, 0) ?? 0;
             span = form === 2;
             text = form === 1;
-            this.uses.insert(row.binding.position, 0, 1);
+            this.markUsed(row.binding);
             lent = this.lent.lookup(row.binding.position, 0) !== null;
         } else if (is<Choice>(row)) {
             text = this.form(row.yes).staticText && this.form(row.no).staticText;

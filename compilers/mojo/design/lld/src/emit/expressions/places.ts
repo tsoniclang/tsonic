@@ -1,3 +1,10 @@
+/** [lld] A guarded callback with one fill can name a read origin at entry if every supplier is known there. Use the same origin in the declared container and at the transfer. Retain the late initialization and conditional cleanup in either case. * At the first fill of a step-local Keep use the frame fields in the binding's read support. A local can be writable without being assigned another owner. Refills and fields of the frame itself are separate.
+ */
+/** [lld] Start a guarded local with Keep(value) only at its initialized declaration, in an ordinary non-suspending scope without a catch, earlier reservation or later store. Its selected storage, takes and release plan are unchanged. */
+/** [lld] Base inference on whether the local is assigned again. A local initialized once may infer its type even if it permits mutation. An absent initial value still needs its optional type. */
+/** [lld] An absent argument that no assignment can replace has no live loans. Declare it with static read and empty change positions. */
+/** [lld] Infer a local slice directly from the view, even though its elements are writable. Only reassignment of the span can change its origin. */
+/** [lld] Infer the origin of a local mutable span from the slice that initialized it. */
 /** [lld] An initialized borrowed optional retains the inferred payload type. */
 /** [lld] Let the actual loan determine the origin parameters of an initialized read view. */
 /** [lld] Infer the type of initialized owned class locals with loan parameters from their initializer. Preserve explicit types for uninitialized storage. */
@@ -69,7 +76,7 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
     design();
 }
 
-/** [lld] Put a value into the variable of a binding: a constant alias, a filled Keep, a field of the frame, an enclosing native variable or a new native name. A loan that stays a place becomes a native reference (`ref name = place`), because Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. The caller that needs to read the variable uses `save`. */
+/** [lld] A fixed single-fill Keep of an owned temporary uses the origin proven by the called constructor or function when its result has the same type. Put a value into the variable of a binding: a constant alias, a filled Keep, a field of the frame, an enclosing native variable or a new native name. A loan that stays a place becomes a native reference (`ref name = place`), because Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. The caller that needs to read the variable uses `save`. */
 export function lendInitial(
     reading: Reading,
     frame: mut<Frame>,
@@ -80,18 +87,13 @@ export function lendInitial(
     design();
 }
 
-/** [lld] Declare a local with its value. A loan whose place stays is a native reference, also a text. A span stays a span. See part 3. */
+/** [lld] Declare a local with its value. A step-local Keep with a single fill can name the backing fields of its suspension frame in its declaration. Use the same origin at the fill. A loan whose place stays is a native reference, also a text. An empty optional record filled later uses the input suppliers in its selected storage, when all are known before the declaration. A span stays a span. See part 3. */
 export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     design();
 }
 
 /** [lld] Address the typed location from its selected root and projections. */
 export function location(reading: Reading, frame: mut<Frame>, place: Location): ExpressionId {
-    design();
-}
-
-/** [lld] Use native field selection or indexed storage according to representation. Use storedField at a physical storage boundary. Continue a selected packed path with insideField or insideArray without loading intermediate aggregates. */
-export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, value: ExpressionId): ExpressionId {
     design();
 }
 

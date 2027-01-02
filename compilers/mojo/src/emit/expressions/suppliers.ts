@@ -1,3 +1,4 @@
+import { objectOrigins, storageOrigins } from "../frame/origins.js";
 import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
@@ -11,10 +12,10 @@ import type { Use } from "@program/targets/control/events";
 import { type PassingMode, readPassing, type TypeId } from "@types/rows/type-rows";
 import { loanForm, loanMaybe } from "../../layout/loan.js";
 import { absence } from "../../layout/union.js";
-import type { Expression } from "../../tree/expression.js";
+import { type Expression, Invoke, TypeValue } from "../../tree/expression.js";
 import { intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import type { Type } from "../../tree/type.js";
-import { type ExpressionId, load, typeValue } from "../frame/expression.js";
+import { type ExpressionId, load, placeType, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { heldRead, heldSpan, holding, rebound } from "../frame/held.js";
@@ -29,6 +30,7 @@ import {
     readsLoans,
     spanArm,
     valueType,
+    usesOrigin,
 } from "../types/typing.js";
 import { declaredOwner } from "./calls.js";
 import { covers, grant, Owners } from "./origins.js";
@@ -136,11 +138,35 @@ function supplied(frame: mut<Frame>, supplier: Supplier, origin: Id<Type> | null
         return load(frame.link.tree, loan, false);
     }
     const closed = whole ? contentType(frame.link, supplier.type, supplier.mode) : valueType(frame.link, supplier.type);
-    const form = readFrom(frame.link, closed, origin, null);
+    let form = readFrom(frame.link, closed, origin, null);
+    if (usesOrigin(frame.link, form, true)) {
+        // The injected companion names its slots before it enters another constructor.
+        const saved = placeType(frame.link.tree, value);
+        const row = frame.link.tree.expressions.at(value);
+        if (saved === null && whole && origin !== null && is<Invoke>(row)) {
+            const callee = frame.link.tree.expressions.at(row.callee);
+            if (is<TypeValue>(callee) && frame.link.names.families.changes.count(supplier.type) !== 0) {
+                const source = callee.type;
+                const exact = objectOrigins(frame.link, supplier.type, form, source);
+                return rebound(frame.link, intrinsicRebind, exact, value);
+            }
+        }
+        if (
+            saved === null ||
+            origin === null ||
+            !supplier.carried ||
+            frame.link.names.families.changes.count(supplier.type) === 0 ||
+            frame.link.names.families.applied(supplier.type)
+        ) {
+            return value;
+        }
+        const source = frame.link.plain(saved);
+        form = objectOrigins(frame.link, supplier.type, form, source);
+    }
     return rebound(frame.link, supplier.mode.owned() ? intrinsicRebindVar : intrinsicRebind, form, value);
 }
 
-// Reader[origin_of(rows, names), MutUnsafeAnyOrigin]. Null if Mojo infers the origins of the object.
+// Reader[origin_of(rows, names), _]. Null if Mojo infers the origins of the object.
 export function suppliedObject(
     reading: Reading,
     frame: mut<Frame>,
@@ -172,9 +198,10 @@ export function suppliedObject(
     const source = declaredOwner(frame, call);
     const closed = declaredType(frame.link, source, built);
     if (origin === null) {
-        return typeValue(frame.link.tree, closed);
+        return usesOrigin(frame.link, closed, true) ? null : typeValue(frame.link.tree, closed);
     }
     const named = readFrom(frame.link, closed, origin, null);
     const type = openInput(frame.link, named);
-    return typeValue(frame.link.tree, type);
+    const exact = storageOrigins(frame.link, built, type);
+    return typeValue(frame.link.tree, exact);
 }

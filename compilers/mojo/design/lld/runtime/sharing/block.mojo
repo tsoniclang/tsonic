@@ -21,6 +21,15 @@ def freeblock[T: AnyType](at: Pointer[T, MutUntrackedOrigin]):
 comptime ReleaseAction[E: AnyType] = def(mut Releases[E], E) raises Failure thin -> None
 
 
+struct HookOrigin[O: Origin](ImplicitlyCopyable, Movable):
+    """Name this witness before using value. A type-only use skips the constructor."""
+    def __init__(out self):
+        """At instantiation require O.mut, or diagnose the drop hook receiver."""
+        ...
+
+    comptime value = Self.O.unsafe_mut_cast[True]()
+
+
 @fieldwise_init
 struct ReleasePayload[T: AnyType](ImplicitlyCopyable, Movable):
     """The exact type of the next place. No value is read or stored."""

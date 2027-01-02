@@ -1,3 +1,7 @@
+/** [lld] Match the supplying record through a conversion to the optional. A cast of null has no record. The installed value keeps its actual conversion. */
+/** [lld] An owned result with a retained read uses the declared result origin for the join place and every nonempty installation. None supplies no loan. */
+/** [lld] A conditional supplying an optional interface from a single actual input uses the positions of that input, including when it is read. */
+/** [lld] Before either arm writes an owned record or optional record, bind each loan slot to the join of that slot on the supplying inputs. Ignore absence. No branch expression may run to choose this type. */
 /** [lld] Use the exact signature origin for the local that joins alternatives of a returned read. Apply the same result projection on each branch as on a direct return. */
 /** [lld] The join uses the standard storage form, so a borrowed text selects a descriptor on either branch, including a suspended branch. Do not extract an address from a span. */
 import type { Variable } from "../../tree/statement.js";
@@ -25,7 +29,7 @@ export function joinAccess(yes: Use, no: Use): PassingMode {
     design();
 }
 
-/** [lld] Declare the variable of the choice in the type of the whole expression and the common mode. A choice without a value has none. Where an arm waits, it is a Keep at the start of the step, because Mojo cannot see that every way into the rest has filled it. */
+/** [lld] Declare the variable of the choice in the type of the whole expression and the common mode. For a tagged read convert the arm to the destination carrier first, then bind every arm of that carrier to the exact joined type of the local. For an owned record, prefer the saved native type. If a call produces the record, use the joined read origin of its retained inputs for both the present and the empty arm. A choice without a value has none. A named owned result of an open parameter moves on its next consuming use, including a coalescing result. Where an arm waits, it is a Keep at the start of the step, because Mojo cannot see that every way into the rest has filled it. */
 export function joinPlace(
     reading: Reading,
     frame: mut<Frame>,

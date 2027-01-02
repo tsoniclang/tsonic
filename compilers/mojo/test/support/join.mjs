@@ -166,14 +166,15 @@ def show[D: DType, n: Int, //](values: Array[Scalar[D], n]):
         show(value)
 
 
-# A successful result here would be outside the case format. The caller
-# still owns the result on that path, even for a call that always raises.
-def show[T: Planned](var value: T):
+# List, Array and Optional also implement Planned. Keep this fallback
+# variadic so their exact printers win. A result that cannot be discarded
+# still needs a consuming path even when the tested call always raises.
+def show[T: Planned](var value: T, *unused: Int):
     abort("an unsupported owned result was returned")
 
 
 # A failing call can have a result outside the case format. A variadic fallback loses to every exact printer.
-def show[T: AnyType](*values: T):
+def show[T: Deinitable](*values: T):
     print("unsupported", flush=True)
 
 

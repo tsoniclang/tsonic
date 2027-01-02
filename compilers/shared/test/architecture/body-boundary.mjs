@@ -184,10 +184,10 @@ function fromPrinter(checker, node, seen = new Set()) {
 // The tree takes complete rows in a method of its own, as it does in its constructor: this.methods = move(rows).
 function takesRows(checker, node) {
     const method = ts.findAncestor(node, ts.isFunctionLike);
-    const owner = method.parent;
-    if (node.expression?.kind !== ts.SyntaxKind.ThisKeyword || !ts.isMethodDeclaration(method)) {
+    if (node.expression?.kind !== ts.SyntaxKind.ThisKeyword || !method || !ts.isMethodDeclaration(method)) {
         return false;
     }
+    const owner = method.parent;
     if (!ts.isClassDeclaration(owner) || !nativeTree(checker.getTypeAtLocation(owner))) {
         return false;
     }

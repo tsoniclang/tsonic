@@ -1,7 +1,10 @@
+import { projectField } from "./projection.js";
 import { declaredAt } from "./declared.js";
 import { heldPart } from "./growth.js";
 import { valueType } from "../types/typing.js";
 import { Take } from "../../tree/expression.js";
+import type { Id } from "@base/identity/id";
+import type { Type } from "../../tree/type.js";
 import { IdList } from "@base/identity/list";
 import { type AppendRange, type Construct, type FieldGroup, Initializer } from "@core/bodies/expressions";
 import type { BindingRef } from "@core/bodies/structure";
@@ -15,7 +18,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
 import { viewed } from "../adapters/view.js";
 import { complete } from "../cleanup/entries.js";
-import { save, projectField, deliveredType, settle, readInput } from "./places.js";
+import { save, deliveredType, settle, readInput } from "./places.js";
 import { integer, method1, temporaryName, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -26,7 +29,7 @@ import { leaveParts, ownedParts } from "../slots/parts.js";
 import { fieldInput } from "../values/packed.js";
 import { grant } from "./origins.js";
 import { intrinsicRead } from "../../tree/intrinsic.js";
-import { typedInput } from "../values/union.js";
+import { InputType, typedInput } from "../values/union.js";
 import { fieldAt } from "../../layout/class.js";
 import { runtimeAppendarray, runtimeAppendlist, runtimeAppendcopied } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
@@ -43,7 +46,7 @@ export function installField(
     const base = frame.local(receiver);
     const source = deliveredType(reading, field.value);
     const element = frame.link.program.types.argument(type, 0);
-    const item = typedInput(frame, source, element, true, value);
+    const item = typedInput(frame, source, new InputType(element, null), true, value);
     if (frame.link.program.types.kind(type).same(kindList)) {
         const added = method1(frame.link.tree, base, "append", item);
         frame.statement(new Evaluate(added, true));
@@ -129,10 +132,12 @@ function reordered(frame: Frame, type: TypeId, node: Construct<Use>): boolean {
 export class RecordInputs {
     readonly type: TypeId;
     readonly reordered: boolean;
+    readonly read: Id<Type> | null;
 
-    constructor(frame: Frame, type: TypeId, node: Construct<Use>) {
+    constructor(frame: Frame, type: TypeId, node: Construct<Use>, read: Id<Type> | null) {
         this.type = type;
         this.reordered = reordered(frame, type, node);
+        this.read = read;
     }
 
     add(
@@ -146,12 +151,11 @@ export class RecordInputs {
         const declared = declaredAt(frame, field.value.expression);
         const held = heldOf(frame.link, declared, row.type, row.content);
         const operand = row.content.read() ? readInput(reading, frame, field.value, value) : value;
-        // The type of the finished record erases its origins, so each field does the same: key=lendany[ImmUnsafeAnyOrigin](key)
-        const erased = frame.link.plain(intrinsicRead);
+        const origin = this.read ?? frame.link.plain(intrinsicRead);
         const given =
-            held.parameter === null || !row.content.read()
+            (held.parameter === null && this.read === null) || !row.content.read()
                 ? holding(frame.link, operand, held)
-                : grant(frame.link, erased, operand, held);
+                : grant(frame.link, origin, operand, held);
         if (!this.reordered) {
             fields.append(fieldInput(frame.link, this.type, field.position, given));
             return;
@@ -183,7 +187,7 @@ export function arrayOperand(
     value: ExpressionId,
 ): ExpressionId {
     const source = deliveredType(reading, use);
-    const item = typedInput(frame, source, element, true, value);
+    const item = typedInput(frame, source, new InputType(element, null), true, value);
     const row = frame.link.tree.expressions.at(item);
     if (is<Take>(row) && temporaryName(frame.link.tree, row.place)) {
         return item;

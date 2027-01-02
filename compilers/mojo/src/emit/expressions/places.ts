@@ -1,9 +1,26 @@
-import { copiedParameter, readHeld } from "./declared.js";
-import { intrinsicRebindVar } from "../../tree/intrinsic.js";
+import { independentValue } from "../frame/origins.js";
+import { projectField } from "./projection.js";
+import { grant, Owners } from "./origins.js";
+import type { Id } from "@base/identity/id";
+import type { Type } from "../../tree/type.js";
+import { Declare } from "@core/bodies/statements";
+import { runtimeEmptyChange, runtimeKeep } from "../../runtime/catalog.js";
+import { copiedParameter, declaredAt, readHeld } from "./declared.js";
+import { intrinsicStaticOrigin, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import type { Link } from "../frame/link.js";
 import { hasStorage } from "../adapters/apply.js";
 import { fieldChoice } from "../values/fields.js";
-import { loanRecord, wholeResult, directBody, wholeUnion, readsLoans, valueType } from "../types/typing.js";
+import {
+    changesLoans,
+    readFrom,
+    usesOrigin,
+    wildcard,
+    loanRecord,
+    wholeResult,
+    wholeUnion,
+    readsLoans,
+    valueType,
+} from "../types/typing.js";
 import {
     Read,
     SharedField,
@@ -39,18 +56,18 @@ import {
 import type { Suspension, Location, Use } from "@program/targets/control/events";
 import { kindAbsence, kindUnion, kindArray, kindString, kindList, kindCallable } from "@types/domains/domains";
 import { relationEqual } from "@types/domains/operators";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { type PassingMode, type TypeId, readPassing } from "@types/rows/type-rows";
 import { keptType } from "../frame/bindings.js";
 import {
     temporaryName,
     binary,
-    integer,
     load,
-    member,
     method0,
     method1,
     typeValue,
     invoke0,
+    reference,
+    invoke1,
     take,
     shown,
 } from "../frame/expression.js";
@@ -62,11 +79,11 @@ import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { copyLoan, copyValue, readLoan } from "../values/arm.js";
 import { constantOperand, declaredPlace } from "../values/constant.js";
 import { relation } from "../values/number.js";
-import { PackedValue, insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
-import { typedInput } from "../values/union.js";
+import { insideArray, packedLoan } from "../values/packed.js";
+import { InputType, typedInput } from "../values/union.js";
 import { UnionBase, sharedPlace, armPlace } from "../values/unions.js";
 import { fieldAt } from "../../layout/class.js";
-import { loanForm, loanMaybe, loanValue } from "../../layout/loan.js";
+import { loanForm, loanMaybe, loanView, loanValue } from "../../layout/loan.js";
 import { scalar, dispatched, onlyArm } from "../../layout/union.js";
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
@@ -156,16 +173,19 @@ export function originalRead(
 ): ExpressionId {
     const type = reading.body.expression(use.expression).type;
     const owner = backingOwner(reading, use);
-    const target = owner === null ? type : reading.body.binding(owner).type;
+    const target =
+        owner === null
+            ? new InputType(type, null)
+            : new InputType(reading.body.binding(owner).type, reading.body.binding(owner).declared);
     if (whole) {
         const view = reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, frame, use);
-        if (type.same(target) && !view) {
+        if (type.same(target.type) && !view) {
             return value;
         }
         const payload = copiedRead(reading, frame, type, value, view);
         return typedInput(frame, type, target, true, payload);
     }
-    if (type.same(target)) {
+    if (type.same(target.type)) {
         return value;
     }
     let place = value;
@@ -440,6 +460,67 @@ export function lendInitial(
     return true;
 }
 
+// The selected declaration supplies the only value ever installed in this home.
+// Direct construction lets Mojo infer the origins without borrowing the same place twice.
+function startsFilled(frame: Frame, id: BindingRef): boolean {
+    if (
+        frame.body.canSuspend ||
+        rowCount(frame.catching) !== 0 ||
+        frame.declared(id) ||
+        frame.outer.at(id.position) !== 0
+    ) {
+        return false;
+    }
+    const local = frame.body.binding(id);
+    const declaration = local.declaration;
+    if (declaration === null || !local.mode.owned() || !loanRecord(frame.link, local.type)) {
+        return false;
+    }
+    const statement = frame.body.statement(declaration);
+    return (
+        is<Declare<Use>>(statement.kind) &&
+        statement.kind.initial !== null &&
+        frame.link.names.records.order(frame.body).refilled.at(id.position) === 0
+    );
+}
+
+// Only a fixed local with a single fill can use its known backing at the reservation.
+function reservedOrigin(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    span: boolean,
+    callback: boolean,
+): Id<Type> | null {
+    const binding = reading.body.binding(id);
+    const form = rowAt(frame.storage, id.position);
+    if (
+        form.field !== null ||
+        frame.outer.at(id.position) !== 0 ||
+        frame.link.names.records.order(frame.body).refilled.at(id.position) !== 0
+    ) {
+        return null;
+    }
+    if (frame.body.canSuspend) {
+        if (
+            (!frame.kept(id) && binding.declaration === null) ||
+            (!span &&
+                !(
+                    binding.mode.owned() &&
+                    loanRecord(frame.link, binding.type) &&
+                    readsLoans(frame.link, binding.type) &&
+                    !changesLoans(frame.link, binding.type)
+                ))
+        ) {
+            return null;
+        }
+    } else if (binding.mutable || !callback || !form.guarded || !binding.mode.owned()) {
+        return null;
+    }
+    let owners = new Owners(readPassing);
+    return owners.entry(reading, frame, id);
+}
+
 // Without the name that `save` gives, so that a local that nothing reads has no name in the output.
 export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     const binding = reading.body.binding(id);
@@ -451,6 +532,7 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
     }
     const held = heldOf(frame.link, binding.declared, binding.type, binding.mode);
     const field = form.field;
+    const guarded = form.guarded;
     if (
         field === null &&
         !frame.kept(id) &&
@@ -466,20 +548,32 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
     }
     const callable = reading.program.types.kind(binding.type).same(kindCallable);
     const typed = field !== null || frame.kept(id) || frame.outer.at(id.position) !== 0;
+    const callback = typed && callable && readsLoans(frame.link, binding.type);
+    const entry = reservedOrigin(reading, frame, id, held.same(heldSpan), callback);
     let given: ExpressionId;
-    if (typed && callable && readsLoans(frame.link, binding.type)) {
-        // The variable has one type for every function value that it can hold.
+    if (entry !== null && held.same(heldSpan)) {
+        given = grant(frame.link, entry, value, heldSpan);
+    } else if (callback || entry !== null) {
         const stored = valueType(frame.link, binding.type);
-        given = rebound(frame.link, intrinsicRebindVar, stored, value);
+        const supplied = entry === null ? stored : readFrom(frame.link, stored, entry, null);
+        given = rebound(frame.link, intrinsicRebindVar, supplied, value);
     } else {
         given = holding(frame.link, value, held);
+    }
+    if (field === null && guarded && startsFilled(frame, id)) {
+        const keep = frame.link.runtime(runtimeKeep);
+        const constructor = reference(frame.link.tree, keep);
+        const initial = invoke1(frame.link.tree, constructor, given);
+        const name = frame.name(id);
+        frame.statement(new Inferred(name, initial, false));
+        return;
     }
     if (
         field === null &&
         frame.outer.at(id.position) === 0 &&
         (frame.kept(id) || (frame.body.canSuspend && binding.declaration !== null))
     ) {
-        reserveHome(frame, id);
+        reserveWithOrigin(frame, id, entry);
     }
     if (frame.kept(id)) {
         const place = frame.home(id);
@@ -501,14 +595,38 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
             frame.statement(plain ? new Variable(name, type, given) : new Inferred(name, given, false));
         } else if (
             !empty &&
-            ((binding.mode.owned() && loanRecord(frame.link, binding.type)) ||
+            ((binding.mode.mutable() && loanForm(reading.program, binding.type, true).same(loanView)) ||
+                (binding.mode.owned() && loanRecord(frame.link, binding.type)) ||
                 (binding.mode.read() &&
                     (fieldChoice(frame.link, binding.type) ||
                         loanForm(reading.program, binding.type, false).same(loanMaybe))))
         ) {
             frame.statement(new Inferred(name, given, false));
         } else {
-            const declared = initialized(frame.link, name, type, given, binding.mutable);
+            let exact = type;
+            const replaced =
+                binding.mutable && frame.link.names.records.order(frame.body).refilled.at(id.position) !== 0;
+            if (
+                empty &&
+                replaced &&
+                binding.mode.owned() &&
+                !frame.body.canSuspend &&
+                usesOrigin(frame.link, type, false) &&
+                !usesOrigin(frame.link, type, true)
+            ) {
+                let owners = new Owners(readPassing);
+                const read = owners.entry(reading, frame, id);
+                if (read !== null) {
+                    exact = readFrom(frame.link, type, read, null);
+                    frame.link.tree.markExact(name, exact);
+                }
+            }
+            if (empty && !replaced && wildcard(frame.link, type)) {
+                const none = frame.link.runtimeType(runtimeEmptyChange);
+                const read = frame.link.plain(intrinsicStaticOrigin);
+                exact = readFrom(frame.link, type, read, none);
+            }
+            const declared = initialized(frame.link, name, exact, given, replaced);
             frame.statement(declared);
         }
     }
@@ -522,29 +640,6 @@ export function location(reading: Reading, frame: mut<Frame>, place: Location): 
     }
     const value = declaredPlace(frame, root, true);
     return selectPlace(reading, frame, place, value);
-}
-
-export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, value: ExpressionId): ExpressionId {
-    const kind = frame.link.program.types.kind(type);
-    const path = frame.packed(value);
-    if (kind.same(kindArray) || kind.same(kindList)) {
-        const index = integer(frame.link.tree, position);
-        if (path !== null) {
-            const element = frame.link.program.types.argument(type, 0);
-            const next = insideArray(frame.link, path, index, element);
-            return frame.packedValue(next);
-        }
-        return frame.link.tree.addExpression(new Subscript(value, index));
-    }
-    const field = fieldAt(frame.link.program, type, position);
-    if (path !== null) {
-        const next = insideField(frame.link, type, path, position, field.type);
-        return frame.packedValue(next);
-    }
-    const name = frame.link.names.structs.field(type, field.name);
-    const part = member(frame.link.tree, value, name);
-    const stored = storedField(frame.link, type, position, part, field.type);
-    return is<PackedValue>(stored) ? frame.packedValue(stored) : stored;
 }
 
 export function borrowedUnionCall(reading: Reading, use: Use): boolean {
@@ -578,7 +673,7 @@ function sourceRead(reading: Reading, frame: Frame, use: Use, view: boolean): bo
     if (is<Call<Use, Invocation>>(kind)) {
         const signature = kind.target.signature;
         if (is<CallSignature>(signature)) {
-            const body = directBody(frame.link, kind.target);
+            const body = frame.link.layout.directBody(kind.target);
             return (
                 signature.content.read() &&
                 (!view || !wholeResult(frame.link, body, signature.result, signature.content))
@@ -671,12 +766,35 @@ export function savedOperand(
             const form = loanForm(reading.program, source, false);
             place = readLoan(frame, source, form, place);
         }
-        place = typedInput(frame, source, binding.type, false, place);
+        place = typedInput(frame, source, new InputType(binding.type, binding.declared), false, place);
     }
-    return save(reading, frame, id, place);
+    return saveOperand(reading, frame, use, id, place);
+}
+
+function saveOperand(reading: Reading, frame: mut<Frame>, use: Use, id: BindingRef, value: ExpressionId): ExpressionId {
+    const binding = reading.body.binding(id);
+    if (
+        frame.kept(id) &&
+        binding.mode.owned() &&
+        !binding.mutable &&
+        rowAt(frame.storage, id.position).field === null &&
+        frame.outer.at(id.position) === 0 &&
+        frame.link.layout.reads(binding.type) &&
+        binding.type.same(reading.body.expression(use.expression).type) &&
+        frame.link.names.records.order(frame.body).refilled.at(id.position) === 0 &&
+        independentValue(frame.link, reading.body, use)
+    ) {
+        const origin = frame.link.plain(intrinsicStaticOrigin);
+        reserveWithOrigin(frame, id, origin);
+    }
+    return save(reading, frame, id, value);
 }
 
 export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
+    reserveWithOrigin(frame, root, null);
+}
+
+function reserveWithOrigin(frame: mut<Frame>, root: BindingRef, entry: Id<Type> | null): void {
     const form = rowAt(frame.storage, root.position);
     const type = form.type;
     const guarded = form.guarded;
@@ -685,7 +803,8 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
         return;
     }
     const row = frame.body.binding(root);
-    const container = guarded ? type : keptType(frame.link, row, arrow);
+    const stored = guarded ? type : keptType(frame.link, row, arrow);
+    const container = entry === null ? stored : readFrom(frame.link, stored, entry, null);
     const name = frame.name(root);
     const make = typeValue(frame.link.tree, container);
     const empty = invoke0(frame.link.tree, make);
@@ -705,8 +824,9 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
         return use.save === null && !address ? value : frame.temporary(value, false);
     }
     const type = reading.body.expression(use.expression).type;
-    const target = reading.body.binding(owner).type;
-    const place = typedInput(frame, type, target, true, value);
+    const slot = reading.body.binding(owner);
+    const target = slot.type;
+    const place = typedInput(frame, type, new InputType(target, slot.declared), true, value);
     // An addressless value still needs its backing when the reader takes a pointer.
     if (
         use.save === null &&
@@ -716,7 +836,7 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
         frame.bind(owner, place);
         return place;
     }
-    return save(reading, frame, owner, place);
+    return saveOperand(reading, frame, use, owner, place);
 }
 
 export function backingOwner(reading: Reading, use: Use): BindingRef | null {
@@ -753,8 +873,9 @@ export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: 
     if (root !== null && frame.kept(root)) {
         const home = frame.home(root);
         const whole = method0(frame.link.tree, home, "take");
+        const destination = new InputType(node.type, declaredAt(frame, use.expression));
         // The home holds the type of its declaration, also where a test has excluded arms of it.
-        return typedInput(frame, reading.body.binding(root).type, node.type, true, whole);
+        return typedInput(frame, reading.body.binding(root).type, destination, true, whole);
     }
     if (
         place !== null &&

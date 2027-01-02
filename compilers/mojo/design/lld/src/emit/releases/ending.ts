@@ -1,6 +1,8 @@
+/** [lld] Use the declared step parameter for the corresponding end. Generic hooks receive their closed step argument. */
 /** [lld] When one planned parameter supplies the only end of the owner, project the associated Error of that parameter in the conformance and the consuming method. */
 /** [lld]
  * Owns: Native release declarations for selected types.
+ * Write Planned only for the standalone method in the selected family plan. Keep conditional native ends for applications whose fields need no plan.
  * Excludes: Discovering exit paths or constructing cleanup order.
  */
 
@@ -19,10 +21,6 @@ import { Binding } from "../../tree/binding.js";
 import { StructForm } from "../../tree/item.js";
 import type { CopyForm } from "../../tree/item.js";
 import type { Statement } from "../../tree/statement.js";
-
-export function stepRelease(number: uint32): string {
-    design();
-}
 
 export function planned(link: Link, type: TypeId): boolean {
     design();
@@ -82,11 +80,12 @@ export class Endings {
         design();
     }
 
+    /** [lld] Use the parameter end for a field written with a storage parameter or an owned open argument. Only a selected typed end uses its own step. */
     endField(
         this: mut<Endings>,
         link: mut<Link>,
         name: string,
-        source: TypeId | null,
+        parameter: boolean,
         type: TypeId,
         loop: ExpressionId | null,
     ): void {
@@ -143,6 +142,11 @@ export function passed(link: mut<Link>, statements: IdList<Statement>): Statemen
 
 /** [lld] Whether the value has an end that only its type argument knows: end[E](value^) */
 export function opens(link: Link, source: TypeId | null): boolean {
+    design();
+}
+
+/** [lld] The bound can supply an end only when no typed step or executor is required. */
+export function boundEnd(link: Link, source: TypeId | null, type: TypeId): boolean {
     design();
 }
 

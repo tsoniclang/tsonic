@@ -39,6 +39,10 @@ struct Keep[T: Movable](Movable):
         """Start vacant."""
         ...
 
+    def __init__(out self, var item: Self.T):
+        """Start occupied with the transferred item and its exact origins."""
+        ...
+
     def __deinit__(deinit self):
         """Retire permitted residual storage and assert the slot is empty."""
         ...

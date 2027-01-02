@@ -1,3 +1,4 @@
+import { projectField } from "../expressions/projection.js";
 import { fieldOrigins } from "../frame/origins.js";
 import { declaredAt } from "../expressions/declared.js";
 import { IdList } from "@base/identity/list";
@@ -22,7 +23,7 @@ import { viewed } from "../adapters/view.js";
 import { entryBlock, complete, assignPlace, immediateInstall } from "../cleanup/entries.js";
 import { inGroup, Installation } from "../cleanup/route.js";
 import { required } from "../expressions/expression.js";
-import { readInput, deliveredType, projectField, settle } from "../expressions/places.js";
+import { readInput, deliveredType, settle } from "../expressions/places.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { binary, integer, invoke1, named as namedInput, list, method0, method1 } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -42,9 +43,8 @@ import { AbsentLiteral } from "../../tree/literal.js";
 import { originChange, originRead } from "../../tree/type.js";
 import { intrinsicPointer, intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import { maybeValue } from "../values/arm.js";
-import { typedInput } from "../values/union.js";
-import { fieldAt, ownStruct } from "../../layout/class.js";
-import { openField } from "../../layout/generic.js";
+import { InputType, typedInput } from "../values/union.js";
+import { fieldAt, ownStruct, openField } from "../../layout/class.js";
 import { onlyArm } from "../../layout/union.js";
 import { plainType } from "../../layout/shape.js";
 import {
@@ -313,12 +313,12 @@ export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>
     const source = deliveredType(reading, node.value);
     const loan = !node.value.mode.owned() && !node.value.mode.mutable();
     const operand = loan ? readInput(reading, frame, node.value, value) : value;
-    const given = typedInput(frame, source, target, node.value.mode.owned(), operand);
+    const declared = declaredAt(frame, node.place.expression);
+    const given = typedInput(frame, source, new InputType(target, declared), node.value.mode.owned(), operand);
     const field = builtField(reading, reading.body.place(node.place));
     if (field !== null) {
         return storedLoan(reading, frame, node.value, field, given);
     }
-    const declared = declaredAt(frame, node.place.expression);
     const held = heldOf(frame.link, declared, target, node.value.mode);
     return holding(frame.link, given, held);
 }

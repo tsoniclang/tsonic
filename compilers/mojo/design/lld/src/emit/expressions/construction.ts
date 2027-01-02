@@ -1,3 +1,4 @@
+/** [lld] Keep the retained read of the returned record on its generic fields as well as the record itself. Other initializers use the origin of their fields. */
 /** [lld] When a record stores a read field, adapt a whole native union to the read representation of the field before storing it. Retain an existing view, the original owner and any selected reordering. Apply the same rule to spread fields. */
 /** [lld]
  * Owns: The parts of a constructed object, list and array: fields, runs of elements and their events.
@@ -11,6 +12,8 @@ import { type Use } from "@program/targets/control/events";
 import { type ExpressionId } from "../frame/expression.js";
 import { type Frame } from "../frame/frame.js";
 import { type Reading } from "../frame/source.js";
+import type { Id } from "@base/identity/id";
+import type { Type } from "../../tree/type.js";
 import { IdList } from "@base/identity/list";
 import { type TypeId } from "@types/rows/type-rows";
 import { type Expression } from "../../tree/expression.js";
@@ -57,8 +60,9 @@ export function installGroup(reading: Reading, frame: mut<Frame>, group: FieldGr
 export class RecordInputs {
     readonly type: TypeId;
     readonly reordered: boolean;
+    readonly read: Id<Type> | null;
 
-    constructor(frame: Frame, type: TypeId, node: Construct<Use>) {
+    constructor(frame: Frame, type: TypeId, node: Construct<Use>, read: Id<Type> | null) {
         design();
     }
 

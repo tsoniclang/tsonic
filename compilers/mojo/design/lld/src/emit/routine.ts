@@ -1,3 +1,9 @@
+/** [lld] A generic routine whose failure follows its step uses the error parameter of the step as its own. */
+/** [lld] Resolve the retained read of an owned result before emitting the body. The result binding is shared with the declaration and any choice or record which directly supplies it. */
+/** [lld] An owned result carried unchanged from one owned input uses that input type, including each of its distinct origin parameters. */
+/** [lld] An owned result storing a read uses the result binding, including inside an optional. A pointer supplies its pointee origin, a record lending a stored field supplies its own read parameter. Never substitute the lifetime of the handle. */
+/** [lld] A mutable slice input takes its own inferred MutOrigin parameter unless the retained input already supplies its origin. Keep the element type unchanged. */
+/** [lld] An owned record result can retain loans. Resolve a single direct supplier in its shared result binding against the native receiver or input. Preserve independent carried slots. */
 /** [lld] Write the exact bound argument of a closed constructor input. Its inner loans are independent of the outer reference. */
 /** [lld] Use the same order.writesThrough fact for a record in a routine as for an input lent again before its storage in a constructor. */
 /** [lld] A writable record input without a retained origin requires mutable origins for its change positions, including nested ones. Retained inputs keep their exact relationship to the output. */

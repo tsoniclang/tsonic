@@ -77,6 +77,10 @@ export class Link {
     }
     inside: boolean;
     /** [lld] The error type of the function that is being written, where its caller chooses it. Otherwise null. */
+    // Compile-time step and the error that varies with its application.
+    operationBindings: IdList<Binding>;
+    stepBinding: Id<Binding> | null;
+    stepError: Id<Type> | null;
     raises: Id<Type> | null;
 
     /** [lld] The first field that a move takes out of a Keep whose type Mojo ends by itself. `emitModule` refuses the module there with MOJO_MOVE. */
@@ -113,6 +117,10 @@ export class Link {
     /** [lld] Name an origin in a class argument or the payload of a typed release continuation.
      * Its input and explicit receiver use the same name. Leave the owner's loan slots alone. */
     argumentOrigin(this: mut<Link>, change: boolean): Id<Type> {
+        design();
+    }
+    /** [lld] Declare the writable origin at a given position without taking any parameters of the enclosing routine. */
+    writableParameter(this: mut<Link>, index: uint32): Id<TypeParameter> {
         design();
     }
     /** [lld] Allocate a fresh MutOrigin across the entire input list, including slots

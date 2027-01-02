@@ -1,3 +1,6 @@
+import type { ExternalForms } from "@program/targets/external-forms";
+import type { IdList } from "@base/identity/list";
+import type { ExternalKey } from "@core/storage/key";
 import { design } from "../../design.js";
 import { type RuntimeRole } from "@source/facts";
 import { NativeCalls } from "../layout/raising.js";
@@ -198,6 +201,11 @@ export class FunctionLinks {
     }
 
     parameter(id: ExternalId, position: uint32): NativeParameter | null {
+        design();
+    }
+
+    /** [lld] Share identical native calls. The selected executor convention comes from shared. */
+    uniform(program: Program, externals: IdList<ExternalKey>): ExternalForms {
         design();
     }
 

@@ -16,7 +16,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
 import { placeText } from "../emit/frame/link.js";
 import { Descriptors, emitModule, emitTypes } from "../emit/module.js";
-import { Layout } from "../layout/layout.js";
+import { Layout, LayoutOrder } from "../layout/layout.js";
 import { printModule } from "../printer/module.js";
 import { checkAttributes } from "../selection/attributes.js";
 import { checkArguments } from "../selection/arguments.js";
@@ -183,7 +183,14 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     if (is<Refusal>(functions)) {
         return refused(functions);
     }
-    const layout = new Layout(program, selection, functions.calls(), order.bodies, order.types);
+    const positions = new LayoutOrder(order.bodies, order.types);
+    const layout = new Layout(
+        program,
+        selection,
+        functions.calls(),
+        positions,
+        functions.uniform(program, order.externals),
+    );
     const conflict = checkPublic(program, order);
     if (conflict !== null) {
         return refused(conflict);

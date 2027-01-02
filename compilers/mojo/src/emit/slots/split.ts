@@ -1,7 +1,7 @@
 import { intrinsicSwap } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import { onlyArm } from "../../layout/union.js";
-import { valueType } from "../types/typing.js";
+import { declaredType, valueType } from "../types/typing.js";
 import { Cleanup, type Field } from "@core/storage/layout";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { IdList } from "@base/identity/list";
@@ -10,8 +10,8 @@ import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { fieldAt, fieldRun } from "../../layout/class.js";
 import { captureIndex } from "../../selection/frames.js";
-import type { Order } from "../../selection/order.js";
-import type { Loose, Splits } from "../../selection/splits.js";
+import type { Order } from "../../selection/flow/order.js";
+import type { Loose, Splits } from "../../selection/flow/splits.js";
 import type { Binding } from "../../tree/binding.js";
 import { type Expression, Receiver, Reference } from "../../tree/expression.js";
 import { Assign, Evaluate, Variable } from "../../tree/statement.js";
@@ -31,7 +31,7 @@ import { PackedValue, storedField } from "../values/packed.js";
 import { bindParts } from "./parts.js";
 import { movable, movedOut } from "./moved.js";
 import { newObject } from "../adapters/apply.js";
-import { projectField } from "../expressions/places.js";
+import { projectField } from "../expressions/projection.js";
 import { contentType, keepType } from "../types/typing.js";
 import { ConstructorBody, type Form } from "@program/targets/control/bodies";
 import { FieldPath, type Location } from "@program/targets/control/events";
@@ -340,7 +340,8 @@ export function wholeParts(frame: mut<Frame>, type: TypeId, place: Location): Ex
         }
         values.append(movedOut(frame.link, field.type, part));
     }
-    return newObject(frame.link, type, frame.body.binding(root).declared, move(values));
+    const form = declaredType(frame.link, frame.body.binding(root).declared, type);
+    return newObject(frame.link, type, form, move(values));
 }
 
 // self.left = left.take(): the constructor ends, and its object has all fields.

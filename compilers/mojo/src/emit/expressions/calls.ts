@@ -1,7 +1,7 @@
-import { argumentOrigins, hasChangeSlots } from "../frame/origins.js";
-import { intrinsicRebind, intrinsicReceiver } from "../../tree/intrinsic.js";
-import { calledRoutine } from "../types/chooser.js";
-import { calledSource } from "../operations/invoke.js";
+import { argumentOrigins, hasChangeSlots, independentConstruction } from "../frame/origins.js";
+import { intrinsicRebind, intrinsicReceiver, intrinsicStaticOrigin } from "../../tree/intrinsic.js";
+import { calledMethod, calledRoutine } from "../types/chooser.js";
+import { calledSource, operationBinding } from "../operations/invoke.js";
 import { type Link } from "../frame/link.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { runtimeLendany } from "../../runtime/catalog.js";
@@ -11,7 +11,7 @@ import { loanForm } from "../../layout/loan.js";
 import { received, sameTag, inspectOperand, deliverOperand, wholeOperand } from "./use.js";
 import { fieldChoice } from "../values/fields.js";
 import { copiedRead, deliveredType, earlier, readInput, readsOriginal, splitRead } from "./places.js";
-import { typedInput, convertRead } from "../values/union.js";
+import { InputType, typedInput, convertRead } from "../values/union.js";
 import { movedOut, followed } from "../slots/moved.js";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
@@ -34,7 +34,7 @@ import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { prepareLibrary } from "../adapters/library.js";
 import { complete } from "../cleanup/entries.js";
 import { adoptArrow } from "../frame/bindings.js";
-import { member, reference, typeValue } from "../frame/expression.js";
+import { reference, typeValue } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { rebound, exposed, heldAs, heldOf, heldRead, heldValue, holding } from "../frame/held.js";
@@ -48,7 +48,6 @@ import {
     cellInput,
     contentType,
     declaredType,
-    directBody,
     inferredType,
     spanArm,
     wholeInput,
@@ -153,7 +152,7 @@ export function beforeHandoff(
 }
 
 function takesWhole(frame: Frame, call: Call<Use, Invocation>, position: uint32, type: TypeId): boolean {
-    const body = directBody(frame.link, call.target);
+    const body = frame.link.layout.directBody(call.target);
     if (body === null) {
         return false;
     }
@@ -217,7 +216,7 @@ export function deliverRead(
 }
 
 function receivesSpan(frame: Frame, call: Call<Use, Invocation>, position: uint32): boolean {
-    const number = directBody(frame.link, call.target);
+    const number = frame.link.layout.directBody(call.target);
     if (number === null) {
         return false;
     }
@@ -231,7 +230,7 @@ function receivesSpan(frame: Frame, call: Call<Use, Invocation>, position: uint3
 
 // Whether the callee shows a value of a parameter here. A text and a number go in as they are, an object as its loan.
 function receivesLoan(frame: Frame, call: Call<Use, Invocation>, position: uint32): boolean {
-    const number = directBody(frame.link, call.target);
+    const number = frame.link.layout.directBody(call.target);
     if (number === null) {
         return false;
     }
@@ -283,10 +282,10 @@ export function argumentValue(
             !actual.same(formal.type) && readsOriginal(reading, frame, input)
                 ? copiedRead(reading, frame, actual, value, false)
                 : value;
-        return typedInput(frame, actual, formal.type, true, payload);
+        return typedInput(frame, actual, new InputType(formal.type, null), true, payload);
     }
     const operand = formal.lent ? readInput(reading, frame, input, value) : value;
-    const delivered = typedInput(frame, actual, formal.type, formal.owned, operand);
+    const delivered = typedInput(frame, actual, new InputType(formal.type, null), formal.owned, operand);
     return actual.same(formal.type) ? callInput(reading, frame, call, input, delivered) : delivered;
 }
 
@@ -433,12 +432,18 @@ export function prepareCall(
             const type = infersOrigins(frame.link, target)
                 ? inferredType(frame.link, owner, built)
                 : declaredType(frame.link, owner, built);
-            const object = inferredObject(frame.link, type);
+            const proven = independentConstruction(frame.link, target) ? frame.link.plain(intrinsicStaticOrigin) : null;
+            const concrete = proven === null ? type : readFrom(frame.link, type, proven, null);
+            const object = inferredObject(frame.link, concrete);
             return typeValue(frame.link.tree, object);
+        }
+        const operation = operationBinding(frame, call);
+        if (operation !== null) {
+            return reference(frame.link.tree, operation);
         }
         const method = frame.link.names.methods.name(target);
         if (method !== null) {
-            return member(frame.link.tree, values.at(0), method);
+            return calledMethod(frame.link, target, method, source, values);
         }
         const chosen = chooserOf(frame, target, source);
         return chosen !== null
@@ -500,7 +505,10 @@ export function callInput(
     if (
         receiver !== null &&
         receiver.expression.position === input.expression.position &&
-        (is<DispatchSlot>(target) || (is<Id<InstanceKey>>(target) && frame.link.names.methods.name(target) !== null))
+        (is<DispatchSlot>(target) ||
+            (is<Id<InstanceKey>>(target) &&
+                frame.link.names.methods.name(target) !== null &&
+                operationBinding(frame, call) === null))
     ) {
         return value;
     }

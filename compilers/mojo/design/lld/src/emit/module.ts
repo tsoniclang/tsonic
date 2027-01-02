@@ -1,3 +1,4 @@
+/** [lld] Bind a typed step in generic routines after their type arguments and before the origins. */
 /** [lld] Declare the reached static traits once in the common module, using its own bindings. */
 /** [lld] The declaration owns the accessor, the initializer and the publication key of a kept constant. */
 /** [lld] A free method of a generic owner binds the owner parameters as local variables. */

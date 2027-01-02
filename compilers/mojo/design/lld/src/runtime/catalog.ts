@@ -88,6 +88,7 @@ export const runtimeAddressof = new RuntimeName(blockFile, "addressof", false);
 export const runtimePlaceat = new RuntimeName(blockFile, "placeat", false);
 export const runtimeBox = new RuntimeName(blockFile, "Box", false);
 export const runtimeLendmaybebox = new RuntimeName(blockFile, "lendmaybebox", false);
+export const runtimeHookOrigin = new RuntimeName(blockFile, "HookOrigin", false);
 export const runtimeReleaseAction = new RuntimeName(blockFile, "ReleaseAction", false);
 export const runtimeReleasePayload = new RuntimeName(blockFile, "ReleasePayload", false);
 export const runtimePayloadtype = new RuntimeName(blockFile, "payloadtype", false);

@@ -16,6 +16,7 @@ import {
     Associated,
     TraitPair,
     ComputedName,
+    NamedArgument,
     type Convention,
     conventionEnd,
     CountName,
@@ -118,6 +119,9 @@ export class TypePrinter {
                 this.out.text(".");
                 identifier(this.out, field);
             }
+            if (name.indirect) {
+                this.out.text("[]");
+            }
             this.out.text(")");
         } else if (is<VariableName>(name)) {
             if (name.member) {
@@ -148,6 +152,10 @@ export class TypePrinter {
                 this.type(arm);
                 this.out.text("])).origin");
             }
+        } else if (is<NamedArgument>(name)) {
+            identifier(this.out, name.name);
+            this.out.text("=");
+            this.type(name.value);
         } else if (is<ComputedName>(name)) {
             this.name(name.callee);
         } else if (is<CountName>(name)) {

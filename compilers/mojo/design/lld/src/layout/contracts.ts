@@ -1,6 +1,6 @@
 /** [lld] Compare interface declaration identity, fixed arguments, associated names and projected native member effects across distinct enclosing binders. Do not require an identical source variable across unrelated routines. */
 /** [lld] Project the declared contract parameters at the open requirement, each matched to the enclosing formal before substitution. A varying argument obtains one associated name on its receiver. Keep positions, witnesses and types in separate maps. Preserve the identity of a fixed argument even if another position sometimes equals it. Check incompatible projections before accepting a common caller. Share a trait only under identical member and associated constraints. */
-/** [lld] Every retained requirement has a native trait and method. Its signature comes from the open member, so parameters and results can be of any type: inputs as ReadOf or Pointer, results by value. The name is the one of the declaration, and a class whose method is spelled otherwise conforms by a method that forwards to it. A requirement whose witness needs the executor belongs to limitExecutor. */
+/** [lld] Select the representation once per interface member from all reachable witnesses. A member requiring a module function uses a static operation consistently for all answers. Preserve the direct trait representation for other members. Resolve the declared subject of each operation in its own routine, propagate its need through open call edges until stable, and keep the actual target for the closed caller. Compare the domain, receiver and input access, result, failure type and cleanup before sharing. A differing native signature must have a recorded reason when it cannot be expressed by an argument. */
 /** [lld] Project requirements by final caller, formal and contract. Reuse a projection with the same member identities and effects. Add conformance once per actual receiver. A fixed receiver needs no new bound. */
 import { design } from "../../design.js";
 import type { PairIndex } from "@base/identity/pair-index";
@@ -46,7 +46,8 @@ export class Projection {
 
 export class Contracts {
     traits: List<Projection>;
-    constructor(program: Program, layout: Layout, source: Definitions, groups: Representatives, positions: PairIndex) {
+    operands: Operations;
+    constructor(program: Program, layout: Layout, answers: Answers, groups: Representatives, positions: PairIndex) {
         design();
     }
 
@@ -73,12 +74,57 @@ export class Contracts {
     }
 }
 
-export function available(
-    program: Program,
-    layout: Layout,
-    source: Definitions,
-    id: InstanceId,
-    witnesses: Uint32Vector,
-): boolean {
-    design();
+/** [lld] Decide at the declared member. An implementation outside its struct makes all its uses static operations. */
+export class Answers {
+    constructor(program: Program, layout: Layout, witnesses: Uint32Vector) {
+        design();
+    }
+    operation(key: RequirementKey): boolean {
+        design();
+    }
+    available(program: Program, layout: Layout, id: InstanceId): boolean {
+        design();
+    }
+}
+export class Operation implements ImplicitlyCopyable {
+    readonly declared: TypeId;
+    readonly position: uint32;
+    readonly key: RequirementKey;
+    readonly method: InstanceId;
+    constructor(declared: TypeId, position: uint32, key: RequirementKey, method: InstanceId) {
+        design();
+    }
+}
+/** [lld] The declared subject and member identify one operand. Keep its implementation per application. Pass it back along open edges until no caller needs another operand. */
+export class Operations {
+    constructor(program: Program) {
+        design();
+    }
+    count(id: InstanceId): uint32 {
+        design();
+    }
+    at(id: InstanceId, index: uint32): Operation {
+        design();
+    }
+    find(id: InstanceId, declared: TypeId, key: RequirementKey): uint32 | null {
+        design();
+    }
+    uses(id: InstanceId, position: uint32): boolean {
+        design();
+    }
+    add(this: mut<Operations>, id: InstanceId, row: Operation): boolean {
+        design();
+    }
+    forward(
+        this: mut<Operations>,
+        program: Program,
+        layout: Layout,
+        groups: Representatives,
+        positions: PairIndex,
+    ): void {
+        design();
+    }
+    same(program: Program, layout: Layout, id: InstanceId, first: InstanceId): boolean {
+        design();
+    }
 }

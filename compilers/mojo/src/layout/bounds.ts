@@ -10,11 +10,11 @@ import type { Use, Suspension } from "@program/targets/control/events";
 import { Call, type ExpressionKind } from "@core/bodies/expressions";
 import { MachineTarget, ListAction, listClear } from "@core/operations/machine";
 import { kindList, kindNominal, kindRecord, kindStaticValue, kindUnion } from "@types/domains/domains";
-import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
-import { fieldRun } from "./class.js";
+import { type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { fieldRun, genericClass, openField } from "./class.js";
 import { instanceTarget } from "@program/targets/parameters/dependence";
 import { classSubject, routineSubject, type Subject } from "@program/targets/parameters/subject";
-import { genericClass, type Generics, openField } from "./generic.js";
+import { type Generics } from "./generic.js";
 import type { Layout } from "./layout.js";
 import { plainType } from "./shape.js";
 import { onlyArm } from "./union.js";
@@ -28,7 +28,7 @@ export function powers(program: Program, layout: Layout, type: TypeId): uint32 {
 
 // Whether the type has a parameter somewhere inside it.
 function composed(program: Program, type: TypeId): boolean {
-    return program.types.open(type) && !is<Variable>(program.types.at(type).shape);
+    return program.types.open(type) && (program.types.applied(type) || program.types.kind(type).same(kindUnion));
 }
 
 // The arguments of a class or a record, or the alternatives of a union, as the declaration writes them and as they are.
@@ -121,7 +121,7 @@ class Parts {
         } else if (arm !== null && given !== null) {
             inside.append(arm);
             closed.append(given);
-        } else if (!kind.same(kindUnion) && !kind.same(kindRecord)) {
+        } else if (!kind.same(kindUnion) && !kind.same(kindRecord) && program.types.applied(actual)) {
             const count = program.types.argumentCount(declared);
             for (let i: uint32 = 0; i < count && count === program.types.argumentCount(actual); i += 1) {
                 inside.append(program.types.argument(declared, i));

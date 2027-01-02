@@ -6,7 +6,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { invoke, invoke0, invoke1, invoke2, invoke3, reference, typeValue, take } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { declaredType, valueType, whichType } from "../types/typing.js";
+import { valueType, whichType } from "../types/typing.js";
 import {
     runtimeAcknowledgedindex,
     runtimeAddressof,
@@ -182,10 +182,9 @@ export function whichConstructor(link: mut<Link>, number: uint32): ExpressionId 
 export function newObject(
     link: mut<Link>,
     type: TypeId,
-    source: TypeId | null,
+    form: Id<Type>,
     fields: owned<IdList<Expression>>,
 ): ExpressionId {
-    const form = declaredType(link, source, type);
     const callee = typeValue(link.tree, form);
     const whole = link.names.constructors.whole(type);
     if (whole === null) {

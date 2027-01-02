@@ -1,11 +1,13 @@
+import type { Selection } from "@program/targets/publication/select";
+import { propagate } from "./flow/writes.js";
 import type { Representatives } from "@program/targets/definitions";
 import type { Families } from "../layout/definitions.js";
 import { Cleanup } from "@core/storage/layout";
 import { AggregateConstant } from "@core/storage/constant";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import type { Selection } from "@program/targets/publication/select";
+import type { Layout } from "../layout/layout.js";
 import { kindArray } from "@types/domains/domains";
-import { type Order, orderOf } from "./order.js";
+import { type Order, orderOf } from "./flow/order.js";
 import { ConstructorBody, Host, Device, type SelectedBody } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -149,7 +151,8 @@ export class RecordUses {
     private made: Uint32Vector;
     private taken: Uint32Vector;
 
-    constructor(program: Program, selection: Selection) {
+    constructor(program: Program, layout: Layout) {
+        const selection: borrow<Selection> = layout.selected;
         const count = selection.facts.bodies.count + selection.facts.kernels.additionalHosts();
         this.rows = createList<Order>();
         this.hosts = zeros(count);
@@ -169,6 +172,7 @@ export class RecordUses {
             this.hosts.replace(i, rowCount(this.rows));
             this.collect(program, selection.body(i, new Host()));
         }
+        propagate(layout, this.hosts, this.rows);
         for (let i: uint32 = 0; i < selection.facts.kernels.devices.count(); i += 1) {
             this.devices.replace(i, rowCount(this.rows));
             this.collect(program, selection.body(i, new Device()));

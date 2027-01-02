@@ -1,3 +1,5 @@
+import { kindInterface } from "@types/domains/domains";
+import type { InstanceId } from "@core/storage/key";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Call, type ExpressionKind } from "@core/bodies/expressions";
 import { ReturnValue, Store, type StatementKind } from "@core/bodies/statements";
@@ -11,17 +13,23 @@ import {
 } from "@program/targets/control/events";
 import { instanceTarget } from "@program/targets/parameters/dependence";
 import type { Binding } from "../../tree/binding.js";
-import { fieldAt, ownStruct } from "../../layout/class.js";
+import { fieldAt, fieldRun, ownStruct, genericClass, openField } from "../../layout/class.js";
 import type { ResultBinding } from "@types/rows/origins";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { BindingRef, type StatementRef } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
-import { type SelectedBody, type Invocation, Host, ConstructorBody } from "@program/targets/control/bodies";
+import {
+    type SelectedBody,
+    type Signature,
+    type Invocation,
+    Host,
+    Ordinary,
+    ConstructorBody,
+} from "@program/targets/control/bodies";
 import { type TypeId, Variable } from "@types/rows/type-rows";
 import { variablePosition } from "../types/parameters.js";
-import { genericClass, openField } from "../../layout/generic.js";
 import { TakenNames } from "../../selection/taken.js";
 import { Intrinsic, intrinsicAny, intrinsicChange, intrinsicPointer, intrinsicRead } from "../../tree/intrinsic.js";
 import type { Run } from "../../tree/run.js";
@@ -156,6 +164,7 @@ class Projection {
     result: boolean;
     writable: boolean;
     record: Id<Type> | null;
+    alternative: Id<Type> | null;
     private names: Run<Type> | null;
 
     constructor(owner: TypeId, field: uint32 | null, skip: boolean) {
@@ -167,6 +176,7 @@ class Projection {
         this.result = false;
         this.writable = false;
         this.record = null;
+        this.alternative = null;
         this.names = null;
     }
 
@@ -205,7 +215,16 @@ class Projection {
         if (!is<OriginName>(origin)) {
             throw new Error("Missing native name of a projected change origin");
         }
-        return link.plain(new Associated(record, origin.name));
+        const first = link.plain(new Associated(record, origin.name));
+        const other = this.alternative;
+        if (other === null) {
+            return first;
+        }
+        let places = new IdList<Type>();
+        places.append(first);
+        places.append(link.plain(new Associated(other, origin.name)));
+        const run = link.tree.types.run(places);
+        return link.plain(new OriginOfPlaces(run, false));
     }
 
     private marker(link: Link, type: Id<Type>): boolean {
@@ -380,6 +399,20 @@ export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, 
     return recordOrigins(link, type, value, source, false);
 }
 
+export function joinedOrigins(
+    link: mut<Link>,
+    type: TypeId,
+    value: Id<Type>,
+    first: Id<Type>,
+    second: Id<Type>,
+): Id<Type> {
+    let offset = new Projection(type, null, false);
+    offset.whole = true;
+    offset.record = first;
+    offset.alternative = second;
+    return offset.apply(link, value);
+}
+
 export function objectOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, record: Id<Type> | null): Id<Type> {
     let offset = new Projection(type, null, false);
     offset.whole = true;
@@ -447,6 +480,127 @@ function fieldOf(place: Location | null, source: BindingRef): uint32 | null {
         }
     }
     return field;
+}
+
+// Shared rejects an argument containing a loan when the owned interface contributes no
+// origin to the constructed value. This says nothing about an ordinary incoming loan.
+function independentOwner(link: Link, body: SelectedBody): boolean {
+    const signature: borrow<Signature> = body.signature;
+    if (!is<ConstructorBody>(body.form) || link.program.types.binding(signature.result.origins).count() !== 0) {
+        return false;
+    }
+    const type = signature.result.type;
+    return link.layout.reads(type) && !link.layout.contents.containsLoan(type) && !link.layout.changes(type);
+}
+
+function independentInput(link: Link, body: SelectedBody): boolean {
+    const signature: borrow<Signature> = body.signature;
+    let found = false;
+    for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
+        const input = body.binding(rowAt(signature.parameters, i));
+        if (input.mode.owned() && link.program.types.kind(input.type).same(kindInterface)) {
+            found = true;
+        } else if (link.layout.reads(input.type) || link.layout.changes(input.type)) {
+            return false;
+        }
+    }
+    return found;
+}
+
+// A wrapper can receive its sole descriptor through a field initializer. Each store
+// to that field must be a constructor with the same empty input proof.
+export function independentConstruction(link: Link, id: InstanceId): boolean {
+    if (link.inDevice()) {
+        return false;
+    }
+    const body = link.layout.selected.body(id.position, new Host());
+    const form = body.form;
+    const type = body.signature.result.type;
+    if (!is<ConstructorBody>(form) || !independentOwner(link, body)) {
+        return false;
+    }
+    if (independentInput(link, body)) {
+        return true;
+    }
+    const fields = fieldRun(link.program, type);
+    let field: uint32 | null = null;
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const row = fieldAt(link.program, type, i);
+        if (link.layout.reads(row.type)) {
+            if (field !== null || !row.content.owned()) {
+                return false;
+            }
+            field = i;
+        }
+    }
+    if (field === null) {
+        return false;
+    }
+    const retained: borrow<List<StatementRef>> = link.names.records.order(body).retained;
+    let stored = false;
+    for (let i: uint32 = 0; i < rowCount(retained); i += 1) {
+        const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(rowAt(retained, i)).kind;
+        if (!is<Store<Use>>(node)) {
+            continue;
+        }
+        const destination = fieldOf(body.place(node.place), form.receiver);
+        if (destination === null || destination !== field) {
+            continue;
+        }
+        const target = instanceTarget(body.expression(node.value.expression).kind);
+        if (target === null) {
+            return false;
+        }
+        const callee = link.layout.selected.body(target.position, new Host());
+        if (!independentOwner(link, callee) || !independentInput(link, callee)) {
+            return false;
+        }
+        stored = true;
+    }
+    return stored;
+}
+
+export function independentValue(link: Link, body: SelectedBody, use: Use): boolean {
+    if (link.inDevice()) {
+        return false;
+    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(use.expression).kind;
+    if (!is<Call<Use, Invocation>>(kind) || !is<Host>(kind.target.domain)) {
+        return false;
+    }
+    const id = instanceTarget(kind);
+    if (id === null) {
+        return false;
+    }
+    const callee = link.layout.selected.body(id.position, new Host());
+    if (is<ConstructorBody>(callee.form)) {
+        return independentConstruction(link, id);
+    }
+    const result = callee.signature.result;
+    return (
+        is<Ordinary>(callee.form) &&
+        result.mode.owned() &&
+        link.program.types.binding(result.origins).count() === 0 &&
+        independentReturn(link, callee)
+    );
+}
+
+export function independentReturn(link: Link, body: SelectedBody): boolean {
+    const handoffs: borrow<List<StatementRef>> = link.names.records.order(body).handoffs;
+    let returned = false;
+    for (let i: uint32 = 0; i < rowCount(handoffs); i += 1) {
+        const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(rowAt(handoffs, i)).kind;
+        if (!is<ReturnValue<Use>>(node)) {
+            continue;
+        }
+        const value: borrow<Use | null> = node.value;
+        const target = value === null ? null : instanceTarget(body.expression(value.expression).kind);
+        if (target === null || !independentConstruction(link, target)) {
+            return false;
+        }
+        returned = true;
+    }
+    return returned;
 }
 
 function returnedIndex(link: Link, body: SelectedBody, source: BindingRef): uint32 | null {

@@ -1,10 +1,15 @@
 import { kindString } from "@types/domains/domains";
 import { plainType } from "../../layout/shape.js";
-import { intrinsicOptional, intrinsicString, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import {
+    intrinsicOptional,
+    intrinsicStaticOrigin,
+    intrinsicString,
+    intrinsicStringSpan,
+} from "../../tree/intrinsic.js";
 import { operatorIsNot } from "../../tree/operator.js";
 import { plainInvoke } from "../adapters/view.js";
 import { followed } from "../slots/moved.js";
-import { Error, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { type LoanForm, loanForm, loanPointer, loanMaybe, loanUnion, loanWide } from "../../layout/loan.js";
 import { absence, dispatched, onlyArm, tagged } from "../../layout/union.js";
@@ -21,7 +26,7 @@ import {
 } from "../../runtime/catalog.js";
 import { Evaluate } from "../../tree/statement.js";
 import { Choice } from "../../tree/expression.js";
-import { absent } from "../../tree/literal.js";
+import { absent, AbsentLiteral } from "../../tree/literal.js";
 import { applied, applied2, runtimeCall, hasStorage } from "../adapters/apply.js";
 import {
     binary,
@@ -39,7 +44,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { fieldChoice, insertField, takeName } from "./fields.js";
 import { makeChoice, nativeChoice, presentChoice, readChoice, recordChoice } from "./choice.js";
-import { exactOrigins, spanArm, armType, valueType } from "../types/typing.js";
+import { exactOrigins, lent, spanArm, armType, valueType } from "../types/typing.js";
 
 // Union_a1b2c3d4(parts)
 export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): ExpressionId {
@@ -59,7 +64,11 @@ function stableOption(
     value: ExpressionId,
     read: boolean,
 ): ExpressionId {
-    if (form.same(loanMaybe) && !followed(frame.link.tree, value)) {
+    if (
+        form.same(loanMaybe) &&
+        !followed(frame.link.tree, value) &&
+        !is<AbsentLiteral>(frame.link.tree.expressions.at(value))
+    ) {
         if (read && !hasStorage(frame.link, value)) {
             return frame.temporary(value, false);
         }
@@ -100,6 +109,11 @@ export function copyLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value:
 }
 export function copiedArm(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     if (form.same(loanMaybe)) {
+        if (is<AbsentLiteral>(link.tree.expressions.at(value))) {
+            const empty = valueType(link, type);
+            const constructor = typeValue(link.tree, empty);
+            return invoke0(link.tree, constructor);
+        }
         const arm = onlyArm(link.program, type);
         if (arm !== null && spanArm(link, arm)) {
             return textOption(link, type, value, false);
@@ -143,12 +157,20 @@ export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: Expre
 }
 
 // An owned value of one arm, or of another union, as a value of the union.
-export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+export function widenValue(
+    link: mut<Link>,
+    from: TypeId,
+    to: TypeId,
+    value: ExpressionId,
+    declared: TypeId | null,
+): ExpressionId {
     if (fieldChoice(link, to)) {
         if (fieldChoice(link, from) || nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
             return presentChoice(link, from, to, value);
         }
-        return recordChoice(link, to) ? makeChoice(link, to, from, value) : insertField(link, to, from, value);
+        return recordChoice(link, to)
+            ? makeChoice(link, to, from, value)
+            : insertField(link, to, from, value, declared);
     }
     if (nativeChoice(link, to)) {
         if (fieldChoice(link, from) || nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
@@ -199,7 +221,7 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
             // The arm keeps its own origins. Only the whole optional gets those of its variable.
             return plainInvoke(link, intrinsicOptional, inside);
         }
-        if (!link.tree.form(inside).contextual && !seen) {
+        if (!link.tree.form(inside).contextual && !seen && !spanArm(link, from)) {
             return inside;
         }
         const union = valueType(link, to);
@@ -213,8 +235,10 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
 
 // A value as the union with `null` that has it.
 export function someValue(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
-    const given = from.same(to) ? value : widenValue(link, from, to, value);
-    return onlyArm(link.program, to) !== null && !from.same(to) ? inUnion(link, to, given) : given;
+    const given = from.same(to) ? value : widenValue(link, from, to, value, null);
+    return onlyArm(link.program, to) !== null && !from.same(to) && !spanArm(link, from)
+        ? inUnion(link, to, given)
+        : given;
 }
 
 // `null` as this union.
@@ -224,7 +248,7 @@ export function missingValue(link: mut<Link>, to: TypeId): ExpressionId {
             const arm = link.program.types.member(to, i);
             if (absence(link.program, arm)) {
                 const empty = link.tree.addExpression(absent);
-                return widenValue(link, arm, to, empty);
+                return widenValue(link, arm, to, empty, null);
             }
         }
         throw new Error("Missing absence in a nullable union");
@@ -256,6 +280,12 @@ export function readLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value:
 }
 export function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     if (form.same(loanMaybe)) {
+        if (is<AbsentLiteral>(link.tree.expressions.at(value))) {
+            const origin = link.plain(intrinsicStaticOrigin);
+            const empty = lent(link, type, false, origin);
+            const constructor = typeValue(link.tree, empty);
+            return invoke0(link.tree, constructor);
+        }
         const arm = onlyArm(link.program, type);
         if (arm !== null && spanArm(link, arm)) {
             return textOption(link, type, value, true);

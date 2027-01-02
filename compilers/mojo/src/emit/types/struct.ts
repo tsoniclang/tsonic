@@ -1,3 +1,5 @@
+import { suppliedPosition } from "./parameters.js";
+import { concat, decimal } from "../../platform/format.js";
 import { bindArguments, finishArguments, resultOrigins } from "../frame/origins.js";
 import type { Contracts } from "../../layout/contracts.js";
 import { associations, conformances } from "./contracts.js";
@@ -12,8 +14,7 @@ import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { attrAlign, attrDeprecated } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldRun, identity } from "../../layout/class.js";
-import { genericClass, openField } from "../../layout/generic.js";
+import { fieldAt, fieldRun, identity, genericClass, openField } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeFailure } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -27,7 +28,7 @@ import {
     Outcome,
     Parameter,
     Type,
-    type TypeParameter,
+    TypeParameter,
     conventionChange,
     conventionEnd,
     conventionMake,
@@ -36,7 +37,7 @@ import {
     originRead,
 } from "../../tree/type.js";
 import { releaseName } from "../../layout/view.js";
-import { closeEnd, Endings, hooked, openEnd, opens, planned, structForm } from "../releases/ending.js";
+import { closeEnd, Endings, hooked, openEnd, opens, structForm } from "../releases/ending.js";
 import {
     type ExpressionId,
     invoke,
@@ -113,9 +114,20 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
     return move(rows);
 }
 
+// A storage parameter such as FirstStorage stands for the entire field, including its end.
+function fieldParameter(link: Link, type: TypeId, position: uint32): boolean {
+    if (link.variables === null) {
+        return false;
+    }
+    if (genericClass(link.program, type) && link.names.families.generics.extra(link.program, type, position) !== null) {
+        return true;
+    }
+    return opens(link, openField(link.program, link.names.families.source, type, position));
+}
+
 // def release(deinit self) raises Failure: the hook, then the planned fields, the last one first. Mojo releases the others at the end.
-function releasing(link: mut<Link>, type: TypeId): Method {
-    const named = planned(link, type) ? openEnd(link) : null;
+function releasing(link: mut<Link>, type: TypeId, standalone: boolean): Method {
+    const named = standalone ? openEnd(link) : null;
     let endings = new Endings();
     let inputs = new IdList<Parameter>();
     let loop: ExpressionId | null = null;
@@ -133,12 +145,12 @@ function releasing(link: mut<Link>, type: TypeId): Method {
     for (let position = fieldRun(link.program, type).count; position > 0; position -= 1) {
         const field: Field = fieldAt(link.program, type, position - 1);
         const inside = field.type;
-        const declared = openField(link.program, link.names.families.source, type, position - 1);
-        if (!field.content.owned() || (!opens(link, declared) && !link.layout.releasing.has(inside))) {
+        const parameter = fieldParameter(link, type, position - 1);
+        if (!field.content.owned() || (!parameter && !link.layout.releasing.has(inside))) {
             continue;
         }
         const name = link.names.structs.field(type, field.name);
-        endings.endField(link, name, declared, inside, loop);
+        endings.endField(link, name, parameter, inside, loop);
     }
     const statements = endings.finish(link);
     const body = link.tree.block(statements);
@@ -222,8 +234,7 @@ function fieldOut(link: mut<Link>, type: TypeId, position: uint32, place: Expres
     if (!field.content.owned()) {
         return place;
     }
-    const declared = openField(link.program, link.names.families.source, type, position);
-    return opens(link, declared) ? take(link.tree, place) : movedOut(link, field.type, place);
+    return fieldParameter(link, type, position) ? take(link.tree, place) : movedOut(link, field.type, place);
 }
 
 // def __init__(out self, which: Which[2], var x: Int32, …): every field, for a constant or copy
@@ -357,12 +368,15 @@ export function writeStruct(
         }
         const inputs = program.instance(id).signature.inputs;
         const access = program.input(program.at(inputs, 0)).content;
+        const scope = link.variables;
+        const supplied = methodParameters(link, type, id);
         link.memberRoutine = id;
         const body = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
         link.memberRoutine = null;
+        link.variables = scope;
         const convention = access.owned() ? conventionEnd : access.mutable() ? conventionChange : conventionRead;
         let method = new Method(name, convention, null, body);
-        method.variables = link.signature(null);
+        method.variables = link.signature(supplied);
         method.conditions = conditions(link, type, id);
         const memberId = link.tree.methods.add(method);
         attach(link.tree.members, program.comments(siteOf(program, program.instance(id).origin)), memberId, memberId);
@@ -373,15 +387,17 @@ export function writeStruct(
         const method = filling(link, type, whole);
         methods.append(link.tree.methods.add(method));
     }
+    const end = form.end;
     if (link.names.structs.pending.has(type)) {
         const method = pendingFields(link, type);
         methods.append(link.tree.methods.add(method));
     } else if (
-        form.end !== null &&
-        (generic || (layout.demand.release(type) && layout.steps.at(type) === null)) &&
+        end !== null &&
+        layout.steps.at(type) === null &&
+        (generic || layout.demand.release(type)) &&
         layout.releasing.requiresPlan(type)
     ) {
-        const method = releasing(link, type);
+        const method = releasing(link, type, end.trait !== null);
         methods.append(link.tree.methods.add(method));
     }
     const all = link.tree.fields.run(rows);
@@ -410,4 +426,38 @@ function structLabels(link: mut<Link>, type: TypeId, notes: IdList<Deprecation>)
         plan !== null ? plan.alignment() : aligned === null ? null : link.program.attributes.alignment(aligned);
     const message = old === null ? null : link.program.attributes.text(old);
     return new StructLabels(alignment, message, link.tree.notes.run(notes));
+}
+
+// Shadow only the independent positions for the duration of this method body.
+function methodParameters(link: mut<Link>, type: TypeId, id: InstanceId): Run<TypeParameter> | null {
+    const scope = link.variables;
+    if (scope === null || !genericClass(link.program, type)) {
+        return null;
+    }
+    let local = new IdList<TypeParameter>();
+    let all = new IdList<TypeParameter>();
+    for (let i: uint32 = 0; i < link.program.types.argumentCount(type); i += 1) {
+        if (!suppliedPosition(link, id, i)) {
+            continue;
+        }
+        const index = link.names.families.variable(type, null, i);
+        if (index === null) {
+            throw new Error("Missing class parameter for a method input");
+        }
+        if (local.count() === 0) {
+            for (let j: uint32 = 0; j < scope.count; j += 1) {
+                all.append(link.tree.typeParameters.item(scope, j));
+            }
+        }
+        const constraint = link.tree.typeParameters.at(all.at(index)).constraint;
+        const name = link.tree.bindings.add(new Binding(concat("Input", decimal(i))));
+        const parameter = link.tree.typeParameters.add(new TypeParameter(name, constraint, null));
+        local.append(parameter);
+        all.replace(index, parameter);
+    }
+    if (local.count() === 0) {
+        return null;
+    }
+    link.variables = link.tree.typeParameters.run(all);
+    return link.tree.typeParameters.run(local);
 }

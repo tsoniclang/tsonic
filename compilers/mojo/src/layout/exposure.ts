@@ -1,9 +1,12 @@
+import { independent } from "@program/targets/arrows";
+import type { StepInputs } from "./step-input.js";
+import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { Call, type ExpressionKind } from "@core/bodies/expressions";
-import type { ExpressionRef } from "@core/bodies/structure";
+import { Call, FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
+import { type ExpressionRef } from "@core/bodies/structure";
 import { MachineTarget, projection } from "@core/operations/machine";
-import type { InstanceId, InstanceKey } from "@core/storage/key";
+import type { ClosureKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -22,17 +25,40 @@ import { routineSubject, type Subject } from "@program/targets/parameters/subjec
 import { copiesWhole, movesValue, typedEquality, typedText, ValueUses } from "@program/targets/parameters/uses";
 import { kindRecord, kindStaticValue, kindString, kindUnion } from "@types/domains/domains";
 import { type TypeId, Variable } from "@types/rows/type-rows";
-import { fieldRun } from "./class.js";
-import { genericClass, type Generics, open } from "./generic.js";
+import { fieldRun, genericClass } from "./class.js";
+import { type Generics, open } from "./generic.js";
 import type { Layout } from "./layout.js";
-import { loanForm, loanPointer } from "./loan.js";
+import { loanForm, loanPointer, wholeLoan } from "./loan.js";
 import { plainType } from "./shape.js";
 import { onlyArm, scalar } from "./union.js";
 
+// A concrete step or a call without a sibling's failure edge can require an exact argument.
+class Positions {
+    forms: Uint32Vector;
+    precise: Uint32Vector;
+    whole: TypeId | null;
+
+    constructor(count: uint32) {
+        this.forms = zeros(count);
+        this.precise = zeros(count);
+        this.whole = null;
+    }
+}
+
 // The marks of Mojo: which parameters a body needs in their closed form. Shared carries them to the callers.
-export function dependence(program: Program, layout: Layout, generics: Generics, source: Definitions): Dependence {
+export function dependence(
+    program: Program,
+    layout: Layout,
+    generics: Generics,
+    inputs: StepInputs,
+    exact: mut<PairIndex>,
+): Dependence {
+    const source: borrow<Definitions> = layout.source;
     const scope = new Scope(program, layout, generics, source);
+    const raised = callExits(scope, inputs);
     let needs = new Needs(program.instances());
+    let precise = new Needs(program.instances());
+    let pinned = false;
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         const subject = routineSubject(program, layout.selected, id);
@@ -41,12 +67,12 @@ export function dependence(program: Program, layout: Layout, generics: Generics,
         }
         const body = layout.selected.body(id.position, new Host());
         const owner = subject.owner;
-        let marks = zeros(subject.count);
-        for (let j: uint32 = 0; j < marks.count(); j += 1) {
+        let positions = new Positions(subject.count);
+        for (let j: uint32 = 0; j < subject.count; j += 1) {
             // The value of a static argument is written into the code. Only a generic class has its parameters in Mojo.
             const fixed = j < subject.offset && owner !== null && !genericClass(program, owner);
             if (fixed || program.types.kind(subject.actual(program, j)).same(kindStaticValue)) {
-                marks.replace(j, 1);
+                positions.forms.replace(j, 1);
             }
         }
         const receiver = body.signature.receiver;
@@ -54,20 +80,51 @@ export function dependence(program: Program, layout: Layout, generics: Generics,
         let closed =
             body.canSuspend || (receiver !== null && parted(body.binding(receiver)) && !is<ConstructorBody>(body.form));
         const result = source.result(id);
-        closed = closed || !generics.written(program, layout, result, body.signature.result.type, null);
-        if (result !== null && (!body.signature.result.mode.owned() || recorded(program, result))) {
-            shown(program, subject, result, body.signature.result.type, marks);
+        closed = closed || !generics.written(program, layout, result, body.signature.result.type);
+        const output = body.signature.result;
+        if (
+            result !== null &&
+            output.mode.read() &&
+            subject.position(program, result) !== null &&
+            wholeLoan(program, output.type, layout.selected.unions.result(i), true)
+        ) {
+            positions.whole = result;
+        } else if (result !== null && (!output.mode.owned() || recorded(program, result))) {
+            shown(program, subject, result, output.type, positions.forms);
         }
-        closed = closed || slots(scope, body, subject, marks) || values(scope, body, id, subject, marks);
+        closed = closed || slots(scope, body, subject, positions) || values(scope, body, id, subject, positions);
+        if (!closed) {
+            exactExits(scope, subject, body, raised, positions.precise);
+        }
         if (closed) {
             needs.close(id.position);
         }
         if (!lends(program, body)) {
             needs.hide(id.position);
+            precise.hide(id.position);
         }
-        for (let j: uint32 = 0; j < marks.count(); j += 1) {
-            if (marks.at(j) !== 0) {
+        for (let j: uint32 = 0; j < subject.count; j += 1) {
+            if (inputs.exact(id, j) || positions.precise.at(j) !== 0) {
+                precise.mark(i, j);
+                pinned = true;
+                needs.mark(i, j);
+            } else if (positions.forms.at(j) !== 0) {
                 needs.mark(id.position, j);
+            }
+        }
+    }
+    if (pinned) {
+        const required = new Dependence(program, layout.selected, source, move(precise));
+        for (let i: uint32 = 0; i < program.instances(); i += 1) {
+            if (!layout.demand.body(i)) {
+                continue;
+            }
+            const id = new Id<InstanceKey>(i);
+            const subject = routineSubject(program, layout.selected, id);
+            for (let j: uint32 = 0; j < subject.count; j += 1) {
+                if (required.at(id, j)) {
+                    exact.insert(i, j, 1);
+                }
             }
         }
     }
@@ -89,38 +146,130 @@ class Scope {
     }
 }
 
+// A failure elsewhere in the body says nothing about the exits of this call.
+function callExits(scope: Scope, inputs: StepInputs): PairIndex {
+    let raised = new PairIndex();
+    for (let i: uint32 = 0; i < scope.program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        if (!scope.layout.demand.body(i) || routineSubject(scope.program, scope.layout.selected, id).count === 0) {
+            continue;
+        }
+        const first = scope.source.groups.routine(id).position;
+        const body = scope.layout.selected.body(i, new Host());
+        for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
+            const row = body.expression(body.expressionRef(j));
+            const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+            const target = row.reachable ? instanceTarget(kind) : null;
+            if (target !== null && is<Call<Use, Invocation>>(kind) && kind.target.fails && inputs.at(target) === null) {
+                raised.insert(first, j, 1);
+            }
+        }
+    }
+    return move(raised);
+}
+
+// Do not substitute a raising application at a call where the selected cleanup has no failure path.
+function exactExits(
+    scope: Scope,
+    subject: Subject,
+    body: SelectedBody,
+    raised: PairIndex,
+    marks: mut<Uint32Vector>,
+): void {
+    const id = subject.routine;
+    if (id === null) {
+        return;
+    }
+    const first = scope.source.groups.routine(id).position;
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        if (raised.lookup(first, i) === null) {
+            continue;
+        }
+        const ref = body.expressionRef(i);
+        const row = body.expression(ref);
+        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+        if (!row.reachable || !is<Call<Use, Invocation>>(kind) || kind.target.fails || instanceTarget(kind) === null) {
+            continue;
+        }
+        const key = scope.source.call(id, ref);
+        if (key === null) {
+            continue;
+        }
+        const owner = key.owner;
+        if (owner !== null) {
+            subject.mark(scope.program, owner, marks);
+        }
+        for (let j: uint32 = 0; j < key.actuals.count; j += 1) {
+            subject.mark(scope.program, scope.program.types.argument(key.actuals, j), marks);
+        }
+    }
+}
+
+// A saved result is internal to the expression. A declared alias, receiver or input has its own supply.
+function internal(body: SelectedBody, position: uint32): boolean {
+    const row = rowAt(body.bindings, position);
+    const receiver = body.signature.receiver;
+    if ((!row.temporary && row.declaration !== null) || (receiver !== null && receiver.position === position)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        if (rowAt(body.signature.parameters, i).position === position) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // The inputs and locals of a body. True if one of them has no form with the parameters.
-function slots(scope: Scope, body: SelectedBody, subject: Subject, marks: mut<Uint32Vector>): boolean {
+function slots(scope: Scope, body: SelectedBody, subject: Subject, positions: mut<Positions>): boolean {
     const program: borrow<Program> = scope.program;
     const layout: borrow<Layout> = scope.layout;
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const row = rowAt(body.bindings, i);
         const declared = row.declared;
-        if (!scope.generics.written(program, layout, declared, row.type, null)) {
+        if (!scope.generics.written(program, layout, declared, row.type)) {
             return true;
         }
         if (declared === null || (row.mode.owned() && !recorded(program, declared))) {
             continue;
         }
+        const whole = positions.whole;
+        if (
+            whole !== null &&
+            declared.same(whole) &&
+            row.mode.read() &&
+            row.type.same(body.signature.result.type) &&
+            !row.storage.captured &&
+            !row.storage.suspended &&
+            internal(body, i)
+        ) {
+            continue;
+        }
         // A capture and a saved frame keep the closed form.
         if (row.storage.captured || row.storage.suspended) {
-            exposed(program, declared, subject, marks, false);
+            exposed(program, declared, subject, positions.forms, false);
         } else {
-            shown(program, subject, declared, row.type, marks);
+            shown(program, subject, declared, row.type, positions.forms);
         }
     }
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const row = body.binding(rowAt(body.signature.parameters, i));
         // An optional loan as an input has no origin that Mojo finds for a number.
         if (row.declared !== null && !row.mode.owned() && onlyArm(program, row.declared) !== null) {
-            exposed(program, row.declared, subject, marks, false);
+            exposed(program, row.declared, subject, positions.forms, false);
         }
     }
     return false;
 }
 
 // The values of its expressions. True if one of them has no form with the parameters.
-function values(scope: Scope, body: SelectedBody, id: InstanceId, subject: Subject, marks: mut<Uint32Vector>): boolean {
+function values(
+    scope: Scope,
+    body: SelectedBody,
+    id: InstanceId,
+    subject: Subject,
+    positions: mut<Positions>,
+): boolean {
     const program: borrow<Program> = scope.program;
     const layout: borrow<Layout> = scope.layout;
     const source: borrow<Definitions> = scope.source;
@@ -130,13 +279,20 @@ function values(scope: Scope, body: SelectedBody, id: InstanceId, subject: Subje
         const ref = body.expressionRef(i);
         const row = body.expression(ref);
         if (row.reachable) {
-            required(scope, subject, body, ref, marks);
+            const expression: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+            if (is<FunctionValue<Use>>(expression)) {
+                const target = expression.functionId;
+                if (is<Id<ClosureKey>>(target) && !independent(program, target)) {
+                    return true;
+                }
+            }
+            required(scope, subject, body, ref, positions.forms);
         }
         const declared = row.reachable ? source.expression(id, ref) : null;
         if (declared === null || !program.types.at(declared).open) {
             continue;
         }
-        if (!scope.generics.written(program, layout, declared, row.type, null)) {
+        if (!scope.generics.written(program, layout, declared, row.type)) {
             return true;
         }
         // An operation such as value.clone() can select a method of the closed T.
@@ -149,7 +305,7 @@ function values(scope: Scope, body: SelectedBody, id: InstanceId, subject: Subje
             source.requirement(id, ref) === null &&
             program.instance(target).application.owner !== null
         ) {
-            subject.mark(program, declared, marks);
+            subject.mark(program, declared, positions.forms);
         }
         // A number has no move of its own: its copy is the move of every other type.
         const gives = uses.given.lookup(id.position, ref.position);
@@ -158,12 +314,21 @@ function values(scope: Scope, body: SelectedBody, id: InstanceId, subject: Subje
         if (!recorded(program, declared) && (moves || supplied(layout, body, ref))) {
             continue;
         }
+        const whole = positions.whole;
+        if (
+            whole !== null &&
+            declared.same(whole) &&
+            row.type.same(body.signature.result.type) &&
+            uses.returned.lookup(body.number, ref.position) !== null
+        ) {
+            continue;
+        }
         const use: uint32 = uses.formed.lookup(id.position, ref.position) ?? 0;
         const kind = program.types.kind(row.type);
         if (use === typedText || (use === typedEquality && !kind.same(kindString) && !scalar(kind))) {
-            exposed(program, declared, subject, marks, false);
+            exposed(program, declared, subject, positions.forms, false);
         } else {
-            shown(program, subject, declared, row.type, marks);
+            shown(program, subject, declared, row.type, positions.forms);
         }
     }
     return false;
@@ -200,7 +365,9 @@ function required(
         if (declared === null || row.mode.owned() || !declared.same(key.owner)) {
             continue;
         }
-        if (row.storage.escapes || !takes(body, i)) {
+        // Evaluating the receiver can save it until this call. That temporary still has the input's type.
+        const local = row.temporary && !row.storage.captured && !row.storage.suspended && internal(body, i);
+        if (row.storage.escapes || (!local && !takes(body, i))) {
             marks.replace(position, 1);
         }
     }

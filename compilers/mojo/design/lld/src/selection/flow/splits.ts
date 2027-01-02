@@ -5,7 +5,7 @@
  * Excludes: The native form of the split and the choice of the records that Mojo follows.
  */
 
-import { design } from "../../design.js";
+import { design } from "../../../design.js";
 import type { mut, owned, uint32 } from "@platform/core";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { SelectedBody } from "@program/targets/control/bodies";

@@ -61,8 +61,12 @@ export class Tree {
     constructor() {
         design();
     }
-    /** [lld] Whether an expression names this binding. The printer writes `_` for a name that nothing uses, and `except:` for an unused error. */
+    /** [lld] Whether an expression or a type names this binding. The printer writes `_` for a name that nothing uses, and `except:` for an unused error. */
     used(binding: Id<Binding>): boolean {
+        design();
+    }
+    /** [lld] Keep the binding of a value used in an expression or a type. */
+    markUsed(this: mut<Tree>, binding: Id<Binding>): void {
         design();
     }
     /** [lld] Register a text constant or a span input before creating references to the binding. */

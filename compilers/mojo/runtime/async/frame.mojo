@@ -31,6 +31,10 @@ struct Keep[T: Movable](Movable):
         self.value = None
 
     @always_inline
+    def __init__(out self, var item: Self.T):
+        self.value = Held(item^)
+
+    @always_inline
     def __deinit__(deinit self):
         self.empty()
         self.value^.deinit_assert_empty()

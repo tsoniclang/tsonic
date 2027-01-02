@@ -1,3 +1,5 @@
+import type { Use } from "@program/targets/control/events";
+import type { InstanceId } from "@core/storage/key";
 /** [lld] A mutable input used for changes in the body needs a MutOrigin parameter. Retain it at the matching position of the constructed receiver. When the only operation is storing the loan use the existing field origin. Project an existing immutable slot by its actual named place. */
 import type { Binding } from "../../tree/binding.js";
 /** [lld] Map positions in a declaration onto one set of Mojo change origins. Layout owns the numbering and projection. Follow the complete field path of each shared result binding, including the positions within a nested constructor. Origins at value uses belong to expressions/origins. * For a nested loan compare the store to the receiver field, the actual input place, and the called constructor's result path. Use the unique matching path only if every reachable store agrees. Follow completed answers with a stack of open constructors. Conflicting paths, missing evidence and cycles retain all candidate positions, each supplied by the input's own origin.
@@ -60,6 +62,17 @@ export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, 
     design();
 }
 
+/** [lld] For two saved records join corresponding change positions. Never join independent fields with each other. */
+export function joinedOrigins(
+    link: mut<Link>,
+    type: TypeId,
+    value: Id<Type>,
+    first: Id<Type>,
+    second: Id<Type>,
+): Id<Type> {
+    design();
+}
+
 /** [lld] Project each change position of the whole type onto Self, or onto a named input when the caller supplies it. */
 export function objectOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, record: Id<Type> | null): Id<Type> {
     design();
@@ -99,5 +112,20 @@ export function returnedField(
     source: BindingRef,
     name: Id<Binding>,
 ): Id<Type> | null {
+    design();
+}
+
+/** [lld] An owned interface input with an empty constructor result binding admits no argument with a loan. A wrapper may use this proof only for its single owned descriptor field when every selected initialization proves it. */
+export function independentConstruction(link: Link, id: InstanceId): boolean {
+    design();
+}
+
+/** [lld] For a direct host value saved exactly once, apply the same proof as its constructor or its owned result signature. */
+export function independentValue(link: Link, body: SelectedBody, use: Use): boolean {
+    design();
+}
+
+/** [lld] Inspect the owned returns in the selected handoffs. Every one must construct such a value. No returns, a forwarded input and an empty binding alone prove nothing. */
+export function independentReturn(link: Link, body: SelectedBody): boolean {
     design();
 }

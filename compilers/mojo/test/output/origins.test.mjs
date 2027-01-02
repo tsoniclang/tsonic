@@ -275,13 +275,14 @@ test("a recursive class argument projects its header once through a writable and
             if (readPair(handle) !== 6) throw new Error("recursive");
         }`;
     const { files, code } = fileOf(source);
+    assert.match(code, /var current: Pointer\[Self\.T, Self\.current_origin\]/);
     assert.deepEqual(changeParameters(code, "Chain"), ["left_origin", "right_origin"]);
     const write = code.match(
-        /def bump\[(\w+): MutOrigin, (\w+): MutOrigin, (\w+): MutOrigin\]\(mut h: Handle\[Chain\[\1, \2\], Pointer\[Chain\[\1, \2\], \3\], \3\]/,
+        /def bump\[(\w+): MutOrigin, (\w+): MutOrigin, (\w+): MutOrigin\]\(mut h: Handle\[Chain\[\1, \2\], \3\]/,
     );
     assert.ok(write);
     assert.equal(new Set(write.slice(1)).size, 3);
-    assert.match(code, /def read_pair\(h: Handle\[Chain\[_, _\], Pointer\[Chain\[_, _\], _\], _\]/);
+    assert.match(code, /def read_pair\(h: Handle\[Chain\[_, _\], _\]/);
     assert.match(code, /origin_of\(handle\.T\.left_origin\)/);
     assert.match(code, /origin_of\(handle\.T\.right_origin\)/);
     assert.doesNotMatch(code, /MutUnsafeAnyOrigin|\brun(?:steps|looped)\b|\.step ==/);
@@ -347,9 +348,23 @@ test("typed steps share a traversal across distinct owners, nested lists and emp
     const code = files.map(file => file.text).join("\n");
     assert.doesNotMatch(code, /MutUnsafeAnyOrigin|\brun(?:steps|looped)\b|\.step ==|\.into\([^\n]+, \d+\)/);
     assert.match(code, /placeat\[Chain\[\w+, \w+\]\]/);
+    assert.match(code, /def step_\d+\[Executor: AnyType, \w+: MutOrigin, \w+: MutOrigin\]/);
+    assert.match(code, /def step_\d+\[Executor: AnyType, \w+: Origin, \w+: Origin\]/);
+    assert.doesNotMatch(code, /unsafe_mut_cast/);
+    const witnesses = code.match(/var \w+ = HookOrigin\[\w+\]\(\)/g) ?? [];
+    assert.equal(witnesses.length, 2);
     assert.match(code, /elementtype\(/);
     assert.match(code, /bind_step_\d+/);
     assert.equal(runOutput(files, "typed-steps", undefined, [], memoryCheck()), "");
+    // A read-only substitution must fail at the proof, even if the payload type would otherwise compile.
+    const invalid = files.map(file => ({
+        ...file,
+        text: file.text.replace(/HookOrigin\[(\w+)\]\(\)/, "HookOrigin[ImmOrigin($1)]()"),
+    }));
+    assert.throws(
+        () => runOutput(invalid, "read-only-hook"),
+        /constraint failed: the drop hook receiver requires a writable origin/,
+    );
 });
 
 test("a borrowed callback in a constructor has a live owner on both exits", () => {
@@ -841,28 +856,159 @@ test("a borrowed class parameter uses its field origin with and without loans in
             if (second.closed || check(second) !== 21) throw new Error("second");
         }`;
     const { files, code } = fileOf(source);
+    assert.match(code, /var question: Pointer\[Self\.Q, Self\.question_origin\]/);
+    assert.doesNotMatch(code, /QuestionStorage/);
+    assert.match(code, /struct Walk\[Q: [^,]+, question_origin: Origin, reports_origin: Origin\]/);
     assert.match(
         code,
-        /struct Walk\[Q: [^,]+, QuestionStorage: [^,]+, question_origin: Origin, reports_origin: Origin\]/,
+        /def __init__\[(\w+): Origin\]\(out self: Walk\[Query\[\1\], Self\.question_origin, Self\.reports_origin\], ref\[Self.question_origin\] question: Query\[\1\]/,
     );
+    assert.match(code, /def __init__\(out self: Walk\[Unasked, Self\.question_origin, Self\.reports_origin\]/);
+    assert.match(code, /def change\[(\w+): MutOrigin, \w+: MutOrigin\]\(mut w: Walk\[Unasked, \1, /);
+    assert.match(code, /def check\(w: Walk\[Unasked, _, _\]/);
     assert.match(
         code,
-        /def __init__\[(\w+): Origin\]\(out self: Walk\[Query\[\1\], Pointer\[Query\[\1\], Self.question_origin\], Self.question_origin, Self.reports_origin\], ref\[Self.question_origin\] question: Query\[\1\]/,
-    );
-    assert.match(
-        code,
-        /def __init__\(out self: Walk\[Unasked, Pointer\[Unasked, Self\.question_origin\], Self\.question_origin, Self\.reports_origin\]/,
-    );
-    assert.match(
-        code,
-        /def change\[(\w+): MutOrigin, \w+: MutOrigin\]\(mut w: Walk\[Unasked, Pointer\[Unasked, \1\], \1, /,
-    );
-    assert.match(code, /def check\(w: Walk\[Unasked, Pointer\[Unasked, _\], _, _\]/);
-    assert.match(
-        code,
-        /def touch\[(\w+): MutOrigin, (\w+): MutOrigin, (\w+): MutOrigin\]\(mut w: Walk\[Query\[\1\], Pointer\[Query\[\1\], \2\], \2, \3\]/,
+        /def touch\[(\w+): MutOrigin, (\w+): MutOrigin, (\w+): MutOrigin\]\(mut w: Walk\[Query\[\1\], \2, \3\]/,
     );
     assert.match(code, /Query\[ImmOrigin\(origin_of\(walk\.Q\.hit_origin\)\)\]/);
     assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);
     assert.equal(runOutput(files, "walk-question"), "");
+});
+
+test("a protected constructor result and a returned record keep the receiver's origins", () => {
+    const source =
+        counters +
+        `
+        class View {
+            slot: mut<Count, slot>;
+            constructor(slot: mut<Count>) { this.slot = slot; }
+        }
+        class Table {
+            slot: Count;
+            constructor() { this.slot = new Count(4); }
+            view(this: mut<Table>, fail: boolean): origins<View, this> {
+                if (fail) throw new Error("empty");
+                return new View(this.slot);
+            }
+        }
+        function change(table: mut<Table>, fail: boolean): int32 {
+            try {
+                let cell = table.view(fail);
+                cell.slot.n += 1;
+                return cell.slot.n;
+            } catch (error) {
+                if (error.message !== "empty") throw new Error("wrong failure");
+                return -1;
+            }
+        }
+        export function main(): void {
+            let table = new Table();
+            if (change(table, true) !== -1) throw new Error("failure");
+            if (change(table, false) !== 5) throw new Error("success");
+            if (table.slot.n !== 5) throw new Error("duplicate");
+        }`;
+    const { code, files } = fileOf(source);
+    assert.match(code, /def view\(mut self, [^\n]+ -> View\[origin_of\(self\)\]/);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin|rebind_var\[View/);
+    assert.equal(runOutput(files, "returned-origins", undefined, [], memoryCheck()), "");
+});
+
+test("an empty result joins each carried position of the two supplied records separately", () => {
+    const source =
+        counters +
+        `
+        function change(first: owned<Pair>, second: owned<Pair>, yes: boolean): void {
+            let selected = yes ? move(first) : move(second);
+            let next = move(selected);
+            next.apply();
+        }
+        function inspect(first: owned<Pair>, second: owned<Pair>, yes: boolean): int32 {
+            let selected = yes ? move(first) : move(second);
+            let next = move(selected);
+            return next.left.n + next.right.n;
+        }
+        function run(yes: boolean): void {
+            let a = new Count(0); let b = new Count(1);
+            let c = new Count(2); let d = new Count(3);
+            if (inspect(new Pair(a,b), new Pair(c,d), yes) !== (yes ? 1 : 5)) throw new Error("read");
+            change(new Pair(a,b), new Pair(c,d), yes);
+            if (a.n !== (yes ? 1 : 0) || b.n !== (yes ? 3 : 1) ||
+                c.n !== (yes ? 2 : 3) || d.n !== (yes ? 3 : 5)) throw new Error("choice");
+        }
+        export function main(): void { run(true); run(false); }`;
+    const { code, files } = fileOf(source);
+    assert.match(code, /origin_of\(type_of\(first\)\.left_origin, type_of\(second\)\.left_origin\)/);
+    assert.match(code, /origin_of\(type_of\(first\)\.right_origin, type_of\(second\)\.right_origin\)/);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);
+    const reader = code.match(/def inspect[^\n]*/);
+    assert.ok(reader);
+    assert.doesNotMatch(reader[0], /MutOrigin/);
+    assert.equal(runOutput(files, "joined-record", undefined, [], memoryCheck()), "");
+});
+
+test("a write after a return and another owned argument reaches the original holder", () => {
+    const source =
+        counters +
+        `
+        function relay(pair: owned<Pair>): Pair { return move(pair); }
+        function applyPair(pair: owned<Pair>): void { pair.apply(); }
+        function send(pair: owned<Pair>): void { applyPair(relay(move(pair))); }
+        export function main(): void {
+            let a = new Count(0); let b = new Count(1);
+            send(new Pair(a,b));
+            if (a.n !== 1 || b.n !== 3) throw new Error("transfer");
+        }`;
+    const { code, files } = fileOf(source);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);
+    assert.equal(runOutput(files, "returned-holder", undefined, [], memoryCheck()), "");
+});
+
+test("a phantom class argument has no supplying value and stores no live loan", () => {
+    const source =
+        counters +
+        `
+        class Marker<T> {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            see(value: T): int32 { return this.n; }
+        }
+        export function main(): void {
+            let a = new Count(1); let b = new Count(2);
+            const marker = new Marker<Pair>(9);
+            {
+                let pair = new Pair(a,b);
+                pair.apply();
+                if (marker.see(pair) !== 9) throw new Error("marker");
+            }
+            a.n += 1;
+            if (a.n !== 3 || b.n !== 4 || marker.n !== 9) throw new Error("loan");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(code, /Marker\[Pair\[EmptyChange, EmptyChange\]\]/);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin|Pair\[EmptyChange, EmptyChange\]\(a, b\)/);
+    assert.equal(runOutput(files, "phantom-slot", undefined, [], memoryCheck()), "");
+});
+
+test("each writable span binds its own origin and a subslice keeps the caller's storage", () => {
+    const source = `
+        function edit(first: mut<Slice<int32>>, second: mut<Slice<int32>>): void {
+            let tail: mut<Slice<int32>> = first.slice(1);
+            tail[0] += 2;
+            second[0] += 3;
+        }
+        export function main(): void {
+            let a: int32[] = [1, 4];
+            let b: int32[] = [2, 5];
+            edit(a, b);
+            if (a[0] !== 1 || a[1] !== 6 || b[0] !== 5 || b[1] !== 5) throw new Error("spans");
+        }`;
+    const { files, code } = fileOf(source);
+    const parameters =
+        /def edit\[(\w+): MutOrigin, (\w+): MutOrigin\]\(first: Span\[Int32, \1\], second: Span\[Int32, \2\]\)/.exec(
+            code,
+        );
+    assert.ok(parameters, code);
+    assert.notEqual(parameters[1], parameters[2]);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);
+    assert.equal(runOutput(files, "independent-spans", undefined, [], memoryCheck()), "");
 });

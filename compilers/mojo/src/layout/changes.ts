@@ -22,8 +22,8 @@ import type { TypeContents } from "@program/types/type-contents";
 import { kindCallable, kindInterface, kindUnion } from "@types/domains/domains";
 import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
-import { fieldAt, fieldRun, ownStruct } from "./class.js";
-import { open, openField } from "./generic.js";
+import { fieldAt, fieldRun, ownStruct, openField } from "./class.js";
+import { open } from "./generic.js";
 import { NativeOrigins } from "./loan.js";
 import { tagged } from "./union.js";
 

@@ -1,3 +1,4 @@
+import type { UnionSupply } from "@program/targets/publication/select";
 /** [lld] Seed storage facts from the selected definition bits. Do not reinterpret other demand subjects as definitions. Propagate through the existing place graph. */
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 /** [lld]
@@ -59,4 +60,14 @@ export class Loans {
     keeps(type: TypeId): boolean {
         design();
     }
+}
+
+/** [lld] The selected supply must guarantee a whole union. An optional delivered as a type argument needs its stored owner and a read of the parameter itself as the result. A constructed optional keeps the loan of its arm. A narrower, lent or unknown supply still requires the view. */
+export function wholeLoan(
+    program: Program,
+    type: TypeId,
+    supply: UnionSupply | null,
+    parameterResult: boolean,
+): boolean {
+    design();
 }

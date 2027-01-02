@@ -8,7 +8,7 @@ import { IdList } from "@base/identity/list";
 import type { DeliveryKey } from "@core/storage/key";
 import { Error, is, type mut, type uint32, ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { kindCallable, kindSlice } from "@types/domains/domains";
+import { kindCallable, kindInterface, kindSlice } from "@types/domains/domains";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import { type Expression, receiver, Subscript } from "../../tree/expression.js";
@@ -23,6 +23,7 @@ import { type Method, StructField } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
 import {
     type ExpressionId,
+    placeType,
     integer,
     invoke,
     invoke0,
@@ -37,8 +38,17 @@ import {
 } from "../frame/expression.js";
 import { heldRead, holding, rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
-import { Type, SignatureInput, conventionRead } from "../../tree/type.js";
-import { changesLoans, contentType, pointerTo, readFrom, readsLoans, valueType } from "./typing.js";
+import { Associated, OriginOfPlaces, originRead, Type, SignatureInput, conventionRead } from "../../tree/type.js";
+import {
+    ownReads,
+    usesOrigin,
+    changesLoans,
+    contentType,
+    pointerTo,
+    readFrom,
+    readsLoans,
+    valueType,
+} from "./typing.js";
 
 // Lowering §29.1. A closed local read carries its actual receiver, with the origin of the view.
 
@@ -153,18 +163,54 @@ export function readView(
         const tag = whichConstructor(link, number);
         return invoke2(link.tree, make, tag, subject);
     }
+    let carried: Id<Type> | null = null;
+    let read: Id<Type> | null = null;
     if (nested && (count !== 1 || readsLoans(link, concrete))) {
         // One origin stands for the loan of the object and the loans inside it.
-        const form = valueType(link, type);
+        let form = valueType(link, type);
+        let closed = receiverType(link, concrete, false);
+        const saved = placeType(link.tree, value);
+        if (saved !== null && !slice) {
+            let places = new IdList<Type>();
+            const name = link.plain(saved.owner);
+            const field = saved.field;
+            const address = field === null ? name : link.plain(new Associated(name, field));
+            places.append(address);
+            if (ownReads(link, concrete)) {
+                const record = link.plain(saved);
+                places.append(link.plain(new Associated(record, originRead.name)));
+            }
+            const run = link.tree.types.run(places);
+            read = link.plain(new OriginOfPlaces(run, true));
+            form = readFrom(link, form, read, null);
+            closed = readFrom(link, closed, read, null);
+        }
+        const width = link.names.families.changes.count(concrete);
+        if (
+            saved !== null &&
+            width !== 0 &&
+            width === link.names.families.changes.count(type) &&
+            usesOrigin(link, closed, true) &&
+            !link.names.families.applied(concrete)
+        ) {
+            carried = link.plain(saved);
+            form = objectOrigins(link, concrete, form, carried);
+            closed = objectOrigins(link, concrete, closed, carried);
+        }
+        if (width === 0 && usesOrigin(link, form, true)) {
+            const empty = link.runtimeType(runtimeEmptyChange);
+            form = readFrom(link, form, null, empty);
+        }
         constructor = typeValue(link.tree, form);
-        const closed = receiverType(link, concrete, false);
         subject = rebound(link, intrinsicRebind, closed, subject);
     }
     let fields = new IdList<Expression>();
     if (count !== 1) {
         if (nested) {
-            const slot = receiverType(link, concrete, true);
-            const optional = typeValue(link.tree, slot);
+            const raw = receiverType(link, concrete, true);
+            const slot = read === null ? raw : readFrom(link, raw, read, null);
+            const exact = carried === null ? slot : objectOrigins(link, concrete, slot, carried);
+            const optional = typeValue(link.tree, exact);
             subject = invoke1(link.tree, optional, subject);
         } else {
             // The first field may be absent. Get the origin from the chosen pointer or span.
@@ -211,7 +257,16 @@ export function descriptor(
     count: ExpressionId | null,
 ): ExpressionId {
     const form = valueType(link, type);
-    const callee = typeValue(link.tree, form);
+    const inputs = link.tree.types.at(form).inputs;
+    const infer =
+        object !== null &&
+        link.program.types.kind(type).same(kindInterface) &&
+        inputs.count === 1 &&
+        usesOrigin(link, link.tree.types.item(inputs, 0), false) &&
+        !changesLoans(link, type);
+    const name = link.tree.types.at(form).name;
+    const constructor = infer ? link.plain(name) : form;
+    const callee = typeValue(link.tree, constructor);
     if (link.program.types.kind(type).same(kindCallable) && !link.layout.functionObject(type)) {
         return invoke1(link.tree, callee, code);
     }

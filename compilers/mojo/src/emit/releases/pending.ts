@@ -35,7 +35,8 @@ import type { Link } from "../frame/link.js";
 import { loopParameter } from "../frame/arguments.js";
 import { valueType } from "../types/typing.js";
 import { takeName } from "../values/fields.js";
-import { hooked, stepRelease } from "./ending.js";
+import { hooked } from "./ending.js";
+import { stepRelease } from "./input.js";
 import { add, call } from "./stepped.js";
 
 // Lowering §30.4. The order stack names the typed stack owning the next value.

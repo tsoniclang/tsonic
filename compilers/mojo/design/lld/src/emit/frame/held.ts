@@ -99,3 +99,8 @@ export function heldOf(link: mut<Link>, source: TypeId | null, type: TypeId, con
 export function heldNow(link: Link, value: ExpressionId, type: TypeId, content: PassingMode): Held {
     design();
 }
+
+/** [lld] A closed caller uses the address of a whole union. The parameter in an open caller and in the open result retains ReadOf and its origin. */
+export function resultHeld(held: Held, whole: boolean): Held {
+    design();
+}

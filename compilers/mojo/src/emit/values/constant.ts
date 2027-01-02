@@ -410,7 +410,7 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
         if (arm === null) {
             throw new Error("Expected a checked union constant");
         }
-        return widenValue(link, arm, constant.type, value);
+        return widenValue(link, arm, constant.type, value, null);
     }
     if (kind.same(kindList) && constant.components.count >= tableThreshold) {
         const element = program.types.argument(constant.type, 0);
@@ -437,7 +437,8 @@ export function objectValue(link: mut<Link>, type: TypeId, parts: IdList<Express
         }
         fields.append(fieldInput(link, type, position, parts.at(position)));
     }
-    return newObject(link, type, null, move(fields));
+    const form = valueType(link, type);
+    return newObject(link, type, form, move(fields));
 }
 
 // changed(Array[Int32, 5](), [1, 3], [7, 8])

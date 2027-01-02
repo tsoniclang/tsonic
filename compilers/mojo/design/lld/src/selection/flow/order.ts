@@ -7,7 +7,7 @@
  */
 
 import type { zeros } from "@base/identity/uint32-vector";
-import { design } from "../../design.js";
+import { design } from "../../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -24,8 +24,12 @@ export class Order {
     whole: Uint32Vector;
     /** [lld] By binding: the number of the last store into it, or zero. */
     refilled: Uint32Vector;
-    /** [lld] A direct write or mutable argument rooted here requires writable access. A retained field initializer alone does not. */
+    /** [lld] A write through the binding or through a subsequent owner requires writable access. Whole replacements and field initialization alone do not. */
     writesThrough: Uint32Vector;
+    /** [lld] Reachable initializers, replacements, decompositions and returns that hand on ownership. */
+    handoffs: List<StatementRef>;
+    /** [lld] Reachable calls that can pass ownership to a selected parameter. */
+    calls: List<ExpressionRef>;
     /** [lld] The owner of every field that leaves. */
     moves: Uint32Vector;
     /** [lld] The places whose value goes to a new owner, each with 1 for a move, 2 for a copy of a whole variable and 3 for any other copy. */
@@ -55,7 +59,7 @@ export class Order {
     changes: Uint32Vector;
     /** [lld] By binding: one if an operand is saved in it. */
     saved: Uint32Vector;
-    /** [lld] Reachable returns and stores in constructors for projecting result origins. Preserve the original references and visit nested branches and loops in the same walk. */
+    /** [lld] Reachable borrowed returns and constructor stores for projecting result origins. Owned returns are in handoffs. Preserve the original references and visit nested branches and loops in the same walk. */
     retained: List<StatementRef>;
     /** [lld] The reachable finalizers. */
     finalizers: List<StatementRef>;

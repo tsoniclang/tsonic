@@ -1,5 +1,18 @@
+import type { ImplicitlyCopyable } from "@platform/core";
+import { runtimeEmptyChange } from "../../runtime/catalog.js";
+import { objectOrigins } from "../frame/origins.js";
 import { Id } from "@base/identity/id";
-import { conventionOwn, LoanOrigin, Outcome, Parameter, readOrigin, Type } from "../../tree/type.js";
+import {
+    Associated,
+    originRead,
+    conventionOwn,
+    LoanOrigin,
+    PlaceType,
+    Outcome,
+    Parameter,
+    readOrigin,
+    Type,
+} from "../../tree/type.js";
 import {
     intrinsicOptional,
     intrinsicRebind,
@@ -58,7 +71,18 @@ import {
     makeRead,
     readWith,
 } from "./choice.js";
-import { loanRecord, openInput, readFrom, unionInputs, lent, spanArm, loanType, valueType } from "../types/typing.js";
+import {
+    loanRecord,
+    usesOrigin,
+    ownReads,
+    openInput,
+    readFrom,
+    unionInputs,
+    lent,
+    spanArm,
+    loanType,
+    valueType,
+} from "../types/typing.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function test(
@@ -124,20 +148,31 @@ export function test(
     return answer;
 }
 
+export class InputType implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly declared: TypeId | null;
+
+    constructor(type: TypeId, declared: TypeId | null) {
+        this.type = type;
+        this.declared = declared;
+    }
+}
+
 export function widen(
     frame: mut<Frame>,
     from: TypeId,
-    result: TypeId,
+    input: InputType,
     owned: boolean,
     value: ExpressionId,
 ): ExpressionId {
+    const result = input.type;
     if (frame.link.program.types.representation(from).same(frame.link.program.types.representation(result))) {
         return value;
     }
     const kind = frame.link.program.types.kind(result);
     const given = frame.link.program.types.kind(from);
     if (kind.same(kindUnion) || given.same(kindUnion) || (dispatched(kind) && given.same(kind))) {
-        return typedInput(frame, from, result, owned, value);
+        return typedInput(frame, from, input, owned, value);
     }
     const form = valueType(frame.link, result);
     const make = typeValue(frame.link.tree, form);
@@ -174,18 +209,46 @@ function testArm(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeI
     return binary(link.tree, operatorEqual, value, number);
 }
 
+// The pointer supplies its own origin and the pointee supplies each stored change independently.
+function behindLoan(link: mut<Link>, from: TypeId, type: Id<Type>, binding: Id<Binding>): Id<Type> {
+    if (!loanRecord(link, from) || link.names.families.applied(from)) {
+        return type;
+    }
+    const owner = link.plain(new PlaceType(binding, null, true));
+    let exact = type;
+    if (usesOrigin(link, type, false) && ownReads(link, from)) {
+        const read = link.plain(new Associated(owner, originRead.name));
+        exact = readFrom(link, type, read, null);
+    }
+    return usesOrigin(link, exact, true) && link.names.families.changes.count(from) !== 0
+        ? objectOrigins(link, from, exact, owner)
+        : exact;
+}
+
 // An empty arm has no address. Keep the type of a single evaluated loan for every other arm.
 function injection(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): Id<Type> {
     const row = link.tree.expressions.at(value);
     if (loanForm(link.program, from, false).whole) {
         const fromEmpty = link.plain(intrinsicStaticOrigin);
-        return lent(link, to, false, fromEmpty);
+        const empty = lent(link, to, false, fromEmpty);
+        return readFrom(link, empty, fromEmpty, null);
     }
     if (!is<Reference>(row)) {
         throw new Error("The origin of an injected loan needs its evaluated binding");
     }
     const fromLoan = link.plain(new LoanOrigin(row.binding, false, null));
-    return lent(link, to, false, fromLoan);
+    const form = lent(link, to, false, fromLoan);
+    if (
+        onlyArm(link.program, to) === null &&
+        link.names.families.changes.count(to) !== link.names.families.changes.count(from)
+    ) {
+        if (link.names.families.changes.count(from) === 0) {
+            const empty = link.runtimeType(runtimeEmptyChange);
+            return readFrom(link, form, null, empty);
+        }
+        return form;
+    }
+    return behindLoan(link, from, form, row.binding);
 }
 
 function projection(link: mut<Link>, from: TypeId, arm: TypeId, value: ExpressionId): Id<Type> {
@@ -280,7 +343,7 @@ function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
         return invoke0(link.tree, make);
     }
     if (wanted.same(loanValue) && loanForm(link.program, from, false).same(loanValue)) {
-        return widenValue(link, from, to, value);
+        return widenValue(link, from, to, value, null);
     }
     if (!wanted.same(loanMaybe)) {
         throw new Error("A loan of a tagged union needs its read companion");
@@ -313,7 +376,8 @@ function carryingLoan(link: mut<Link>, from: TypeId, value: ExpressionId, view: 
     const origin = link.plain(new LoanOrigin(row.binding, false, null));
     const erased = lent(link, from, false, origin);
     const type = view ? readFrom(link, erased, origin, null) : erased;
-    return rebound(link, intrinsicRebind, type, value);
+    const exact = behindLoan(link, from, type, row.binding);
+    return rebound(link, intrinsicRebind, exact, value);
 }
 
 // A conversion carries just the common, active alternative. Both an Optional
@@ -366,10 +430,11 @@ function eachArm(link: mut<Link>, from: TypeId, through: TypeId, to: TypeId, val
 export function typedInput(
     frame: mut<Frame>,
     source: TypeId,
-    target: TypeId,
+    input: InputType,
     owned: boolean,
     value: ExpressionId,
 ): ExpressionId {
+    const target = input.type;
     if (source.same(target)) {
         return value;
     }
@@ -389,7 +454,7 @@ export function typedInput(
         return armPlace(frame.link, new UnionBase(source, once, true), target);
     }
     if (owned) {
-        return widenValue(frame.link, source, target, value);
+        return widenValue(frame.link, source, target, value, input.declared);
     }
     const view = fieldChoice(frame.link, source);
     const into = fieldChoice(frame.link, target);

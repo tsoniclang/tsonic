@@ -1,3 +1,4 @@
+/** [lld] The caller provides the resolved native form. Keep its origin arguments when selecting the whole-object constructor. */
 /** [lld] A text span parameter names bytes, so taking its address cannot supply a pointer to String. */
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
@@ -76,7 +77,7 @@ export function whichConstructor(link: mut<Link>, number: uint32): ExpressionId 
 export function newObject(
     link: mut<Link>,
     type: TypeId,
-    source: TypeId | null,
+    form: Id<Type>,
     fields: owned<IdList<Expression>>,
 ): ExpressionId {
     design();

@@ -1,5 +1,4 @@
-import { fieldAt } from "../../layout/class.js";
-import { genericClass } from "../../layout/generic.js";
+import { fieldAt, genericClass } from "../../layout/class.js";
 import { shaped } from "../../layout/union.js";
 import {
     intrinsicBool,
@@ -109,6 +108,10 @@ export class Link {
     genericContract: uint32 | null;
     inside: boolean;
     // The error type of the function that is being written, where its caller chooses it. Otherwise null.
+    // Compile-time step and the error that varies with its application.
+    operationBindings: IdList<Binding>;
+    stepBinding: Id<Binding> | null;
+    stepError: Id<Type> | null;
     raises: Id<Type> | null;
     // The first field that leaves a hole in storage that Mojo does not follow.
     hole: SourceSite | null;
@@ -172,6 +175,9 @@ export class Link {
         this.genericRoutine = null;
         this.genericContract = null;
         this.inside = false;
+        this.operationBindings = new IdList<Binding>();
+        this.stepBinding = null;
+        this.stepError = null;
         this.raises = null;
         this.names = names;
         this.module = is<string>(module) ? null : module;
@@ -211,6 +217,9 @@ export class Link {
         this.variables = null;
         this.genericOwner = owner;
         this.genericRoutine = routine;
+        this.operationBindings = new IdList<Binding>();
+        this.stepBinding = null;
+        this.stepError = null;
         if (owner === null && routine === null) {
             return;
         }
@@ -285,11 +294,18 @@ export class Link {
         return this.plain(binding);
     }
 
-    writableOrigin(this: mut<Link>): Id<Type> {
-        const name = concat("origin_write_", decimal(this.origins.count()));
+    writableParameter(this: mut<Link>, index: uint32): Id<TypeParameter> {
+        const name = concat("origin_write_", decimal(index));
         const binding = this.tree.bindings.add(new Binding(name));
         const bound = this.plain(intrinsicChangeOrigin);
-        this.origins.append(this.tree.typeParameters.add(new TypeParameter(binding, bound, null)));
+        return this.tree.typeParameters.add(new TypeParameter(binding, bound, null));
+    }
+
+    writableOrigin(this: mut<Link>): Id<Type> {
+        const index = this.origins.count();
+        const parameter = this.writableParameter(index);
+        this.origins.append(parameter);
+        const binding = this.tree.typeParameters.at(parameter).binding;
         return this.plain(binding);
     }
 

@@ -1,3 +1,4 @@
+import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../../platform/format.js";
 import type { InstanceKey } from "@core/storage/key";
 import { Run } from "../../tree/run.js";
@@ -27,7 +28,7 @@ import type { Link } from "./link.js";
 import { exactOrigins, valueType } from "../types/typing.js";
 import type { PackedValue } from "../values/packed.js";
 import { runtimeUnreached, runtimeBase } from "../../runtime/catalog.js";
-import type { Loose, Splits } from "../../selection/splits.js";
+import type { Loose, Splits } from "../../selection/flow/splits.js";
 import { type Binding, temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { receiver, Receiver, Reference, Take } from "../../tree/expression.js";
@@ -283,26 +284,29 @@ export class Frame {
         return this.link.tree.bindings.add(binding);
     }
 
+    passing(this: mut<Frame>, name: Id<Binding>, declared: TypeId | null): void {
+        const key = this.body.id;
+        if (
+            this.link.variables !== null &&
+            declared !== null &&
+            is<Id<InstanceKey>>(key) &&
+            this.link.names.families.passes(this.link.program, this.link.layout, key, declared)
+        ) {
+            this.link.tree.markPassing(name);
+        }
+    }
+
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {
         const row = this.body.binding(id);
         const known = this.names.at(id.position);
         if (known !== 0) {
             return new Id<Binding>(known - 1);
         }
-        const declared = row.declared;
-        const key = this.body.id;
-        const passes =
-            this.link.variables !== null &&
-            declared !== null &&
-            row.mode.owned() &&
-            is<Id<InstanceKey>>(key) &&
-            this.link.names.families.passes(this.link.program, this.link.layout, key, declared);
         const choices = row.names;
+        const declared = row.mode.owned() ? row.declared : null;
         const name = row.name === null ? this.proposed(choices) : this.link.localName(row.name);
         this.names.replace(id.position, name.position + 1);
-        if (passes) {
-            this.link.tree.markPassing(name);
-        }
+        this.passing(name, declared);
         return name;
     }
     bind(this: mut<Frame>, id: BindingRef, value: ExpressionId): void {
@@ -382,6 +386,9 @@ export class Frame {
             return row.place;
         }
         const name = this.link.tree.bindings.add(temporary("value", 1));
+        if (!loan && is<Take>(row) && this.link.tree.passes(row.place)) {
+            this.link.tree.markPassing(name);
+        }
         this.keepLoan(name, value);
         this.statement(new Inferred(name, value, loan));
         return reference(this.link.tree, name);

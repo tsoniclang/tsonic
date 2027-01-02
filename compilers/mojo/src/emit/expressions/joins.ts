@@ -1,38 +1,121 @@
+import { declaredAt } from "./declared.js";
+import { loanForm, loanUnion, loanWide } from "../../layout/loan.js";
+import { IdList } from "@base/identity/list";
+import { Associated, OriginOfPlaces, originRead } from "../../tree/type.js";
+import { joinedOrigins, objectOrigins } from "../frame/origins.js";
 import { Choice } from "../../tree/expression.js";
 import { AbsentLiteral } from "../../tree/literal.js";
-import type { Coalesce } from "@core/bodies/expressions";
+import { Coalesce } from "@core/bodies/expressions";
 import { complete } from "../cleanup/entries.js";
 import { type Projection } from "@core/bodies/expressions";
 import type { ExpressionRef, StatementRef } from "@core/bodies/structure";
 import { type mut, Error, type borrow, is } from "@platform/core";
 import type { Use, Suspension } from "@program/targets/control/events";
-import { kindNever, kindVoid, kindString } from "@types/domains/domains";
-import { type PassingMode, TypeId } from "@types/rows/type-rows";
+import { kindInterface, kindNever, kindVoid, kindString } from "@types/domains/domains";
+import { type PassingMode, TypeId, readPassing } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { Assign, Evaluate, Variable } from "../../tree/statement.js";
 import { type Frame } from "../frame/frame.js";
 import { heldAs, holding } from "../frame/held.js";
-import { method0, reference, take, type ExpressionId, invoke0, method1, typeValue } from "../frame/expression.js";
+import {
+    method0,
+    placeType,
+    reference,
+    take,
+    type ExpressionId,
+    invoke0,
+    method1,
+    typeValue,
+} from "../frame/expression.js";
 import type { Reading } from "../frame/source.js";
 import { returned, returnedArm, returning } from "../frame/returning.js";
-import { boundContent, runtime1 } from "../types/typing.js";
-import { typedInput } from "../values/union.js";
+import { boundContent, changesLoans, loanRecord, ownReads, readFrom, usesOrigin, runtime1 } from "../types/typing.js";
+import { InputType, typedInput } from "../values/union.js";
 import { deliveredType, readInput } from "./places.js";
 import { granted, JoinedLoan, Owners } from "./origins.js";
 import type { Type } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
-import { ArmValue, Cast, Read } from "@core/bodies/expressions";
+import { ArmValue, Cast, Conditional, Read } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import { Invocation } from "@program/targets/control/bodies";
 import { MoveValue } from "@program/targets/control/events";
-import { onlyArm, scalar } from "../../layout/union.js";
+import { absence, onlyArm, scalar } from "../../layout/union.js";
 import { runtimeKeep } from "../../runtime/catalog.js";
 
 // A choice between a place that can change and one that is only read is only read.
 export function joinAccess(yes: Use, no: Use): PassingMode {
     return yes.mode.mutable() ? no.mode : yes.mode;
+}
+
+// Look through the injection when selecting an owner. The arm is still emitted with the conversion.
+function choiceSource(reading: Reading, use: Use): TypeId {
+    const row: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
+    if (is<Cast<Use>>(row) && row.numeric === null && row.delivery === null) {
+        return choiceSource(reading, row.value);
+    }
+    return reading.body.expression(use.expression).type;
+}
+
+// The native type of the saved record, before the branch moves it.
+function savedRecord(reading: Reading, frame: mut<Frame>, use: Use, type: TypeId): Id<Type> | null {
+    const row: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
+    if (is<Cast<Use>>(row) && row.numeric === null && row.delivery === null) {
+        return savedRecord(reading, frame, row.value, type);
+    }
+    if (
+        !is<Read>(row) ||
+        !is<BindingRef>(row.root) ||
+        !frame.declared(row.root) ||
+        !reading.body.binding(row.root).type.same(type)
+    ) {
+        return null;
+    }
+    const value = frame.home(row.root);
+    const place = placeType(frame.link.tree, value);
+    return place === null ? null : frame.link.plain(place);
+}
+
+function recordChoice(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Conditional<Use>,
+    type: TypeId,
+    form: Id<Type>,
+): Id<Type> {
+    const yes = savedRecord(reading, frame, node.yes, type);
+    const no = savedRecord(reading, frame, node.no, type);
+    const first = yes ?? no;
+    if (
+        first === null ||
+        (yes === null && !absence(reading.program, choiceSource(reading, node.yes))) ||
+        (no === null && !absence(reading.program, choiceSource(reading, node.no)))
+    ) {
+        return form;
+    }
+    const second = yes === null ? null : no;
+    let value = form;
+    if (ownReads(frame.link, type)) {
+        let read = frame.link.plain(new Associated(first, originRead.name));
+        if (second !== null) {
+            let places = new IdList<Type>();
+            places.append(read);
+            places.append(frame.link.plain(new Associated(second, originRead.name)));
+            const run = frame.link.tree.types.run(places);
+            read = frame.link.plain(new OriginOfPlaces(run, true));
+        }
+        value = readFrom(frame.link, form, read, null);
+    }
+    return second === null
+        ? objectOrigins(frame.link, type, value, first)
+        : joinedOrigins(frame.link, type, value, first, second);
+}
+
+// The conversion to a tagged read can give each arm a distinct origin.
+function taggedRead(reading: Reading, type: TypeId): boolean {
+    const shape = loanForm(reading.program, type, false);
+    return shape.same(loanUnion) || shape.same(loanWide);
 }
 
 export function joinPlace(
@@ -53,15 +136,75 @@ export function joinPlace(
         frame.link.variables !== null && is<Id<InstanceKey>>(body)
             ? frame.link.names.families.source.expression(body, id)
             : null;
-    const form = boundContent(frame.link, declared, type, access, from);
+    const initial = boundContent(frame.link, declared, type, access, from);
     const row = reading.body.expression(id);
     const name = frame.proposed(row.names);
+    let form = initial;
+    if (from !== null && access.read() && !pauses(frame, id) && taggedRead(reading, type)) {
+        frame.link.tree.markExact(name, form);
+    }
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    if (from !== null && access.owned() && returning(frame, id) && reading.body.signature.result.mode.owned()) {
+        form = readFrom(frame.link, initial, from, null);
+        if (!form.same(initial)) {
+            frame.link.tree.markExact(name, form);
+        }
+    }
+    if (
+        is<Conditional<Use>>(node) &&
+        !pauses(frame, id) &&
+        (usesOrigin(frame.link, form, true) || usesOrigin(frame.link, form, false))
+    ) {
+        const record = onlyArm(reading.program, type) ?? type;
+        const view = reading.program.types.kind(record).same(kindInterface);
+        if (
+            (view || (access.owned() && loanRecord(frame.link, record))) &&
+            !frame.link.names.families.applied(record)
+        ) {
+            form = recordChoice(reading, frame, node, record, form);
+            if (
+                !form.same(initial) &&
+                !absence(reading.program, choiceSource(reading, node.yes)) &&
+                !absence(reading.program, choiceSource(reading, node.no))
+            ) {
+                frame.link.tree.markExact(name, form);
+            }
+        }
+    }
+    // A record produced in an arm has no local name before the choice. Its retained inputs do.
+    if (access.owned() && !pauses(frame, id) && usesOrigin(frame.link, form, false)) {
+        const record = onlyArm(reading.program, type) ?? type;
+        if (
+            loanRecord(frame.link, record) &&
+            ownReads(frame.link, record) &&
+            !changesLoans(frame.link, record) &&
+            !frame.link.names.families.applied(record) &&
+            (is<Conditional<Use>>(node) || is<Coalesce<Use>>(node))
+        ) {
+            let origins = new Owners(readPassing);
+            if (is<Conditional<Use>>(node)) {
+                origins.carried(reading, frame, node.yes);
+                origins.carried(reading, frame, node.no);
+            } else {
+                origins.carried(reading, frame, node.left);
+                origins.carried(reading, frame, node.fallback);
+            }
+            const read = origins.origin(frame.link);
+            if (read !== null) {
+                form = readFrom(frame.link, form, read, null);
+                frame.link.tree.markExact(name, form);
+            }
+        }
+    }
     if (pauses(frame, id)) {
         const keep = runtime1(frame.link, runtimeKeep, form);
         const make = typeValue(frame.link.tree, keep);
         const empty = invoke0(frame.link.tree, make);
         frame.reserveChoice(new Variable(name, keep, empty));
     } else {
+        if (access.owned()) {
+            frame.passing(name, declared);
+        }
         frame.statement(new Variable(name, form, null));
     }
     return reference(frame.link.tree, name);
@@ -138,12 +281,13 @@ export function joined(reading: Reading, frame: mut<Frame>, join: Join, use: Use
         }
     }
     const owners = join.owners;
-    if (owners !== null && !returning(frame, join.expression)) {
+    if (owners !== null && !returning(frame, join.expression) && !taggedRead(reading, result)) {
         const value = granted(frame.link, new JoinedLoan(result, join.access, owners), source, operand);
         join.give(frame, value);
         return;
     }
-    const given = typedInput(frame, source, result, join.access.owned(), operand);
+    const destination = new InputType(result, declaredAt(frame, join.expression));
+    const given = typedInput(frame, source, destination, join.access.owned(), operand);
     const selected = returning(frame, join.expression)
         ? returned(reading, frame, use, given, mode)
         : holding(frame.link, given, mode);

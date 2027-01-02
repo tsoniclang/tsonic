@@ -63,6 +63,21 @@ The text comes from the application with the most planned ends, because its body
 
 It has the name of the declaration and one branch for each application. Its applications are those of one declaration, whatever functions their bodies call, and all of them stay closed. The last branch needs no test, because `rebind` refuses a different type when the program is built. It serves functions with one parameter whose inputs are reads of that parameter and whose result does not name it. So the method with the call stays one body, and a closed caller calls the body of its type directly. An interface requirement with one native signature uses a trait, as before.
 
+**Static operations.** Choose once per interface member over all reachable answers. When all answer through native methods with one trait signature, use the trait. When an answer needs a module function, pass that member as a compile-time operation on every open path that needs it. The operation has the native spelling of the member. Add a number only to resolve a collision. Use the existing function or method itself, with its actual type and origin parameters. Do not add a forwarding method or a runtime argument.
+
+A closed caller binds the answer and each open caller passes it on. Collect requirements through recursive groups to a fixed point. Only routines that use or forward that requirement take the operation. A class does not acquire a parameter for a method's requirement. Match the declared receiver and arguments, including which ones can change, their passing modes, the execution domain, the error type and the selected cleanup. Bind the exact error type at each call. If a difference cannot be carried statically, charge the first distinguishing site under rule 62 and record the reason. For example, the two open callers of a merge can each pass the same operation on to the next one.
+
+    comptime Merge[K: Movable, V: Movable, R: Movable, E: AnyType] = def(
+        mut R, Id[K], var Optional[Pointer[Id[V], _]], var Optional[Pointer[Id[V], _]]
+    ) raises E thin -> Optional[Id[V]]
+
+    def meet[K: Movable, V: Movable, R: Movable, E: AnyType, merge: Merge[K, V, R, E]](
+        key: Id[K], var left: Optional[Pointer[Id[V], _]], var right: Optional[Pointer[Id[V], _]], mut rule: R
+    ) raises E -> Optional[Id[V]]:
+        return merge(rule, key, left^, right^)
+
+The distinct origin parameters of two mutable loans in Mojo express their separation. Shared proves it at the source, including through aliases, before a target receives the program.
+
 **Failures in a group.** The text comes from an application that fails, if there is one, because its body has every exit. An application that cannot fail then calls a method that raises. Where its caller has no exit for the failure, it keeps a body of its own, counted under exits.
 
 **Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed class argument is a function beside the struct whose first input names that application. Constructors are always `__init__`. A closed self type uses the origins of the struct: `out self: Row[String, StringSpan[Self.origin_r], Self.origin_r]`. One that only moves its inputs serves all applications. One with a body for a single application names it in the type of `self`, and a number in its first input separates constructors with equal inputs: `def __init__(out self: Table[String, UInt32], which: Which[1], …)`. Two limits of Mojo have a key of their own:
@@ -119,6 +134,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           joins.ts               The variable of a choice, its common mode and the value of each arm
           origins.ts             The origin of a loan with several possible owners
           places.ts              Prepared Mojo lvalues and observations
+          projection.ts          Field and element selection along a native or packed storage path
           suppliers.ts           The origins of a constructor call with several owners
           use.ts                 The observation, save and transfer of a written value
           values.ts              The value of an expression whose operands are written
@@ -144,6 +160,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           word.ts                Atomic instruction and runtime selection
         releases/             the release plan and its edges
           ending.ts              Native release declarations for selected types
+          input.ts               bind and pass the selected release function and its error type
           pending.ts              one group of typed stacks and their release order
           step.ts               the steps of a release of any depth
           stepped.ts            the step that is written now, and the end of a part in it
@@ -218,6 +235,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         raising.ts             Linked native raising conventions
         release.ts             Mojo end representation and provider ownership
         shape.ts              the type of Mojo for a closed type
+        step-input.ts          typed release inputs of generic routines and their callers
         step.ts                Choose iterative release helpers within selected type groups only
         union.ts              tag, size and arms of a union
         view.ts                Retain native backing for demanded external views
@@ -247,9 +265,11 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         closures.ts            Closure names and module assignment from the reached declarations
         constructors.ts        Whole record uses and constructor names by closed type
         exports.ts             Entry selection and stable ordering of reached declarations
-        order.ts              one walk over a routine: the order of uses, jumps across loops, loops with a continue
+        flow/                 uses of a value in the selected bodies
+          order.ts            the order of uses, jumps across loops, loops with a continue
+          splits.ts           the statements before which a record is taken apart
+          writes.ts           writable origins across ownership transfers
         spelling.ts            target spelling for generated type and value names
-        splits.ts              the statements before which a record is taken apart
         frames.ts              Names for selected producer and resumable layouts
         kernels.ts             The native module of a selected kernel binding
         links.ts              external operations and what implements them
@@ -533,20 +553,21 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit` | `body.ts`, `module.ts`, `routine.ts` |
 | `src/emit/adapters` | `apply.ts`, `checks.ts`, `combine.ts`, `driver.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `roots.ts`, `runtime.ts`, `slice.ts`, `view.ts`, `worker.ts` |
 | `src/emit/cleanup` | `ends.ts`, `entries.ts`, `ordered.ts`, `route.ts` |
-| `src/emit/expressions` | `declared.ts`, `expression.ts`, `growth.ts`, `joins.ts`, `origins.ts`, `places.ts` |
+| `src/emit/expressions` | `declared.ts`, `expression.ts`, `growth.ts`, `joins.ts`, `origins.ts`, `places.ts`, `projection.ts` |
 | `src/emit/statements` | `exits.ts`, `statement.ts` |
 | `src/emit/suspension` | `resume.ts` |
 | `src/emit/frame` | `arguments.ts`, `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `origins.ts`, `returning.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `invoke.ts` |
-| `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
+| `src/emit/releases` | `ending.ts`, `input.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
 | `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `carried.ts`, `chooser.ts`, `contracts.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `parameters.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `captures.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `unions.ts`, `view.ts` |
-| `src/layout` | `class.ts`, `constant.ts`, `contracts.ts`, `definitions.ts`, `generic.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
+| `src/layout` | `class.ts`, `constant.ts`, `contracts.ts`, `definitions.ts`, `generic.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step-input.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |
-| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `closures.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `order.ts`, `qualification.ts`, `select.ts`, `spelling.ts`, `splits.ts`, `structs.ts`, `taken.ts` |
+| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `closures.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `qualification.ts`, `select.ts`, `spelling.ts`, `structs.ts`, `taken.ts` |
+| `src/selection/flow` | `order.ts`, `splits.ts`, `writes.ts` |
 | `src/tree` | `binding.ts`, `block.ts`, `comments.ts`, `expression.ts`, `intrinsic.ts`, `item.ts`, `literal.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts`, `type.ts` |
 
 | Folder | Reads of the shared compiler |
@@ -567,7 +588,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 
 `layout/definitions.ts` owns the settled bounds in `Families`. It builds them once and passes the chosen groups and body positions to `layout/bounds.ts` to settle them before publishing the families.
 
-Layout uses `Subject` and `routineSubject` from shared `program/targets/parameters/subject.ts`. Shared owns the order and identity of the parameters of each body. The Mojo layout module `generic.ts` supplies `genericClass`, `openField` and `Generics` to selection and emission.
+Layout uses `Subject` and `routineSubject` from shared `program/targets/parameters/subject.ts`. Shared owns the order and identity of the parameters of each body. The Mojo layout module `generic.ts` supplies `Generics` and `class.ts` supplies `genericClass` and `openField` to selection and emission.
 Call `select(assembly, choices)` with the original Assembly. Keep its single Selection alive for the whole project. The [writer LLD](writer.md) gives the visit order. [All forty decisions](body-answers.md) identify the exact read and the Mojo choice. Use Program for declarations, layouts, contracts, constant data and source sites. Selection.facts supplies the closed demand. The sole executable input is Selection.body(number, domain).
 
 | Consumer | Shared input | Mojo decision |

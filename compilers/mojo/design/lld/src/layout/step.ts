@@ -1,5 +1,7 @@
+import type { Definitions } from "@program/targets/definitions";
 /** [lld]
  * Owns: Choose iterative release helpers within selected type groups only.
+ * An owned Block with an open element participates in the release plan through the element ended by its owner. Include its typed step in the same family closure as a direct field.
  * Excludes: Recomputing the selected set or traversing a proof body.
  */
 
@@ -16,8 +18,27 @@ export function insideOf(program: Program, type: TypeId): TypeId | null {
     design();
 }
 
+class FamilySteps {
+    classes: Uint32Vector;
+    records: Uint32Vector;
+    constructor(program: Program) {
+        design();
+    }
+}
+
+/** [lld] Close the step set over generic classes and the open patterns of records at the same fixed point as containers and captures. An executor, an existing step, or a step behind an owned open field selects the family. Only applications with planned ends receive numbers. */
+function families(
+    program: Program,
+    releasing: Releasing,
+    source: Definitions,
+    marks: mut<Uint32Vector>,
+    selected: mut<FamilySteps>,
+): boolean {
+    design();
+}
+
 export class Steps {
-    constructor(program: Program, releasing: Releasing, selection: Selection) {
+    constructor(program: Program, releasing: Releasing, selection: Selection, source: Definitions) {
         design();
     }
 

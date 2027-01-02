@@ -48,6 +48,8 @@ Use only a permitted origin conversion. A read view of a mutable span has read a
 
 **The origin of a result.** Shared gives the binding of each result: the inputs it reads from, the path, and whether the input carries the loan itself. Write exactly that origin. A result that reads from an input has `origin_of(input)`, from the receiver `origin_of(self)`, from several inputs `origin_of(a, b)`. A loan that the input carries keeps its own origin, `Self.origin_r` or `input.origin`. Add the change access of the binding. A constant with storage for the whole process has the static origin.
 
+An owned result can itself contain a read. Use the result binding for the retained read in the signature, in a choice that supplies that result, and in the fields of a returned record. An empty alternative contributes no additional owner. An input passed on intact retains its own distinct parameters.
+
     def row(self, key: String) raises Failure -> Pointer[Message, origin_of(self)]:
         return within(self, self.rows[position])
 
@@ -60,7 +62,7 @@ Mojo 1.3.0 gives an element of a list and the content of an optional an interior
 
 For `within` and `withintext`, accept a projection that starts at the proven owner or shorten a proven static alternative to that owner’s lifetime. Require positive evidence from the selected module constant or escaping literal. A type alone cannot establish static storage. The static case never applies to `withinmut`.
 
-A constructor ties each directly retained source reference to the corresponding origin on Self. Bind a stored text view through its StringSpan parameter. Infer the class origins at construction, at initialized local storage and on entry to a routine or release hook. The constructor’s result path describes a field. A later method that borrows from the receiver keeps the receiver loan unless its own result binding explicitly carries an origin.
+A constructor ties each directly retained source reference to the corresponding origin on Self. Bind a stored text view through its StringSpan parameter. Infer the class origins at construction, at initialized local storage and on entry to a routine or release hook. The constructor’s result path describes a field. For an owned interface input whose constructor has an empty result binding, shared rejects any argument that carries a loan. Only this proof permits the containing value to use a static read origin for that input. An input with a retained loan keeps its own origin. A later method that borrows from the receiver keeps the receiver loan unless its own result binding explicitly carries an origin.
 
 A caller repeats no origin that Mojo can infer: `var holder = Holder(rows[0])`, `ref message = table.row(key)[]`. For a read text result, keep a StringSpan. A string owns the bytes at an interior origin. At return, including a branch of the returned choice, `withintext(owner, text)` carries the same immutable UTF-8 bytes at the proven owner origin. It neither copies nor revalidates them. A span already carried by an input retains its own origin. A local that several branches fill names the origin of its owner, `Pointer[Message, ImmOrigin(origin_of(rows))]`.
 
@@ -83,6 +85,8 @@ For suspension or a loan returned by a producer keep the actual owner and select
 `layout/changes.ts` owns their number, their names and the position that each field and union arm has in them. Two origins are joined only where the values meet: the elements of a list, the same position of the arms of a union, and a recursive group, which repeats its finite positions once. A function value has one. Loans for reading stay joined in `origin_r`. An input leaves the parameters open, `facts: Facts[...]`, and Mojo infers them. A part of `self` passes on as it is, without `rebind`. An erased origin stays in three places: the word of an opaque interface value, the captures of a function value, and a frame that outlives its call.
 
 **A loan of a class parameter.** Keep each supplied type argument in the closed constructor. Only loans inside that argument introduce origin parameters for it. If a field lends the argument for change, its storage pointer uses the same change position as the field in the record header. The same projection applies to constructor results, writable inputs, shared views and inferred signatures. For example, both `Walk<Query>` and `Walk<Unasked>` borrow their question at `question_origin`. Only `Query` carries a further loan of its own. The pointer to the question repeats the argument with any such inner origins intact.
+
+A type argument takes its origins from the value that carries it. The receiver supplies them only where it stores that argument. If a class carries no value or loan of an argument, its empty origin positions on the receiver place no restriction on an actual argument supplied to a method. Bind that argument at the method from its input, preserving the constraints of the class parameter and the actual origins of the value.
 
 For a routine input, follow the supplied record arguments in declaration order. A write through a nested loan requires a distinct mutable origin for that position. A shared view takes the immutable origin of the corresponding member of the actual argument, for example `walk.Q.hit_origin`. Use the same projected argument wherever that parameter occurs in the signature, including its storage pointer. Only the finite argument list is traversed. A recursive field uses its record's declared positions without expanding its fields again.
 
@@ -350,6 +354,8 @@ if missing:
 - Another local holds a loan of it or is a reference into it, it moves later, and the body has an erased origin (section 3). A local that only holds its own value is no reason.
 - It is an owned capture of an arrow whose body takes it out of the environment, or of a function that is called once. A call takes the capture, and the function value can still end without a call.
 
+When a guarded local carries mutable origins, initialize its storage from the value if the value exists at the declaration and nothing fills the place again. An ordinary, non-suspending body with no enclosing handler can use `Keep(item^)` at that declaration if the selected local has no prior reservation or later store. Mojo then infers each origin from the initial value. A frame, a catching scope, an earlier reservation or a later store needs the separately declared home. Both forms follow the same selected take and release plan.
+
 `there` asks for its content. Take the value whole with `home.take()`. Never take it out of the place that `at()` shows, because the home would still count it as there.
 
 | Content | Storage | What is left at its end |
@@ -393,7 +399,7 @@ After the last whole use, unpack once into the fields' own homes. For example, w
 
 Use individual destinations when at least two fields carry a mutable loan or need a planned end. All destinations are taken before a checked operation can fail. A field with a planned end keeps its source position in the cleanup, including on a failure between two transfers. A field that nobody reads and that has no planned end can end at once under `_`. Never infer a move from a last read. A loan of a field cannot outlive the native record that supplies it. Use the selected owned value when the loan would cross an unpack.
 
-The split stands before the outermost statement containing the move that no use of the whole record can follow. A use in the same loop counts as a use that follows unless a whole replacement supplies the next iteration. If there is no such enclosing statement, split before the statement that moves the field out. `selection/splits` chooses these sites from `selection/order`. `emit/slots/split` writes them. Each projection of a split record starts at the home of the corresponding field.
+The split stands before the outermost statement containing the move that no use of the whole record can follow. A use in the same loop counts as a use that follows unless a whole replacement supplies the next iteration. If there is no such enclosing statement, split before the statement that moves the field out. `selection/flow/splits` chooses these sites from `selection/flow/order`. `emit/slots/split` writes them. Each projection of a split record starts at the home of the corresponding field.
 
 A whole replacement of a split variable first assigns the original owner. Unpack its new fields into the same live homes before the next use. Within a branch, a reference to a whole record in the other arm does not prevent unpacking here. Keep a nested field home outside the choice if separate branches can each take one of its fields.
 
@@ -424,7 +430,7 @@ flag with the state of an owner on the ordinary path behind the loop.
 For scopes left by the selected jump use `Space` for owners consumed
 there or moved or written in the intervening loop, including a field
 move followed by a refill. A direct exit alone needs no such storage.
-`selection/order` finds them once for each routine: a jump with loops
+`selection/flow/order` finds them once for each routine: a jump with loops
 between its statement and its target, and the owners of the scopes that
 it crosses which stand outside of the outermost of these loops. An owner
 with a planned release always counts. Another one counts when these
@@ -483,6 +489,12 @@ Release through fields, lists, unions, interface values and captures uses typed 
 
 Before invoking an author’s hook, queue the continuation for every remaining part. A hook cannot add work to the list after it raises.
 
+**A hook that writes through the receiver.** Mojo 1.3 checks a generic body before it knows the actual origin. Only when the selected hook writes through its receiver does its step require mutable change positions. Keep the binder general. Name a zero-size `HookOrigin[o]()` witness for each such position and specialize the step with the witness's `value`. The constructor requires `o.mut` at compile time. The native spelling then preserves the same origin and mutability. A type-only use can skip this check. Mojo 1.3 rejects a static function returning an origin for the alias because MutOrigin is not a concrete result type. Compile an immutable substitution and require the receiver diagnostic. Check again at every Mojo upgrade.
+
+- Requiring a mutable argument on the binder fails in the open entry.
+- Requiring it on the entry fails in the enclosing record's ordinary release.
+- Requiring it on the record header excludes its shared views.
+
 Take each parent once. Save the next part before a hook or a descent, and keep the parent in stable storage while a child borrows it. The continuation runs with the enclosing executor, or with `NoneType` if no executor is needed. The runner keeps the last failure and continues after any failed hook until the stack is empty. Values that end directly keep their direct release paths.
 
 For a Node, push its remaining fields before its hook. Take each child from its typed optional, queue the box release before the child and visit the child first. Empty optionals enqueue nothing. A nested traversal entered by a hook owns a separate work list. Test both a deep chain and a mixed recursive group with failures in the parent and the last child.
@@ -494,6 +506,7 @@ For a Node, push its remaining fields before its hook. Take each child from its 
 - **A container in a container**, such as a list of lists of values with a hook, has numbers and steps too, also outside of a group. A container whose element can end by a direct call to `release` uses the runtime helper unless it needs steps.
 - End a list of observable owners from the last to the first. Use the selected executor release answer both at direct calls and on the stack, including a task or sequence. Native list destruction alone cannot establish that order.
 - **An environment** ends captures in reverse build order. If any sibling needs traversal, schedule every sibling that does work in that traversal. Push in reverse execution order. If all are direct, run them in execution order with the same failure handling. For `move(()=>f(a,b))` captured in that order, `b^.release()` precedes `a^.release()` even if b fails. End storage last. Free only a separate block.
+- **One generic class or record has one release contract.** Compute it over its closed applications. A class uses its nominal declaration. A record uses the open pattern from shared `Definitions.record`. Build the shared definitions once at layout and use them for both release selection and grouping. A field represented by an additional storage parameter uses that parameter for its end. If a release needs the executor or traversal, or a field whose type depends on a parameter needs a step, use typed steps for every application with a planned end. The struct then has no `Planned` conformance or consuming method. A surrounding container uses its element's step. Otherwise a struct that promises `Planned` writes the matching generic error parameter on `release`, even if no direct call occurs. Applications with native ends keep them. Where an end depends on a parameter, carry the selected step and its error type at compile time through just the calls that need them, as in `def last[E: Raised, step: def(var Self.T) raises E thin -> None](deinit self) raises E` with `last[Never, string_step]` and `last[Failure, job_step]`.
 - **A type with a number gives one to every container of it**, because the functions of the runtime call `release`, which it does not have. This rule and the one for environments can each lead to the other, so `layout/step` repeats both until nothing changes.
 - EndRange consumes exactly the selected interval at its checked end. Never end the removed elements a second time.
 - **Typed continuation.** Specialize a thin function when enqueuing a place and pass it as a value. This avoids requiring the function itself during evaluation of a compile-time parameter. The origin parameters come from the exact stored type. For a container an empty type witness describes its element without evaluating an index or opening an absent arm. No witness is stored. A pending block free is a continuation under the payload.

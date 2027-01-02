@@ -1,3 +1,4 @@
+import { declaredType, readFrom } from "../types/typing.js";
 import { declaredAt, readHeld, sameParameter } from "./declared.js";
 import { presentLeft } from "./coalesce.js";
 import { LeftValue } from "./coalesce.js";
@@ -131,7 +132,7 @@ import { emptyList, listStorage, constructed, constructedType } from "../values/
 import { relation, operands } from "../values/number.js";
 import { insideArray } from "../values/packed.js";
 import { readParts, showPart, join } from "../values/text.js";
-import { typedInput, test, presentTest } from "../values/union.js";
+import { InputType, typedInput, test, presentTest } from "../values/union.js";
 import { identity, nativeHandle } from "../../layout/class.js";
 import { loanForm } from "../../layout/loan.js";
 import { onlyArm } from "../../layout/union.js";
@@ -206,7 +207,22 @@ function writeExpressionForm(
         return writeTypeTest(reading, frame, id, node);
     }
     if (is<Cast<Use>>(node)) {
+        const active = frame.returning;
+        if (
+            active !== null &&
+            returning(frame, id) &&
+            frame.resultOrigin !== null &&
+            reading.body.signature.result.mode.owned() &&
+            node.numeric === null &&
+            node.delivery === null
+        ) {
+            const arm = onlyArm(reading.program, reading.body.signature.result.type);
+            if (arm !== null && arm.same(reading.body.expression(node.value.expression).type)) {
+                frame.returning = node.value.expression;
+            }
+        }
         const given = required(reading, frame, node.value);
+        frame.returning = active;
         return castValue(reading, frame, id, given, use);
     }
     if (is<Scalar<Use>>(node)) {
@@ -681,7 +697,7 @@ export function captureValues(reading: Reading, frame: mut<Frame>, node: Functio
             const lent = !slot.content.owned() && !slot.content.mutable();
             const operand = lent ? readInput(reading, frame, capture, value) : value;
             const source = deliveredType(reading, capture);
-            values.append(typedInput(frame, source, slot.type, slot.content.owned(), operand));
+            values.append(typedInput(frame, source, new InputType(slot.type, null), slot.content.owned(), operand));
         }
         complete(reading, frame, capture.handoff);
     }
@@ -830,7 +846,9 @@ export function writeConstruct(
         return extendPlace(reading, frame, id, node, way);
     }
     let fields = new IdList<Expression>();
-    const record = new RecordInputs(frame, type, node);
+    const read =
+        !collection && returning(frame, id) && reading.body.signature.result.mode.owned() ? frame.resultOrigin : null;
+    const record = new RecordInputs(frame, type, node, read);
     const before = frame.unfinishedParts();
     let start: uint32 = 0;
     if (kind.same(kindList)) {
@@ -898,7 +916,9 @@ export function writeConstruct(
     }
     frame.finishParts(before);
     const declared = constructedType(frame, id, node.receiver);
-    return newObject(frame.link, type, declared, move(fields));
+    const form = declaredType(frame.link, declared, type);
+    const native = read === null ? form : readFrom(frame.link, form, read, null);
+    return newObject(frame.link, type, native, move(fields));
 }
 
 // The parts behind the spread of the granted list. A spread that is not the last part starts a list of its own.
@@ -933,7 +953,7 @@ function extendPlace(
                 complete(reading, frame, part.install);
             } else {
                 const source = deliveredType(reading, part.value);
-                const item = typedInput(frame, source, element, true, value);
+                const item = typedInput(frame, source, new InputType(element, null), true, value);
                 // Even the last operand may fail or read the original list.
                 const held = heldPart(frame, item);
                 items.append(frame.link.tree.form(held).literal ? held : movedOut(frame.link, element, held));

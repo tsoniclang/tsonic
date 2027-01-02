@@ -1,3 +1,4 @@
+/** [lld] An explicit storage end consumes the selected slot through the declared step parameter where present. */
 /** [lld]
  * Owns: Closed machine operation to native runtime and primitive selection.
  * Excludes: Reading an ordinary class by spelling to infer a machine operation.

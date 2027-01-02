@@ -22,7 +22,7 @@ export function holdsExecutor(link: Link, type: TypeId, owned: boolean): boolean
     return link.layout.valueLooped(type) || (owned && link.layout.releaseLooped(type));
 }
 
-// A stored function has a concrete signature. A ref parameter would leave its origin generic.
+// The call supplies the origins of its read arguments. A ref place still crosses as a pointer.
 export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Method>): void {
     const pointer = objectPointer(link);
     const receiver = new SignatureInput(conventionRead, pointer);
@@ -43,8 +43,11 @@ export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Meth
             const place = input.convention.same(conventionPlace);
             const binding = input.binding;
             const convention = place ? conventionRead : input.convention;
-            const closed = closedInput(link, input.type);
-            const form = place ? pointerTo(link, closed, false) : closed;
+            let form = input.type;
+            if (place) {
+                const target = closedInput(link, input.type);
+                form = pointerTo(link, target, false);
+            }
             parameters.append(link.tree.parameters.add(new Parameter(convention, binding, form)));
         }
         const argumentsOfEntry = link.tree.parameters.run(parameters);

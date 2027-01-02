@@ -3,7 +3,7 @@ import { Reading } from "../frame/source.js";
 import { Frame } from "../frame/frame.js";
 import { onlyArm } from "../../layout/union.js";
 import { armOut } from "../values/arm.js";
-import { widen } from "../values/union.js";
+import { InputType, widen } from "../values/union.js";
 import { armPlace } from "../values/unions.js";
 import { UnionBase } from "../values/unions.js";
 import { plainType } from "../../layout/shape.js";
@@ -56,7 +56,7 @@ export function presentLeft(
         if (payload !== null && narrowed) {
             return armOut(frame.link, type, payload, moved);
         }
-        return target.same(type) ? moved : widen(frame, type, target, true, moved);
+        return target.same(type) ? moved : widen(frame, type, new InputType(target, null), true, moved);
     }
     if (payload !== null && narrowed) {
         const inner = armPlace(frame.link, new UnionBase(type, left.value, left.read), payload);
@@ -65,7 +65,7 @@ export function presentLeft(
             : inner;
     }
     if (!target.same(type)) {
-        const inner = widen(frame, type, target, false, left.value);
+        const inner = widen(frame, type, new InputType(target, null), false, left.value);
         const lent = loanForm(reading.program, target, false);
         return copies && !lent.same(loanValue) ? copyLoan(frame, target, lent, inner) : inner;
     }

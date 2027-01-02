@@ -25,7 +25,7 @@ import {
     shown,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { armType, valueType, spanArm, ownReads, readsLoans } from "../types/typing.js";
+import { armType, declaredType, valueType, spanArm, ownReads, readsLoans } from "../types/typing.js";
 
 // Lowering §30.1. A field and its consuming method use the same arm name.
 
@@ -134,8 +134,8 @@ export function makeFields(
 }
 
 // Inference sees only the supplied alternative. Other slots contain no places.
-function activeType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
-    const type = valueType(link, union);
+function activeType(link: mut<Link>, union: TypeId, arm: TypeId, declared: TypeId | null): Id<Type> {
+    const type = declaredType(link, declared, union);
     const width = link.names.families.changes.count(union);
     if (width === 0) {
         return type;
@@ -177,8 +177,14 @@ function activeType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
     return link.tree.types.add(new Type(name, run));
 }
 
-export function insertField(link: mut<Link>, union: TypeId, arm: TypeId, item: ExpressionId): ExpressionId {
-    const form = activeType(link, union, arm);
+export function insertField(
+    link: mut<Link>,
+    union: TypeId,
+    arm: TypeId,
+    item: ExpressionId,
+    declared: TypeId | null,
+): ExpressionId {
+    const form = activeType(link, union, arm, declared);
     let value = item;
     if (link.layout.boxes.has(arm)) {
         const type = boxedType(link, union, arm);

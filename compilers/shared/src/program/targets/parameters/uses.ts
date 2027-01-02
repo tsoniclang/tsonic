@@ -69,10 +69,12 @@ export const typedEquality: uint32 = 2;
 export class ValueUses {
     given: PairIndex;
     formed: PairIndex;
+    returned: PairIndex;
 
     constructor() {
         this.given = new PairIndex();
         this.formed = new PairIndex();
+        this.returned = new PairIndex();
     }
 
     collect(this: mut<ValueUses>, body: SelectedBody): void {
@@ -145,7 +147,7 @@ function inputs(body: SelectedBody, uses: mut<ValueUses>, node: StatementKind<Us
             value(body, uses, arm.guard);
         }
     } else if (is<ReturnValue<Use>>(node)) {
-        value(body, uses, node.value);
+        inspect(body, uses, node.value, true);
     } else if (is<ThrowValue<Use>>(node)) {
         value(body, uses, node.error);
     } else if (is<Offer<Use, Suspension>>(node)) {
@@ -183,8 +185,7 @@ function values(body: SelectedBody, uses: mut<ValueUses>, rows: List<Use>): void
 }
 
 function typed(body: SelectedBody, uses: mut<ValueUses>, input: Use): void {
-    uses.formed.insert(body.number, input.expression.position, typedText);
-    value(body, uses, input);
+    typedValue(body, uses, input, false);
 }
 
 function compared(body: SelectedBody, uses: mut<ValueUses>, input: Use): void {
@@ -193,6 +194,16 @@ function compared(body: SelectedBody, uses: mut<ValueUses>, input: Use): void {
 }
 
 function value(body: SelectedBody, uses: mut<ValueUses>, input: Use | null): void {
+    inspect(body, uses, input, false);
+}
+
+// The selected operand delivers the value of the enclosing expression. A test or a call argument does not.
+function typedValue(body: SelectedBody, uses: mut<ValueUses>, input: Use, returned: boolean): void {
+    uses.formed.insert(body.number, input.expression.position, typedText);
+    inspect(body, uses, input, returned);
+}
+
+function inspect(body: SelectedBody, uses: mut<ValueUses>, input: Use | null, returned: boolean): void {
     if (input === null) {
         return;
     }
@@ -207,10 +218,18 @@ function value(body: SelectedBody, uses: mut<ValueUses>, input: Use | null): voi
         const form = rowCount(place.path) === 0 ? copiesWhole : copiesPart;
         uses.given.insert(body.number, input.expression.position, form);
     }
-    operands(body, uses, row.kind);
+    if (returned) {
+        uses.returned.insert(body.number, input.expression.position, 1);
+    }
+    operands(body, uses, row.kind, returned);
 }
 
-function operands(body: SelectedBody, uses: mut<ValueUses>, node: ExpressionKind<Use, Invocation, Suspension>): void {
+function operands(
+    body: SelectedBody,
+    uses: mut<ValueUses>,
+    node: ExpressionKind<Use, Invocation, Suspension>,
+    returned: boolean,
+): void {
     if (is<Projection<Use>>(node)) {
         value(body, uses, node.base);
         if (is<Element<Use>>(node.part)) {
@@ -232,17 +251,17 @@ function operands(body: SelectedBody, uses: mut<ValueUses>, node: ExpressionKind
         compared(body, uses, node.right);
     } else if (is<Prefix<Use>>(node)) {
         values(body, uses, node.effects);
-        value(body, uses, node.result);
+        inspect(body, uses, node.result, returned);
     } else if (is<Conditional<Use>>(node)) {
         value(body, uses, node.test);
-        typed(body, uses, node.yes);
-        typed(body, uses, node.no);
+        typedValue(body, uses, node.yes, returned);
+        typedValue(body, uses, node.no, returned);
     } else if (is<ShortCircuit<Use>>(node)) {
-        value(body, uses, node.left);
-        value(body, uses, node.right);
+        inspect(body, uses, node.left, returned);
+        inspect(body, uses, node.right, returned);
     } else if (is<Coalesce<Use>>(node)) {
-        typed(body, uses, node.left);
-        typed(body, uses, node.fallback);
+        typedValue(body, uses, node.left, returned);
+        typedValue(body, uses, node.fallback, returned);
     } else if (is<Construct<Use>>(node)) {
         construction(body, uses, node);
     } else if (is<Interpolate<Use>>(node)) {

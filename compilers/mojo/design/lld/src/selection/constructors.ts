@@ -1,11 +1,12 @@
 import type { PairIndex } from "@base/identity/pair-index";
 import type { Families } from "../layout/definitions.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/publication/select";
-import type { Order } from "./order.js";
+import type { Layout } from "../layout/layout.js";
+import type { Order } from "./flow/order.js";
 /** [lld] Number a fieldwise constructor only for a type assembled from all fields. */
 /** [lld]
  * Owns: Naming selected constructors by the declared receiver and instance.
+ * Close writable input bounds after collecting reachable host transfers and before writing any signatures.
  * Excludes: Prescanning builds for structural constructor demand.
  */
 
@@ -49,7 +50,7 @@ export class Constructors {
 
 export class RecordUses {
     /** [lld] Visit each selected body once, by domain and number. Record aggregate constants, whole constructions, owned spreads and destructures, partial field moves and the fields of a device zero. */
-    constructor(program: Program, selection: Selection) {
+    constructor(program: Program, layout: Layout) {
         design();
     }
 

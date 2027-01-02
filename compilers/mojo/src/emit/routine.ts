@@ -1,13 +1,16 @@
+import type { Operations } from "../layout/contracts.js";
+import { onlyArm } from "../layout/union.js";
 import {
     boundArgument,
     argumentOrigins,
     hasChangeSlots,
     returnedField,
+    independentReturn,
     storedOrigin,
     inputOrigins,
     objectOrigins,
 } from "./frame/origins.js";
-import { loanForm, loanMaybe } from "../layout/loan.js";
+import { loanForm, loanMaybe, loanView } from "../layout/loan.js";
 import { kindUnion } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { intrinsicPointer, intrinsicStringSpan, intrinsicStaticOrigin, intrinsicReceiver } from "../tree/intrinsic.js";
@@ -32,6 +35,7 @@ import { Binding } from "../tree/binding.js";
 import {
     type Type,
     OriginOf,
+    PlaceType,
     originRead,
     originChange,
     Associated,
@@ -69,6 +73,9 @@ import {
     inferredView,
     interfaceLoan,
     loanRecord,
+    spanFrom,
+    usesOrigin,
+    wildcard,
     openInput,
     ownChanges,
     ownReads,
@@ -223,8 +230,15 @@ function listed(names: IdList<Binding>, binding: Id<Binding>): boolean {
 function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>): Id<Type> | null {
     const signature: borrow<Signature> = body.signature;
     const result = signature.result;
-    if (result.mode.owned() || !is<Host>(body.domain) || !is<Ordinary>(body.form)) {
+    if (!is<Host>(body.domain) || !is<Ordinary>(body.form)) {
         return null;
+    }
+    const ownedRead = result.mode.owned();
+    if (ownedRead) {
+        const record = onlyArm(link.program, result.type) ?? result.type;
+        if (!loanRecord(link, record) || changesLoans(link, record) || !ownReads(link, record)) {
+            return null;
+        }
     }
     const key = body.id;
     const method = is<Id<InstanceKey>>(key) && link.names.methods.name(key) !== null;
@@ -236,6 +250,9 @@ function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter
     // The origins that a pointer, a view or an interface value carries.
     let values = new IdList<Type>();
     const count = link.program.types.binding(result.origins).count();
+    if (ownedRead && count === 0) {
+        return independentReturn(link, body) ? link.plain(intrinsicStaticOrigin) : null;
+    }
     for (let i: uint32 = 0; i < count; i += 1) {
         const row = link.program.types.binding(result.origins).at(i);
         const position = row.parameter;
@@ -246,6 +263,23 @@ function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter
         const self = position === null && method;
         mutable = mutable || body.binding(source).mode.mutable();
         const carried = row.carried;
+        if (ownedRead && body.binding(source).mode.owned()) {
+            return null;
+        }
+        if (ownedRead && carried) {
+            // The origin of the enclosing handle cannot stand for the read stored in it.
+            if (!ownReads(link, body.binding(source).type)) {
+                return null;
+            }
+            if (self) {
+                values.append(link.plain(originRead));
+            } else {
+                const name = inputName(link, inputs, position === null ? first - 1 : first + position);
+                const owner = link.plain(name);
+                values.append(link.plain(new Associated(owner, originRead.name)));
+            }
+            continue;
+        }
         if (!carried && count === 1 && !self && result.mode.read() && position !== null) {
             const name = inputName(link, inputs, first + position);
             const projected = returnedField(link, body, source, name);
@@ -290,7 +324,7 @@ function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter
         return link.plain(intrinsicStaticOrigin);
     }
     const run = link.tree.bindings.run(names);
-    return link.plain(new OriginOf(receiver, run, mutable && result.mode.read()));
+    return link.plain(new OriginOf(receiver, run, ownedRead || (mutable && result.mode.read())));
 }
 
 // The origins of an input that is itself a loan, which has no place of its own in the caller. Null for a place.
@@ -383,6 +417,52 @@ function carriedResult(link: mut<Link>, body: SelectedBody, inputs: Run<Paramete
     return ownChanges(link, owner) ? objectOrigins(link, owner, value, receiver) : value;
 }
 
+// Several fields may borrow from the same place. Only that place supplies their common origin.
+function ownedResult(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, type: Id<Type>): Id<Type> {
+    const signature: borrow<Signature> = body.signature;
+    const rows = link.program.types.binding(signature.result.origins);
+    if (rows.count() === 0) {
+        return type;
+    }
+    const position = rows.at(0).parameter;
+    const carried = rows.at(0).carried;
+    for (let i: uint32 = 0; i < rows.count(); i += 1) {
+        const row = rows.at(i);
+        const other = row.parameter;
+        if (row.carried !== carried || (position === null ? other !== null : other === null || other !== position)) {
+            return type;
+        }
+    }
+    const source = position === null ? signature.receiver : rowAt(signature.parameters, position);
+    if (source === null) {
+        return type;
+    }
+    const input = body.binding(source);
+    if (carried && position !== null && input.mode.owned() && input.type.same(signature.result.type)) {
+        const first = inputs.count - rowCount(signature.parameters);
+        const parameter = link.tree.parameters.at(link.tree.parameters.item(inputs, first + position));
+        if (usesOrigin(link, parameter.type, true) || link.tree.types.at(parameter.type).inputs.count === 0) {
+            const binding = parameter.binding;
+            return link.plain(new PlaceType(binding, null, false));
+        }
+        return parameter.type;
+    }
+    const key = body.id;
+    const self = position === null && is<Id<InstanceKey>>(key) && link.names.methods.name(key) !== null;
+    if (!usesOrigin(link, type, true) || carried || !input.mode.mutable()) {
+        return type;
+    }
+    let names = new IdList<Binding>();
+    if (!self) {
+        const first = inputs.count - rowCount(signature.parameters);
+        names.append(inputName(link, inputs, position === null ? first - 1 : first + position));
+    }
+    const run = link.tree.bindings.run(names);
+    const origin = link.plain(new OriginOf(self, run, false));
+    const read = usesOrigin(link, type, false) ? link.plain(new OriginOf(self, run, true)) : null;
+    return readFrom(link, type, read, origin);
+}
+
 export function sourceRoutine(
     link: mut<Link>,
     body: SelectedBody,
@@ -412,9 +492,19 @@ export function sourceRoutine(
         }
     }
     if (from !== null && output !== null) {
-        output = carriedResult(link, body, inputs, output);
+        output = result.mode.owned() ? readFrom(link, output, from, null) : carriedResult(link, body, inputs, output);
+    } else if (
+        output !== null &&
+        result.mode.owned() &&
+        is<Ordinary>(body.form) &&
+        is<Host>(body.domain) &&
+        loanRecord(link, onlyArm(link.program, result.type) ?? result.type) &&
+        wildcard(link, output)
+    ) {
+        output = ownedResult(link, body, inputs, output);
     }
-    const error = body.signature.fails && is<Host>(body.domain) ? link.runtimeType(runtimeFailure) : null;
+    const error =
+        body.signature.fails && is<Host>(body.domain) ? (link.stepError ?? link.runtimeType(runtimeFailure)) : null;
     const outcome = new Outcome(output, error);
     if (!is<Id<InstanceKey>>(key) || link.program.attributes.count() === 0) {
         return new Routine(inputs, outcome, code, false, null);
@@ -463,6 +553,15 @@ function retainedView(frame: mut<Frame>, id: BindingRef): Id<Type> {
 // A stored record shares its origins with the object: headers: Headers[Self.origin_r, Self.headers_index_origin].
 function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Type> {
     const row = frame.body.binding(id);
+    const caller = frame.link.genericRoutine;
+    if (caller !== null && row.declared !== null) {
+        const operations: borrow<Operations> = frame.link.names.families.contracts.operands;
+        for (let i: uint32 = 0; i < operations.count(caller); i += 1) {
+            if (operations.at(caller, i).declared.same(row.declared)) {
+                return declaredType(frame.link, row.declared, row.type);
+            }
+        }
+    }
     const argument = boundArgument(frame.link, frame.body.signature.result.type, row.declared);
     if (argument !== null) {
         return argument;
@@ -569,7 +668,16 @@ function parameter(
                   : view
                     ? inferredView(frame.link, row.type, row.declared)
                     : form.type;
-    const offered = span ? type : kept ? closedInput(frame.link, type) : openInput(frame.link, type);
+    let offered = span ? type : kept ? closedInput(frame.link, type) : openInput(frame.link, type);
+    if (
+        !frame.link.inDevice() &&
+        row.mode.mutable() &&
+        loanForm(reading.program, row.type, true).same(loanView) &&
+        usesOrigin(frame.link, offered, true)
+    ) {
+        const owner = origin ?? frame.link.writableOrigin();
+        offered = spanFrom(frame.link, offered, owner);
+    }
     let formal = new Parameter(form.convention, name, offered);
     if (!span && !maybe && !object && origin !== null) {
         formal.referenceOrigin = origin;

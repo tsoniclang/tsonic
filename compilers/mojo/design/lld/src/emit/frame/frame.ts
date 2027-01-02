@@ -1,3 +1,4 @@
+import type { TypeId } from "@types/rows/type-rows";
 /** [lld] Record the single signature origin and the current return expression while writing it. Only a local that joins this expression uses the signature origin. */
 /** [lld] A binding can keep its default representation, expose a view of an owned declaration, or refer directly to a borrowed whole union. */
 /** [lld] The advance of a local continue is the already selected simple assignment, or null when the loop header handles the transfer. */
@@ -27,7 +28,7 @@ import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import type { PackedValue } from "../values/packed.js";
-import type { Loose, Splits } from "../../selection/splits.js";
+import type { Loose, Splits } from "../../selection/flow/splits.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import type { Expression } from "../../tree/expression.js";
@@ -215,6 +216,10 @@ export class Frame {
     proposed(this: mut<Frame>, names: Suggestion): Id<Binding> {
         design();
     }
+    /** [lld] An owned local or joined result moves when the active definition represents its declared type by a parameter. */
+    passing(this: mut<Frame>, name: Id<Binding>, declared: TypeId | null): void {
+        design();
+    }
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {
         design();
     }
@@ -244,7 +249,7 @@ export class Frame {
         design();
     }
 
-    /** [lld] Evaluate once at this point. A loan of a plain reference or receiver already has its address. Use it directly. A dependent place still needs a reference and an owned observation still needs a value. */
+    /** [lld] Evaluate once at this point. A loan of a plain reference or receiver already has its address. Use it directly. A dependent place still needs a reference and an owned observation still needs a value. A temporary for a consumed parameter keeps its move requirement. */
     temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
         design();
     }
