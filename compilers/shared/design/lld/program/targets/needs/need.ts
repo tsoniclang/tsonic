@@ -1,0 +1,203 @@
+/** [lld]
+ * The facts about a generic definition, and what a target answers to them. The list of facts is closed.
+ * A fact names something in the source. It never names a target, a library or an ability of a language.
+ * One need is one definition, one fact and one subject. Several sites can have the same need.
+ * See definitions.md.
+ */
+import { design } from "../../../design.js";
+import type { Id } from "../../../base/identity/id.js";
+import type { BindingRef, Point } from "../../../core/bodies/structure.js";
+import type { Arithmetic, Compare, Convert, Unary } from "../../../core/operations/compute.js";
+import type { InstanceKey, RequirementKey } from "../../../core/storage/key.js";
+import type { DeclarationId } from "../../../names/declarations/declaration.js";
+import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { TypeId } from "../../../types/rows/type-rows.js";
+import type { Target } from "../control/bodies.js";
+
+export type NeedId = Id<Need>;
+export type RequirementId = Id<Requirement>;
+
+/** [lld] A field of a class or record, by its position in the declaration. */
+export class FieldSite implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) {
+        design();
+    }
+}
+
+/** [lld] One input by its position, the receiver first. Null is the result. */
+export class HeadSite implements ImplicitlyCopyable {
+    readonly input: uint32 | null;
+    constructor(input: uint32 | null) {
+        design();
+    }
+}
+
+/** [lld] One step of the cleanup at one exit of the joined body. */
+export class ExitSite implements ImplicitlyCopyable {
+    readonly entry: uint32;
+    readonly step: uint32;
+    constructor(entry: uint32, step: uint32) {
+        design();
+    }
+}
+
+/** [lld]
+ * Where a need stands. The path is zero in the function itself and otherwise one more than the number
+ * of the arrow in the whole template. That number stays when an application drops another arrow.
+ * A point has the phase, so the conversion of a result and the call before it are two sites.
+ * Several needs can share a site. Ask for a site always together with a need.
+ */
+export class Site implements ImplicitlyCopyable {
+    readonly path: uint32;
+    readonly at: Point | BindingRef | ExitSite | FieldSite | HeadSite;
+    constructor(path: uint32, at: Point | BindingRef | ExitSite | FieldSite | HeadSite) {
+        design();
+    }
+}
+
+/** [lld]
+ * `target` is the checked reference of the call: a body, a native or machine operation, a slot or a function
+ * value. `open` is its application or requirement as the source writes it, null for the last two.
+ * A call target can own a list, so this is no copyable row. Only the need owns it and others use the NeedId.
+ * Two calls are the same need if their open keys are the same. Without one, compare the targets.
+ */
+export class Call {
+    readonly target: Target;
+    readonly open: InstanceKey | RequirementKey | null;
+    constructor(target: Target, open: InstanceKey | RequirementKey | null) {
+        design();
+    }
+}
+
+/** [lld] The checked operation with its rounding and its check. `second` is the other type of a conversion or of two operands. */
+export class Operate implements ImplicitlyCopyable {
+    readonly operation: Arithmetic | Unary | Compare | Convert;
+    readonly second: TypeId | null;
+    constructor(operation: Arithmetic | Unary | Compare | Convert, second: TypeId | null) {
+        design();
+    }
+}
+
+export class Copy implements ImplicitlyCopyable {}
+
+export class End implements ImplicitlyCopyable {}
+
+/** [lld] A loan of the subject that an input takes, a place keeps or the result returns. */
+export class Lend implements ImplicitlyCopyable {
+    readonly writes: boolean;
+    constructor(writes: boolean) {
+        design();
+    }
+}
+
+/** [lld] A number, a flag or the identity of a type, known at compile time for each application. */
+export class Constant implements ImplicitlyCopyable {
+    readonly identity: boolean;
+    constructor(identity: boolean) {
+        design();
+    }
+}
+
+export class Shape implements ImplicitlyCopyable {}
+
+/** [lld] The test that keeps or drops statements. An ordinary condition on a number is no choice. */
+export class Choice implements ImplicitlyCopyable {
+    readonly point: Point;
+    constructor(point: Point) {
+        design();
+    }
+}
+
+export type Fact = Call | Operate | Copy | End | Lend | Constant | Shape | Choice;
+
+/** [lld]
+ * `subject` is a term as the source of this definition writes it. Keep the sites in source order.
+ * `own` is the declaration: a function, method, class or record alias.
+ */
+export class Need {
+    readonly own: DeclarationId;
+    readonly fact: Fact;
+    readonly subject: TypeId;
+    readonly sites: List<Site>;
+    constructor(own: DeclarationId, fact: Fact, subject: TypeId, sites: owned<List<Site>>) {
+        design();
+    }
+}
+
+/** [lld] The name of a heading in the design of the target. */
+export class Rule {
+    readonly heading: string;
+    constructor(heading: string) {
+        design();
+    }
+}
+
+/** [lld] All rules of one target, once each. The target makes the table and its answers refer to it. An architecture test compares it with the headings in both directions. */
+export class Rules {
+    constructor() {
+        design();
+    }
+    add(this: mut<Rules>, heading: string): Id<Rule> {
+        design();
+    }
+    at(id: Id<Rule>): borrow<Rule, this> {
+        design();
+    }
+}
+
+/** [lld] Level 1. */
+export class Native implements ImplicitlyCopyable {}
+
+/** [lld] Level 2. The rule says why level 1 fails. */
+export class Parameter implements ImplicitlyCopyable {
+    readonly rule: Id<Rule>;
+    constructor(rule: Id<Rule>) {
+        design();
+    }
+}
+
+/** [lld] Level 3. The first rule says why level 1 fails, the second why level 2 fails. Never for a class. */
+export class Separate implements ImplicitlyCopyable {
+    readonly first: Id<Rule>;
+    readonly second: Id<Rule>;
+    constructor(first: Id<Rule>, second: Id<Rule>) {
+        design();
+    }
+}
+
+export type Answer = Native | Parameter | Separate;
+
+/** [lld]
+ * A term of another definition with its parameters replaced: `term` as that definition writes it, and for
+ * each parameter in it, in order, what it is here. It is complete by itself: a target needs no lookup to read it.
+ * Keep one of each. Two are the same if the term and all arguments are the same. If the source of this
+ * definition writes the same term itself, use that term instead.
+ */
+export class Remapped {
+    readonly term: TypeId;
+    readonly arguments: List<Subject>;
+    constructor(term: TypeId, arguments_: owned<List<Subject>>) {
+        design();
+    }
+}
+
+/** [lld] A term that this definition writes, or a remapped one. */
+export type Subject = TypeId | Id<Remapped>;
+
+/** [lld]
+ * What the head of a definition has to have. `place` is the definition itself or its class.
+ * `need` is the need that began it, in this definition or in one that it calls.
+ * Two requirements of a definition are one if their fact, place and subject are the same.
+ */
+export class Requirement {
+    readonly own: DeclarationId;
+    readonly place: DeclarationId;
+    readonly need: NeedId;
+    readonly subject: Subject;
+    readonly answer: Answer;
+    constructor(own: DeclarationId, place: DeclarationId, need: NeedId, subject: Subject, answer: Answer) {
+        design();
+    }
+}

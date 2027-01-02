@@ -1,0 +1,141 @@
+/** [lld]
+ * Ask the target for each need, carry the requirements to the callers and divide the applications. One
+ * worklist does all three, because each can begin the others again:
+ *   a definition gets a requirement: visit its callers;
+ *   a need is Separate: divide the applications of its definition in Groups;
+ *   a definition divides: each open call of it is asked again with the number of its bodies.
+ * Visit the calls that a selected application reaches. At each call put the arguments in the place of the
+ * parameters of the requirement:
+ *   a closed argument: the supplier is recorded and nothing goes on;
+ *   an open term that the caller writes, or a remapped one: ask supply.
+ * A remapped subject whose parameters come back to the same places is the same subject. So
+ * swap<A, B> that calls swap<B, A> has two requirements and ends. A subject grows only if one argument
+ * term of one call stands inside itself after equal subjects have come together, as N - 1 in N - 1.
+ * Then ask supply with `grows`, and the parts of the answer may name only terms that the caller writes.
+ * This stops the chain. It is no evidence that a parameter fails.
+ * Form the suppliers of every call that the written body keeps, also of one that no application reaches,
+ * from the terms of the caller. Such a call gives no application and no demand.
+ * Ask each pair of need and range once, and each pair of need and subject once. An answer that depends
+ * on anything else is a fault of the target.
+ * Requirements only increase, groups only divide, and both are finite, so this ends.
+ */
+import { design } from "../../../design.js";
+import type { Id } from "../../../base/identity/id.js";
+import type { IdList } from "../../../base/identity/list.js";
+import type { DeclarationId } from "../../../names/declarations/declaration.js";
+import type { ImplicitlyCopyable, borrow, owned, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { TypeId } from "../../../types/rows/type-rows.js";
+import type { BodyId } from "../../../core/storage/key.js";
+import type { Program } from "../../rows/program.js";
+import type { ExternalForms } from "../external-forms.js";
+import type { Selection } from "../publication/select.js";
+import type { Answer, Copy, End, Need, NeedId, Remapped, Requirement, RequirementId } from "./need.js";
+import type { Rules, Separate, Site, Subject } from "./need.js";
+import type { Groups } from "./groups.js";
+import type { Range } from "./range.js";
+import type { Needs } from "./sites.js";
+
+/** [lld]
+ * One thing that the caller has to have: a fact about a term of the caller, on the definition or on its class.
+ * The fact is that of a need which exists, so a part refers to the need and copies no call.
+ */
+export class Part implements ImplicitlyCopyable {
+    readonly fact: NeedId | End | Copy;
+    readonly subject: Subject;
+    readonly onClass: boolean;
+    constructor(fact: NeedId | End | Copy, subject: Subject, onClass: boolean) {
+        design();
+    }
+}
+
+/** [lld]
+ * The form that supplies a requirement, and what it takes. `form` belongs to the target and shared
+ * only keeps it: the end of V[] by the walk over a list, with the end of V as its one part.
+ * No part: the term supplies the requirement by itself.
+ */
+export class Supply {
+    readonly form: uint32;
+    readonly parts: List<Part>;
+    constructor(form: uint32, parts: owned<List<Part>>) {
+        design();
+    }
+}
+
+/** [lld] The questions to a target. Each has to give the same answer to the same question. */
+export interface Language {
+    rules(): borrow<Rules, this>;
+    answer(need: Need, range: Range): Answer;
+    /** [lld] An open term of the caller stands for the subject of the need. */
+    supply(need: Need, subject: Subject, terms: Terms, grows: boolean): Supply | Separate;
+    /** [lld]
+     * Asked only for a need Shape that is separate: the number of the native form of this closed type.
+     * Equal numbers share a body.
+     */
+    form(need: Need, actual: TypeId): uint32;
+}
+
+/** [lld] The remapped terms that exist. */
+export class Terms {
+    constructor() {
+        design();
+    }
+    at(id: Id<Remapped>): borrow<Remapped, this> {
+        design();
+    }
+}
+
+/** [lld] The requirement of the caller, a closed term, or a form of the target with its parts in the caller. */
+export class FromCaller implements ImplicitlyCopyable {
+    readonly requirement: RequirementId;
+    constructor(requirement: RequirementId) {
+        design();
+    }
+}
+export class FromTerm implements ImplicitlyCopyable {
+    readonly term: TypeId;
+    constructor(term: TypeId) {
+        design();
+    }
+}
+export class Built {
+    readonly form: uint32;
+    readonly parts: List<Supplier>;
+    constructor(form: uint32, parts: owned<List<Supplier>>) {
+        design();
+    }
+}
+/** [lld] What the written call passes. It is the same for every application of the body, so it always exists, also where some application does not reach the call. */
+export type Supplier = FromCaller | FromTerm | Built;
+
+export class Requirements {
+    constructor(
+        program: Program,
+        selected: Selection,
+        needs: Needs,
+        links: owned<ExternalForms | null>,
+        language: Language,
+    ) {
+        design();
+    }
+    at(id: RequirementId): borrow<Requirement, this> {
+        design();
+    }
+    groups(): borrow<Groups, this> {
+        design();
+    }
+    terms(): borrow<Terms, this> {
+        design();
+    }
+    answer(need: NeedId): Answer {
+        design();
+    }
+    /** [lld] In the order of the head: first those of the class, then the own ones, each in the order of their needs. */
+    of(own: DeclarationId): IdList<Requirement> {
+        design();
+    }
+    /** [lld] One supplier for each requirement of the called definition, in its order. `written` is the body that has the call. */
+    supply(written: BodyId, call: Site): borrow<List<Supplier>, this> {
+        design();
+    }
+}

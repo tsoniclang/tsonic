@@ -1,0 +1,106 @@
+/** [lld]
+ * What the declarations admit for the subject of a need. Neither the calls of the program nor their
+ * number enter. Read the bounds of the parameter, and for each bound the implementations in the program
+ * and its libraries: used, unused, native and conditional ones.
+ * A target reads the kinds of types here and decides on which level its language covers them all.
+ */
+import { design } from "../../../design.js";
+import type { IdList } from "../../../base/identity/list.js";
+
+import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { Effects } from "../../../verify/effects/effects.js";
+import type { PassingMode, TypeRow } from "../../../types/rows/type-rows.js";
+import type { Program } from "../../rows/program.js";
+import type { Need, NeedId } from "./need.js";
+
+export const effectNever: uint32 = 0;
+export const effectAlways: uint32 = 1;
+/** [lld] Implementations disagree, or the effect of one depends on a type argument. */
+export const effectDiffers: uint32 = 2;
+
+/** [lld]
+ * The contract of a bound member for all implementations together. Modes, loans and retention come from
+ * the declared signature, which every implementation has to satisfy. The three effects come from the ways
+ * of each checked template and from the declared effects of native operations. Never read the demand or
+ * an application: with one more call of an implementation the answer must stay the same.
+ */
+export class Contract {
+    readonly receiver: PassingMode | null;
+    readonly inputs: List<PassingMode>;
+    readonly lendsReceiver: boolean;
+    readonly keepsReceiver: boolean;
+    readonly fails: uint32;
+    readonly waits: uint32;
+    readonly executor: uint32;
+    constructor(
+        receiver: PassingMode | null,
+        inputs: owned<List<PassingMode>>,
+        loans: Loans,
+        effects: MemberEffects,
+    ) {
+        design();
+    }
+}
+
+export class Loans implements ImplicitlyCopyable {
+    readonly lends: boolean;
+    readonly keeps: boolean;
+    constructor(lends: boolean, keeps: boolean) {
+        design();
+    }
+}
+
+export class MemberEffects implements ImplicitlyCopyable {
+    readonly fails: uint32;
+    readonly waits: uint32;
+    readonly executor: uint32;
+    constructor(fails: uint32, waits: uint32, executor: uint32) {
+        design();
+    }
+}
+
+export class CallRange implements ImplicitlyCopyable {
+    readonly bodies: uint32;
+    readonly expands: boolean;
+    constructor(bodies: uint32, expands: boolean) {
+        design();
+    }
+}
+
+/** [lld]
+ * `bounds` are the declared bounds in source order. `types` has the admitted declarations as open
+ * types: `Above`, `Box<T>`, `int32`. `every` is true without a bound that limits them, and `types` is
+ * empty then. A parameter that stands twice in the subject stays one parameter.
+ * `bodies` is the number of written bodies among which an open argument of a Call chooses, normally one.
+ * It grows when the called definition divides. That is a new question to the target.
+ * `expands`: the term is an argument of a call that leads back to this definition with a larger term, as
+ * N - 1 in f<N> that calls f<N - 1>. A language that expands every call it sees would not come to an end.
+ */
+export class Range {
+    readonly bounds: IdList<TypeRow>;
+    readonly types: IdList<TypeRow>;
+    readonly every: boolean;
+    readonly contract: Contract | null;
+    readonly bodies: uint32;
+    readonly expands: boolean;
+    constructor(
+        bounds: owned<IdList<TypeRow>>,
+        types: owned<IdList<TypeRow>>,
+        every: boolean,
+        contract: owned<Contract | null>,
+        call: CallRange,
+    ) {
+        design();
+    }
+}
+
+/** [lld] One range for equal bounds, member and CallRange. Form it at the first question and keep it. */
+export class Ranges {
+    constructor(program: Program, effects: Effects) {
+        design();
+    }
+    at(this: mut<Ranges>, program: Program, id: NeedId, need: Need, call: CallRange): borrow<Range, this> {
+        design();
+    }
+}

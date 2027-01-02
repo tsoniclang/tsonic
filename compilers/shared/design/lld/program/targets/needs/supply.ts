@@ -1,0 +1,76 @@
+/** [lld]
+ * What a writer reads for one written definition. It joins the requirements, the groups and the joined
+ * bodies and decides nothing. A writer has no way from here to the closed body of one application.
+ * Publish the joined body of each group for the function and for each arrow that the body keeps.
+ */
+import { design } from "../../../design.js";
+import type { IdList } from "../../../base/identity/list.js";
+import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
+import type { ImplicitlyCopyable, borrow, owned, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { TypeId } from "../../../types/rows/type-rows.js";
+import type { Program } from "../../rows/program.js";
+import type { Result, SelectedBody, Storage } from "../control/bodies.js";
+import type { Selection } from "../publication/select.js";
+import type { Requirements, Supplier } from "./carry.js";
+import type { NeedId, Requirement, RequirementId, Site } from "./need.js";
+
+/** [lld] The native form of the operation. */
+export class AsWritten implements ImplicitlyCopyable {}
+/** [lld] Through this requirement of the head. */
+export class ByParameter implements ImplicitlyCopyable {
+    readonly requirement: RequirementId;
+    constructor(requirement: RequirementId) {
+        design();
+    }
+}
+/** [lld] All applications of this body agree on this number, type or target. The writer prints it. */
+export class Fixed implements ImplicitlyCopyable {
+    readonly term: TypeId | InstanceId | ExternalId;
+    constructor(term: TypeId | InstanceId | ExternalId) {
+        design();
+    }
+}
+/** [lld] One of several bodies. The requirement says which. */
+export class Select implements ImplicitlyCopyable {
+    readonly requirement: RequirementId;
+    constructor(requirement: RequirementId) {
+        design();
+    }
+}
+export type Form = AsWritten | ByParameter | Fixed | Select;
+
+export class WrittenDefinition {
+    readonly body: borrow<SelectedBody, body>;
+    readonly requirements: IdList<Requirement>;
+    constructor(body: SelectedBody, requirements: owned<IdList<Requirement>>) {
+        design();
+    }
+    /** [lld] How this need is written at this site. A site can have several needs, each with its own form. */
+    form(need: NeedId, site: Site, requirements: Requirements): Form {
+        design();
+    }
+    supply(call: Site, requirements: Requirements): borrow<List<Supplier>, requirements> {
+        design();
+    }
+    /** [lld] Whether a member of this group stores the loan of this place, or hands it to an interface. */
+    storedLoan(place: Storage | Result): boolean {
+        design();
+    }
+    interfaceLoan(place: Storage | Result): boolean {
+        design();
+    }
+}
+
+export class WrittenDefinitions {
+    constructor(program: Program, selected: Selection, requirements: Requirements) {
+        design();
+    }
+    at(id: BodyId): borrow<WrittenDefinition, this> {
+        design();
+    }
+    /** [lld] An arrow of a definition by its path. It exists for each arrow that the written body builds, also on a side that no application reaches. Null if a choice removed it. */
+    arrow(own: InstanceId, path: uint32): borrow<WrittenDefinition | null, this> {
+        design();
+    }
+}
