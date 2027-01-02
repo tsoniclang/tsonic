@@ -154,7 +154,7 @@ allow("platform/words", `hashPair`);
 
 allow(
     "types/rows/type-rows",
-    "Application BoundEntry ConstructorType Type TypeId TypeRow TypeRange Variable Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue StaticCalculation PassingMode readPassing mutablePassing ownedPassing sameTypeId",
+    "Application BoundEntry ConstructorType Fields Type TypeId TypeRow TypeRange Variable Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue StaticCalculation PassingMode readPassing mutablePassing ownedPassing sameTypeId",
 );
 allow("types/builtins/open-numbers", "OpenNumber OpenForm OpenOperation ScalarSet");
 allow("names/declarations/core", "CoreMarker");
@@ -354,6 +354,7 @@ const fieldTypes = new Map([
 
 const fields = new Map([
     ["types/rows/type-rows.BoundEntry", words("position depth")],
+    ["types/rows/type-rows.Fields", words("record")],
     ["ArmPath", words("type")],
     ["program/targets/control/bodies.Result", words("type mode origins")],
     [

@@ -56,7 +56,9 @@ export function sameFact(program: Program, a: Fact, b: Fact): boolean {
 /** [lld] An alternatives test names the stored type of its checked
  * place. A preceding narrowing changes which arms can reach this point
  * but does not change the value that carries the tag. Predicate tests
- * retain their checked view. Use the whole partition for a closed supplier.
+ * retain their checked view. A structural predicate names the condition
+ * Fields, whose record identifies the requested field names and types.
+ * Use the whole partition for a closed supplier.
  * Give mixed disposal one identity distinct from both kinds of type test.
  * Attach it to the handoff of the written Start, with the operand's open type. */
 export class Question {
