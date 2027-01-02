@@ -20,6 +20,7 @@ import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import { type PublishedExpression, type Target, Host, type Invocation, type SelectedBody } from "../control/bodies.js";
 import { SiteCheck, type Event, type Use } from "../control/events.js";
+import type { Written } from "../publication/written.js";
 import type { Selection } from "../publication/select.js";
 import { TestAnswer } from "./answers.js";
 import type { Site } from "./need.js";
@@ -171,8 +172,8 @@ export class Uses {
         if (!is<Point>(point) || !is<ExpressionRef>(point.node)) {
             throw new Error("No type question at this site");
         }
-        const written = this.needs.written;
-        const form = written.body(this.selected, written.form(application));
+        const written: borrow<Written> = this.needs.written;
+        const form: borrow<SelectedBody> = written.body(this.selected, written.form(application));
         const expression: borrow<PublishedExpression> = form.expression(point.node).kind;
         if (is<Start<Use>>(expression) && expression.background) {
             const input = written.here(application, expression.task.expression);

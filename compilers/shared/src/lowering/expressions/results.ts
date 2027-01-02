@@ -136,13 +136,13 @@ function background(frame: mut<Frame>, row: TypedExpression, value: Id<Slot>): v
     if (!slot.content.owned()) {
         return;
     }
-    const task = frame.targets.disposal(slot.type);
-    if (task !== false) {
+    const disposition = frame.targets.disposal(slot.type);
+    if (disposition === null || disposition) {
         const origin = new Origin(row.node, roleWritten);
         const type = frame.targets.primitive(kindVoid);
         frame.occurrences.wrap(frame.builder, origin, type);
         const at = frame.builder.point(new HandoffPhase());
-        frame.emitAt(origin, new Background(value, task === null), at);
+        frame.emitAt(origin, new Background(value, disposition === null), at);
         const task = frame.occurrences.child(at);
         frame.occurrences.endExpression(frame.builder, new Start<Child>(task, true), ownedPassing, null);
     }
