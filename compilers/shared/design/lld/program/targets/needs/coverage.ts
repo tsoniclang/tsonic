@@ -7,7 +7,9 @@
  * property, and then its answer: Native or Parameter with the supplier that the callers pass for this
  * application. An excluded site requires the checked exclusion. A need without a supplier covers nothing.
  * A constructed operation requires exactly one supplier at its own site, checked through all parts.
- * An end without work is supplied by an operation that does nothing.
+ * An end without work is supplied by an operation that does nothing. An end of a whole value
+ * or its remaining elements can reduce to releasing its storage. The location, action site,
+ * successors and any retained failure path still have to match. The converse is invalid.
  * `not reached` is allowed only if the closed body of the application has no such site. The reason is the
  * number or the choice that dropped it. Everywhere else a missing entry is a gap.
  * Keep the table as views on the sealed rows. A point maps by its original phase. A binding maps

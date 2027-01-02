@@ -193,6 +193,12 @@ export class TemplateTypes {
     /** [lld] The position of the body in Template.whole. Zero is the function. Arrows keep their positions across selections. */
     readonly path: uint32;
     /** [lld] The exact phases with removal evidence, in coordinates of Template.whole. */
+    /** [lld] A retained source phase can move to a different occurrence after forwarding.
+     * Identify its new occurrence by kind, original position and phase in this template path. */
+    forwarded(point: Point): uint32 | null {
+        design();
+    }
+
     omittedPhases(): borrow<List<Point>, this> {
         design();
     }

@@ -70,7 +70,7 @@ import { shapeField } from "../../signatures/relations/shapes.js";
 import type { Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
-import { noArguments, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { BaseProjection, noArguments, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { kindNominal, kindVoid } from "../../types/domains/domains.js";
 import { Selected } from "../../typing/rows/targets.js";
 import { bind, Methods, NestedCalls, ObservedCall, CallProjection, signature } from "../projection/applications.js";
@@ -211,9 +211,12 @@ export function origins(
                 if (inputs === null || inputs.count === 0) {
                     throw new Error("Missing overload parameters for a scalar family");
                 }
+                const parameter = types.argument(inputs, 0);
+                const projection = types.at(parameter).shape;
+                const subject = is<BaseProjection>(projection) ? projection.subject : parameter;
                 appendRow<InstanceKey | RequirementKey | OverloadKey | null>(
                     calls,
-                    new OverloadKey(types.argument(inputs, 0), head, key.requirement, inputs, key.signature),
+                    new OverloadKey(subject, head, key.requirement, inputs, key.signature),
                 );
             }
             continue;

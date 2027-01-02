@@ -176,6 +176,11 @@ export function publishCopy(
     rows: mut<ProgramRows>,
 ): void {
     const contract = signature(headers, header.signature, code.body, ordinaryForm, rows);
+    const types = headers.types();
+    if (types.kind(header.bodyResult).same(kindNominal)) {
+        const owner = types.nominalOwner(header.bodyResult);
+        rows.fieldCopies.insert(owner.position, 0, 1);
+    }
     const application = new Application(header.bodyResult, rows.pool.run(new IdList<TypeRow>()));
     rows.instances.append(new Instance(source, application, ordinaryForm, contract, move(code)));
 }

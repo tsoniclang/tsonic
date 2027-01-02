@@ -4,8 +4,9 @@
  * statements and exits that exist already with their open types and call keys.
  * A need without a parameter in its subject is none. A subject with a parameter that stands in a closed
  * place, as in the address of a declared function, is one.
- * Copy: only where the use of the value is a selected copy.
- * End: a slot whose open type contains a parameter and whose end the joined body has.
+ * Copy: a selected copy or an owned field copied by the class's structural or implicit copy.
+ * End: an owned field or a slot whose end the joined body has. Field operations belong to
+ * the declaration even when every construction and destruction occurs in closed code.
  * Lend: an input, a stored loan or a result whose open type is a loan of a term with a parameter.
  * Shape: each term with a parameter that a field, a head, a local or an operation writes. The bare
  * parameter is no Shape. Include each nested application that writes a declaration with its own

@@ -366,21 +366,24 @@ export class Occurrences {
             const values: borrow<List<Planned>> = rowAt(this.plan.layout, i).values;
             const statement = i < count;
             const index = statement ? i : i - count;
-            if ((statement ? this.columns.statements.at(index) : this.columns.expressions.at(index)) === 0) {
-                continue;
-            }
+            const retained = (statement ? this.columns.statements.at(index) : this.columns.expressions.at(index)) !== 0;
             if (open !== null && index >= (statement ? open.statementCount : open.expressions.count())) {
                 continue;
             }
-            const position = statement
-                ? number(this.columns.statements, index)
-                : number(this.columns.expressions, index);
             const survivor =
                 open === null ? index : statement ? open.sourceStatement(index) : open.sourceExpression(index);
             const first = offsets.at(i);
             const length = offsets.at(i + 1) - first;
-            // A folded predicate can retain evaluation but lose just the installation.
-            // Only the reservation plan knows which input phases have no output.
+            // A folded occurrence can deliver a phase to a surviving neighbour and
+            // discard another. Only the reservation plan knows which phases remain.
+            const inputNode: Occurrence = statement
+                ? new StatementRef(this.source.owner, index)
+                : new ExpressionRef(this.source.owner, index);
+            const target = redirected(this.change, inputNode);
+            const forwarded = is<ExpressionRef>(target) ? target.position !== index : target.position !== index;
+            if (!retained && !forwarded) {
+                continue;
+            }
             for (let j: uint32 = 0; j < length; j += 1) {
                 if (this.plan.numbered.at(first + j) !== 0) {
                     continue;
@@ -398,6 +401,12 @@ export class Occurrences {
                     appendRow(omitted, new Point(node, j));
                 }
             }
+            if (!retained) {
+                continue;
+            }
+            const position = statement
+                ? number(this.columns.statements, index)
+                : number(this.columns.expressions, index);
             for (let phase: uint32 = 0; phase < rowCount(values); phase += 1) {
                 const planned: Planned = rowAt(values, phase);
                 const own = planned.input >= first && planned.input - first < length;

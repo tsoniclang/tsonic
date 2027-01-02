@@ -175,6 +175,7 @@ export class Template {
     readonly range: Range;
     // Whether closed types can decide which blocks run.
     readonly undecided: boolean;
+    readonly staticOperands: boolean;
 
     constructor(types: Types, whole: owned<Part>, constants: Arena<Constant>, range: Range) {
         let hasStatic = false;
@@ -195,6 +196,7 @@ export class Template {
             }
         }
         this.undecided = open;
+        this.staticOperands = hasStatic;
         this.whole = move(whole);
         this.range = range;
     }

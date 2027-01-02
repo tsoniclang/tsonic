@@ -20,7 +20,6 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
-import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Shared } from "../applications/instantiate.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -33,6 +32,8 @@ import {
     TextConstant,
     ScalarConstant,
     AbsentConstant,
+    AggregateConstant,
+    FilledConstant,
     CallableConstant,
 } from "../../core/storage/constant.js";
 import {
@@ -190,9 +191,6 @@ function publishLiteral(
     id: ConstantId,
 ): ConstantId | SymbolicValue {
     const value = shared.constants.at(id);
-    if (is<OpenNumber>(value)) {
-        return value;
-    }
     if (is<StaticConstant>(value)) {
         if (types.open(value.term)) {
             return value;
@@ -228,7 +226,10 @@ function publishLiteral(
     if (is<ScalarConstant | TextConstant | AbsentConstant>(value)) {
         return rows.constants.add(value);
     }
-    throw new Error("An aggregate is not a source literal");
+    if (is<AggregateConstant | FilledConstant>(value)) {
+        throw new Error("An aggregate is not a source literal");
+    }
+    return value;
 }
 
 export class Forms {
@@ -275,7 +276,7 @@ export class Forms {
                 throw new Error("A form requires a pending application");
             }
             const definition = proof.template(facts.demand.at(i));
-            let exact = rowCount(projected.bodies) === definition.whole.count();
+            let exact = !definition.staticOperands && rowCount(projected.bodies) === definition.whole.count();
             for (let b: uint32 = 0; b < rowCount(projected.bodies); b += 1) {
                 const body = rowAt(projected.bodies, b);
                 const open: borrow<TemplateTypes | null> = body.rows.template;

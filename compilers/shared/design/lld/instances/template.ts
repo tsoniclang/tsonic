@@ -72,6 +72,9 @@ export class Template {
     /** [lld] Ask again for a type partition or a choice whose truth can depend
      * on a static argument, including an integer used through a comparison. */
     readonly undecided: boolean;
+    /** [lld] Static operands include implicit extents and saved indices without a literal expression.
+     * A projected value cannot stand for such an operand of the written definition. */
+    readonly staticOperands: boolean;
 
     constructor(types: Types, whole: owned<Part>, constants: Arena<Constant>, range: Range) {
         design();

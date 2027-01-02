@@ -118,10 +118,10 @@ function origin(view: Observations, id: ActionId): SourceSite {
 
 function ending(request: Request, value: owned<Location>, type: TypeId, declared: TypeId): EndValue {
     const view: borrow<Observations> = request.exits.view;
-    const end = view.program.cleanup(type);
+    const end = type.same(declared) && !view.program.types.open(type) ? view.program.cleanup(type) : null;
     const form = view.selected.bodies.form(view.program, view.number);
     const mayWait = form.mayWaitAtEnd(view.program.types.kind(type), request.closing);
-    return new EndValue(move(value), declared, type.same(declared) && is<Duty>(end) ? end.hook : null, false, mayWait);
+    return new EndValue(move(value), declared, is<Duty>(end) ? end.hook : null, false, mayWait);
 }
 
 function install(view: Observations, row: Write, id: StartId): InstallValue {

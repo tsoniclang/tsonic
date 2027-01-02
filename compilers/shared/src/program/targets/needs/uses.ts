@@ -112,7 +112,21 @@ export class Uses {
         const absent = is<ExpressionRef>(node)
             ? member.localExpression(node.position) === null
             : member.localStatement(node.position) === null;
-        if (!absent || rowCount(member.choices) === 0) {
+        if (!absent) {
+            throw new Error("Missing occurrence of a retained operation");
+        }
+        const forwarded = member.forwarded(source);
+        if (forwarded !== null) {
+            const body = this.selected.body(this.number(application), new Host());
+            return is<ExpressionRef>(node) ? body.expressionRef(forwarded) : new StatementRef(body.owner, forwarded);
+        }
+        const omitted = member.omittedPhases();
+        for (let i: uint32 = 0; i < rowCount(omitted); i += 1) {
+            if (corresponds(rowAt(omitted, i), source)) {
+                return null;
+            }
+        }
+        if (rowCount(member.choices) === 0) {
             throw new Error("Missing operation without a checked exclusion");
         }
         return null;

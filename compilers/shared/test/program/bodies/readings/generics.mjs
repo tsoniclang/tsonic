@@ -139,6 +139,8 @@ export function genericCases() {
         differentExit,
         temporaryExit,
         callChoices,
+        fieldOperations,
+        joinedStorage,
         boundLiterals,
         publishedLiterals,
         boundRecursion,
@@ -548,6 +550,58 @@ function boundRecursion(api) {
     assert.ok(rows.length >= 2);
     for (const row of rows) {
         assert.equal(api.growingCall(assembly, selected, row.number), true);
+    }
+}
+
+function fieldOperations(api) {
+    // The available fields, including ends, belong to the class even with no open callers.
+    for (const calls of [
+        `const a = new Box<int32>(1);`,
+        `const a = new Box<string[]>(["one"]); const b = new Box<int32>(1);`,
+    ]) {
+        const source = `
+            class Box<T> { item: T; constructor(item: owned<T>) { this.item = move(item); } }
+            export function run(): void { ${calls} }
+        `;
+        const assembly = checked(api, { library: true, source });
+        const selected = api.textSelection(assembly, "run");
+        assert.deepEqual(api.fieldOperations(assembly, selected), [1, 0]);
+    }
+}
+
+function joinedStorage(api) {
+    const cases = [
+        [
+            "replace",
+            `
+            function replace<T>(x: mut<T>, y: owned<T>): void { x = move(y); }
+            export function run(): void {
+                let a: int32[] = [1]; let b: int32 = 2;
+                replace(a, [2]); replace(b, 3);
+            }
+        `,
+        ],
+        [
+            "bump",
+            `
+            class Guard<T extends int32 | int64> {
+                n: T;
+                constructor(n: T) { this.n = n; }
+                bump(this: mut<Guard<T>>): void { if (this.n > 1) { this.n -= 1; } }
+            }
+            export function run(): void {
+                let a = new Guard<int32>(2); let b = new Guard<int64>(3);
+                a.bump(); b.bump();
+            }
+        `,
+        ],
+    ];
+    for (const [name, source] of cases) {
+        const { assembly, selected, rows } = subjectRows(api, source, name);
+        assert.equal(rows.length, 2, name);
+        for (const row of rows) {
+            assert.equal(api.callChoices(assembly, selected, row.number)[0], 0, name);
+        }
     }
 }
 

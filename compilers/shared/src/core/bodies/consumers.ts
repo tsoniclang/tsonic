@@ -11,12 +11,13 @@ import { isTemporary, type Slot } from "../storage/slot.js";
 import type { Body } from "./body.js";
 import { type Use, type Verified, useEnd, usePut } from "./verified.js";
 import { IdList } from "../../base/identity/list.js";
-import { Arithmetic, Bound } from "../operations/compute.js";
+import { sameOpenForm } from "../../types/builtins/open-numbers.js";
+import { Arithmetic, Bound, OpenCompute } from "../operations/compute.js";
 import type { Constant } from "../storage/constant.js";
 import { OperandSources } from "./operands.js";
 import { Fillers, wholeSlot } from "./fillers.js";
 import { AppendRange, Construct, type ExpressionKind, Initializer, Scalar } from "./expressions.js";
-import type { Child, OpenQuotation, OpenScalar, Pause, Site } from "./links.js";
+import { type Child, type OpenQuotation, OpenScalar, type Pause, type Site } from "./links.js";
 import {
     Install,
     ExpressionRef,
@@ -119,13 +120,14 @@ function operandIds(code: Verified, id: OperationId): IdList<Use> {
 
 // One operand was consumed earlier. Only its unique saved copy can
 // account for the extra proof input at the computation.
-function savedLeft(code: Verified, makers: Fillers, at: Point, op: Arithmetic): boolean {
+function savedLeft(code: Verified, makers: Fillers, at: Point, op: Arithmetic | OpenCompute): boolean {
     const tree = code.body.structure();
     const owner = at.node;
-    if (!is<Id<Place>>(op.left)) {
+    const operand = is<Arithmetic>(op) ? op.left : op.left;
+    if (!is<Id<Place>>(operand)) {
         return false;
     }
-    const slot = wholeSlot(code.body, op.left);
+    const slot = wholeSlot(code.body, operand);
     const source = slot === null ? null : makers.source(slot);
     if (source === null || !code.reached(source) || !is<Copy>(code.body.row(source).operation)) {
         return false;
@@ -138,6 +140,7 @@ function savedLeft(code: Verified, makers: Fillers, at: Point, op: Arithmetic): 
         const row = rowAt(tree.statements, owner.position);
         const kind: borrow<StatementKind<Child, Pause, Point>> = row.kind;
         return (
+            is<Arithmetic>(op) &&
             is<Update<Child>>(kind) &&
             kind.compute.phase === at.phase &&
             sameNode(kind.old.node, owner) &&
@@ -149,17 +152,31 @@ function savedLeft(code: Verified, makers: Fillers, at: Point, op: Arithmetic): 
     }
     const row = rowAt(tree.expressions, owner.position);
     const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
-    if (!is<Scalar<Child>>(kind)) {
+    if (!is<Scalar<Child> | OpenScalar>(kind)) {
         return false;
     }
-    const right = kind.right;
+    const left: borrow<Child> = is<OpenScalar>(kind) ? kind.left : kind.left;
+    const right: borrow<Child | null> = is<OpenScalar>(kind) ? kind.right : kind.right;
+    if (
+        right === null ||
+        !sameNode(right.take.node, owner) ||
+        right.take.phase !== at.phase ||
+        !sameNode(left.take.node, owner) ||
+        left.take.phase !== point.phase ||
+        !is<Observe>(rowAt(row.site.phases, point.phase))
+    ) {
+        return false;
+    }
+    if (is<OpenScalar>(kind)) {
+        return (
+            is<OpenCompute>(op) &&
+            op.right !== null &&
+            kind.operation.type.same(op.operation.type) &&
+            sameOpenForm(kind.operation.form, op.operation.form)
+        );
+    }
     return (
-        right !== null &&
-        sameNode(right.take.node, owner) &&
-        right.take.phase === at.phase &&
-        sameNode(kind.left.take.node, owner) &&
-        kind.left.take.phase === point.phase &&
-        is<Observe>(rowAt(row.site.phases, point.phase)) &&
+        is<Arithmetic>(op) &&
         kind.operation.operator.same(op.operator) &&
         kind.operation.domain.same(op.domain) &&
         kind.operation.policy.same(op.policy)
@@ -286,7 +303,7 @@ export function bindOperands(
                 }
                 onlyFinal(ids);
             }
-        } else if (is<Arithmetic>(operation) && ids.count() === 2 && count === 1) {
+        } else if (is<Arithmetic | OpenCompute>(operation) && ids.count() === 2 && count === 1) {
             if (!savedLeft(code, sources.makers, code.body.structure().link(id).point, operation)) {
                 return false;
             }

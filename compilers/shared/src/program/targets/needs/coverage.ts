@@ -599,19 +599,20 @@ function correspondingEnd(routes: Routes, a: End, b: End): boolean {
             return false;
         }
     }
+    // Ownership has already been paired above. An end can specialize to
+    // releasing the same storage without any element or user cleanup.
+    if (is<ReleaseStorage>(b)) {
+        return is<ReleaseStorage | EndRange>(a) || (is<EndValue>(a) && rowCount(a.value.path) === 0);
+    }
     if (is<EndValue>(a)) {
         return (
             is<EndValue>(b) &&
-            a.storageOnly === b.storageOnly &&
+            (!a.storageOnly || b.storageOnly) &&
             (!b.mayWait || a.mayWait) &&
             components(a.value.path, b.value.path)
         );
     }
-    return is<EndRange>(a)
-        ? is<EndRange>(b) && routes.point(a.bounds, b.bounds)
-        : is<EndOffer>(a)
-          ? is<EndOffer>(b)
-          : is<ReleaseStorage>(b);
+    return is<EndRange>(a) ? is<EndRange>(b) && routes.point(a.bounds, b.bounds) : is<EndOffer>(a) && is<EndOffer>(b);
 }
 
 // A zero denotes the continuation outside this plan. All other numbers are

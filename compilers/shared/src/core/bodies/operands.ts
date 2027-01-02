@@ -28,7 +28,7 @@ import {
 } from "./expressions.js";
 import { behind, filled, type Fillers, wholeSlot } from "./fillers.js";
 import { partSlots } from "./inputs.js";
-import type { Child, OpenQuotation, OpenScalar, Pause, Site } from "./links.js";
+import { type Child, type OpenQuotation, OpenScalar, type Pause, type Site } from "./links.js";
 import {
     Acquire,
     ProofOnly,
@@ -399,16 +399,17 @@ export class OperandSources {
         const op = code.body.row(id).operation;
         const tree = code.body.structure();
         const row = rowAt(tree.expressions, owner.position);
-        if (!is<Copy>(op) || !is<Scalar<Child>>(row.kind)) {
+        if (!is<Copy>(op) || !is<Scalar<Child> | OpenScalar>(row.kind)) {
             return null;
         }
         const root = read.root;
         const point = tree.link(id).point;
+        const left: borrow<Child> = is<OpenScalar>(row.kind) ? row.kind.left : row.kind.left;
         if (
             !is<BindingRef>(root) ||
             root.owner.serial !== tree.owner.serial ||
             root.position >= rowCount(tree.bindings) ||
-            !sameNode(row.kind.left.expression, edge.expression) ||
+            !sameNode(left.expression, edge.expression) ||
             !sameNode(point.node, owner) ||
             point.phase !== edge.take.phase ||
             !is<Observe>(rowAt(row.site.phases, point.phase))

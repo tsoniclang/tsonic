@@ -1,6 +1,7 @@
 import type { PrimitiveWitness } from "../../../types/domains/operators.js";
 import type { Demand } from "../../rows/demand.js";
-import { Call as Invoke } from "../../../core/bodies/expressions.js";
+import { ScalarConstant } from "../../../core/storage/constant.js";
+import { Call as Invoke, Literal } from "../../../core/bodies/expressions.js";
 import type { Child } from "../../../core/bodies/links.js";
 import type { Target } from "../../../core/operations/call.js";
 import type { Slot } from "../../../core/storage/slot.js";
@@ -234,6 +235,17 @@ class Solver {
                 this.image(wanted, map, open.slots.at(j), body.slot(new Id<Slot>(j)).type);
             }
             const tree = body.structure();
+            for (let j: uint32 = 0; j < rowCount(open.identities); j += 1) {
+                const identity = rowAt(open.identities, j);
+                const expression = rowAt(tree.expressions, identity.expression);
+                if (is<Literal>(expression.kind)) {
+                    const value = program.value(expression.kind.constant);
+                    if (is<ScalarConstant>(value)) {
+                        const actual = new Id<TypeRow>(value.value.typeKeyPosition());
+                        this.image(wanted, map, identity.subject, actual);
+                    }
+                }
+            }
             for (let j: uint32 = 0; j < open.expressions.count(); j += 1) {
                 const expression = rowAt(tree.expressions, j);
                 this.image(wanted, map, open.expressions.at(j), expression.type);

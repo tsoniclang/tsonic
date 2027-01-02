@@ -266,6 +266,27 @@ export class TemplateTypes {
     readonly bindingCount: uint32;
     // Position in Template.whole, before selection renumbers the surviving arrows.
     readonly path: uint32;
+    forwarded(point: Point): uint32 | null {
+        const node = point.node;
+        const shifts: borrow<List<PhaseShift>> = this.positions.phases;
+        for (let i: uint32 = 0; i < rowCount(shifts); i += 1) {
+            const step = rowAt(shifts, i);
+            const origin = step.origin;
+            if (origin.conversion || origin.point.phase !== point.phase) {
+                continue;
+            }
+            const source = origin.point.node;
+            if (
+                is<ExpressionRef>(node)
+                    ? is<ExpressionRef>(source) && source.position === node.position
+                    : is<StatementRef>(source) && source.position === node.position
+            ) {
+                return step.position;
+            }
+        }
+        return null;
+    }
+
     omittedPhases(): borrow<List<Point>, this> {
         return this.positions.omitted;
     }

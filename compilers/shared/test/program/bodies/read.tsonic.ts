@@ -15,6 +15,8 @@ import {
     Supply,
 } from "../../../src/program/targets/needs/answers.js";
 import {
+    FieldSite,
+    Copy as CopyNeed,
     type Fact,
     type Answer,
     Call as CallNeed,
@@ -872,6 +874,31 @@ export function callChoices(assembly: Assembly, selected: Selection, number: uin
         appendRow(values, functions);
     }
     return move(values);
+}
+
+export function fieldOperations(assembly: Assembly, selected: Selection): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    let ends: uint32 = 0;
+    let copies: uint32 = 0;
+    for (let i: uint32 = 0; i < needs.count(); i += 1) {
+        const need = needs.at(new Id<Need>(i));
+        const fact: borrow<Fact> = need.fact;
+        for (let j: uint32 = 0; j < rowCount(need.sites); j += 1) {
+            const site = rowAt(need.sites, j);
+            if (is<FieldSite>(site.at)) {
+                if (is<EndNeed>(fact)) {
+                    ends += 1;
+                } else if (is<CopyNeed>(fact)) {
+                    copies += 1;
+                }
+            }
+        }
+    }
+    let result = createList<uint32>();
+    appendRow(result, ends);
+    appendRow(result, copies);
+    return move(result);
 }
 
 export function boundLiterals(assembly: Assembly, selected: Selection, number: uint32): boolean {

@@ -256,13 +256,20 @@ class Collect {
         }
     }
 
-    fields(this: mut<Collect>, fields: List<DeclaredField>): void {
+    fields(this: mut<Collect>, fields: List<DeclaredField>, structural: boolean): void {
+        const transfer = this.program.types.bounds.nominal(this.own);
+        const copies = structural || (transfer !== null && transfer.implicit());
         for (let i: uint32 = 0; i < rowCount(fields); i += 1) {
             const field = rowAt(fields, i);
             const declared = field.type;
             const site = new Site(0, new FieldSite(i));
             this.shape(declared, site);
-            if (!field.content.owned()) {
+            if (field.content.owned()) {
+                this.add(declared, new End(), site);
+                if (copies) {
+                    this.add(declared, new Copy(), site);
+                }
+            } else {
                 this.add(declared, new Lend(field.content.mutable()), site);
             }
         }
@@ -578,7 +585,10 @@ export class Needs {
             }
             found.begin(new Id<Declaration>(i));
             if (layout !== null) {
-                found.fields(rowAt(program.rows.fieldDeclarations, layout));
+                found.fields(
+                    rowAt(program.rows.fieldDeclarations, layout),
+                    program.rows.fieldCopies.lookup(i, 0) !== null,
+                );
             }
             for (let j: uint32 = 0; j < owners.at(i); j += 1) {
                 const number = sources.lookup(i, j);
