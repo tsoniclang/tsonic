@@ -37,6 +37,8 @@ import type { CleanupPlan } from "../control/projection.js";
  * through PointUses.destination. Keep the store's verified selectors
  * and owner. No private change loan is a selected storage home.
  * Use ReleaseStorage only for physical work on a whole binding.
+ * Mark a range end physical only when its element is closed and no
+ * application requires a semantic end. Keep the bounds of the range.
  * For a physical end below that binding use EndValue with the full
  * destination, the displaced type, no hook and storageOnly set. End
  * only that part before installing the replacement. Never promote

@@ -67,8 +67,15 @@ export class Terms {
     intern(this: mut<Terms>, term: TypeId, arguments_: owned<List<Subject>>): Id<Remapped> {
         design();
     }
+    /** [lld] Record the verified closed image of a remapped term before solving.
+     * Reject conflicting witnesses for one substitution. */
+    witness(this: mut<Terms>, subject: Id<Remapped>, actual: TypeId): void {
+        design();
+    }
     /** [lld] Compose the existing map with the caller's map. Restore the original
-     * term for identity, including after a permutation and its inverse. */
+     * term for identity, including after a permutation and its inverse. Replace each
+     * verified closed subterm by its type before looking up the enclosing application.
+     * Use the same normalization when a target reads a part of a sealed term. */
     substitute(this: mut<Terms>, program: Program, subject: Subject, bindings: Arguments): Subject {
         design();
     }

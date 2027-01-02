@@ -18,7 +18,7 @@ import type { Target } from "../control/bodies.js";
 export type NeedId = Id<Need>;
 export type RequirementId = Id<Requirement>;
 
-/** [lld] A field of a class or record, by its position in the declaration. */
+/** [lld] A class or record field or union alternative by its position in the checked declaration. */
 export class FieldSite implements ImplicitlyCopyable {
     readonly position: uint32;
     constructor(position: uint32) {
@@ -26,10 +26,11 @@ export class FieldSite implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] One input by its position, the receiver first. Null is the result. */
+/** [lld] One input by its position, the receiver first. Null is the result. Keep the declaring member for a contract head. */
 export class HeadSite implements ImplicitlyCopyable {
     readonly input: uint32 | null;
-    constructor(input: uint32 | null) {
+    readonly member: DeclarationId | null;
+    constructor(input: uint32 | null, member: DeclarationId | null) {
         design();
     }
 }

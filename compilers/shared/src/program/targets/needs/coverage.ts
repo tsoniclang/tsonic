@@ -612,7 +612,10 @@ function correspondingEnd(routes: Routes, a: End, b: End): boolean {
             components(a.value.path, b.value.path)
         );
     }
-    return is<EndRange>(a) ? is<EndRange>(b) && routes.point(a.bounds, b.bounds) : is<EndOffer>(a) && is<EndOffer>(b);
+    if (is<EndRange>(a)) {
+        return is<EndRange>(b) && (!a.storageOnly || b.storageOnly) && routes.point(a.bounds, b.bounds);
+    }
+    return is<EndOffer>(a) && is<EndOffer>(b);
 }
 
 // A zero denotes the continuation outside this plan. All other numbers are
@@ -812,7 +815,7 @@ export function uncovered(
     }
     const path = source.path;
     const closed = selected.body(index, new Host());
-    const result = new Site(path, new HeadSite(null));
+    const result = new Site(path, new HeadSite(null, null));
     const a: borrow<Signature> = joined.signature;
     const b: borrow<Signature> = closed.signature;
     if (

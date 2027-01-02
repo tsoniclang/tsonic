@@ -142,6 +142,13 @@ function retained(work: Work, keep: Retention | null): boolean {
     if (is<ReleaseStorage>(work)) {
         return keep.bindings.at(work.binding.position) !== 0;
     }
+    if (is<EndRange>(work) && work.storageOnly) {
+        const through: borrow<Uint32Vector | null> = keep.through;
+        return (
+            keep.bindings.at(work.source.position) !== 0 ||
+            (through !== null && through.at(work.element.position) !== 0)
+        );
+    }
     if (is<EndValue>(work) && work.storageOnly) {
         const root = work.value.root;
         if (!is<BindingRef>(root)) {

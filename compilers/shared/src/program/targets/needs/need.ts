@@ -30,8 +30,10 @@ export class FieldSite implements ImplicitlyCopyable {
 
 export class HeadSite implements ImplicitlyCopyable {
     readonly input: uint32 | null;
-    constructor(input: uint32 | null) {
+    readonly member: DeclarationId | null;
+    constructor(input: uint32 | null, member: DeclarationId | null) {
         this.input = input;
+        this.member = member;
     }
 }
 
@@ -71,6 +73,11 @@ export class Site implements ImplicitlyCopyable {
         }
         if (is<HeadSite>(left)) {
             if (!is<HeadSite>(right)) {
+                return false;
+            }
+            const first = left.member;
+            const second = right.member;
+            if (first === null ? second !== null : second === null || !first.same(second)) {
                 return false;
             }
             const a = left.input;

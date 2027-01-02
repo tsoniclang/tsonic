@@ -42,7 +42,14 @@ import {
     type uint32,
 } from "../../../platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount, popRow, replaceRow } from "../../../platform/list.js";
-import { type TypeId, type TypeRow, children, singleChild, Variable } from "../../../types/rows/type-rows.js";
+import {
+    type TypeId,
+    type TypeRow,
+    children,
+    singleChild,
+    InterfaceType,
+    Variable,
+} from "../../../types/rows/type-rows.js";
 import {
     type Fact,
     type Answer,
@@ -108,7 +115,6 @@ class Solver {
     private named: PairIndex;
     private closed: PairIndex;
     private instances: PairIndex;
-    private images: PairIndex;
     private ordinary: PairIndex;
     private growing: PairIndex;
     private answers: List<Supply>;
@@ -135,7 +141,6 @@ class Solver {
         this.named = new PairIndex();
         this.closed = new PairIndex();
         this.instances = new PairIndex();
-        this.images = new PairIndex();
         this.ordinary = new PairIndex();
         this.growing = new PairIndex();
         this.answers = createList<Supply>();
@@ -168,6 +173,9 @@ class Solver {
         }
         const subject = this.terms.substitute(this.program, source, map);
         if (is<Id<TypeRow>>(subject)) {
+            if (!this.program.types.open(subject) && !subject.same(actual)) {
+                throw new Error("Two closed images for the same substitution");
+            }
             return;
         }
         const args: borrow<List<Subject>> = this.terms.at(subject).arguments;
@@ -177,10 +185,7 @@ class Solver {
                 return;
             }
         }
-        const prior = this.images.insert(subject.position, 0, actual.position);
-        if (prior !== null && prior !== actual.position) {
-            throw new Error("Two closed images for the same substitution");
-        }
+        this.terms.witness(subject, actual);
     }
 
     indexImages(this: mut<Solver>, program: Program, selected: Selection): void {
@@ -563,12 +568,6 @@ class Solver {
         const subject = request.subject;
         const term = this.terms.term(subject);
         const own = this.needs.at(use).own;
-        if (!is<Id<TypeRow>>(subject)) {
-            const image = this.images.lookup(subject.position, 0);
-            if (image !== null) {
-                return this.concrete(new Id<TypeRow>(image), request.id, request.contract);
-            }
-        }
         if (!this.program.types.open(term)) {
             return this.concrete(term, request.id, request.contract);
         }
@@ -712,22 +711,33 @@ class Solver {
         return rowCount(this.values);
     }
 
+    private closeType(this: mut<Solver>, subject: TypeId, language: Language): void {
+        if (this.program.types.open(subject) || this.closed.lookup(subject.position, 0) !== null) {
+            return;
+        }
+        let map = new Arguments();
+        const declaration = application(this.program, subject, map);
+        if (declaration !== null) {
+            const index = this.closeHead(declaration, map, language);
+            this.closed.insert(subject.position, 0, index);
+        }
+    }
+
     closeApplications(this: mut<Solver>, selected: Selection, language: Language): void {
         const demands: borrow<List<Demand>> = selected.facts.demand;
         for (let i: uint32 = 0; i < rowCount(demands); i += 1) {
             const subject = rowAt(demands, i).subject;
-            if (
-                !is<Id<TypeRow>>(subject) ||
-                this.program.types.open(subject) ||
-                this.closed.lookup(subject.position, 0) !== null
-            ) {
-                continue;
+            if (is<Id<TypeRow>>(subject)) {
+                this.closeType(subject, language);
             }
-            let map = new Arguments();
-            const declaration = application(this.program, subject, map);
-            if (declaration !== null) {
-                const index = this.closeHead(declaration, map, language);
-                this.closed.insert(subject.position, 0, index);
+        }
+        for (let i: uint32 = 0; i < this.program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (
+                is<InterfaceType>(this.program.types.at(type).shape) ||
+                this.program.types.aliasUses.application(type) !== null
+            ) {
+                this.closeType(type, language);
             }
         }
         for (let i: uint32 = 0; i < this.program.instances(); i += 1) {

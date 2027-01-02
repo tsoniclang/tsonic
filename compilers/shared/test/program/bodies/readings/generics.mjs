@@ -142,7 +142,7 @@ export function genericCases() {
         fieldOperations,
         joinedStorage,
         collectionEnds,
-        writtenResults,
+        generatorAndConversion,
         boundLiterals,
         publishedLiterals,
         boundRecursion,
@@ -151,6 +151,9 @@ export function genericCases() {
         nativeConstruction,
         appliedConversion,
         phantomApplication,
+        nestedApplication,
+        independentFields,
+        contractShapes,
     ];
 }
 
@@ -464,6 +467,72 @@ function appliedConversion(api) {
     }
 }
 
+function nestedApplication(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        function ignore<T>(): void {}
+        function middle<Y>(): void { ignore<Y[]>(); }
+        function outer<X>(): void { middle<X[]>(); }
+        export function run(): void { outer<int32>(); outer<string>(); }
+    `,
+        "outer",
+    );
+    assert.equal(rows.length, 2);
+    for (const row of rows) {
+        assert.equal(api.nestedImage(assembly, selected, row.number), true);
+    }
+}
+
+function contractShapes(api) {
+    const source = `
+        interface Rule<T> { count(items: T[]): uint32; }
+        class Reader implements Rule<string> {
+            count(items: string[]): uint32 { return items.len(); }
+        }
+        function apply<T, R extends Rule<T>>(reader: R, items: T[]): uint32 {
+            return reader.count(items);
+        }
+        export function run(): uint32 {
+            const items: string[] = [];
+            return apply<string, Reader>(new Reader(), items);
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    assert.equal(api.contractShapes(assembly, selected, "Rule"), 1);
+}
+
+function independentFields(api) {
+    for (const reverse of [false, true]) {
+        const repeated = "function repeated<T>(v: { first: T; second: T }): void {}";
+        const distinct = "function distinct<A,B>(v: { first: A; second: B }): void {}";
+        const source = `
+            ${reverse ? distinct : repeated}
+            ${reverse ? repeated : distinct}
+            export function run(same: { first: int32; second: int32 }, other: { first: string; second: string }): void {
+                repeated<int32>(same);
+                repeated<string>(other);
+                distinct<int32,int32>(same);
+            }
+        `;
+        const assembly = checked(api, { library: true, source });
+        const selected = api.textSelection(assembly, "run");
+        const rows = api
+            .readings(assembly, selected)
+            .map(({ number, device }) => api.readingBody(selected, number, device))
+            .filter(row => row.definition.name === "repeated" || row.definition.name === "distinct");
+        assert.equal(rows.length, 3);
+        const patterns = new Set();
+        for (const row of rows) {
+            const [pattern, left, right] = api.familyProjection(assembly, selected, row.number);
+            patterns.add(pattern);
+            assert.equal(left === right, row.definition.name === "repeated");
+        }
+        assert.equal(patterns.size, 1);
+    }
+}
+
 function phantomApplication(api) {
     const { assembly, selected, rows } = subjectRows(
         api,
@@ -571,7 +640,7 @@ function fieldOperations(api) {
     }
 }
 
-function writtenResults(api) {
+function generatorAndConversion(api) {
     const source = `
         import { Sequence } from "lang:sequences";
         function* two<T>(a: owned<T>, b: owned<T>): Sequence<T> {
@@ -588,7 +657,7 @@ function writtenResults(api) {
         const { assembly, selected, rows } = subjectRows(api, source, name);
         assert.equal(rows.length, 2, name);
         for (const { number } of rows) {
-            assert.equal(api.writtenResult(assembly, selected, number), true, name);
+            assert.equal(api.hasOpenResult(assembly, selected, number), true, name);
             if (name === "digit") {
                 assert.equal(api.destinationOperations(assembly, selected, number), 1);
             }

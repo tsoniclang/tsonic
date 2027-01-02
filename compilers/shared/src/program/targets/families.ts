@@ -6,7 +6,7 @@ import type { TemplateTypes, Body } from "../../core/bodies/body.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { Slot } from "../../core/storage/slot.js";
 import type { Demand } from "../rows/demand.js";
-import type { InstanceKey } from "../../core/storage/key.js";
+import type { BodyList } from "../rows/body-list.js";
 import {
     is,
     move,
@@ -73,12 +73,10 @@ export function arm(types: Types, union: TypeId, source: TypeId): TypeId | null 
 class Images {
     private readonly types: borrow<Types, types>;
     private pairs: PairIndex;
-    private counts: Uint32Vector;
 
     constructor(types: Types) {
         this.types = types;
         this.pairs = new PairIndex();
-        this.counts = zeros(types.count());
     }
 
     add(this: mut<Images>, source: TypeId | null, closed: TypeId): void {
@@ -132,8 +130,10 @@ class Images {
         if (this.pairs.insert(source.position, closed.position, 0) !== null) {
             return false;
         }
-        const prior = this.counts.at(source.position);
-        this.counts.replace(source.position, prior + 1);
+        const alias = declared(this.types, source);
+        if (alias !== null && !alias.template.same(source)) {
+            this.add(alias.template, source);
+        }
         return true;
     }
 
@@ -167,23 +167,93 @@ class Images {
         }
     }
 
-    origins(): Uint32Vector {
-        let result = zeros(this.types.count());
-        for (let i: uint32 = 0; i < this.pairs.count(); i += 1) {
-            const source = this.pairs.leftAt(i);
-            const closed = this.pairs.rightAt(i);
-            const prior = result.at(closed);
-            const count = this.counts.at(source);
-            if (
-                prior === 0 ||
-                count > this.counts.at(prior - 1) ||
-                (count === this.counts.at(prior - 1) && source < prior - 1)
-            ) {
-                result.replace(closed, source + 1);
+    private pattern(source: TypeId): TypeId {
+        const alias = declared(this.types, source);
+        return alias === null ? source : alias.template;
+    }
+
+    private covers(source: TypeId, image: TypeId): boolean {
+        const pattern = this.pattern(source);
+        let matches = new PairIndex();
+        return argumentsOf(this.types, pattern, image, matches);
+    }
+
+    // A strictly more general source wins. Among incomparable candidates
+    // either may stand until a covering one is encountered. Validate the
+    // final choice against the entire component before publishing it.
+    private prefer(source: TypeId, prior: TypeId): boolean {
+        if (source.same(prior) || !this.covers(source, this.pattern(prior))) {
+            return false;
+        }
+        if (!this.covers(prior, this.pattern(source))) {
+            return true;
+        }
+        const a = declared(this.types, source);
+        const b = declared(this.types, prior);
+        if (a === null || b === null) {
+            if (a !== null || b !== null) {
+                return a !== null;
             }
+        } else if (!a.declaration.same(b.declaration)) {
+            return a.declaration.position < b.declaration.position;
+        }
+        return source.position < prior.position;
+    }
+
+    origins(): Uint32Vector {
+        let parent = zeros(this.types.count());
+        const count = this.pairs.count();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const a = leader(parent, this.pairs.leftAt(i));
+            const b = leader(parent, this.pairs.rightAt(i));
+            if (a !== b) {
+                parent.replace(a > b ? a : b, (a > b ? b : a) + 1);
+            }
+        }
+        let candidates = zeros(this.types.count());
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const at = this.pairs.leftAt(i);
+            const group = leader(parent, at);
+            const prior = candidates.at(group);
+            if (prior === 0 || this.prefer(new Id<TypeRow>(at), new Id<TypeRow>(prior - 1))) {
+                candidates.replace(group, at + 1);
+            }
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const left = this.pairs.leftAt(i);
+            const group = leader(parent, left);
+            const best = candidates.at(group);
+            if (best !== 0) {
+                const source = new Id<TypeRow>(best - 1);
+                const right = this.pairs.rightAt(i);
+                if (!this.covers(source, new Id<TypeRow>(left)) || !this.covers(source, new Id<TypeRow>(right))) {
+                    candidates.replace(group, 0);
+                }
+            }
+        }
+        let result = zeros(this.types.count());
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const left = this.pairs.leftAt(i);
+            const best = candidates.at(leader(parent, left));
+            result.replace(left, best);
+            result.replace(this.pairs.rightAt(i), best);
         }
         return move(result);
     }
+}
+
+function leader(parent: mut<Uint32Vector>, start: uint32): uint32 {
+    let root = start;
+    while (parent.at(root) !== 0) {
+        root = parent.at(root) - 1;
+    }
+    let at = start;
+    while (at !== root) {
+        const next = parent.at(at) - 1;
+        parent.replace(at, root + 1);
+        at = next;
+    }
+    return root;
 }
 
 export function families(program: Program, selected: Selection): Uint32Vector {
@@ -193,6 +263,11 @@ export function families(program: Program, selected: Selection): Uint32Vector {
         const subject = rowAt(demands, i).subject;
         if (!is<Id<TypeRow>>(subject)) {
             continue;
+        }
+        const alias = declared(program.types, subject);
+        if (alias !== null) {
+            images.add(alias.template, subject);
+            images.add(subject, subject);
         }
         if (!program.types.kind(subject).same(kindNominal) || program.types.argumentCount(subject) === 0) {
             continue;
@@ -205,14 +280,14 @@ export function families(program: Program, selected: Selection): Uint32Vector {
             }
         }
     }
-    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+    const bodies: borrow<BodyList> = selected.facts.bodies;
+    for (let i: uint32 = 0; i < bodies.count; i += 1) {
         if (!selected.facts.index.body(i)) {
             continue;
         }
-        const instance = program.instance(new Id<InstanceKey>(i));
-        const open: borrow<TemplateTypes | null> = instance.code.body.rows.template;
+        const body: borrow<Body> = bodies.code(program, i).body;
+        const open: borrow<TemplateTypes | null> = body.rows.template;
         if (open !== null) {
-            const body: borrow<Body> = instance.code.body;
             const output = body.result;
             if (output !== null) {
                 images.add(open.result, output.type);

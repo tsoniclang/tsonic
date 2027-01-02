@@ -23,6 +23,14 @@ function layouts(program: Program, selected: Selection, sources: Uint32Vector): 
         }
     }
     let heads = new PairIndex();
+    for (let pass: uint32 = 0; pass < 2; pass += 1) {
+        for (let i: uint32 = 0; i < wanted.count(); i += 1) {
+            const source = sources.at(i);
+            if (source !== 0 && (pass !== 0 || wanted.at(i) !== 0) && !program.types.open(new Id<TypeRow>(i))) {
+                heads.insert(source - 1, 1, i);
+            }
+        }
+    }
     for (let i: uint32 = 0; i < wanted.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         const shape = program.types.at(type).shape;
@@ -36,7 +44,7 @@ function layouts(program: Program, selected: Selection, sources: Uint32Vector): 
         ) {
             first = heads.insert(shape.declaration.position, 0, i) ?? i;
         } else if (source !== 0) {
-            first = heads.insert(source - 1, 1, i) ?? i;
+            first = heads.lookup(source - 1, 1) ?? i;
         }
         wanted.replace(i, first);
     }

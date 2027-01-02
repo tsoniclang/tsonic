@@ -1,4 +1,7 @@
 /** [lld]
+ * Keep a purely physical range end only for a retained source binding or
+ * a physical element reached through that loan. Preserve the original
+ * bounds point even when the elements have no semantic end.
  * Keep every installation's prior occupancy and any guard it reads even when no end survives.
  * Prove the common cleanup of each selected scope and project the work
  * required for retained native storage. Departures owns the transfers.

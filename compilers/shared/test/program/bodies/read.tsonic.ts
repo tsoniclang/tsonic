@@ -16,6 +16,7 @@ import {
 } from "../../../src/program/targets/needs/answers.js";
 import {
     FieldSite,
+    HeadSite,
     Copy as CopyNeed,
     type Fact,
     type Answer,
@@ -318,6 +319,29 @@ export function frameArguments(assembly: Assembly, selected: Selection, number: 
     if (source === null || rowAt(family.parameters, 0).type.same(rowAt(family.parameters, 1).type)) {
         throw new Error("Lost independent Frame variables");
     }
+    const written = definitions.union(source);
+    if (written === null || !written.pattern.same(family.pattern)) {
+        throw new Error("Different families for the open and closed union");
+    }
+    const needs = new Needs(assembly.program, selected);
+    const owner = assembly.program.types.variable(rowAt(family.parameters, 0).type).declaration;
+    const fields = needs.of(owner);
+    let copies: uint32 = 0;
+    let ends: uint32 = 0;
+    let shapes: uint32 = 0;
+    for (let i: uint32 = 0; i < fields.count(); i += 1) {
+        const need = needs.at(fields.at(i));
+        if (!is<FieldSite>(rowAt(need.sites, 0).at)) {
+            throw new Error("Alias field without a field site");
+        }
+        const fact: borrow<Fact> = need.fact;
+        copies += is<CopyNeed>(fact) ? 1 : 0;
+        ends += is<EndNeed>(fact) ? 1 : 0;
+        shapes += is<ShapeNeed>(fact) ? 1 : 0;
+    }
+    if (copies !== 2 || ends !== 2 || shapes !== 2) {
+        throw new Error("Missing operations on the two varying alternatives of Frame");
+    }
     let result = createList<uint32>();
     for (let i: uint32 = 0; i < 2; i += 1) {
         const actual = family.argument(closed, i);
@@ -384,6 +408,72 @@ class ShapeLanguage implements Language {
         appendRow(parts, new Part(id, null, false));
         return new Supply(19, move(parts));
     }
+}
+
+export function familyProjection(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const definitions = new Definitions(program, selected);
+    const id = new Id<InstanceKey>(number);
+    const body = selected.body(number, new Host());
+    const ref = rowAt(body.signature.parameters, 0);
+    const closed = body.binding(ref).type;
+    const source = definitions.binding(id, ref);
+    const family = definitions.record(closed);
+    if (source === null || family === null || rowCount(family.parameters) !== 2) {
+        throw new Error("Missing independent parameters of the record");
+    }
+    const written = definitions.record(source);
+    if (written === null || !written.pattern.same(family.pattern)) {
+        throw new Error("The open record belongs to another family");
+    }
+    let result = createList<uint32>();
+    appendRow(result, family.pattern.position);
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const actual = written.argument(source, i);
+        if (actual === null || !program.types.open(actual)) {
+            throw new Error("Expected an open argument in the declaration");
+        }
+        appendRow(result, actual.position);
+    }
+    return move(result);
+}
+
+export function contractShapes(assembly: Assembly, selected: Selection, name: string): uint32 {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < needs.count(); i += 1) {
+        const need = needs.at(new Id<Need>(i));
+        const contract = program.rows.contract(need.own);
+        if (contract === null || contract.name !== name || !is<ShapeNeed>(need.fact)) {
+            continue;
+        }
+        const at = rowAt(need.sites, 0).at;
+        if (is<HeadSite>(at) && at.member !== null && program.types.kind(need.subject).same(kindList)) {
+            count += 1;
+        }
+    }
+    return count;
+}
+
+export function nestedImage(assembly: Assembly, selected: Selection, number: uint32): boolean {
+    const program: borrow<Program> = assembly.program;
+    const id = new Id<InstanceKey>(number);
+    const needs = new Needs(program, selected);
+    const language = new ShapeLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const supplied = requirements.instance(id);
+    const actual = program.at(program.instance(id).application.actuals, 0);
+    for (let i: uint32 = 0; i < rowCount(supplied); i += 1) {
+        const value = rowAt(supplied, i);
+        if (is<FromTerm>(value) && program.types.kind(value.term).same(kindList)) {
+            const inner = program.types.argument(value.term, 0);
+            if (program.types.kind(inner).same(kindList) && program.types.argument(inner, 0).same(actual)) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 export function phantomImage(assembly: Assembly, selected: Selection, number: uint32): boolean {
@@ -879,7 +969,7 @@ export function callChoices(assembly: Assembly, selected: Selection, number: uin
     return move(values);
 }
 
-export function writtenResult(assembly: Assembly, selected: Selection, number: uint32): boolean {
+export function hasOpenResult(assembly: Assembly, selected: Selection, number: uint32): boolean {
     const program: borrow<Program> = assembly.program;
     const id = new Id<InstanceKey>(number);
     const needs = new Needs(program, selected);

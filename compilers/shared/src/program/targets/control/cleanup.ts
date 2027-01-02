@@ -215,10 +215,13 @@ export class EndRange implements ImplicitlyCopyable {
     readonly bounds: Point;
     readonly element: TypeId;
 
-    constructor(source: BindingRef, bounds: Point, element: TypeId) {
+    readonly storageOnly: boolean;
+
+    constructor(source: BindingRef, bounds: Point, element: TypeId, storageOnly: boolean) {
         this.source = source;
         this.bounds = bounds;
         this.element = element;
+        this.storageOnly = storageOnly;
     }
 }
 
@@ -559,6 +562,7 @@ export function sameWork(a: Work, b: Work): boolean {
         return (
             is<EndRange>(b) &&
             a.source.position === b.source.position &&
+            a.storageOnly === b.storageOnly &&
             samePoint(a.bounds, b.bounds) &&
             a.element.same(b.element)
         );

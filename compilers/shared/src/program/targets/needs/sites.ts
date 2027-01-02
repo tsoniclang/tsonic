@@ -1,3 +1,5 @@
+import { variables } from "./substitution.js";
+import { declared } from "../families.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { OperationRow } from "../../../core/operations/operation.js";
 import { Test } from "../../../core/operations/compute.js";
@@ -23,6 +25,7 @@ import {
     type TypeId,
     type TypeRow,
     type TypeRange,
+    InterfaceType,
     Variable,
 } from "../../../types/rows/type-rows.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
@@ -256,29 +259,73 @@ class Collect {
         }
     }
 
+    private field(
+        this: mut<Collect>,
+        index: uint32,
+        type: TypeId,
+        holds: boolean,
+        mutable: boolean,
+        copies: boolean,
+    ): void {
+        const site = new Site(0, new FieldSite(index));
+        this.shape(type, site);
+        if (!holds) {
+            this.add(type, new Lend(mutable), site);
+            return;
+        }
+        this.add(type, new End(), site);
+        if (copies) {
+            this.add(type, new Copy(), site);
+        }
+    }
+
+    aggregate(this: mut<Collect>, template: TypeId): void {
+        const fields = children(this.program.types.at(template).shape);
+        if (fields === null) {
+            throw new Error("Missing fields of a named aggregate");
+        }
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const type = this.program.types.argument(fields, i);
+            this.field(i, type, true, false, true);
+        }
+    }
+
     fields(this: mut<Collect>, fields: List<DeclaredField>, structural: boolean): void {
         const transfer = this.program.types.bounds.nominal(this.own);
         const copies = structural || (transfer !== null && transfer.implicit());
         for (let i: uint32 = 0; i < rowCount(fields); i += 1) {
             const field = rowAt(fields, i);
-            const declared = field.type;
-            const site = new Site(0, new FieldSite(i));
-            this.shape(declared, site);
-            if (field.content.owned()) {
-                this.add(declared, new End(), site);
-                if (copies) {
-                    this.add(declared, new Copy(), site);
-                }
-            } else {
-                this.add(declared, new Lend(field.content.mutable()), site);
+            this.field(i, field.type, field.content.owned(), field.content.mutable(), copies);
+        }
+    }
+
+    private signaturePart(this: mut<Collect>, member: DeclarationId, type: TypeId, index: uint32 | null): void {
+        const parameters = variables(this.program, type);
+        let local = false;
+        for (let i: uint32 = 0; i < parameters.count(); i += 1) {
+            if (this.program.types.variable(parameters.at(i)).declaration.same(member)) {
+                local = true;
+                break;
             }
         }
+        if (local === this.own.same(member) && parameters.count() !== 0) {
+            this.shape(type, new Site(0, new HeadSite(index, member)));
+        }
+    }
+
+    signature(this: mut<Collect>, member: DeclarationId, signature: TypeId): void {
+        for (let i: uint32 = 0; i < this.program.types.parameterCount(signature); i += 1) {
+            const type = this.program.types.parameterType(signature, i);
+            this.signaturePart(member, type, i);
+        }
+        const result = this.program.types.resultType(signature);
+        this.signaturePart(member, result, null);
     }
 
     private head(this: mut<Collect>, body: SelectedBody, path: uint32, ref: BindingRef, index: uint32): void {
         const binding = body.binding(ref);
         const type = binding.declared ?? binding.type;
-        const site = new Site(path, new HeadSite(index));
+        const site = new Site(path, new HeadSite(index, null));
         this.shape(type, site);
         if (!binding.mode.owned()) {
             this.add(type, new Lend(binding.mode.mutable()), site);
@@ -416,7 +463,7 @@ class Collect {
             this.head(body, path, rowAt(signature.parameters, i), input);
             input += 1;
         }
-        const returns = new Site(path, new HeadSite(null));
+        const returns = new Site(path, new HeadSite(null, null));
         const result = open.signature ?? open.result;
         if (result !== null) {
             this.shape(result, returns);
@@ -559,6 +606,43 @@ export class Needs {
         const layouts: borrow<PairIndex> = program.rows.fieldOwners;
         let sources = new PairIndex();
         let owners = new Uint32Vector(0xffff_ffff);
+        let contracts = new PairIndex();
+        let members = new PairIndex();
+        let aliases = new PairIndex();
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            const shape = program.types.at(type).shape;
+            if (is<InterfaceType>(shape)) {
+                const contract = program.rows.contract(shape.declaration);
+                const owner = shape.declaration.position;
+                if (contract !== null && contracts.insert(owner, 0, 0) === null) {
+                    if (owner >= owners.count()) {
+                        owners.extend(owner + 1);
+                    }
+                    for (let j: uint32 = 0; j < rowCount(contract.members); j += 1) {
+                        const member = rowAt(contract.members, j);
+                        const position = member.declaration.position;
+                        members.insert(position, 0, member.signature.position);
+                        if (position >= owners.count()) {
+                            owners.extend(position + 1);
+                        }
+                    }
+                }
+                continue;
+            }
+            const alias = declared(program.types, type);
+            if (alias === null) {
+                continue;
+            }
+            const owner = alias.declaration.position;
+            const prior = aliases.insert(owner, 0, alias.template.position);
+            if (prior !== null && prior !== alias.template.position) {
+                throw new Error("Two templates for the same alias");
+            }
+            if (owner >= owners.count()) {
+                owners.extend(owner + 1);
+            }
+        }
         for (let i: uint32 = 0; i < layouts.count(); i += 1) {
             const owner = layouts.leftAt(i);
             if (owner >= owners.count()) {
@@ -586,10 +670,26 @@ export class Needs {
         let found = new Collect(program);
         for (let i: uint32 = 0; i < owners.count(); i += 1) {
             const layout = layouts.lookup(i, 0);
-            if (layout === null && owners.at(i) === 0) {
+            const alias = aliases.lookup(i, 0);
+            const signature = members.lookup(i, 0);
+            const own = new Id<Declaration>(i);
+            const contract = program.rows.contract(own);
+            if (layout === null && alias === null && owners.at(i) === 0 && signature === null && contract === null) {
                 continue;
             }
-            found.begin(new Id<Declaration>(i));
+            found.begin(own);
+            if (contract !== null) {
+                for (let j: uint32 = 0; j < rowCount(contract.members); j += 1) {
+                    const member = rowAt(contract.members, j);
+                    found.signature(member.declaration, member.signature);
+                }
+            }
+            if (signature !== null) {
+                found.signature(own, new Id<TypeRow>(signature));
+            }
+            if (alias !== null) {
+                found.aggregate(new Id<TypeRow>(alias));
+            }
             if (layout !== null) {
                 found.fields(
                     rowAt(program.rows.fieldDeclarations, layout),

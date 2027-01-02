@@ -7,8 +7,10 @@
  * Keep this decision at the site, including for a native loan whose outer work requires no parts.
  * The first answer to a supply question is reused during propagation and publication.
  * Growth is a distinct question, since only proper parts may be requested then.
- * A Shape that writes a class, named record or union is a use of its declaration. Carry the requirements
+ * A Shape that writes an interface, class, named record or union is a use of its declaration. Carry the requirements
  * placed on that declaration through its arguments, including nested uses, even for a native Shape.
+ * A closed contract or alias can be named without any storage demand. Supply
+ * it through its checked actuals, just as for a closed stored class.
  * Keep method requirements on their own calls. A runtime carrier without a declaration has no such edge.
  * Visit the calls that a selected application reaches. At each call put the arguments in the place of the
  * parameters of the requirement:

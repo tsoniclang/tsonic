@@ -411,8 +411,15 @@ export function mapped(program: Program, terms: mut<Terms>, subject: Subject, de
     for (let i: uint32 = 0; i < count; i += 1) {
         const variable = program.types.parameterAt(declaration, i);
         if (variable !== null) {
-            const value = use === null ? terms.part(program, subject, i) : program.types.argument(use.actuals, i);
-            map.bind(variable, value);
+            if (use === null) {
+                const value = terms.part(program, subject, i);
+                map.bind(variable, value);
+            } else {
+                const bindings = terms.mapping(program, subject);
+                const actual = program.types.argument(use.actuals, i);
+                const value = terms.substitute(program, actual, bindings);
+                map.bind(variable, value);
+            }
         }
     }
     return move(map);

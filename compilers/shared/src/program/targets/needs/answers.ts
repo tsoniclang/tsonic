@@ -65,11 +65,13 @@ export class Terms {
     private rows: Arena<Remapped>;
     private paths: PairIndex;
     private ends: PairIndex;
+    private images: PairIndex;
 
     constructor() {
         this.rows = new Arena<Remapped>();
         this.paths = new PairIndex();
         this.ends = new PairIndex();
+        this.images = new PairIndex();
     }
 
     private step(this: mut<Terms>, path: uint32, value: uint32): uint32 {
@@ -95,6 +97,22 @@ export class Terms {
             return new Id<Remapped>(prior);
         }
         return this.rows.add(new Remapped(term, move(arguments_)));
+    }
+
+    witness(this: mut<Terms>, subject: Id<Remapped>, actual: TypeId): void {
+        this.rows.at(subject);
+        const prior = this.images.insert(subject.position, 0, actual.position);
+        if (prior !== null && prior !== actual.position) {
+            throw new Error("Two closed images for the same substitution");
+        }
+    }
+
+    private resolved(subject: Subject): Subject {
+        if (is<Id<TypeRow>>(subject)) {
+            return subject;
+        }
+        const found = this.images.lookup(subject.position, 0);
+        return found === null ? subject : new Id<TypeRow>(found);
     }
 
     prepare(this: mut<Terms>, program: Program): void {
@@ -124,14 +142,14 @@ export class Terms {
             return term;
         }
         if (is<Variable>(program.types.at(term).shape)) {
-            return bindings.at(term);
+            return this.resolved(bindings.at(term));
         }
         const parameters = variables(program, term);
         let identity = true;
         let path: uint32 | null = 0;
         for (let i: uint32 = 0; i < parameters.count(); i += 1) {
             const formal = parameters.at(i);
-            const part = bindings.at(formal);
+            const part = this.resolved(bindings.at(formal));
             identity = identity && sameSubject(part, formal);
             if (path !== null) {
                 const direct = is<Id<TypeRow>>(part);
@@ -147,7 +165,7 @@ export class Terms {
         if (found === null) {
             throw new Error("Part missing from the sealed remapping table");
         }
-        return new Id<Remapped>(found);
+        return this.resolved(new Id<Remapped>(found));
     }
 
     term(subject: Subject): TypeId {
@@ -184,14 +202,14 @@ export class Terms {
             return type;
         }
         if (is<Variable>(program.types.at(type).shape)) {
-            return bindings.at(type);
+            return this.resolved(bindings.at(type));
         }
         const formals = variables(program, type);
         let values = createList<Subject>();
         let identity = true;
         for (let i: uint32 = 0; i < formals.count(); i += 1) {
             const formal = formals.at(i);
-            let value: Subject = bindings.at(formal);
+            let value: Subject = this.resolved(bindings.at(formal));
             if (!is<Id<TypeRow>>(subject)) {
                 const old: Subject = rowAt(this.at(subject).arguments, i);
                 value = this.substitute(program, old, bindings);
@@ -199,7 +217,11 @@ export class Terms {
             identity = identity && sameSubject(formal, value);
             appendRow<Subject>(values, value);
         }
-        return identity ? type : this.intern(type, move(values));
+        if (identity) {
+            return type;
+        }
+        const mapped = this.intern(type, move(values));
+        return this.resolved(mapped);
     }
 
     at(id: Id<Remapped>): borrow<Remapped, this> {

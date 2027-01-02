@@ -1,10 +1,14 @@
 /** [lld]
  * Use the retained type of a selected field, result, binding or expression to witness
- * the open form of a closed union or record. Descend matching lists, records, and the applications
+ * the open form of a closed union or record, including inside an arrow. Descend matching lists, records, and the applications
  * of authored and library classes.
- * Count a source and closed type pair once. Prefer the witnessed source with the
- * most distinct images and break ties by source position. A family must share a
- * single actual source, never just a sequence of pairwise similarities.
+ * Connect each checked open source, its invertible images and the checked
+ * template of its unambiguous alias. Choose a pattern that projects every
+ * member of that component, including its open sources. Prefer a declared
+ * template among equally general patterns, then declaration order. The
+ * number or order of checked applications never chooses a pattern.
+ * Use one order of independent formals for the whole family. The same
+ * argument can fill several independent positions in another source.
  * Include an existing non-null union if both sides have that projection.
  * Prefer the exact member even if another member has the same nominal head.
  * Match varying nominal arms by unique declaration and an
@@ -29,7 +33,7 @@ export function arm(types: Types, union: TypeId, source: TypeId): TypeId | null 
     design();
 }
 
-/** [lld] Give each closed union and record the position of its open form plus one, or zero without a witness. */
+/** [lld] Give each open or closed union and record the position of its open form plus one, or zero without a witness. */
 export function families(program: Program, selected: Selection): Uint32Vector {
     design();
 }

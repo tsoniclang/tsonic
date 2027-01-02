@@ -214,7 +214,7 @@ export function openShift(): boolean {
     const type = new Id<TypeRow>(0);
     const count = new Id<TypeRow>(1);
     const shift = new OpenOperation(opShiftRightUnsigned, type);
-    const need = new Operate(shift.form, count);
+    const need = new Operate(shift.form, count, null);
     const unsigned = shift.close(domainUInt32, null);
     const signed = shift.close(domainInt32, null);
     const source = need.operation;
@@ -224,9 +224,9 @@ export function openShift(): boolean {
         source.same(opShiftRightUnsigned) &&
         second !== null &&
         second.same(count) &&
-        need.same(new Operate(opShiftRightUnsigned, new Id<TypeRow>(1))) &&
-        !need.same(new Operate(opShiftRightUnsigned, type)) &&
-        !need.same(new Operate(opShiftRight, count)) &&
+        need.same(new Operate(opShiftRightUnsigned, new Id<TypeRow>(1), null)) &&
+        !need.same(new Operate(opShiftRightUnsigned, type, null)) &&
+        !need.same(new Operate(opShiftRight, count, null)) &&
         is<NumericOperation>(unsigned) &&
         unsigned.operator.same(opShiftRight) &&
         is<NumericOperation>(signed) &&
@@ -240,15 +240,15 @@ export function openWrap(): boolean {
     const wrap = new OpenOperation(new WrappingOperator("wrappingAdd", opAdd), type);
     const plain = add.close(domainUInt32, null);
     const wrapped = wrap.close(domainUInt32, null);
-    const need = new Operate(wrap.form, type);
-    const other = new Operate(add.form, type);
-    const negative = new Operate(new WrappingOperator("wrappingNegate", opNegate), null);
+    const need = new Operate(wrap.form, type, null);
+    const other = new Operate(add.form, type, null);
+    const negative = new Operate(new WrappingOperator("wrappingNegate", opNegate), null, null);
     return (
         !need.same(other) &&
         !other.same(need) &&
-        need.same(new Operate(new WrappingOperator("wrappingAdd", opAdd), type)) &&
+        need.same(new Operate(new WrappingOperator("wrappingAdd", opAdd), type, null)) &&
         negative.second === null &&
-        !negative.same(new Operate(opNegate, null)) &&
+        !negative.same(new Operate(opNegate, null, null)) &&
         is<NumericOperation>(plain) &&
         is<NumericOperation>(wrapped) &&
         plain.operator.same(wrapped.operator) &&
@@ -260,22 +260,30 @@ export function openWrap(): boolean {
 export function openKinds(invalid: uint32): boolean {
     const type = new Id<TypeRow>(1);
     const destination = new Id<TypeRow>(2);
-    const conversion = new Operate(destination, invalid === 1 ? type : null);
+    const conversion = new Operate(destination, invalid === 1 ? type : null, null);
     const second = conversion.second;
-    const compare = new Operate(relationEqual, invalid === 2 ? null : type);
-    const negative = new Operate(opNegate, invalid === 3 ? type : null);
-    const division = new Operate(opDivide, invalid === 4 ? null : type);
+    const lifted = new Operate(destination, null, type);
+    const input = lifted.second;
+    const compare = new Operate(relationEqual, invalid === 2 ? null : type, null);
+    const negative = new Operate(opNegate, invalid === 3 ? type : null, null);
+    const division = new Operate(opDivide, invalid === 4 ? null : type, null);
     const divide = division.operation;
     return (
         second !== null &&
         second.same(destination) &&
-        conversion.same(new Operate(destination, null)) &&
-        !conversion.same(new Operate(type, null)) &&
+        !conversion.destinationFirst &&
+        lifted.destinationFirst &&
+        input !== null &&
+        input.same(type) &&
+        !lifted.same(conversion) &&
+        !conversion.same(new Operate(destination, null, destination)) &&
+        conversion.same(new Operate(destination, null, null)) &&
+        !conversion.same(new Operate(type, null, null)) &&
         !compare.same(conversion) &&
         !conversion.same(compare) &&
-        compare.same(new Operate(relationEqual, type)) &&
-        !compare.same(new Operate(relationNotEqual, type)) &&
-        negative.same(new Operate(opNegate, null)) &&
+        compare.same(new Operate(relationEqual, type, null)) &&
+        !compare.same(new Operate(relationNotEqual, type, null)) &&
+        negative.same(new Operate(opNegate, null, null)) &&
         !negative.same(division) &&
         !division.same(negative) &&
         is<NumericOperator>(divide) &&
@@ -291,7 +299,7 @@ export function distinctSites(): boolean {
     const operation = new Site(1, new Point(expression, 7));
     const binding = new Site(1, new BindingRef(stamp, 3));
     const step = new Site(1, new ExitSite(3, 7));
-    const result = new Site(0, new HeadSite(null));
+    const result = new Site(0, new HeadSite(null, null));
     const field = new Site(0, new FieldSite(0));
     return (
         operation.same(new Site(1, new Point(new ExpressionRef(new BodyStamp(4), 3), 7))) &&
@@ -307,10 +315,14 @@ export function distinctSites(): boolean {
         step.same(new Site(1, new ExitSite(3, 7))) &&
         !step.same(new Site(1, new ExitSite(3, 8))) &&
         !step.same(new Site(1, new ExitSite(4, 7))) &&
-        result.same(new Site(0, new HeadSite(null))) &&
-        !result.same(new Site(0, new HeadSite(0))) &&
+        result.same(new Site(0, new HeadSite(null, null))) &&
+        !result.same(new Site(0, new HeadSite(null, new Id<Declaration>(0)))) &&
+        !new Site(0, new HeadSite(0, new Id<Declaration>(1))).same(
+            new Site(0, new HeadSite(0, new Id<Declaration>(2))),
+        ) &&
+        !result.same(new Site(0, new HeadSite(0, null))) &&
         field.same(new Site(0, new FieldSite(0))) &&
         !field.same(new Site(0, new FieldSite(1))) &&
-        !field.same(new Site(0, new HeadSite(0)))
+        !field.same(new Site(0, new HeadSite(0, null)))
     );
 }

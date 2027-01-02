@@ -313,10 +313,12 @@ function duty(request: Request, id: ActionId): Work {
     if (is<EndRemaining>(work)) {
         const live = code.remaining(work.parts).live;
         if (is<Range>(live)) {
+            const element = rangeElement(view.program, code, live);
             return new EndRange(
                 local,
                 view.point(code.body.structure().link(live.bounds).point),
-                rangeElement(view.program, code, live),
+                element,
+                !semantic && !view.program.types.open(element),
             );
         }
     }

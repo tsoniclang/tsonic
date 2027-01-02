@@ -253,7 +253,11 @@ export class EndRange implements ImplicitlyCopyable {
     /** [lld] Element type governing each end. */
     readonly element: TypeId;
 
-    constructor(source: BindingRef, bounds: Point, element: TypeId) {
+    /** [lld] True for a purely physical end of the removed range.
+     * An open element always requires a semantic end. */
+    readonly storageOnly: boolean;
+
+    constructor(source: BindingRef, bounds: Point, element: TypeId, storageOnly: boolean) {
         design();
     }
 }
