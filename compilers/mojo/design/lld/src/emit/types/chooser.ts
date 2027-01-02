@@ -1,3 +1,4 @@
+/** [lld] A routine supplies the static operations that its callee uses or forwards, in the callee's declaration order. Pass the enclosing operation on an open edge. At a closed boundary supply the selected module function with its real origins or the existing member qualified by its receiver. Preserve the exact failure type. Never wrap a witness or erase an origin. */
 /** [lld] Pass the release function and its error type where the selected generic routine requires them. */
 /** [lld] Only an applied method owner supplies a list of class arguments. An ordinary method on a non-application keeps its plain member. */
 import type { IdList } from "@base/identity/list";

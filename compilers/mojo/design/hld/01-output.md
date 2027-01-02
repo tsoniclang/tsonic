@@ -63,6 +63,21 @@ The text comes from the application with the most planned ends, because its body
 
 It has the name of the declaration and one branch for each application. Its applications are those of one declaration, whatever functions their bodies call, and all of them stay closed. The last branch needs no test, because `rebind` refuses a different type when the program is built. It serves functions with one parameter whose inputs are reads of that parameter and whose result does not name it. So the method with the call stays one body, and a closed caller calls the body of its type directly. An interface requirement with one native signature uses a trait, as before.
 
+**Static operations.** Choose once per interface member over all reachable answers. When all answer through native methods with one trait signature, use the trait. When an answer needs a module function, pass that member as a compile-time operation on every open path that needs it. The operation has the native spelling of the member. Add a number only to resolve a collision. Use the existing function or method itself, with its actual type and origin parameters. Do not add a forwarding method or a runtime argument.
+
+A closed caller binds the answer and each open caller passes it on. Collect requirements through recursive groups to a fixed point. Only routines that use or forward that requirement take the operation. A class does not acquire a parameter for a method's requirement. Match the declared receiver and arguments, including which ones can change, their passing modes, the execution domain, the error type and the selected cleanup. Bind the exact error type at each call. If a difference cannot be carried statically, charge the first distinguishing site under rule 62 and record the reason. For example, the two open callers of a merge can each pass the same operation on to the next one.
+
+    comptime Merge[K: Movable, V: Movable, R: Movable, E: AnyType] = def(
+        mut R, Id[K], var Optional[Pointer[Id[V], _]], var Optional[Pointer[Id[V], _]]
+    ) raises E thin -> Optional[Id[V]]
+
+    def meet[K: Movable, V: Movable, R: Movable, E: AnyType, merge: Merge[K, V, R, E]](
+        key: Id[K], var left: Optional[Pointer[Id[V], _]], var right: Optional[Pointer[Id[V], _]], mut rule: R
+    ) raises E -> Optional[Id[V]]:
+        return merge(rule, key, left^, right^)
+
+The distinct origin parameters of two mutable loans in Mojo express their separation. Shared proves it at the source, including through aliases, before a target receives the program.
+
 **Failures in a group.** The text comes from an application that fails, if there is one, because its body has every exit. An application that cannot fail then calls a method that raises. Where its caller has no exit for the failure, it keeps a body of its own, counted under exits.
 
 **Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed class argument is a function beside the struct whose first input names that application. Constructors are always `__init__`. A closed self type uses the origins of the struct: `out self: Row[String, StringSpan[Self.origin_r], Self.origin_r]`. One that only moves its inputs serves all applications. One with a body for a single application names it in the type of `self`, and a number in its first input separates constructors with equal inputs: `def __init__(out self: Table[String, UInt32], which: Which[1], …)`. Two limits of Mojo have a key of their own:

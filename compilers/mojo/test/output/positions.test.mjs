@@ -901,3 +901,57 @@ export function main(): void {
         /LOAN02|ACCESS03/,
     );
 });
+
+test("two mutable inputs stay disjoint through a member and two open callers", () => {
+    const source = `
+class Count {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+function mark(a: mut<Count>, b: mut<Count>): void {
+    a.n += 1;
+    b.n += 2;
+}
+interface Rule { update(this: mut<this>): void; }
+class Pair implements Rule {
+    a: mut<Count, a>;
+    b: mut<Count, b>;
+    constructor(a: mut<Count>, b: mut<Count>) { this.a = a; this.b = b; }
+    update(this: mut<Pair>): void { mark(this.a, this.b); }
+}
+class Simple implements Rule {
+    count: int32;
+    constructor() { this.count = 0; }
+    update(this: mut<Simple>): void { this.count += 3; }
+}
+function meet<R extends Rule>(rule: mut<R>): void { rule.update(); }
+function collect<R extends Rule>(rule: mut<R>): void { meet<R>(rule); }
+function route<R extends Rule>(rule: mut<R>): void { collect<R>(rule); }
+export function main(): void {
+    let a = new Count(1);
+    let b = new Count(10);
+    let rule = new Pair(a, b);
+    let plain = new Simple();
+    route<Pair>(rule);
+    route<Simple>(plain);
+    if (a.n !== 2 || b.n !== 12 || plain.count !== 3) throw new Error("answers");
+}
+`;
+    const create = "let rule = new Pair(a, b);";
+    const indirect = source.replace(create, "let x: mut<Count> = a; let y: mut<Count> = b; let rule = new Pair(x, y);");
+    const conflict = indirect.replace("let y: mut<Count> = b;", "let y: mut<Count> = a;");
+    const fixed = conflict.replace("let x:", "const x:").replace("let y:", "const y:");
+    const direct = source.replace(create, "let rule = new Pair(a, a);");
+    assert.throws(() => projectsOf({ source: direct }), /The case is refused: .*ACCESS03/);
+    assert.throws(() => projectsOf({ source: conflict }), /The case is refused: .*LOAN02/);
+    assert.throws(() => projectsOf({ source: fixed }), /The case is refused: .*ACCESS01/);
+    for (const [name, program] of [
+        ["direct", source],
+        ["aliases", indirect],
+    ]) {
+        const { files } = projectsOf({ source: program }).projects[0];
+        const code = files.map(file => file.text).join("\n");
+        assert.doesNotMatch(code, /MutUnsafeAnyOrigin|unsafe_mut_cast/);
+        assert.equal(runOutput(files, "two-changes-" + name), "");
+    }
+});
