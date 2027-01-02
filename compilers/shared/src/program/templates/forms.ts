@@ -11,7 +11,8 @@ import { outcomeOf } from "../../verify/effects/outcome.js";
 import type { Demand } from "../applications/demand.js";
 import { origins } from "../applications/instantiate.js";
 import { kindVoid } from "../../types/domains/domains.js";
-import { ExpressionRef, samePoint } from "../../core/bodies/structure.js";
+import { type Point, ExpressionRef, samePoint } from "../../core/bodies/structure.js";
+import { Write } from "../../core/operations/transfer.js";
 import { Test } from "../../core/operations/compute.js";
 import { MachineTarget } from "../../core/operations/machine.js";
 import { Call, releasedElement } from "../../core/operations/call.js";
@@ -50,21 +51,12 @@ import { dutyPlain, dutyRelease } from "../../verify/state/evidence.js";
 import { Facts, Group, type Pending, Projected } from "../applications/pending.js";
 import { BodyEvidence } from "../applications/sites.js";
 
-function level(evidence: BodyEvidence, effects: Effects, type: TypeId): uint32 {
-    const duty = evidence.duty(type);
+function level(course: Course, type: TypeId, view: TypeId | null): uint32 {
+    const duty = course.evidence.duty(view ?? type);
     if (!duty.same(dutyRelease)) {
         return duty.same(dutyPlain) ? joinedStorage : 0;
     }
-    if (evidence.unreliable(type)) {
-        return joinedFallible;
-    }
-    const hooks = evidence.hooks(type);
-    for (let i: uint32 = 0; i < hooks.count(); i += 1) {
-        if (effects.fails(hooks.at(i))) {
-            return joinedFallible;
-        }
-    }
-    return joinedRelease;
+    return releaseFails(course, type) ? joinedFallible : joinedRelease;
 }
 
 // Partition by declaration. Closed proofs keep their decisions. Only the
@@ -135,18 +127,40 @@ function pathId(paths: mut<PairIndex>, owner: uint32, path: uint32): uint32 {
     return paths.insert(owner, path, next) ?? next;
 }
 
-// A call and the end of the elements it removes have different failure
-// continuations. Observe both at the written occurrence in every member.
-function occurrence(body: Body, open: TemplateTypes, position: uint32): uint32 | null {
-    const id = new Id<OperationRow>(position);
-    const point = body.structure().link(id).point;
-    const node = point.node;
-    if (!is<ExpressionRef>(node) || node.position >= open.expressions.count()) {
-        return null;
+// Intern only the location within a template. Each table of duties also
+// keys by the form or application and the path of this body within it.
+class Operations {
+    private statements: PairIndex;
+    private expressions: PairIndex;
+    private positions: PairIndex;
+
+    constructor() {
+        this.statements = new PairIndex();
+        this.expressions = new PairIndex();
+        this.positions = new PairIndex();
     }
-    // A joined body is marked before its template is installed.
-    const shift = open.shift(false, node.position, point.phase);
-    return shift !== null && shift.conversion ? null : open.sourceExpression(node.position);
+
+    private number(point: Point): uint32 | null {
+        const node = point.node;
+        return is<ExpressionRef>(node)
+            ? this.expressions.lookup(node.position, point.phase)
+            : this.statements.lookup(node.position, point.phase);
+    }
+
+    include(this: mut<Operations>, point: Point, ordinal: uint32): uint32 {
+        const node = point.node;
+        const next = this.statements.count() + this.expressions.count();
+        const index = is<ExpressionRef>(node)
+            ? this.expressions.insert(node.position, point.phase, next)
+            : this.statements.insert(node.position, point.phase, next);
+        const at = this.positions.count();
+        return this.positions.insert(index ?? next, ordinal, at) ?? at;
+    }
+
+    lookup(point: Point, ordinal: uint32): uint32 | null {
+        const index = this.number(point);
+        return index === null ? null : this.positions.lookup(index, ordinal);
+    }
 }
 
 class Failures {
@@ -231,7 +245,13 @@ function intact(body: Body, open: TemplateTypes, whole: Body): boolean {
                 return false;
             }
         }
-        if (actual.conversion || !samePoint(actual.point, expected) || (is<Call>(operation) && !is<Call>(selected))) {
+        if (
+            actual.conversion ||
+            !samePoint(actual.point, expected) ||
+            body.structure().link(id).position !== whole.structure().link(id).position ||
+            is<Write>(operation) !== is<Write>(selected) ||
+            (is<Call>(operation) && !is<Call>(selected))
+        ) {
             return false;
         }
     }
@@ -295,6 +315,8 @@ export class Forms {
     private readonly paths: PairIndex;
     private readonly maximum: Duties;
     private readonly failures: Failures;
+    private readonly replacements: Duties;
+    private readonly operations: Operations;
 
     constructor(
         pending: Pending,
@@ -314,6 +336,9 @@ export class Forms {
         let paths = new PairIndex();
         let initial = new PairIndex();
         let maximum = new Duties();
+        let operations = new Operations();
+        let replacements = new Duties();
+        let prior = new Duties();
         let failures = new Failures();
         let own = new Failures();
         for (let i: uint32 = 0; i < pending.published; i += 1) {
@@ -343,17 +368,28 @@ export class Forms {
                 const evidence = new BodyEvidence(constants, facts.demand, facts.headers, id);
                 const course = new Course(body, effects, evidence, askRight);
                 for (let j: uint32 = 0; j < body.operationCount(); j += 1) {
-                    const op = body.row(new Id<OperationRow>(j)).operation;
-                    if (!is<Call>(op)) {
+                    const at = new Id<OperationRow>(j);
+                    const op = body.row(at).operation;
+                    if (!is<Call | Write>(op)) {
                         continue;
                     }
-                    const expression = occurrence(body, open, j);
-                    if (expression !== null) {
+                    const link = body.structure().link(at);
+                    const source = body.sourcePhase(link.point);
+                    if (source.conversion) {
+                        continue;
+                    }
+                    const site = operations.include(source.point, link.position);
+                    if (is<Write>(op)) {
+                        const type = body.place(op.place).type;
+                        const value = level(course, type, op.view);
+                        replacements.include(family, site, value);
+                        prior.include(member, site, value);
+                    } else {
                         const call = outcomeOf(course, op).fails;
                         const element = releasedElement(facts.headers.types(), op);
                         const range = element !== null && releaseFails(course, element);
-                        failures.include(family, expression, call, range);
-                        own.include(member, expression, call, range);
+                        failures.include(family, site, call, range);
+                        own.include(member, site, call, range);
                     }
                 }
                 for (let j: uint32 = 0; j < open.slots.count(); j += 1) {
@@ -361,7 +397,7 @@ export class Forms {
                     if (!slot.content.owned() || !facts.headers.types().open(open.slots.at(j))) {
                         continue;
                     }
-                    const value = level(evidence, effects, slot.type);
+                    const value = level(course, slot.type, null);
                     const site = open.sourceSlot(j);
                     initial.insert(member, site, value);
                     maximum.include(family, site, value);
@@ -395,8 +431,21 @@ export class Forms {
                     const site = open.sourceSlot(j);
                     equal = maximum.at(family, site) === (initial.lookup(member, site) ?? 0);
                 }
-                for (let j: uint32 = 0; equal && j < rowCount(open.calls); j += 1) {
-                    equal = failures.covered(family, open.sourceExpression(j), own, member);
+                for (let j: uint32 = 0; equal && j < body.operationCount(); j += 1) {
+                    const id = new Id<OperationRow>(j);
+                    const op = body.row(id).operation;
+                    if (!is<Call | Write>(op)) {
+                        continue;
+                    }
+                    const link = body.structure().link(id);
+                    const source = body.sourcePhase(link.point);
+                    const site = operations.lookup(source.point, link.position);
+                    equal =
+                        !source.conversion &&
+                        site !== null &&
+                        (is<Write>(op)
+                            ? replacements.at(family, site) === prior.at(member, site)
+                            : failures.covered(family, site, own, member));
                 }
             }
             if (equal) {
@@ -425,6 +474,8 @@ export class Forms {
         this.roots = move(roots);
         this.paths = move(paths);
         this.maximum = move(maximum);
+        this.operations = move(operations);
+        this.replacements = move(replacements);
         this.failures = move(failures);
         this.completed = move(completed);
     }
@@ -448,14 +499,31 @@ export class Forms {
                     joined.insert(i, 0, need);
                 }
             }
+            let places = new PairIndex();
             for (let i: uint32 = 0; i < source.operationCount(); i += 1) {
-                const op = source.row(new Id<OperationRow>(i)).operation;
-                if (!is<Call>(op)) {
+                const id = new Id<OperationRow>(i);
+                const op = source.row(id).operation;
+                if (!is<Call | Write>(op)) {
                     continue;
                 }
-                const expression = occurrence(source, open, i);
-                if (expression !== null) {
-                    this.failures.mark(family, expression, i, joined);
+                const link = source.structure().link(id);
+                const site = this.operations.lookup(link.point, link.position);
+                if (site === null) {
+                    continue;
+                }
+                if (is<Write>(op)) {
+                    const duty = this.replacements.at(family, site);
+                    if (duty !== 0) {
+                        // Release lists intern repeated writes to the same place.
+                        const previous = places.insert(op.place.position, 0, joined.count());
+                        if (previous === null) {
+                            joined.insert(op.place.position, 3, duty);
+                        } else if (joined.valueAt(previous) < duty) {
+                            joined.replaceAt(previous, duty);
+                        }
+                    }
+                } else {
+                    this.failures.mark(family, site, i, joined);
                 }
             }
         }

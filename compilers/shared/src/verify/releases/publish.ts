@@ -304,9 +304,8 @@ export class Publication {
                 ? this.fallible.slot(root)
                 : this.fallible.type(type);
         } else {
-            const type = this.records.body.place(row.place).type;
             release = new Release(row.place, always, row.plain, false);
-            fails = this.fallible.type(type);
+            fails = this.fallible.part(row.place);
         }
         return this.release(section, release, tail, fails);
     }

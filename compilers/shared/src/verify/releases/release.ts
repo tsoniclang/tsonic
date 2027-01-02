@@ -22,7 +22,7 @@ import { type ListId, type ListRow, noReleases } from "../places/lists.js";
 import type { Holdings, Records } from "../places/records.js";
 import { givenBy } from "../state/returns.js";
 import { present, type State, incomplete, unsure, whole } from "../state/state.js";
-import { dutyOf, type Subject, type SubjectId } from "../state/subjects.js";
+import { dutyOf, joinedDuty, type Subject, type SubjectId } from "../state/subjects.js";
 
 // The way out of a scope for which the releases are asked.
 export class Request {
@@ -386,7 +386,8 @@ function displacedSource(records: Records, place: Place, site: Span): Span {
 // The same for a part that has no state of its own.
 export function replacedPart(records: mut<Records>, row: Write, operation: OperationId): ListId {
     const place = row.place;
-    const duty = dutyOf(records.evidence, records.judges, row.view ?? records.body.rows.places.at(place).type);
+    const ordinary = dutyOf(records.evidence, records.judges, row.view ?? records.body.rows.places.at(place).type);
+    const duty = joinedDuty(ordinary, records.body.rows.joinedPlace(place));
     if (duty.same(dutyNothing)) {
         return noReleases();
     }

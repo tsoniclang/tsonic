@@ -322,6 +322,12 @@ export class BodyRows {
         design();
     }
 
+    /** [lld] Domain three holds the joined duty of the value displaced by a write.
+     * A loan holder's slot does not own the displaced value. */
+    joinedPlace(place: Id<Place>): uint32 {
+        design();
+    }
+
     /** [lld] Domain two holds the failure of the remaining element releases at
      * this shortening operation. This is independent of the call outcome. */
     joinedRange(id: OperationId): boolean {

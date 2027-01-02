@@ -1,4 +1,10 @@
 /** [lld]
+ * A call and a store can both end a value behind a loan. Join at the operation
+ * of the whole template, by path, statement or expression, phase and ordinal.
+ * Exclude inserted conversions. For a store join the old place's duty, using
+ * its known view for the duty and its place type for the failure decision.
+ * Compare those duties before reusing any one member. Translate the resulting
+ * obligation to the written place for verification, independently of its root slot.
  * Group by source declaration before a target is known. The whole checked template supplies
  * the written body and every arrow. Each closed verification supplies exactly its own evidence.
  *

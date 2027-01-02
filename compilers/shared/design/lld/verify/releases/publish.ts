@@ -1,4 +1,6 @@
 /** [lld]
+ * Ask the same question about a displaced part as the ownership walk did,
+ * including any joined failure of that exact place.
  * A shortening operation releases the elements still in its range in descending order.
  * Retain the failure continuation when the element or any joined use can fail there.
  * For every joined replacement with both vacancy and presence reserve the subject flag

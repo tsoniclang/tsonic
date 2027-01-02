@@ -226,8 +226,10 @@ export class Actions {
             const action = code.facts.actions.at(id);
             const type = ended(program, code, action.work);
             const work = action.work;
-            const slot = is<RunEnd>(work) ? wholeSlot(code.body, code.facts.releases.at(work.step).place) : null;
-            const joined: uint32 = slot === null ? 0 : code.body.rows.joinedEnd(slot);
+            const place = is<RunEnd>(work) ? code.facts.releases.at(work.step).place : null;
+            const slot = place === null ? null : wholeSlot(code.body, place);
+            const joined: uint32 =
+                slot !== null ? code.body.rows.joinedEnd(slot) : place === null ? 0 : code.body.rows.joinedPlace(place);
             const empty = scope !== null && slot !== null && scope.selected.ends.emptyLocal(scope.number, slot);
             const omitted =
                 empty ||

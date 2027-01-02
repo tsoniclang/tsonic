@@ -5,6 +5,7 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type Body, type BodyRows, joinedFallible } from "../../core/bodies/body.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import { Call, elementUse, EvaluationTarget } from "../../core/operations/call.js";
+import type { PlaceId } from "../../core/storage/place.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { isLocal, Slot, type SlotId } from "../../core/storage/slot.js";
@@ -129,6 +130,15 @@ export class Fallible {
                 this.any = true;
             }
         }
+    }
+
+    part(this: mut<Fallible>, place: PlaceId): boolean {
+        const rows: borrow<BodyRows> = this.course.body.rows;
+        if (rows.joinedPlace(place) === joinedFallible) {
+            return true;
+        }
+        const type = rows.places.at(place).type;
+        return this.type(type);
     }
 
     range(this: mut<Fallible>, operation: OperationId, element: TypeId): boolean {
@@ -266,7 +276,7 @@ export class Fallible {
             return this.owner(records, step);
         }
         const type = records.body.rows.places.at(step.place).type;
-        return this.type(type) ? this.reasons.type(type) : 0;
+        return this.part(step.place) ? this.reasons.type(type) : 0;
     }
 
     atPoint(scope: ScopeId | null, operation: OperationId, point: uint32 | null): boolean {

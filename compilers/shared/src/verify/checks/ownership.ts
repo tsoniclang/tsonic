@@ -397,7 +397,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             return;
         }
         const type = this.body.rows.places.at(row.place).type;
-        if (!this.fallible.type(type)) {
+        if (!this.fallible.part(row.place)) {
             return;
         }
         const reason = this.fallible.reasons.type(type);

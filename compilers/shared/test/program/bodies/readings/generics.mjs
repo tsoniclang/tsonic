@@ -141,6 +141,7 @@ export function genericCases() {
         copyOwners,
         checkedClones,
         joinedFailures,
+        replacedFields,
         implicitCapture,
         elementEndings,
         cleanupDefinitions,
@@ -362,6 +363,40 @@ function checkedClones(api) {
         for (const { number } of rows) {
             assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, source);
         }
+    }
+}
+
+function replacedFields(api) {
+    const ordinary = "assign<int32>(a, 4);";
+    const fallible = "assign<Job>(b, new Job());";
+    for (const calls of [
+        [ordinary, fallible],
+        [fallible, ordinary],
+    ]) {
+        const source = `
+            import { Block, edit } from "lang:storage";
+            import { unsafe } from "lang:unsafe";
+            class Job { tasks: Task<void>[]; constructor() { this.tasks = []; } }
+            class Row<T> {
+                value: T;
+                constructor(value: owned<T>) { this.value = move(value); }
+            }
+            function assign<T>(rows: mut<Block<Row<T>>>, next: owned<T>): void {
+                unsafe(() => edit(rows, 0)).value = move(next);
+            }
+            export function run(a: mut<Block<Row<int32>>>, b: mut<Block<Row<Job>>>): void { ${calls.join(" ")} }
+        `;
+        const { assembly, selected, rows } = subjectRows(api, source, "assign");
+        assert.equal(rows.length, 2);
+        const needs = api.coverageNeeds(assembly, selected);
+        const bodies = new Set();
+        for (const { number } of rows) {
+            assert.equal(api.coverageProperty(assembly, selected, needs, number), 0);
+            const body = api.coverageBody(needs, selected, number);
+            assert.equal(body.signature.fails, true);
+            bodies.add(body.number);
+        }
+        assert.equal(bodies.size, 1);
     }
 }
 
@@ -1474,7 +1509,7 @@ function projectedResults(api) {
                 value: T;
                 constructor(value: owned<T>) { this.value = move(value); }
             }
-            function pick<T>(first: owned<T | null>, other: owned<T>): Box<T> {
+            function pick<T>(first: owned<T | null>, other: owned<T>): origins<Box<T>, first | other> {
                 return new Box<T>(move(first) ?? move(other));
             }
             export function run(): void { ${calls.join(" ")} }

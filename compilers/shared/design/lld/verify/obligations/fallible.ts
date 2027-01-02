@@ -10,6 +10,7 @@
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Body } from "../../core/bodies/body.js";
+import type { PlaceId } from "../../core/storage/place.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import { type SlotId } from "../../core/storage/slot.js";
@@ -47,6 +48,12 @@ export class Fallible {
     any: boolean;
 
     constructor(course: Course, suppliers: Suppliers) {
+        design();
+    }
+
+    /** [lld] A replaced part can fail if its own type or its written place can fail.
+     * Use this decision both for recording the transfer and for publishing the end. */
+    part(this: mut<Fallible>, place: PlaceId): boolean {
         design();
     }
 

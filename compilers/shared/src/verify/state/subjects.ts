@@ -74,6 +74,13 @@ export function dutyOf(evidence: Evidence, judges: boolean, type: TypeId): Duty 
     return !judges && duty.same(dutyFinish) ? dutyRelease : duty;
 }
 
+export function joinedDuty(ordinary: Duty, joined: uint32): Duty {
+    if (joined >= joinedRelease && !ordinary.same(dutyFinish)) {
+        return dutyRelease;
+    }
+    return joined === joinedStorage && ordinary.same(dutyNothing) ? dutyPlain : ordinary;
+}
+
 // What a loan refers to is not released here. The closure owns its captures. The body releases only what it replaces.
 function slotDuty(slot: Slot, evidence: Evidence, judges: boolean): Duty {
     return slot.content.same(ownedPassing) ? dutyOf(evidence, judges, slot.type) : dutyNothing;
@@ -107,12 +114,7 @@ export class Subjects {
             const slot: Slot = body.rows.slots.at(id);
             const ordinary = slotDuty(slot, evidence, judges);
             const joined: uint32 = slot.content.owned() ? body.rows.joinedEnd(id) : 0;
-            let duty = ordinary;
-            if (joined >= joinedRelease && !ordinary.same(dutyFinish)) {
-                duty = dutyRelease;
-            } else if (joined === joinedStorage && ordinary.same(dutyNothing)) {
-                duty = dutyPlain;
-            }
+            const duty = joinedDuty(ordinary, joined);
             rows.add(new SlotSubject(id, slot.type, duty));
         }
         this.body = body;

@@ -543,6 +543,11 @@ export class BodyRows {
         return joined !== null && joined.lookup(id.position, 1) !== null;
     }
 
+    joinedPlace(place: Id<Place>): uint32 {
+        const ends: borrow<PairIndex | null> = this.joined;
+        return ends === null ? 0 : (ends.lookup(place.position, 3) ?? 0);
+    }
+
     joinedRange(id: OperationId): boolean {
         const joined: borrow<PairIndex | null> = this.joined;
         return joined !== null && joined.lookup(id.position, 2) !== null;

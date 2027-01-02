@@ -65,6 +65,12 @@ export function dutyOf(evidence: Evidence, judges: boolean, type: TypeId): Duty 
     design();
 }
 
+/** [lld] Apply the additional duty of the written slot or displaced place.
+ * Never replace an obligation to finish explicitly by automatic release. */
+export function joinedDuty(ordinary: Duty, joined: uint32): Duty {
+    design();
+}
+
 export class Subjects {
     private readonly body: borrow<Body, body>;
     private readonly evidence: borrow<Evidence, evidence>;

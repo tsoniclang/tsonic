@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the joined duty of the place for a replacement through a loan.
  * Owns: What one owner contributes to an edge, the release before a write, MOVE02 on an edge, and FINISH02
  * Excludes: When an edge exists
  */

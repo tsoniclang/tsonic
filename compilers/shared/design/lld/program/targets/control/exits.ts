@@ -1,4 +1,6 @@
 /** [lld]
+ * For an end on a part, consult the joined duty of the displaced place.
+ * A root loan and the value it points at have separate duties.
  * Keep a joined failing range release even where the local application proves the element end total. Its failure continuation belongs to the range operation.
  * In a written proof retain possible cleanup of removed elements of an
  * open collection until a concrete element supplies its end.
