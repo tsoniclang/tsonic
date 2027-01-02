@@ -23,7 +23,7 @@ import { Layout } from "../layout/layout.js";
 import { plainRows } from "../layout/plain.js";
 import { className, title } from "../layout/platform.js";
 import { onlyNamed, prepareShapes } from "../layout/shape.js";
-import { Shapes } from "../layout/size.js";
+import { Shapes, type Variants } from "../layout/size.js";
 import { aggregateType } from "../layout/typing.js";
 import { Alternatives } from "../layout/view.js";
 import { Notices } from "../printer/attribute.js";
@@ -153,7 +153,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const natives = new Operations(program);
     const needs = new Needs(program, selected);
     const definitions = new Definitions(program, selected);
-    const language = new CSharpLanguage(program, selected, definitions, natives);
+    const language = new CSharpLanguage(program, selected, needs, definitions, natives);
     const requirements = new Requirements(program, selected, needs, natives.forms(program), language);
     const written = new WrittenDefinitions(program, selected, requirements);
     const sources = new GenericSources(program, definitions, natives, requirements, written);
@@ -271,7 +271,8 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
 
 function storageSupport(used: mut<Runtime>, layout: Layout): void {
     used.longLists = layout.lengths.len() !== 0;
-    used.variants = layout.shapes.table.variants.len() !== 0;
+    const variants: borrow<Variants> = layout.shapes.table.variants;
+    used.variants = variants.unions.len() !== 0 || variants.singles;
     used.addresses = used.addresses || used.variants;
 }
 

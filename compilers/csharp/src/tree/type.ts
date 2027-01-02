@@ -20,7 +20,7 @@ export class Type implements ImplicitlyCopyable {
     nullableReference: boolean;
     // A parameter and a Maybe<T> ask their type how it is copied and ended.
     private asked(): boolean {
-        return this.variable || this.optional;
+        return this.variable || this.optional || this.only;
     }
     // Ask.Copy(key), or key.Copy(). A struct can hold a function value that one application copies because nothing ends it
     // there. The copy has the same object.
@@ -77,6 +77,10 @@ export class Type implements ImplicitlyCopyable {
     variable: boolean;
     // A union whose struct the caller gives: TPair. The struct answers for its alternatives.
     variant: boolean;
+    // A loan of such a union. Its alternatives are told apart by their type: x.Holds<One<A>>().
+    byType: boolean;
+    // The struct that a caller gives for such a union if its arguments leave one alternative: Only<Bad>.
+    only: boolean;
     // A list of fixed length behind a parameter. The type gives the elements.
     fixedRows: boolean;
     // The elements of a fixed list as a span: rows.ReadPart(), or TRows.ReadPart(in rows). Empty for another list.
@@ -210,6 +214,8 @@ export class Type implements ImplicitlyCopyable {
         this.product = null;
         this.variable = false;
         this.variant = false;
+        this.byType = false;
+        this.only = false;
         this.fixedRows = false;
         this.argument = false;
         this.optional = false;

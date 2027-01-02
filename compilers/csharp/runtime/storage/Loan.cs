@@ -80,6 +80,9 @@ internal readonly partial struct UnionLoan
     internal static UnionLoan Of<T>(uint tag, Loan<T> place) => new(tag, place.Source);
     internal static UnionLoan Scalar<T>(uint tag, T value) => new(tag, value!);
     internal UnionLoan Renumber(uint from, uint to) => Tag == from ? new(to, payload) : this;
+    // The alternatives of a union without a family are told apart by their type.
+    internal bool Holds<T>() => payload is Location<T> or T;
+    internal UnionLoan Renumber<T>(uint to) => Holds<T>() ? new(to, payload) : this;
     internal T Read<T>() => payload is Location<T> location ? location.Value : (T)payload;
     internal Loan<T> Place<T>() => new((Location<T>)payload);
     internal ref T As<T>() => ref ((Location<T>)payload).Value;

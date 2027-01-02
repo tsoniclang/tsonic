@@ -106,7 +106,7 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
 function asked(layout: Layout, type: TypeId): boolean {
     const shapes: borrow<Shapes> = layout.shapes;
     const own = shapes.table.generics.pattern(type);
-    for (const position of shapes.table.variants) {
+    for (const position of shapes.table.variants.unions) {
         if (position === type.position || shapes.table.generics.pattern(new Id<TypeRow>(position)).same(own)) {
             return true;
         }

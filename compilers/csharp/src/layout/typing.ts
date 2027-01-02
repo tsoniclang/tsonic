@@ -22,6 +22,7 @@ import {
     produces,
     steps,
 } from "@types/domains/domains";
+import type { Types } from "@types/formation/formation";
 import { type Carrier, carrierBlock, carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
 import { ConstructorType, type TypeId } from "@types/rows/type-rows";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -107,11 +108,35 @@ function functionType(program: Program, type: TypeId): Type {
     return new Type(`global::Tsonic.Generated.TypeFunction${type.position}`);
 }
 
+// What an application gives for a field. For T = U = Bad the union T | U | Bad is the type Bad, which is no union. The
+// struct Only<Bad> answers for its one alternative then.
+function givenField(shapes: Shapes, scopes: mut<Scopes>, field: TypeId, actual: Written): Type {
+    const types: borrow<Types> = shapes.program.types;
+    const given = itemType(shapes, scopes, actual);
+    const term = types.withoutAbsence(actual.type);
+    if (!types.kind(field).same(kindUnion) || types.kind(term).same(kindUnion)) {
+        return given;
+    }
+    const inside = term.same(actual.type) ? given : itemType(shapes, scopes, actual.part(term));
+    let result = new Type(`global::Tsonic.Runtime.Only<${slotName(inside)}>`);
+    result.only = true;
+    result.union = true;
+    result.viewItem = slotName(inside);
+    result.retained = inside.storage();
+    result.called = inside.called;
+    result.moveOnly = !inside.copyMethod();
+    result.interior = inside.interior;
+    result.include(inside);
+    return result;
+}
+
 // A list or a union that the function only reads: ReadOnlySpan<int>, UnionLoan.
 function lentInput(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
     const kind = shapes.program.types.kind(written.type);
     if (kind.same(kindUnion)) {
-        return unionLoanType();
+        let loan = unionLoanType();
+        loan.byType = true;
+        return loan;
     }
     if (!kind.same(kindArray)) {
         throw new Error("A type function without its parameter");
@@ -142,7 +167,7 @@ function spelled(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
             return lentInput(shapes, scopes, written);
         }
         if (actual !== null) {
-            let type = itemType(shapes, scopes, actual);
+            let type = inside ? givenField(shapes, scopes, written.type, actual) : itemType(shapes, scopes, actual);
             type.argument = true;
             return type;
         }
@@ -738,8 +763,9 @@ export function argumentNames(
         const supplier = use.supplier(generics, row.requirements[0]);
         const source = sourceOf(generics, scopes, supplier, use.scope);
         if (row.form === headField) {
-            const term = termOf(shapes, scopes, source);
-            const item = itemType(shapes, scopes, term);
+            const field = shapes.table.generics.asked.requirements.terms().term(row.subject);
+            const actual = termOf(shapes, scopes, source);
+            const item = givenField(shapes, scopes, field, actual);
             types.push(item);
             names.push(slotName(item));
         } else {

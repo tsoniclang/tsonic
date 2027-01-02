@@ -4,42 +4,45 @@ import { Id } from "@base/identity/id";
 import { BindingRef, ExpressionRef, type Occurrence, Point } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
-import { BodyList } from "@program/rows/body-list";
+import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import {
     AsyncSequence,
     type Binding,
     type Expression,
-    Host,
     type SelectedBody,
     SequenceBody,
     type Storage,
     Task,
 } from "@program/targets/control/bodies";
-import { HeadSite, type Need, type Site } from "@program/targets/needs/need";
+import { Choice, type Fact, HeadSite, type Need, type Site } from "@program/targets/needs/need";
+import type { Needs } from "@program/targets/needs/sites";
 import type { Selection } from "@program/targets/publication/select";
 import { kindArray, kindUnion } from "@types/domains/domains";
 
 export class LentInputs {
     private readonly program: borrow<Program, program>;
     private readonly selected: borrow<Selection, selected>;
-    // By declaration: one of its bodies. All of them have the same inputs.
+    private readonly needs: borrow<Needs, needs>;
+    // By declaration: its written body.
     private readonly bodies: Map<uint32, uint32>;
     // By the serial of its bindings and expressions: the body that a site is in.
     private readonly owners: Map<uint32, uint32>;
 
-    constructor(program: Program, selected: Selection) {
+    constructor(program: Program, selected: Selection, needs: Needs) {
         this.program = program;
         this.selected = selected;
+        this.needs = needs;
         let bodies = new Map<uint32, uint32>();
         let owners = new Map<uint32, uint32>();
-        const list = new BodyList(program);
+        const list: borrow<BodyList> = selected.facts.bodies;
         for (let i: uint32 = 0; i < list.instances; i += 1) {
-            const own = program.sourceOwner(new Id<InstanceKey>(i));
-            if (own === null || !selected.facts.index.body(i)) {
+            const id = new Id<InstanceKey>(i);
+            const own = program.sourceOwner(id);
+            if (own === null || !selected.facts.index.body(i) || needs.written.form(id) !== i) {
                 continue;
             }
-            owners.set(selected.body(i, new Host()).owner.serial, i);
+            owners.set(needs.written.body(selected, i).owner.serial, i);
             if (!bodies.containsKey(own.position)) {
                 bodies.set(own.position, i);
             }
@@ -55,8 +58,8 @@ export class LentInputs {
         if (number === null || (!kind.same(kindArray) && !kind.same(kindUnion))) {
             return false;
         }
-        const body = this.selected.body(number, new Host());
-        if (waits(body)) {
+        const body: borrow<SelectedBody> = this.needs.written.body(this.selected, number);
+        if (waits(body) || this.asksStruct(need)) {
             return false;
         }
         for (let i: uint32 = 0; i < rowCount(need.sites); i += 1) {
@@ -67,6 +70,24 @@ export class LentInputs {
             }
         }
         return true;
+    }
+
+    // `is<Clone>(x)` names no alternative, so the struct answers it.
+    private asksStruct(need: Need): boolean {
+        const rows = this.needs.of(need.own);
+        for (let i: uint32 = 0; i < rows.count(); i += 1) {
+            const other: borrow<Need> = this.needs.at(rows.at(i));
+            const fact: borrow<Fact> = other.fact;
+            if (
+                is<Choice>(fact) &&
+                other.subject.same(need.subject) &&
+                !fact.disposal &&
+                this.needs.test(fact.test).predicate !== null
+            ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private lentAt(body: SelectedBody, site: Site): boolean {
@@ -85,7 +106,7 @@ export class LentInputs {
         }
         if (is<BindingRef>(at)) {
             const number = this.owners.get(at.owner.serial);
-            return number !== null && lent(this.selected.body(number, new Host()).binding(at));
+            return number !== null && lent(this.needs.written.body(this.selected, number).binding(at));
         }
         const node: borrow<Occurrence | null> = is<Point>(at) ? at.node : null;
         if (!is<ExpressionRef>(node)) {
@@ -95,7 +116,7 @@ export class LentInputs {
         if (number === null) {
             return false;
         }
-        const row: borrow<Expression> = this.selected.body(number, new Host()).expression(node);
+        const row: borrow<Expression> = this.needs.written.body(this.selected, number).expression(node);
         return row.place !== null && !row.copied;
     }
 }

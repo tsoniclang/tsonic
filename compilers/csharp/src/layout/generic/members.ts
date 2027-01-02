@@ -8,18 +8,20 @@ import type { DeclarationId } from "@names/declarations/declaration";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Target } from "@program/targets/control/bodies";
+import type { Definitions } from "@program/targets/definitions";
 import type { Requirements } from "@program/targets/needs/carry";
 import { Call, Choice, Constant, type Fact, type Need, type NeedId, Operate } from "@program/targets/needs/need";
 import type { Range } from "@program/targets/needs/range";
 import type { Needs } from "@program/targets/needs/sites";
 import { NumericOperator } from "@syntax/tokens/operators";
 import type { OpenForm } from "@types/builtins/open-numbers";
+import { kindUnion } from "@types/domains/domains";
 import { Relation } from "@types/domains/operators";
 import { ClassType, InterfaceType, TypeId } from "@types/rows/type-rows";
 import { distinct, identifierKey } from "../../tree/item.js";
 import { scalarName } from "../class.js";
 import { title } from "../platform.js";
-import { bounded, operates, readsTag } from "./answers.js";
+import { bounded, operates, tellsItself } from "./answers.js";
 import { equality } from "./supplies.js";
 
 // The types of a member besides the one that answers.
@@ -62,7 +64,7 @@ export class Members {
     // By need: its member plus one.
     private index: Uint32Vector;
 
-    constructor(program: Program, requirements: Requirements, style: boolean) {
+    constructor(program: Program, source: Definitions, requirements: Requirements, style: boolean) {
         const needs = requirements.declared();
         this.rows = [];
         this.functions = new Set<uint32>();
@@ -79,7 +81,7 @@ export class Members {
             const need: borrow<Need> = needs.at(id);
             const fact: borrow<Fact> = need.fact;
             const range = requirements.range(id);
-            const key = asks(program, needs, need, range) ? questionOf(program, need) : null;
+            const key = asks(program, source, needs, need, range) ? questionOf(program, need) : null;
             if (key === null) {
                 continue;
             }
@@ -129,14 +131,14 @@ export class Members {
 }
 
 // Whether C# has no operator, property or function of the runtime for the question.
-function asks(program: Program, needs: Needs, need: Need, range: Range): boolean {
+function asks(program: Program, source: Definitions, needs: Needs, need: Need, range: Range): boolean {
     const fact: borrow<Fact> = need.fact;
     if (is<Call>(fact)) {
         return is<RequirementKey | OverloadKey>(fact.open);
     }
     if (is<Choice>(fact)) {
         // `value === null` reads Maybe<T>.HasValue, whatever T is.
-        return !fact.absence && !readsTag(program, needs, need.subject, fact);
+        return !fact.absence && !tellsItself(program, source, needs, need.subject, fact);
     }
     if (is<Operate>(fact)) {
         return !equality(fact) && !operates(program, need.subject, fact, range);
@@ -180,7 +182,11 @@ function questionOf(program: Program, need: Need): string | null {
         return `bound ${member.position}`;
     }
     if (is<Choice>(fact)) {
-        return fact.disposal ? "disposal" : `test ${fact.test}`;
+        if (fact.disposal) {
+            return "disposal";
+        }
+        // The function of a union takes its tag, every other one the value.
+        return `${program.types.kind(need.subject).same(kindUnion) ? "tag" : "test"} ${fact.test}`;
     }
     if (is<Call>(fact)) {
         const open = fact.open;

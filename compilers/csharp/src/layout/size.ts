@@ -9,7 +9,7 @@ import { Host, type SelectedBody } from "@program/targets/control/bodies";
 import type { Definitions } from "@program/targets/definitions";
 import type { Supplied } from "@program/targets/needs/answers";
 import type { Requirements } from "@program/targets/needs/carry";
-import { type Fact, Shape } from "@program/targets/needs/need";
+import { type Fact, Native, type Need, Shape } from "@program/targets/needs/need";
 import type { Selection } from "@program/targets/publication/select";
 import type { Written } from "@program/targets/publication/written";
 import type { Facts } from "@program/targets/selection/facts";
@@ -253,7 +253,7 @@ export class ShapeTable {
     readonly heapLengths: Set<uint32>;
     // The lists on the heap whose type has the length.
     readonly storages: Set<uint32>;
-    readonly variants: Set<uint32>;
+    readonly variants: Variants;
     readonly sizes: Uint32Vector;
     readonly platformEnd: Uint32Vector;
     // One for a type whose end has something to do, either in the program or on the platform.
@@ -428,13 +428,36 @@ function storages(program: Program, requirements: Requirements, flags: Uint32Vec
 }
 
 // The unions whose struct a generic definition takes as an argument.
-function variants(program: Program, requirements: Requirements): Set<uint32> {
-    let result = new Set<uint32>();
+// The unions that take the place of a type parameter which a declaration writes as a union.
+export class Variants {
+    unions: Set<uint32>;
+    // Some application makes all alternatives of such a union one type: Only<Bad>.
+    singles: boolean;
+
+    constructor() {
+        this.unions = new Set<uint32>();
+        this.singles = false;
+    }
+}
+
+function variants(program: Program, requirements: Requirements): Variants {
+    let result = new Variants();
     const supplied: borrow<List<Supplied>> = requirements.supplied();
     for (let i: uint32 = 0; i < rowCount(supplied); i += 1) {
         const row: borrow<Supplied> = rowAt(supplied, i);
-        if (is<Shape>(requirements.need(row.need).fact) && program.types.kind(row.term).same(kindUnion)) {
-            result.insert(program.types.withoutAbsence(row.term).position);
+        const need: borrow<Need> = requirements.need(row.need);
+        if (
+            !is<Shape>(need.fact) ||
+            !program.types.kind(need.subject).same(kindUnion) ||
+            is<Native>(requirements.answer(row.need))
+        ) {
+            continue;
+        }
+        const term = program.types.withoutAbsence(row.term);
+        if (program.types.kind(term).same(kindUnion)) {
+            result.unions.insert(term.position);
+        } else {
+            result.singles = true;
         }
     }
     return move(result);

@@ -27,8 +27,9 @@ import { armSlot, fieldSlot, itemSlot, localType, writtenOf } from "../types/dec
 import { elementOf, ElementUse } from "./array.js";
 import { constantValue } from "./symbolic.js";
 import { reachable } from "./optional.js";
-import { slotName, type Type } from "../../tree/type.js";
-import { named } from "../../layout/typing.js";
+import { slotName, Type } from "../../tree/type.js";
+import type { Shapes } from "../../layout/size.js";
+import { itemType, named } from "../../layout/typing.js";
 import { Scopes } from "../../layout/scopes.js";
 
 export function projection(
@@ -139,6 +140,9 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     if (owner.optional) {
         return frame.add(placeStep(["", readOnly(frame, receiver) ? ".Item" : ".Value"], [receiver]));
     }
+    if (owner.only) {
+        return frame.add(placeStep(["", ".Item"], [receiver]));
+    }
     if (owner.unionLoan) {
         const spelling = slotName(type);
         const method = type.scalar ? "Read" : "As";
@@ -153,6 +157,52 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     }
     const tag = storedTag(source.layout.shapes, owner, union, arm);
     return frame.add(placeStep(["", `.Data.${source.layout.shapes.table.payloads[tag]}`], [receiver]));
+}
+
+// Whether the value is one of these alternatives: x.Tag is 7U, or x.Holds<One<A>>() for a union without a family.
+export function armTest(frame: mut<Frame>, source: Source, value: uint32, union: TypeId, arms: TypeId[]): uint32 {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const native = frame.routine.expressionTypes[value];
+    const outer = frame.type;
+    let result: uint32;
+    if (!native.variant && !native.byType) {
+        let test = new ArmTest(new Child(value));
+        for (const arm of arms) {
+            test.tags.push(storedTag(shapes, native, union, arm));
+        }
+        result = frame.add(move(test));
+    } else {
+        const held = frame.keep(value);
+        // `x.Tag == 0U` and a chain of tests stand in parentheses, so that `!` can come before them.
+        const grouped = arms.len() !== 1 || absence(source.program, arms[0]);
+        let texts: string[] = [];
+        let reads: uint32[] = [];
+        let text = grouped ? "(" : "";
+        for (const arm of arms) {
+            if (reads.len() !== 0) {
+                text += " || ";
+            }
+            reads.push(held);
+            if (absence(source.program, arm)) {
+                texts.push(text);
+                text = ".Tag == 0U";
+                continue;
+            }
+            const name = slotName(itemType(shapes, frame.scopes, writtenOf(native, arm)));
+            if (native.variant) {
+                texts.push(`${text}global::Tsonic.Runtime.Variant.Is<${native.keyword}, ${name}>(in `);
+                text = ")";
+            } else {
+                texts.push(text);
+                text = `.Holds<${name}>()`;
+            }
+        }
+        texts.push(grouped ? text + ")" : text);
+        frame.type = new Type("bool");
+        result = frame.add(new Syntax(move(texts), move(reads)));
+    }
+    frame.type = outer;
+    return result;
 }
 
 export function sharedField(
@@ -193,10 +243,7 @@ export function sharedField(
         if (value === null) {
             value = current;
         } else {
-            const tag = storedTag(source.layout.shapes, native, owner, arm);
-            let test = new ArmTest(new Child(base));
-            test.tags.push(tag);
-            const condition = frame.add(move(test));
+            const condition = armTest(frame, source, base, owner, [arm]);
             let selected = new Conditional(condition, current, value);
             selected.byRef = true;
             value = frame.add(move(selected));

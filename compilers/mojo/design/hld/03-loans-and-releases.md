@@ -477,40 +477,39 @@ Mojo generates the body of a native `finally` for both outcomes. No planned run 
 
 Use the typed indirection of [part 2A](02a-alternatives.md) to break an inline cycle. A box stores one known type with the actual origins of its fields.
 
-Release through fields, lists, unions, interface values and captures uses typed continuations at any depth within available memory. A release started inside a user or library hook is a nested call, limited by the native stack. This includes `Rc`, `Arc` and `Map`. Both paths preserve order, exactly-once release and failure precedence.
+A release through fields, lists, unions, interface values and captures works at any depth within available memory. It is one traversal with one stack, as [the end of a value of a parameter type](01a-generic-answers.md#the-end-of-a-value-of-a-parameter-type) describes. A release started inside a user or library hook is a nested call, limited by the native stack. This includes `Rc`, `Arc` and `Map`. Both paths preserve order, exactly-once release and failure precedence.
 
-**Which types.** Take recursive groups from shared TypeContents, including plain ends. Use iterative steps for cyclic groups with retained work.
+**Which types.** Take recursive groups from shared TypeContents, including plain ends. A struct of such a group has no `release`. It has a static member `step`, and every end of a value of it starts the traversal. A struct outside of every group calls `release`. A generic struct that owns a parameter has both, and its step is written only if a recursive type of the program owns an application of it.
 
-**One answer for call and definition.** A numbered release function is written if the program ends an owner of the type, or if an owned function value of the type goes to a selected native function. In the second case the adapter around the native function ends the value and the program itself names no end. The layout collects these function types from the signatures of the selected native functions.
+    struct Tree(Movable, not Deinitable, Stepped):
+        var left: Optional[Box[Tree]]
+        var right: Optional[Box[Tree]]
+        @staticmethod
+        def step[C: AnyType](mut releases: Releases[C], caller: C) raises Failure:
+            ref tree = placeat[Self](releases.at)
+            if releases.part == 0:
+                releases.again(1)
+                releases.end(tree.right, caller)
+            else:
+                releases.end(tree.left, caller)
 
-**Traversal.** `layout/step` assigns a stable identity to each concrete step for the writer. The identity is used only to name generated routines. One stack stores the pending continuations. Each entry has the stable address, a thin function and a UInt32 part cursor. This is 24 bytes on Linux x64 including alignment, measured with Mojo 1.3.0. Only the list grows. Start by appending the first entry. Keep the active callback on the list and copy the address and part for the invocation. Before descending, retain the slot with the next part when the parent has more work. Otherwise the first child reuses that slot. Append subsequent children. Pop the slot after an action that schedules no work, including on failure.
+**The stack.** An entry has the stable address of a part, the step as a thin function and a UInt32 cursor. This is 24 bytes on Linux x64 including alignment, measured with Mojo 1.3.0. Only the list grows. `releases.again(part)` keeps the entry of the parent with its next part. `releases.end(place, caller)` appends the entry of a part that can be deep and ends every other part at once. An entry is popped after an action that schedules no work, including on failure. A part without a step therefore never uses the stack.
 
-**Cost on Mojo 1.3.0.** Even a recursive root with no children allocates the list buffer. Storing the callback of Releases[E] directly in the same struct, in an inline entry or in an Optional makes the compiler exit 139. Recheck at every Mojo upgrade with the Int case in `.temp/juno/mojo-1.3-callback-field/start.mojo` and its adjacent runtime. The release entry takes the actual field directly and infers the origins from it.
+**Cost on Mojo 1.3.0.** Even a recursive root with no children allocates the list buffer. Storing the callback of Releases directly in the same struct, in an inline entry or in an Optional makes the compiler exit 139. Recheck at every Mojo upgrade.
 
-Before invoking an author’s hook, queue the continuation for every remaining part. A hook cannot add work to the list after it raises.
+**Hooks.** Before the hook of an author, the step keeps an entry for every remaining part. A hook cannot add work to the list after it raises. A hook that writes through its receiver asserts the access in the step itself: `comptime assert Self.a.mut`, followed by a `rebind` of the place to the mutable origin. The step of a loan that is only read cannot be built then, which is the diagnostic that the source deserves. Compile such a negative case at every Mojo upgrade.
 
-**A hook that writes through the receiver.** Mojo 1.3 checks a generic body before it knows the actual origin. Only when the selected hook writes through its receiver does its step require mutable change positions. Keep the binder general. Name a zero-size `HookOrigin[o]()` witness for each such position and specialize the step with the witness's `value`. The constructor requires `o.mut` at compile time. The native spelling then preserves the same origin and mutability. A type-only use can skip this check. Mojo 1.3 rejects a static function returning an origin for the alias because MutOrigin is not a concrete result type. Compile an immutable substitution and require the receiver diagnostic. Check again at every Mojo upgrade.
-
-- Requiring a mutable argument on the binder fails in the open entry.
-- Requiring it on the entry fails in the enclosing record's ordinary release.
-- Requiring it on the record header excludes its shared views.
-
-Take each parent once. Save the next part before a hook or a descent, and keep the parent in stable storage while a child borrows it. The continuation runs with the enclosing executor, or with `NoneType` if no executor is needed. The runner keeps the last failure and continues after any failed hook until the stack is empty. Values that end directly keep their direct release paths.
-
-For a Node, push its remaining fields before its hook. Take each child from its typed optional, queue the box release before the child and visit the child first. Empty optionals enqueue nothing. A nested traversal entered by a hook owns a separate work list. Test both a deep chain and a mixed recursive group with failures in the parent and the last child.
+Take each parent once. Keep the parent in stable storage while a child borrows it. The steps run with the enclosing executor as `caller`, or with `NoneType()` if the body has none. The traversal keeps the last failure and continues after any failed hook until the stack is empty.
 
 - **Order.** The entry for the rest of a value is under the entries of the active part. So a part is complete before the next one begins, and a block is freed after what is in it. That is the order of nested calls.
-- **The value in an adapter.** A struct that holds a function for a job or entry names the origins of the field as parameters. The release function accepts those same origins at a refusal, after the call and in the destructor.
-- For a list use a UInt32 cursor with zero for entry and the one-based saved index for the next step. Detach before ending and keep capacity. For a complete transfer the step must accept the exact field origins. Never replace one by a guessed wildcard.
-- **A part with no step number** ends by a call, as everywhere else. A release that a hook starts comes from outside of the group and has a list of its own.
-- **A container in a container**, such as a list of lists of values with a hook, has numbers and steps too, also outside of a group. A container whose element can end by a direct call to `release` uses the runtime helper unless it needs steps.
-- End a list of observable owners from the last to the first. Use the selected executor release answer both at direct calls and on the stack, including a task or sequence. Native list destruction alone cannot establish that order.
-- **An environment** ends captures in reverse build order. If any sibling needs traversal, schedule every sibling that does work in that traversal. Push in reverse execution order. If all are direct, run them in execution order with the same failure handling. For `move(()=>f(a,b))` captured in that order, `b^.release()` precedes `a^.release()` even if b fails. End storage last. Free only a separate block.
-- **One generic class or record has one release contract.** Derive the contract from its declared range. Each closed application supplies its actual operations. A class uses its nominal declaration. A record uses the open pattern from shared `Definitions.record`. Build the shared definitions once at layout and use them for both release selection and grouping. A field represented by an additional storage parameter uses that parameter for its end. If a release needs the executor or traversal, or a field whose type depends on a parameter needs a step, use typed steps for every application with a planned end. The struct then has no `Planned` conformance or consuming method. A surrounding container uses its element's step. Otherwise a struct that promises `Planned` writes the matching generic error parameter on `release`, even if no direct call occurs. Applications with native ends keep them. Apply [rule 62](../../../shared/design/hld/definitions.md) to each independent end. Where a supplied step is approved, carry the operation and its error type through just the calls that need them, as in `def last[E: Raised, step: def(var Self.T) raises E thin -> None](deinit self) raises E` with `last[Never, string_step]` and `last[Failure, job_step]`.
-- **A type with a number gives one to every container of it**, because the functions of the runtime call `release`, which it does not have. This rule and the one for environments can each lead to the other, so `layout/step` repeats both until nothing changes.
+- **Containers.** `List`, `Optional`, `Array` and `Box` have their steps in the runtime. Their element decides their depth, which `deep[T]()` finds while Mojo compiles. A list uses the cursor with zero for entry and the one-based saved index for the next step, and ends its elements from the last to the first. A loop in the runtime ends the elements of a list that is not deep.
+- **Origins.** `releases.end` infers the exact type of a part from its place, with all origins. No step has a number, no function binds origins, and no witness of a type is stored.
+- **An environment** ends its captures in reverse build order. For `move(()=>f(a,b))` captured in that order, `b` ends before `a` even if `b` fails. Its storage ends last. Free only a separate block.
+- **A value in an adapter.** A struct that holds a function for a job or an entry names the origins of the field as parameters and ends the field with the same call, at a refusal, after the call and in the destructor.
 - EndRange consumes exactly the selected interval at its checked end. Never end the removed elements a second time.
-- **Typed continuation.** Specialize a thin function when enqueuing a place and pass it as a value. This avoids requiring the function itself during evaluation of a compile-time parameter. The origin parameters come from the exact stored type. For a container an empty type witness describes its element without evaluating an index or opening an absent arm. No witness is stored. A pending block free is a continuation under the payload.
 - **Closing a chain of tasks** follows the frame links of [part 5](05-tasks-and-threads.md#6-closing). Call each active body at its own close point. The data traversal does not run a second request scheduler.
+
+There is one traversal. Typed stacks for some of the recursive groups, numbers for steps and functions that bind origins are not used. Test a deep chain, a wide tree, a mixed recursive group with failures in the parent and the last child, and a generic struct inside a chain.
 
 ## 10. What the platform releases by itself
 

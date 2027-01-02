@@ -17,7 +17,6 @@ import {
     localLiteral,
     runtimeCall,
     readUnion,
-    ArmTest,
     Child,
     DefaultValue,
     Negated,
@@ -34,7 +33,7 @@ import type { Generics } from "../../layout/generic/classes.js";
 import { optionalLoan, unionLoan } from "../../layout/loan.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { kindNever } from "@types/domains/domains";
-import { armOf } from "./place.js";
+import { armOf, armTest } from "./place.js";
 import { slotName, Type } from "../../tree/type.js";
 import type { Shapes } from "../../layout/size.js";
 
@@ -108,12 +107,11 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, inp
         return presence(frame, value, present);
     }
     const subject = tagSource(frame, value);
-    const native = frame.routine.expressionTypes[subject];
-    let result = new ArmTest(new Child(subject));
+    let arms: TypeId[] = [];
     for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
-        result.tags.push(storedTag(source.layout.shapes, native, id, rowAt(node.types, i)));
+        arms.push(rowAt(node.types, i));
     }
-    return frame.add(move(result));
+    return armTest(frame, source, subject, id, arms);
 }
 
 export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
@@ -152,6 +150,12 @@ export function deliverValue(
         if (optional !== null) {
             return optional;
         }
+    }
+    const given = frame.routine.expressionTypes[value];
+    if (wanted.only !== given.only && !given.unionLoan && !source.program.types.kind(from).same(kindNever)) {
+        return wanted.only
+            ? onlyOf(frame, source, types, value, wanted)
+            : insideOnly(frame, source, types, value, wanted);
     }
     const type = wanted.unionLoan ? slotType(source.layout.shapes, frame.scopes, writtenOf(wanted, to)) : wanted;
     const actual = frame.routine.expressionTypes[value];
@@ -257,7 +261,8 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: ui
         }
         const held = frame.keep(value);
         const tag = storedTag(shapes, wanted, id, part);
-        const scalar = slotType(source.layout.shapes, frame.scopes, new Written(part, 0)).scalar;
+        // A body that knows the type only as T reads the place of a T.
+        const scalar = !wanted.byType && slotType(source.layout.shapes, frame.scopes, new Written(part, 0)).scalar;
         const method = scalar ? "Scalar" : "Of";
         const begin = scalar ? "" : "global::Tsonic.Runtime.Loan.Snapshot(";
         const extract = native.nullableReference ? "!" : ".GetValueOrDefault()";
@@ -341,6 +346,15 @@ function renumbered(frame: mut<Frame>, source: Source, id: TypeId, value: uint32
     const count: uint32 = union ? program.types.memberCount(id) : 1;
     for (let i: uint32 = 0; i < count; i += 1) {
         const arm = union ? program.types.member(id, i) : id;
+        if (native.byType) {
+            if (!absence(program, arm)) {
+                const name = slotName(itemType(source.layout.shapes, frame.scopes, writtenOf(native, arm)));
+                const own = storedTag(source.layout.shapes, wanted, id, arm);
+                frame.type = wanted;
+                result = frame.add(new Syntax(["", `.Renumber<${name}>(${own}U)`], [result]));
+            }
+            continue;
+        }
         const from = storedTag(source.layout.shapes, native, id, arm);
         const to = storedTag(source.layout.shapes, wanted, id, arm);
         if (from !== to) {
@@ -442,7 +456,6 @@ function madeVariant(frame: Frame, type: Type, value: uint32): Expression {
 function deliverEach(frame: mut<Frame>, source: Source, types: Conversion, value: uint32, type: Type): uint32 {
     const program: borrow<Program> = source.program;
     const held = frame.keep(value);
-    const native = frame.routine.expressionTypes[held];
     let result = frame.add(emptyUnion(type));
     let first = !withAbsence(program, types.from);
     for (let i: uint32 = 0; i < program.types.memberCount(types.from); i += 1) {
@@ -458,12 +471,7 @@ function deliverEach(frame: mut<Frame>, source: Source, types: Conversion, value
             continue;
         }
         frame.type = new Type("bool");
-        const name = slotName(itemType(source.layout.shapes, frame.scopes, writtenOf(native, arm)));
-        const test = native.variant
-            ? frame.add(new Syntax([`global::Tsonic.Runtime.Variant.Is<${native.keyword}, ${name}>(in `, ")"], [held]))
-            : frame.add(
-                  new Syntax(["(", `.Tag == ${storedTag(source.layout.shapes, native, types.from, arm)}U)`], [held]),
-              );
+        const test = armTest(frame, source, held, types.from, [arm]);
         frame.type = type;
         result = frame.add(new Conditional(test, made, result));
     }
@@ -523,6 +531,56 @@ function alternative(frame: mut<Frame>, source: Source, types: Conversion, value
         }
     }
     return storedTag(shapes, wanted, types.to, types.from);
+}
+
+// A caller whose arguments leave one alternative gives Only<Bad> for the union: new Only<Bad>(value).
+function onlyOf(frame: mut<Frame>, source: Source, types: Conversion, value: uint32, wanted: Type): uint32 {
+    const outer = frame.type;
+    frame.type = wanted;
+    let result: uint32;
+    if (absence(source.program, types.from)) {
+        const item: borrow<Expression> = frame.routine.expressions[value];
+        if (!is<Literal | Reference | DefaultValue>(item)) {
+            discard(frame, value);
+        }
+        result = frame.add(emptyUnion(wanted));
+    } else {
+        const part = optionalPayload(source.program, types.from);
+        const make = `new ${wanted.keyword}(`;
+        if (part === null) {
+            result = frame.add(new Syntax([make, ")"], [value]));
+        } else {
+            const held = frame.keep(value);
+            frame.type = new Type("bool");
+            const test = presence(frame, held, true);
+            const item = armOf(frame, source, held, part, types.from);
+            frame.type = wanted;
+            const made = frame.add(new Syntax([make, ")"], [item]));
+            const none = frame.add(emptyUnion(wanted));
+            result = frame.add(new Conditional(test, made, none));
+        }
+    }
+    frame.type = outer;
+    return result;
+}
+
+// The Bad of an Only<Bad>, or null if it is empty.
+function insideOnly(frame: mut<Frame>, source: Source, types: Conversion, value: uint32, wanted: Type): uint32 {
+    const outer = frame.type;
+    const part = optionalPayload(source.program, types.from);
+    const held = part === null ? value : frame.keep(value);
+    const item = armOf(frame, source, held, part ?? types.from, types.from);
+    let result = item;
+    if (part !== null) {
+        const present = deliverValue(frame, source, new Conversion(part, types.to), item, wanted);
+        frame.type = new Type("bool");
+        const test = frame.add(new Syntax(["(", ".Tag != 0U)"], [held]));
+        frame.type = wanted;
+        const none = frame.add(emptyUnion(wanted));
+        result = frame.add(new Conditional(test, present, none));
+    }
+    frame.type = outer;
+    return result;
 }
 
 // For T = Bad the union T | Bad is the type Bad, and the generic struct still has both alternatives. A caller with a Bad

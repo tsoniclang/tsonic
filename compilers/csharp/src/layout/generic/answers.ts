@@ -50,17 +50,17 @@ export class CSharpLanguage implements Language {
     private readonly program: borrow<Program, program>;
     private readonly source: borrow<Definitions, source>;
     private readonly natives: borrow<Operations, natives>;
-    private readonly inputs: origins<LentInputs, program | selected>;
+    private readonly inputs: origins<LentInputs, program | selected | needs>;
     private readonly table: Rules;
     private readonly operation: Id<Rule>;
     private readonly constant: Id<Rule>;
     private readonly field: Id<Rule>;
 
-    constructor(program: Program, selected: Selection, source: Definitions, natives: Operations) {
+    constructor(program: Program, selected: Selection, needs: Needs, source: Definitions, natives: Operations) {
         this.program = program;
         this.source = source;
         this.natives = natives;
-        this.inputs = new LentInputs(program, selected);
+        this.inputs = new LentInputs(program, selected, needs);
         let table = new Rules();
         this.operation = table.add("An operation of .NET for one type");
         this.constant = table.add("A value known at compile time");
@@ -104,9 +104,16 @@ export class CSharpLanguage implements Language {
     }
 }
 
-// Whether the tag of the union answers: the test names some of its alternatives. A value of another one that the argument
-// makes the same type must have the tag of the one that is named: for T = Bad, T | Bad holds a Bad as Bad.
-export function readsTag(program: Program, needs: Needs, subject: TypeId, choice: Choice): boolean {
+// Whether the value itself answers: the test names some of the alternatives of its union. A value of another one that the
+// argument makes the same type must have the tag of the one that is named: for T = Bad, T | Bad holds a Bad as Bad. A union
+// without a family has no tags of its own, and its alternatives are told apart by their type.
+export function tellsItself(
+    program: Program,
+    source: Definitions,
+    needs: Needs,
+    subject: TypeId,
+    choice: Choice,
+): boolean {
     const types: borrow<Types> = program.types;
     if (choice.disposal || !types.kind(subject).same(kindUnion)) {
         return false;
@@ -115,12 +122,13 @@ export function readsTag(program: Program, needs: Needs, subject: TypeId, choice
     if (question.predicate !== null || question.alternatives.count() === 0) {
         return false;
     }
+    const typed = unwritable(program, source, subject);
     let found: uint32 = 0;
     for (let i: uint32 = 0; i < types.memberCount(subject); i += 1) {
         const arm = types.member(subject, i);
         if (wanted(question, arm)) {
             found += 1;
-        } else if (strays(types, question, subject, arm)) {
+        } else if (!typed && strays(types, question, subject, arm)) {
             return false;
         }
     }

@@ -246,6 +246,7 @@ export function selectedResult(definition: WrittenDefinition, type: Type, result
 export function unionLoan(type: Type): Type {
     let result = unionLoanType();
     result.product = type.union ? type.product : null;
+    result.byType = type.variant;
     result.term = type.term;
     result.scope = type.scope;
     return result;

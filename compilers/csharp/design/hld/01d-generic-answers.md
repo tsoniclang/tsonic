@@ -272,7 +272,17 @@ A call that only computes with the number passes it as a type: `half<N>()` is `H
     if (Variant.Is<TPair, One<A>>(in pair)) { ref One<A> one = ref Variant.Item<TPair, One<A>>(ref pair); … }
     TPair next = Variant.Of<TPair, Bad>(bad);
 
-These are static members of an interface on a struct, so the native compiler binds them and no test of a type runs. For `A = B` both bounds name one interface, and the struct has one alternative. A union that is only read is a `UnionLoan` in every function, which needs no struct. A union whose alternatives name each parameter in a place of its own, such as `One<T> | Two<T> | Bad`, has a family and keeps its own arguments.
+These are static members of an interface on a struct, so the native compiler binds them and no test of a type runs. For `A = B` both bounds name one interface, and the struct has one alternative. A union that is only read is a `UnionLoan` in every function, which needs no struct and no argument:
+
+    function first<A, B>(x: Pair<A, B>): boolean { return is<One<A>>(x); }
+
+    static bool First<A, B>(UnionLoan x) => x.Holds<One<A>>();
+
+Such a loan, and a value of `TPair`, tells its alternatives apart by their type and never by a tag. The tag belongs to the struct of one caller: `One<int>` has the number of its class in `One<int> | Bad` and a number of its own in `One<int> | One<string>`, and for swapped arguments one tag means the other alternative. `Holds<T>` is the native test of the object behind the loan. A test that names several alternatives asks each of them, and absence is still tag zero. A loan that goes on to a union with a family takes the numbers of that family: `x.Renumber<One<A>>(7U)`. A test that no alternative names, such as `is<Clone>(x)`, asks the struct, so a function with such a test takes the struct as its argument.
+
+For `T = U = Bad` the union `T | U | Bad` is the type `Bad`, which is no union. The caller then gives `Only<Bad>`, a struct of the runtime with this one alternative. It makes the struct from its `Bad` and takes the `Bad` out of a result.
+
+A union whose alternatives name each parameter in a place of its own, such as `One<T> | Two<T> | Bad`, has a family and keeps its own arguments.
 
 **Two type functions with the same result.** With `F<int32>` and `G<int32>` equal, `Queue<F>` and `Queue<G>` are both `Queue<TEntries>` with one `TEntries`. The language has two types there, and the program can tell them apart only by their identity: a `typeid`, a test, a union with both, two selected answers, or the signature of an exported function. `F` is written beside its storage where its identity counts, directly or through further calls and fields: `Queue<F, TEntries>`, with an empty struct for each type function. This is the rule that `N` has. A wrapper around the storage of the second type is no substitute, because a caller passes `ref` to a plain `ListBlock<int>`, and there is no `ref` from that value to a wrapper.
 
@@ -286,7 +296,7 @@ These are static members of an interface on a struct, so the native compiler bin
 
 `grid.box` must be exactly the `Box<N>` that `touch` gets for `other`. A struct that reads the length of `TRows` would make another type of it. So the class needs `N`. It does not need it for a function that only computes with the number: `half<N>()` is `Half<Length<TRows, T>>()`. What counts is whether the parameter of the called function reaches an argument of a generic type or a `typeid`, directly or through further calls. C# cannot compute `T[N]` from `T` and `N`: the length of an `InlineArray` is a constant (CS0182), and a type parameter has no member types (CS0704). So the storage is an argument of its own.
 
-An input that no place keeps is a span and has no extra argument:
+An input that no place keeps is a span and has no extra argument. What decides is the one written body, not its applications:
 
     function at<N extends comptime<uint32>>(rows: int32[N], i: uint32): int32 { return i < N ? rows[i] : 0; }
 

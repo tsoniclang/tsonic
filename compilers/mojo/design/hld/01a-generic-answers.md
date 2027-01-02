@@ -239,7 +239,7 @@ An owned object that the body takes apart has one slot for each field, with the 
         @staticmethod
         def step[C: AnyType](mut releases: Releases[C], caller: C) raises Failure: ...
 
-    struct Pair[T: Movable, U: Movable](Movable, not Deinitable, Planned, Stepped, Deep):
+    struct Pair[T: Movable, U: Movable](Movable, not Deinitable, Called, Stepped, Deep):
         comptime isdeep: Bool = deep[Self.T]() or deep[Self.U]()
         @staticmethod
         def step[C: AnyType](mut releases: Releases[C], caller: C) raises Failure:
