@@ -29,15 +29,11 @@ export function functionClasses(callables: Callables): string {
             names.push(name);
             inputs.push(family.loan(i) ? `Loan<${name}> a${i}` : `${family.mode(i)}${name} a${i}`);
         }
-        let output = "void";
-        if (family.result !== "void") {
-            names.push("U");
-            const lent = family.result !== "value";
-            const changes = family.result === "change" || family.changes;
-            output = !lent ? "U" : family.stored ? "Loan<U>" : changes ? "ref U" : "ref readonly U";
-        }
-        const types = names.len() === 0 ? "" : `<${names.join(", ")}>`;
-        lines.push(`internal abstract class ${family.name}${types} : Callable`);
+        names.push("U");
+        const lent = family.result !== "value";
+        const changes = family.result === "change" || family.changes;
+        const output = !lent ? "U" : family.stored ? "Loan<U>" : changes ? "ref U" : "ref readonly U";
+        lines.push(`internal abstract class ${family.name}<${names.join(", ")}> : Callable`);
         lines.push("{");
         lines.push(`    internal abstract ${output} Invoke(${inputList(callables, family, inputs)});`);
         lines.push("}");
@@ -140,6 +136,9 @@ function declared(symbols: Symbols, form: CallableForm, family: CallableFamily):
 }
 
 function output(symbols: Symbols, form: CallableForm, family: CallableFamily): string {
+    if (form.result === "void") {
+        return symbols.support("Unit");
+    }
     if (!form.lends()) {
         return symbols.spelling(typeName(form.output));
     }
@@ -216,7 +215,7 @@ export function functionClass(
     const head = `internal override ${output(symbols, form, family)} Invoke(${inputs})`;
     let action: string;
     if (form.result === "void") {
-        action = ` => ${call};`;
+        action = ` { ${call}; return default; }`;
     } else if (!form.lends()) {
         action = form.output.optional && !result.optional ? ` => ${stored(form.output, call)};` : ` => ${call};`;
     } else if (family.stored) {

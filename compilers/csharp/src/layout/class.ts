@@ -17,6 +17,9 @@ import {
     kindChar,
     kindInt8,
     kindUInt8,
+    kindNominal,
+    kindRecord,
+    kindUnion,
     type Kind,
 } from "@types/domains/domains";
 import type { ClassLayout, Field } from "@core/storage/layout";
@@ -130,6 +133,18 @@ export function ownStruct(program: Program, type: TypeId): boolean {
         return true;
     }
     return layout.form.external === null && layout.form.category === null && !layout.form.device;
+}
+
+// The same for the declaration of a class: no shared object, and no type of another assembly.
+export function openStruct(program: Program, type: TypeId): boolean {
+    const form = program.classForm(type);
+    return form !== null && !form.reference && form.external === null && form.category === null && !form.device;
+}
+
+// `T | null`, a class, a record or a union, which C# writes as a struct with the same parameters.
+export function inlineValue(program: Program, type: TypeId): boolean {
+    const kind = program.types.kind(type);
+    return kind.same(kindUnion) || kind.same(kindRecord) || kind.same(kindNominal);
 }
 
 export function identity(program: Program, type: TypeId): boolean {

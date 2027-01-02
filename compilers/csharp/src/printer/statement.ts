@@ -3,7 +3,7 @@ import type { Type } from "../tree/type.js";
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { releaseHome } from "./runtime/items.js";
-import { ReadyTask, AsyncTask } from "../tree/routine.js";
+import { ReadyTask, givesUnit, AsyncTask } from "../tree/routine.js";
 import { Aggregate, DefaultValue, Syntax, Reference, Literal, FieldAccess, Invoke, Cast } from "../tree/expression.js";
 import { typeName } from "./types.js";
 import { referenceCode } from "./loan.js";
@@ -94,7 +94,7 @@ export function statement(
             if (row.constructs && row.explicitReceiver && receiver !== null) {
                 return `return ${symbols.slots[receiver]};`;
             }
-            return is<ReadyTask | AsyncTask>(row.execution) ? "return default;" : "return;";
+            return is<ReadyTask | AsyncTask>(row.execution) || givesUnit(row) ? "return default;" : "return;";
         }
         const lead = value.byRef ? "return ref " : "return ";
         return lead + lineValue(symbols, row, index, lead, indent) + ";";

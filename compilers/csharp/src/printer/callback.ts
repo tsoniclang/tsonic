@@ -276,7 +276,7 @@ function imported(symbols: Symbols, call: DelegateCall, callers: Map<uint32, str
     const delivery = new Delivery(symbols, call, names, callers);
     const result = returned(symbols, call.result, `function(${delivery.values.join(", ")})`);
     const value = importedResult(symbols, call, result);
-    const action = `${call.result.type.keyword === "void" ? "" : "return "}${value};`;
+    const action = call.result.type.keyword === "void" ? `${value}; return default;` : `return ${value};`;
     return importedClass(symbols, call, guarded(delivery.prepare, action, releases));
 }
 

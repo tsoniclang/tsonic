@@ -20,7 +20,7 @@ export class CallableInput implements ImplicitlyCopyable {
 export class CallableFamily {
     readonly name: string;
     readonly inputs: string[];
-    // "void", "value", and for a lent result "read", "change" or "optional".
+    // "value", which includes Unit, and for a lent result "read", "change" or "optional".
     readonly result: string;
     // The inputs of which a function reads a value with a cell that can change. C# would copy it behind `in`.
     interior: Set<uint32>;
@@ -36,7 +36,7 @@ export class CallableFamily {
     constructor(name: string, inputs: owned<string[]>, result: string) {
         this.name = name;
         this.inputs = move(inputs);
-        this.result = result;
+        this.result = result === "void" ? "value" : result;
         this.interior = new Set<uint32>();
         this.kept = new Set<uint32>();
         this.stored = false;
@@ -107,11 +107,9 @@ export class CallableForm {
         for (const input of this.inputs) {
             names.push(slot(input.type));
         }
-        if (this.result !== "void") {
-            names.push(slot(this.output));
-        }
+        names.push(this.result === "void" ? "global::Tsonic.Runtime.Unit" : slot(this.output));
         const name = this.family.split(" ")[0];
-        return `global::Tsonic.Runtime.${name}${names.len() === 0 ? "" : `<${names.join(", ")}>`}`;
+        return `global::Tsonic.Runtime.${name}<${names.join(", ")}>`;
     }
 }
 
@@ -120,7 +118,8 @@ function slot(type: Type): string {
     return type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
 }
 
-// Function, ProcedureRefIn, LendingFunction. Only inputs that are not all read stand in the name.
+// Function, FunctionRefIn, LendingFunction. Only inputs that are not all read stand in the name. A function without a result
+// gives Unit, as void does in every other type argument: a field Function<T> of a class with T = void holds it.
 export function callableName(inputs: string[], result: string): string {
     let words = "";
     let plain = true;
@@ -129,15 +128,13 @@ export function callableName(inputs: string[], result: string): string {
         words += input === "in" ? "In" : input === "ref" ? "Ref" : input === "value" ? "Value" : "Loan";
     }
     const start =
-        result === "void"
-            ? "Procedure"
-            : result === "value"
-              ? "Function"
-              : result === "read"
-                ? "LendingFunction"
-                : result === "change"
-                  ? "ChangingFunction"
-                  : "FindingFunction";
+        result === "void" || result === "value"
+            ? "Function"
+            : result === "read"
+              ? "LendingFunction"
+              : result === "change"
+                ? "ChangingFunction"
+                : "FindingFunction";
     return start + (plain ? "" : words);
 }
 

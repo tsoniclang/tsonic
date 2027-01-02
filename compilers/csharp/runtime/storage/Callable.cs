@@ -3,6 +3,9 @@ using System;
 
 namespace Tsonic.Runtime;
 
+// The value of void where a type argument stands: Function<int, Unit>, Job<Unit, …>.
+internal readonly struct Unit {}
+
 // The base of every function value. The object is its own entry of the work list, so a chain of functions ends without
 // recursion and without another object.
 internal abstract class Callable : Frame

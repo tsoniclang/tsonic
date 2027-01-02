@@ -515,6 +515,11 @@ export class Variable implements ImplicitlyCopyable {
     }
 }
 
+// The Invoke of an arrow without a result. Its class is Function<T, Unit>.
+export function givesUnit(row: Routine): boolean {
+    return !row.base.isEmpty() && row.result.keyword === "void";
+}
+
 export function receiverLoan(row: Routine): boolean {
     const slot = row.receiver;
     if (slot === null || !row.explicitReceiver || !row.returnsReceiver || row.result.refReturn.isEmpty()) {

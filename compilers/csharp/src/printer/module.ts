@@ -14,7 +14,7 @@ import { Generics, activation } from "./runtime/async.js";
 import { attributes, methodAttributes } from "./attribute.js";
 import { ending, work, policy } from "./runtime/work.js";
 import { operand, parameterList } from "./code.js";
-import { type Routine, Direct, ReadyTask, IteratorBody, GatedBody } from "../tree/routine.js";
+import { type Routine, givesUnit, Direct, ReadyTask, IteratorBody, GatedBody } from "../tree/routine.js";
 import { Symbols, typeName } from "./types.js";
 import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
@@ -140,7 +140,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         args.push(`${executor.type} ${executor.name} = null!`);
         names.push(executor.name);
     }
-    const type = symbols.spelling(typeName(row.result));
+    const type = givesUnit(row) ? symbols.support("Unit") : symbols.spelling(typeName(row.result));
     const ctor = member && row.constructs;
     const parameters = symbols.arguments(row.method, row.ownerParameters, row.ownParameters);
     const where = symbols.spelling((member ? "" : row.ownerConstraints) + row.ownConstraints);

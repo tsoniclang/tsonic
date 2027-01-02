@@ -79,9 +79,10 @@ export function main(): void {
     each(items, item => { sum.set(sum.get() + item); });
     if (sum.get() !== 6) throw new Error("sum");
 }`);
-    assert.match(code, /internal abstract class ProcedureRefIn<T1, T2> : Callable/);
+    assert.match(code, /internal abstract class FunctionRefIn<T1, T2, U> : Callable/);
     assert.match(code, /internal abstract class FunctionValue<T, U> : Callable/);
-    assert.match(code, /internal abstract class Procedure<T> : Callable/);
+    assert.match(code, /internal abstract class Function<T, U> : Callable/);
+    assert.doesNotMatch(code, /Procedure/);
 });
 
 test("a function returns the place that it found", () => {
@@ -176,4 +177,24 @@ export function main(): void {
     chain = () => 2;
     if (ended.value.get() !== 1 || chain() !== 2) throw new Error("chain");
 }`);
+});
+
+test("a function without a result stands where a type parameter gives the result", () => {
+    const code = run(`import { Cell } from "common:cell";
+import { Rc } from "common:rc";
+class Work<T> { run: () => T; constructor(run: owned<() => T>) { this.run = move(run); } }
+function work<T>(run: owned<() => T>): Work<T> { return new Work<T>(move(run)); }
+function call(run: () => void): void { run(); }
+export function main(): void {
+    const count = new Rc<Cell<int32>>(new Cell<int32>(0));
+    const own = count.clone();
+    const made = work<void>(move((): void => { own.value.set(own.value.get() + 1); }));
+    made.run();
+    call(made.run);
+    call(() => { if (count.value.get() === 2) { return; } count.value.set(9); });
+    if (count.value.get() !== 2) throw new Error("count");
+    const number = work<int32>(() => 4);
+    if (number.run() !== 4) throw new Error("number");
+}`);
+    assert.match(code, /Function<(global::Tsonic\.Runtime\.)?Unit>/);
 });

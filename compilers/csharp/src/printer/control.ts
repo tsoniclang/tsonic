@@ -36,7 +36,7 @@ import {
 } from "../tree/statement.js";
 import { childCode, parameterList } from "./code.js";
 import { statement } from "./statement.js";
-import { Direct, GatedBody, IteratorBody, type Execution } from "../tree/routine.js";
+import { Direct, givesUnit, GatedBody, IteratorBody, type Execution } from "../tree/routine.js";
 import type { Routine, Block, Variable } from "../tree/routine.js";
 import type { Symbols } from "./types.js";
 
@@ -417,6 +417,7 @@ function pushNodes(stack: mut<Piece[]>, row: Routine, indent: string, block: uin
         i !== 0 &&
         is<Direct>(row.execution) &&
         row.result.keyword === "void" &&
+        !givesUnit(row) &&
         !(row.constructs && row.explicitReceiver)
     ) {
         const last = nodes[i - 1];

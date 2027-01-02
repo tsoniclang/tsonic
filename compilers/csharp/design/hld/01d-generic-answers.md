@@ -9,8 +9,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Call` of a bound member | only own structs (below) | native: a member of the bound |
 | `Call` of a bound member | only numbers and own structs without parameters, each with a C# type of its own | native: [a static object for each type](#a-static-object-for-each-type) |
 | `Call` of a bound member | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
-| `Call` of a declared function | one body | native: the arguments and the requirements go on |
-| `Call` of a declared function | several bodies, because of a `Choice` in it | parameter: [a function with several bodies](#a-function-with-several-bodies) |
+| `Call` of a declared function | | native: the arguments and the requirements go on |
 | `Call` of a native operation | one C# declaration for all arguments | native |
 | `Call` of a native operation | several C# declarations | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Call` of a function value | | native: [an abstract class for each form of function](#a-function-value) |
@@ -32,7 +31,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Shape` | a list, a task or a sequence | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface). `ListBlock<T, TItems>` has the policy of its elements in its type |
 | `Shape` | an atomic word of numbers and `boolean` | native: `Word<T>` with the generic operations of `Interlocked` |
 | `Shape` | `T[N]`, `F<T>`, an atomic word that can be a pointer | parameter: [a field whose type C# cannot write](#a-field-whose-type-c-cannot-write) |
-| `Choice` | | open: [a choice at compile time](#a-choice-at-compile-time) |
+| `Choice` | | parameter: [a choice at compile time](#a-choice-at-compile-time) |
 
 A call whose arguments are closed is no open need. It names the selected function directly.
 
@@ -72,7 +71,7 @@ An interface that only own structs answer is a C# interface. Its first parameter
 
 **The member is inlined.** `default(R)` exists only on paper if the member is inlined. Otherwise .NET clears a whole `R` at each call, 846 instead of 161 ms for a struct of 136 bytes. So each member is one call of the selected function and has `AggressiveInlining`. A policy struct has no fields, so the question does not arise there. A struct with three texts, with 64 texts and with 64 numbers all take the time of a body of their own. Evidence: `texts`, `receivers`, `large`, `extent`.
 
-**An interface with parameters.** They follow the type that answers, with the policies that the signature needs: `interface Rule<TSelf, K, V, VItems>`. A bound can name any term of the function, also a composed one: `where R : struct, Rule<R, K[], …>` is written with the C# form of `K[]`.
+**An interface with parameters.** They follow the type that answers: `interface Rule<TSelf, K, V>`. They are the parameters of its declaration and no policies. What one answer needs beside them is a parameter of the struct that answers. A bound can name any term of the function, also a composed one: `where R : struct, Rule<R, K[], …>` is written with the C# form of `K[]`.
 
 **A member that lends its receiver** has `[UnscopedRef]` on that input, in the interface and in every struct. A member with an answer that keeps the receiver takes `Loan<TSelf>`, and every answer and caller follows that form. The declared origins say so. No use of the program enters.
 
@@ -110,23 +109,21 @@ A test of `typeof(R)` in the body itself needs no object, but it copies the valu
     static bool Ask<R>(R rule) where R : struct, Rule<R> …      Ask(5)        CS0315
     static bool Same<K>(K a, K b) where K : IEqualityOperators<K, K, bool> …   Same("a", "a")   CS0311
 
-The caller passes a struct with the operations, the policy of the parameter. [What a policy adds for its type](01c-generic-classes.md#what-a-policy-adds-for-its-type) describes it:
+The caller passes a struct with the operation:
 
-    internal static bool Ask<R, RItems>(in R rule, int n) where RItems : struct, Items<R>, KeepsItems<R> => default(RItems).Keeps(in rule, n);
+    internal static bool Ask<R, RKeeps>(in R rule, int n) where RKeeps : struct, KeepsItems<R> => default(RKeeps).Keeps(in rule, n);
+
+**One parameter for each member.** `KItems` copies and ends the values of `K` and does nothing else. Each other member that the definition requires of `K` has a parameter of its own: `Map<K, V, KItems, VItems, KHash, KSame>`. Copy and end stay together, because the type alone decides both, and a container has them in its name: `ListBlock<K, KItems>`. One struct with all members of a type would break with a composed term:
+
+    function f<K extends Hash>(x: Wrap<K>) { h(x); }      // h asks Hash of Wrap<K>
+    function g<K extends Take>(x: Wrap<K>) { k(x); }      // k asks Take of Wrap<K>
+
+`ItemsWrap<K, KItems>` with both members would require both of `K`, and `f` has one of them. So each pair of a type and a member is one struct with exactly what this member requires:
+
+    internal readonly struct HashWrap<K, KHash> : HashItems<Wrap<K>> where KHash : struct, HashItems<K>
+    internal readonly struct HashRow : HashItems<Row>
 
 Evidence: `member-int`, `member-string`, `member-function`, `member-conditional`, `two-bounds-unify`, `equal-string`, `equal-bool`, `copy-int`, and the rows `IEquatable` and `300.7 to byte` of the programs that run. Speed: equal to a closed function in the native build.
-
-## A function with several bodies
-
-    function twin<T>(x: borrow<T>): T | null { if (has<Clone>(x)) { return x.clone(); } return null; }
-    function pair<T>(a: borrow<T>, b: borrow<T>): Pair<T> { return new Pair(twin(a), twin(b)); }
-
-`twin` has one body for each answer of `has`. C# cannot choose between two methods by a type parameter. Two overloads that differ only in a `where` are one signature (CS0111). The caller `pair` stays one body and gets the selected function in a struct:
-
-    internal interface TwinOf<T> { Maybe<T> Run(in T x); }
-    internal static Pair<T, TItems> Pair<T, TItems, TTwin>(in T a, in T b) where TTwin : struct, TwinOf<T>
-
-A call of `pair` with a closed type passes `TwinOfRow`, and a generic caller passes its own `TTwin` on.
 
 ## A function value
 
@@ -145,10 +142,14 @@ Each arrow and each named function that becomes a value is a class that derives 
 | Type | C# |
 |---|---|
 | `(item: T) => U` | `Function<T, U>` |
-| `(item: T) => void` | `Procedure<T>` |
-| `(item: mut<T>, n: int32) => void` | `ProcedureRefIn<T, int>` |
+| `(item: T) => void` | `Function<T, Unit>` |
+| `(item: mut<T>, n: int32) => void` | `FunctionRefIn<T, int, Unit>` |
 | `(item: owned<T>) => U` | `FunctionValue<T, U>` |
 | `(item: T) => borrow<U, item>` | `LendingFunction<T, U>`, `ref readonly U Invoke(in T a0)` |
+
+**A function without a result gives `Unit`.** C# has no `void` as a type argument. `class Work<T> { run: () => T; }` has one field `Function<T>`, and `Work<void>` is `Work<Unit>`. A value of the type `() => void` goes into this field, so its class is `Function<Unit>` too. Two classes, one with `void` and one with `Unit`, would need a conversion at each such field. `Invoke` ends with `return default;`, which costs nothing because `Unit` has no fields. A caller writes `run.Invoke();`.
+
+**A function that runs once ends with its call.** `once<() => void>` is taken by its call, and its body ends the captures. A delegate around such a function therefore owns it, also for a callback that .NET uses only during the call: `new Entry7(Transfer.Take(ref body), true)`. If .NET never calls it, the end of the delegate ends it.
 
 **One form for each input.**
 
@@ -214,7 +215,24 @@ Used at once the loan takes 177 ms, as a plain `ref` 189 ms. Free to inline it t
 
 ## A choice at compile time
 
-`if (has<Clone>(x)) { return x.clone(); } return null;` has different statements for two types. C# has a native test, `typeof(T).IsAssignableTo(…)`, but inside it `x` is still a `T` without the member (`choice-branch`, CS1061). A policy with one member for each side has not been tried on all forms. Until that is settled there is one body for each answer. This is the third level of the [shared order](../../../shared/design/hld/definitions.md), which needs the approval of the maintainer for each case, and this one has none. It is an open defect and no rule. Each of these bodies is counted and named in the report.
+    function twin<T>(x: borrow<T>): T | null { if (has<Clone>(x)) { return deep(x); } return null; }      // deep<T extends Clone>
+
+C# has a native test, `typeof(T).IsAssignableTo(…)`, but inside it `x` is still a `T` without the member (`choice-branch`, CS1061). The policy answers the test, and the body keeps both sides:
+
+    internal interface HasCloneItems<T> { bool HasClone(in T x); }
+    internal static Maybe<T> Twin<T, THasClone, TClone>(in T x) where THasClone : struct, HasCloneItems<T> where TClone : struct, CloneItems<T>
+    {
+        if (default(THasClone).HasClone(in x)) { return new(Deep<T, TClone>(in x)); }
+        return default;
+    }
+
+- The answer for a type is a constant. Only a union whose alternatives answer differently tests its tag: `x.tag == 1`. Shared says which alternatives answer yes.
+- A member that only one side uses is a requirement like any other. Shared proves for each type that reaches the other side only that no call is left. The struct for such a type throws.
+- A test of the type of a value, `is<string>(key)`, has a second member with the value as that type: `ref readonly string AsString(in K x)`. It returns the place itself and copies nothing.
+- A test on two parameters, such as `has<Same>(pair)` for a `Pair<A, B>`, is one member for the pair.
+- The same test at several places is one member.
+
+The native compiler knows the constant and drops the other side. 100 million calls with a number take 41 ms and 39 ms in a closed function, not inlined 156 and 198 ms, with a text 219 and 339 ms. The function needs `AggressiveInlining` if a closed function of this size is inlined: the other side still counts for the size, and the same loop takes 158 ms without it. Evidence: `generic-policy-evidence-choice`.
 
 ## What a caller supplies
 
@@ -222,8 +240,7 @@ Used at once the loan takes 177 ms, as a plain `ref` 189 ms. Free to inline it t
 |---|---|
 | a parameter with the same need | its requirement: `RItems`, or the bound |
 | `T \| null` | `MaybeItems<T, TItems>` from the policy of `T` |
-| a list, a class or a record with parameters | `StoredItems<ListBlock<T, TItems>>`, `StoredItems<Box<T, TItems>>`. A member of a bound: the policy struct of the class with its parameters, `ItemsWrap<K, R, RItems>` |
-| a function of the program for each type, such as `hash`, on a composed term | the policy struct of that form, `ItemsBox<T, TItems>`, which calls the function with the policies of its parts |
+| a list, a class or a record with parameters | copy and end: `StoredItems<ListBlock<T, TItems>>`, `StoredItems<Box<T, TItems>>`. Another member: the struct of this member for the class, `KeepsWrap<K, R, RKeeps>` |
 | a number term | the generic struct that computes it |
 
 No caller gets a closed body because its argument is composed.

@@ -303,9 +303,10 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
             continue;
         }
         if (callback !== null && !input.entry.isEmpty()) {
+            const owned = input.retained || symbols.callables.once.contains(callback);
             const prefix = input.retained ? "" : "using ";
-            const binding = input.retained ? input.type.taken(`a${i}`) : `a${i}`;
-            before.push(`${prefix}var cb${i} = new Entry${callback}(${binding}, ${input.retained});`);
+            const binding = owned ? input.type.taken(`a${i}`) : `a${i}`;
+            before.push(`${prefix}var cb${i} = new Entry${callback}(${binding}, ${owned});`);
             inputs.push(`new global::System.Action<${input.entry}>(cb${i}.Invoke)`);
             continue;
         }
@@ -330,9 +331,10 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
             continue;
         }
         if (callback !== null) {
-            const own = input.retained;
+            // The call of a function that runs once ends it. So the delegate takes it and ends it if no call came.
+            const own = input.retained || symbols.callables.once.contains(callback);
             const binding = own ? input.type.taken(`a${i}`) : `a${i}`;
-            const prefix = own ? "" : "using ";
+            const prefix = input.retained ? "" : "using ";
             before.push(`${prefix}var cb${i} = new Callback${callback}(${caller}${binding}, ${own});`);
             inputs.push(`new ${input.native}(cb${i}.Invoke)`);
             continue;

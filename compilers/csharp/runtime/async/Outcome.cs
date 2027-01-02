@@ -4,8 +4,6 @@ using System.Threading.Tasks;
 
 namespace Tsonic.Runtime;
 
-internal readonly struct Unit {}
-
 // The generated body starts before Attach. Its first incomplete wait
 // installs Current. A resume returns only at the next wait or completion.
 internal abstract class Flow
