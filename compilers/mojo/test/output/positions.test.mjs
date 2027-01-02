@@ -822,11 +822,16 @@ export function main(): void {
     await runInstalled(output);
 });
 
-test("a read of a whole tagged union shares the parameter result with a scalar and text", async () => {
+test("a read of a whole tagged union or optional shares the parameter result with a scalar and text", async () => {
     const source = `
 class Left { n: int32; constructor(n: int32) { this.n = n; } }
 class Right { n: int32; constructor(n: int32) { this.n = n; } }
 type Part = Left | Right;
+class Visits {
+    count: int32;
+    constructor() { this.count = 0; }
+    index(this: mut<Visits>): uint32 { this.count += 1; return 0; }
+}
 function item<T>(items: T[], index: uint32): borrow<T, items> {
     return items[index];
 }
@@ -841,8 +846,16 @@ function check(value: Part): int32 {
 }
 export function main(): void {
     const parts = new Shelf<Part>([new Left(31), new Right(12)]);
+    const choices = new Shelf<Left | null>([new Left(17), null]);
+    const names = new Shelf<string | null>([null, "word"]);
     const numbers = new Shelf<int32>([42]);
     const words = new Shelf<string>(["item"]);
+    let visits = new Visits();
+    const first: borrow<Left | null> = choices.peek(visits.index());
+    const last: borrow<string | null> = names.peek(1);
+    if (visits.count !== 1) throw new Error("evaluated twice");
+    if (first === null || first.n !== 17 || choices.peek(1) !== null) throw new Error("optional object");
+    if (last === null || last !== "word" || names.peek(0) !== null) throw new Error("optional text");
     if (check(parts.peek(0)) !== 31 || check(parts.peek(1)) !== -12) throw new Error("union");
     if (numbers.peek(0) !== 42 || words.peek(0) !== "item") throw new Error("scalar or text");
 }
@@ -853,4 +866,38 @@ export function main(): void {
     assert.equal(code.match(/^ *def item(?:_\w+)?[\[(]/gm)?.length, 1);
     assert.match(code, /def peek[^\n]* -> ReadOf\[/);
     await runInstalled(output);
+});
+
+test("an optional assembled from an arm lends its payload and a stored optional keeps its table origin", async () => {
+    const source = `
+class Row { n: int32; constructor(n: int32) { this.n = n; } }
+class Table<T> {
+    rows: T[];
+    constructor(rows: owned<T[]>) { this.rows = move(rows); }
+    at(index: uint32): borrow<T, this> { return this.rows[index]; }
+    append(this: mut<Table<T>>, row: owned<T>): void { this.rows.push(move(row)); }
+}
+function present(row: Row, take: boolean): borrow<Row | null, row> {
+    return take ? row : null;
+}
+export function main(): void {
+    let table = new Table<Row | null>([new Row(5), null]);
+    const row: borrow<Row | null> = table.at(0);
+    if (row === null) throw new Error("absent");
+    const other: borrow<Row | null> = present(row, true);
+    if (other === null || other.n !== 5 || present(row, false) !== null) throw new Error("projection");
+    table.append(null);
+}
+`;
+    const output = await emitInstalled("optional-supply", { "main.ts": source }, undefined, ["lang:all"]);
+    const code = generated(output);
+    assert.match(code, /def present[^\n]* -> Optional\[Pointer\[Row,/);
+    await runInstalled(output);
+    const invalid = source
+        .replace("    table.append(null);", "")
+        .replace("    if (row === null)", "    table.append(null);\n    if (row === null)");
+    await assert.rejects(
+        emitInstalled("optional-conflict", { "main.ts": invalid }, undefined, ["lang:all"]),
+        /LOAN02|ACCESS03/,
+    );
 });

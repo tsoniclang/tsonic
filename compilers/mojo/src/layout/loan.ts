@@ -100,7 +100,12 @@ export function loanForm(program: Program, type: TypeId, change: boolean): LoanF
 }
 
 // A loan of an alternative cannot supply the address of the union containing it.
-export function wholeLoan(program: Program, type: TypeId, supply: UnionSupply | null): boolean {
+export function wholeLoan(
+    program: Program,
+    type: TypeId,
+    supply: UnionSupply | null,
+    parameterResult: boolean,
+): boolean {
     if (
         supply === null ||
         supply.unknown ||
@@ -112,7 +117,11 @@ export function wholeLoan(program: Program, type: TypeId, supply: UnionSupply | 
         return false;
     }
     const form = loanForm(program, type, false);
-    return form.same(loanUnion) || form.same(loanWide);
+    return (
+        form.same(loanUnion) ||
+        form.same(loanWide) ||
+        (parameterResult && form.same(loanMaybe) && supply.whole && !supply.copied && !supply.moved)
+    );
 }
 
 // Read inputs keep a library address by reference. Inline cells instead require a pointer, even for two identical loans.

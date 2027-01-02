@@ -1,5 +1,6 @@
 import { fieldOrigins, storageOrigins } from "../frame/origins.js";
-import { parameterIndex, parameterType, variablePosition, suppliedPosition } from "./parameters.js";
+import type { InstanceKey } from "@core/storage/key";
+import { parameterIndex, parameterType, variableLoan, variablePosition, suppliedPosition } from "./parameters.js";
 import { type Generics } from "../../layout/generic.js";
 import type { UnionSupply } from "@program/targets/publication/select";
 import { rowCount, rowAt } from "@platform/list";
@@ -643,7 +644,7 @@ export function boundContent(
     }
     const shown = onlyArm(link.program, source) ?? source;
     if (content.read() && parameterType(link, shown)) {
-        const inside = onlyArm(link.program, type) ?? type;
+        const inside = shown.same(source) ? type : (onlyArm(link.program, type) ?? type);
         const value = declaredType(link, shown, inside);
         const loan = readLoan(link, value, from);
         return shown.same(source) ? loan : link.typeOf1(intrinsicOptional, loan);
@@ -918,7 +919,16 @@ export function wholeResult(link: Link, body: uint32 | null, type: TypeId, mode:
     if (body === null || !mode.read()) {
         return false;
     }
-    return wholeUnion(link, type, link.layout.selected.unions.result(body));
+    const supply = link.layout.selected.unions.result(body);
+    if (!loanForm(link.program, type, false).same(loanMaybe)) {
+        return wholeUnion(link, type, supply);
+    }
+    // An optional in place of T is the stored owner. T | null lends only its payload.
+    if (link.inDevice() || body >= link.program.instances() || !wholeLoan(link.program, type, supply, true)) {
+        return false;
+    }
+    const id = new Id<InstanceKey>(body);
+    return variableLoan(link, id, link.names.families.source.result(id));
 }
 export function resultPointer(link: mut<Link>, type: TypeId): Id<Type> {
     const target = valueType(link, type);
@@ -936,7 +946,11 @@ export function wholeInput(link: Link, type: TypeId, body: uint32, position: uin
     return true;
 }
 export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null): boolean {
-    return !link.inDevice() && wholeLoan(link.program, type, supply) && link.names.structs.at(type).readName !== null;
+    return (
+        !link.inDevice() &&
+        wholeLoan(link.program, type, supply, false) &&
+        link.names.structs.at(type).readName !== null
+    );
 }
 
 // An interface value comes by its bits, so that a loan of it has the origin that the value carries.

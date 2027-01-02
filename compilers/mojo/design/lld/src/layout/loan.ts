@@ -62,7 +62,12 @@ export class Loans {
     }
 }
 
-/** [lld] The selected supply must guarantee a whole tagged union. A narrower, lent or unknown input still requires the union view. */
-export function wholeLoan(program: Program, type: TypeId, supply: UnionSupply | null): boolean {
+/** [lld] The selected supply must guarantee a whole union. An optional delivered as a type argument needs its stored owner and a read of the parameter itself as the result. A constructed optional keeps the loan of its arm. A narrower, lent or unknown supply still requires the view. */
+export function wholeLoan(
+    program: Program,
+    type: TypeId,
+    supply: UnionSupply | null,
+    parameterResult: boolean,
+): boolean {
     design();
 }

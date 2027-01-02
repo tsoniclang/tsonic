@@ -173,7 +173,7 @@ export function contentType(link: mut<Link>, type: TypeId, content: PassingMode)
 }
 
 /** [lld] Use a whole typed host union only if every supplier has the exact owner or delivers a moved or copied payload. Retain the view for narrower, lent and unknown deliveries. */
-/** [lld] A read result proven to point to a whole union uses a pointer to the owner on both sides of the call. */
+/** [lld] A read result proven to point to a whole union uses a pointer to the owner on both sides of the call. For an optional, use that address only when the whole optional substitutes for the result parameter itself. The caller projects a view if needed. A written optional of the parameter still returns an optional loan. Keep pointer origins tied to the supplied owner and project the read at the call once. */
 export function wholeResult(link: Link, body: uint32 | null, type: TypeId, mode: PassingMode): boolean {
     design();
 }

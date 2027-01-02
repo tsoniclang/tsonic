@@ -86,7 +86,7 @@ export function dependence(
             result !== null &&
             output.mode.read() &&
             subject.position(program, result) !== null &&
-            wholeLoan(program, output.type, layout.selected.unions.result(i))
+            wholeLoan(program, output.type, layout.selected.unions.result(i), true)
         ) {
             positions.whole = result;
         } else if (result !== null && (!output.mode.owned() || recorded(program, result))) {
