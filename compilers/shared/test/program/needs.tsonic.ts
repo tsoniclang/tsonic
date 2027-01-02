@@ -35,6 +35,7 @@ import {
 } from "../../src/program/targets/needs/need.js";
 import {
     CallRange,
+    DeclaredAnswer,
     Contract,
     Loans,
     MemberEffects,
@@ -149,7 +150,18 @@ export function declaredContract(uniform: boolean): boolean {
     types.append(new Id<TypeRow>(8));
     let bounds = new IdList<TypeRow>();
     bounds.append(new Id<TypeRow>(7));
-    const range = new Range(move(bounds), move(types), false, uniform, true, move(contract), new CallRange(true));
+    let answers = createList<DeclaredAnswer>();
+    appendRow(answers, new DeclaredAnswer(new Id<TypeRow>(8), true));
+    const range = new Range(
+        move(bounds),
+        move(answers),
+        move(types),
+        false,
+        uniform,
+        true,
+        move(contract),
+        new CallRange(true),
+    );
     const view: borrow<Contract | null> = range.contract;
     if (view === null) {
         return false;
@@ -158,6 +170,8 @@ export function declaredContract(uniform: boolean): boolean {
     return (
         receiver !== null &&
         receiver.mutable() &&
+        rowCount(range.answers) === 1 &&
+        rowAt(range.answers, 0).term.position === 8 &&
         rowAt(view.inputs, 0).owned() &&
         rowAt(view.inputs, 1).read() &&
         view.lendsReceiver &&
