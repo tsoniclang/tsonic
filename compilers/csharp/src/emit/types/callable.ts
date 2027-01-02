@@ -94,6 +94,9 @@ function entered(choices: Alternatives, layout: mut<Layout>, form: CallableForm,
     if (called) {
         layout.callables.called.insert(type.position);
     }
+    if (layout.shapes.program.types.at(type).once()) {
+        layout.callables.once.insert(type.position);
+    }
     let family: mut<CallableFamily> = layout.callables.families[form.family];
     for (let i: uint32 = 0; i < form.inputs.len(); i += 1) {
         const input = form.inputs[i];

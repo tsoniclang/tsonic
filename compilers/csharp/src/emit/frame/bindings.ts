@@ -316,7 +316,11 @@ export class Homes {
             // The inputs of the constructor of its class. A loan is a Loan<T> there.
             for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
                 const slot = this.local(rowAt(signature.captures, i));
-                if (!routine.variables[slot].mode.isEmpty()) {
+                if (routine.variables[slot].mode.isEmpty()) {
+                    if (!routine.result.refReturn.isEmpty()) {
+                        routine.lent.insert(slot);
+                    }
+                } else {
                     routine.variables[slot].backing = routine.variables[slot].name;
                 }
                 routine.variables[slot].localStorage = false;
@@ -438,7 +442,7 @@ export class Homes {
         ) {
             return null;
         }
-        return item.backing.isEmpty() ? item.name : item.backing + ".Value";
+        return item.backing.isEmpty() ? item.name : item.backing + item.type.content();
     }
 }
 

@@ -939,7 +939,13 @@ export function main(): void {
 
 test("adjacent calls share a handler only while the live owner set stays the same", () => {
     const code = moduleSource(
-        run(`function check(n: int32, i: int32): void {
+        run(`import { drop } from "lang:classes";
+class Mark {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop close(this: mut<Mark>): void { this.n = 0; }
+}
+function check(n: int32, i: int32): void {
     if (n === i) throw new Error("stop");
 }
 function checked(n: int32, i: int32): int32 {
@@ -947,14 +953,14 @@ function checked(n: int32, i: int32): int32 {
     return i;
 }
 class Table {
-    indices: int32[];
-    values: int32[];
+    indices: Mark[];
+    values: Mark[];
     constructor(n: int32) {
-        this.indices = [1, 2];
+        this.indices = [new Mark(1), new Mark(2)];
         check(n, 1);
         const second = checked(n, 2);
         check(n, second + 1);
-        this.values = [second, 4];
+        this.values = [new Mark(second), new Mark(4)];
         check(n, 4);
         check(n, 5);
     }
@@ -962,7 +968,7 @@ class Table {
 function build(n: int32): int32 {
     try {
         const t = new Table(n);
-        return t.values[0] + t.indices[0];
+        return t.values[0].n + t.indices[0].n;
     } catch (error) {
         if (error.message === "stop") return -1;
         throw move(error);
@@ -980,8 +986,8 @@ export function main(): void {
     assert.equal(body.match(/catch \(Fault\)/g)?.length, 2);
     assert.match(body, /Check\(n, 1\);[^}]*Checked\(n, 2\);[^}]*Check\(n,/);
     assert.match(body, /Check\(n, 4\);[^}]*Check\(n, 5\);/);
-    assert.equal(body.match(/this\._indices\.End\(\)/g)?.length, 2);
-    assert.equal(body.match(/this\._values\.End\(\)/g)?.length, 1);
+    assert.equal(body.match(/this\._indices\.End\(\)/g)?.length, 1);
+    assert.equal(body.match(/ReleaseTable\.End\(ref this\)/g)?.length, 1);
 });
 
 test("a release policy respects an authored type and the field of an unconstructed list item", () => {

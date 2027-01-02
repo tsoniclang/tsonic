@@ -246,6 +246,11 @@ export class Type implements ImplicitlyCopyable {
         this.address = false;
         this.refReturn = "";
     }
+
+    // What reads the place of a stored loan. A loan of `T | null` has no place if the value is absent.
+    content(): string {
+        return this.lentOptional ? ".OrAbsent()" : ".Value";
+    }
 }
 
 export function unionLoanType(): Type {

@@ -6,13 +6,18 @@ const count = (code, pattern) => [...code.matchAll(pattern)].length;
 
 // Counts the ends of its values. `Note` says in which order they come.
 const notes = `import { Cell } from "common:cell";
-const ended = new Cell<int32>(0);
+import { Rc } from "common:rc";
+import { drop } from "lang:classes";
+type Log = Rc<Cell<int32>>;
 class Note {
     readonly id: int32;
-    constructor(id: int32) { this.id = id; }
-    @drop end(this: mut<Note>): void { ended.set(ended.get() * 10 + this.id); }
+    private readonly log: Log;
+    constructor(id: int32, log: Log) { this.id = id; this.log = log.clone(); }
+    @drop end(this: mut<Note>): void { this.log.value.set(this.log.value.get() * 10 + this.id); }
 }
 function use(a: Note, b: Note): int32 { return a.id + b.id; }
+function own(a: Note): int32 { return a.id; }
+function start(): Log { return new Rc<Cell<int32>>(new Cell<int32>(0)); }
 `;
 
 test("an arrow is a class with its captures, and one object without captures", () => {
@@ -56,6 +61,7 @@ export function main(): void {
 
 test("the name of the class says how the inputs are passed", () => {
     const code = run(`import { Copy } from "lang:capabilities";
+import { Cell } from "common:cell";
 class Row { n: int32; constructor(n: int32) { this.n = n; } }
 function change<T>(item: mut<T>, f: (item: mut<T>, by: int32) => void): void { f(item, 3); }
 function take<T, U extends Copy>(item: owned<T>, f: (item: owned<T>) => U): origins<U, f> { return f(move(item)); }
@@ -68,10 +74,10 @@ export function main(): void {
     change(number, (item, by) => { item += by; });
     if (number !== 4) throw new Error("number");
     if (take(move(row), item => item.n) !== 4) throw new Error("take");
-    let sum: int32 = 0;
+    const sum = new Cell<int32>(0);
     const items: int32[] = [1, 2, 3];
-    each(items, item => { sum += item; });
-    if (sum !== 6) throw new Error("sum");
+    each(items, item => { sum.set(sum.get() + item); });
+    if (sum.get() !== 6) throw new Error("sum");
 }`);
     assert.match(code, /internal abstract class ProcedureRefIn<T1, T2> : Callable/);
     assert.match(code, /internal abstract class FunctionValue<T, U> : Callable/);
@@ -92,37 +98,39 @@ export function main(): void {
 
 test("the captures of a function end once, the last one first", () => {
     run(`${notes}function make(a: owned<Note>, b: owned<Note>): () => int32 { return move(() => use(a, b)); }
-function called(): int32 { const f = make(new Note(1), new Note(2)); return f() + f(); }
-function unused(): void { const f = make(new Note(3), new Note(4)); }
-function handed(): int32 { const f = make(new Note(5), new Note(6)); const g = move(f); return g(); }
-function discarded(): void { make(new Note(7), new Note(8)); }
+function called(ended: Log): int32 { const f = make(new Note(1, ended), new Note(2, ended)); return f() + f(); }
+function unused(ended: Log): void { const f = make(new Note(3, ended), new Note(4, ended)); }
+function handed(ended: Log): int32 { const f = make(new Note(5, ended), new Note(6, ended)); const g = move(f); return g(); }
+function discarded(ended: Log): void { make(new Note(7, ended), new Note(8, ended)); }
 export function main(): void {
-    if (called() !== 6 || ended.get() !== 21) throw new Error("called");
-    ended.set(0); unused();
-    if (ended.get() !== 43) throw new Error("unused");
-    ended.set(0);
-    if (handed() !== 11 || ended.get() !== 65) throw new Error("moved");
-    ended.set(0); discarded();
-    if (ended.get() !== 87) throw new Error("discarded");
+    const ended = start();
+    if (called(ended) !== 6 || ended.value.get() !== 21) throw new Error("called");
+    ended.value.set(0); unused(ended);
+    if (ended.value.get() !== 43) throw new Error("unused");
+    ended.value.set(0);
+    if (handed(ended) !== 11 || ended.value.get() !== 65) throw new Error("moved");
+    ended.value.set(0); discarded(ended);
+    if (ended.value.get() !== 87) throw new Error("discarded");
 }`);
 });
 
 test("they end once after a failure and out of a list", () => {
     run(`${notes}function fail(a: Note): int32 { if (a.id > 0) { throw new Error("stop"); } return 0; }
-function failing(): int32 { const a = new Note(1); const f = move(() => fail(a)); return f(); }
-function listed(): int32 {
+function failing(ended: Log): int32 { const a = new Note(1, ended); const f = move(() => fail(a)); return f(); }
+function listed(ended: Log): int32 {
     let list: (() => int32)[] = [];
-    for (let i: int32 = 1; i < 4; i += 1) { const a = new Note(i); list.push(move(() => a.id)); }
+    for (let i: int32 = 1; i < 4; i += 1) { const a = new Note(i, ended); list.push(move(() => own(a))); }
     let sum: int32 = 0;
     for (const f of list) { sum += f(); }
     return sum;
 }
 export function main(): void {
+    const ended = start();
     let failed = false;
-    try { failing(); } catch (error) { failed = true; }
-    if (!failed || ended.get() !== 1) throw new Error("failure");
-    ended.set(0);
-    if (listed() !== 6 || ended.get() !== 321) throw new Error("list");
+    try { failing(ended); } catch (error) { failed = true; }
+    if (!failed || ended.value.get() !== 1) throw new Error("failure");
+    ended.value.set(0);
+    if (listed(ended) !== 6 || ended.value.get() !== 321) throw new Error("list");
 }`);
 });
 
@@ -160,11 +168,12 @@ export function main(): void {
 test("a deep chain of functions ends without recursion", () => {
     run(`${notes}function wrap(f: owned<() => int32>): () => int32 { return move(() => f()); }
 export function main(): void {
-    const first = new Note(1);
-    let chain: () => int32 = move(() => first.id);
+    const ended = start();
+    const first = new Note(1, ended);
+    let chain: () => int32 = move(() => own(first));
     for (let i: int32 = 0; i < 200000; i += 1) { chain = wrap(move(chain)); }
-    if (ended.get() !== 0) throw new Error("early");
+    if (ended.value.get() !== 0) throw new Error("early");
     chain = () => 2;
-    if (ended.get() !== 1 || chain() !== 2) throw new Error("chain");
+    if (ended.value.get() !== 1 || chain() !== 2) throw new Error("chain");
 }`);
 });

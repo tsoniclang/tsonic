@@ -686,10 +686,14 @@ function aggregateWritten(shapes: Shapes, scopes: Scopes | null, written: Writte
     if (form === null) {
         return row;
     }
-    const names = argumentTypes(shapes, scopes, written);
+    let types: Type[] = [];
+    const names = argumentTypes(shapes, scopes, written, types);
     const args = names.len() === 0 ? "" : "<" + names.join(", ") + ">";
     let result = row.named(form.stem + args);
     result.called = form.called;
+    for (const item of types) {
+        result.include(item);
+    }
     result.product = shapes.table.generics.product(shapes.program, written.type);
     if (result.storage()) {
         result.itemRelease = `${result.indirect ? "OwnedItems" : "StoredItems"}<${form.stem}${args}>`;
@@ -707,8 +711,9 @@ export function hookName(shapes: Shapes, type: TypeId): string {
     return "CompilerServices.Hook" + shapes.table.endNames[type.position];
 }
 
-// The type arguments of an application, then the policies, then the extra types.
-export function argumentTypes(shapes: Shapes, scopes: Scopes | null, written: Written): string[] {
+// The type arguments of an application, then the policies, then the extra types. `types` gets those that stand in the
+// source.
+export function argumentTypes(shapes: Shapes, scopes: Scopes | null, written: Written, types: mut<Type[]>): string[] {
     const program: borrow<Program> = shapes.program;
     const definitions: borrow<Definitions> = shapes.table.definitions;
     const form: borrow<GenericForm | null> = shapes.table.generics.form(written.type);
@@ -724,6 +729,7 @@ export function argumentTypes(shapes: Shapes, scopes: Scopes | null, written: Wr
         const item = kind.same(kindVoid)
             ? new Type("global::Tsonic.Runtime.Unit")
             : itemType(shapes, scopes, use[i].actual);
+        types.push(item);
         names.push(slotName(item));
         if (form !== null && !form.names[i].policy.isEmpty()) {
             policies.push(itemPolicy(shapes, item));
@@ -736,6 +742,7 @@ export function argumentTypes(shapes: Shapes, scopes: Scopes | null, written: Wr
         for (const extra of form.extras) {
             const field = program.field(program.at(fieldRun(program, written.type), extra.field));
             const item = armType(shapes, field.type);
+            types.push(item);
             names.push(slotName(item));
             if (!extra.policy.isEmpty()) {
                 ends.push(itemPolicy(shapes, item));

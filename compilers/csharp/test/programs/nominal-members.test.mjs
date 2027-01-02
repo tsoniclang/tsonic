@@ -109,7 +109,7 @@ export function main(): void {
     assert.match(code, /int SampleFunc_2\(\)/);
 });
 
-test("a fixed phantom argument omitted from the generic declaration creates no CLR loading edge", () => {
+test("a fixed phantom argument stays where .NET can load the struct with it", () => {
     const code = run(`class Stamp<Row, T> {
     value: origins<T, item>;
     constructor(item: owned<T>) { this.value = move(item); }
@@ -123,10 +123,9 @@ export function main(): void {
     const other = new Stamp<Row, boolean>(true);
     if (row.tag.value !== 23 || !other.value) throw new Error("phantom");
 }`);
-    assert.match(code, /struct Stamp<T, TItems>/);
-    assert.match(code, /Stamp<uint, PlainItems<uint>> _tag;/);
-    assert.match(code, /new Stamp<bool, PlainItems<bool>>\(true\)/);
-    assert.doesNotMatch(code, /Stamp<Row,/);
+    assert.match(code, /struct Stamp<Row, T, TItems>/);
+    assert.match(code, /Stamp<Row, uint, PlainItems<uint>> _tag;/);
+    assert.match(code, /new Stamp<Row, bool, PlainItems<bool>>\(true\)/);
 });
 
 test("a cyclic two-field key uses its source alias without running the constructor again", () => {
@@ -283,7 +282,7 @@ export function main(): void {
     const other = new Key<boolean>(7);
     if (twice(first.key) + twice(end.key) + other.position !== 24) throw new Error("narrowed key");
 }`);
-    assert.match(code, /internal Maybe<Key> _key;/);
+    assert.match(code, /internal Maybe<Key<Entry>> _key;/);
     assert.doesNotMatch(code, /ref readonly Key<Entry> \w+ = ref \w+\.Data\./);
 });
 

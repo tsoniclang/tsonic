@@ -174,7 +174,8 @@ function functionOwners(symbols: Symbols, groups: mut<string[][]>, id: uint32, w
     const slots = functionSlots(symbols, id);
     const base = `global::Tsonic.Runtime.FunctionOwner<${type}>(value, owns)`;
     const needed = symbols.executor.callable(id);
-    const call = (names: string[]) => functionCall(symbols, id, "target", names, needed ? "executor" : "");
+    const target = symbols.callables.once.contains(id) ? "global::Tsonic.Runtime.Transfer.Take(ref target)" : "target";
+    const call = (names: string[]) => functionCall(symbols, id, target, names, needed ? "executor" : "");
     if (entry !== null) {
         const head = `Entry${id}(${type} value, bool owns)`;
         groups.push(owner(head, base, invocation(slots.inputs, slots.result, entry, call)));
@@ -267,14 +268,14 @@ function imported(symbols: Symbols, call: DelegateCall, callers: Map<uint32, str
     let names: string[] = [];
     let releases: string[] = [];
     for (let i: uint32 = 0; i < call.inputs.len(); i += 1) {
-        names.push(importedInput(symbols, call.id, i));
+        names.push(importedInput(symbols, call, i));
         if (call.inputs[i].type.storage() && family.inputs[i] === "value") {
             releases.push(call.inputs[i].type.ended(`a${i}`) + ";");
         }
     }
     const delivery = new Delivery(symbols, call, names, callers);
     const result = returned(symbols, call.result, `function(${delivery.values.join(", ")})`);
-    const value = importedResult(symbols, call.id, result);
+    const value = importedResult(symbols, call, result);
     const action = `${call.result.type.keyword === "void" ? "" : "return "}${value};`;
     return importedClass(symbols, call, guarded(delivery.prepare, action, releases));
 }

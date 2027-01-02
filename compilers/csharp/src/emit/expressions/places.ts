@@ -2,9 +2,11 @@ import { armType } from "../../layout/typing.js";
 import {
     type Frame,
     callOnly,
+    chosen,
     discard,
     factoryHome,
     formalInput,
+    joinReads,
     loaded,
     ordinaryLoan,
     stableHome,
@@ -23,7 +25,7 @@ import {
     FieldPath,
     type Suspension,
 } from "@program/targets/control/events";
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import { copied, taken } from "../values/transfer.js";
 import { adapt, optionalForm, Conversion } from "../values/optional.js";
 import { expressionEnds, expressionType } from "../types/declared.js";
@@ -65,7 +67,7 @@ import { CallSignature } from "@core/storage/signature";
 import { MachineTarget, projection as lentPart } from "@core/operations/machine";
 import { Variable } from "../../tree/routine.js";
 import { unionRead, deliverValue, tagSource } from "../values/union.js";
-import { Declare } from "../../tree/statement.js";
+import { Declare, If, Return } from "../../tree/statement.js";
 import { carried, retainedLoan, unionLoan } from "../../layout/loan.js";
 
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
@@ -295,7 +297,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
                 ? lent
                 : !home.isEmpty()
                   ? frame.add(new Syntax([home], []))
-                  : (partLoan(frame, initial) ?? frame.add(runtimeCall("Loan", [".Of(() => ref ", ")"], [initial])));
+                  : (partLoan(frame, initial) ?? readerLoan(frame, initial));
         retainLocal(frame, index, descriptor);
     } else {
         frame.emit(move(declaration));
@@ -517,8 +519,40 @@ function holderLoan(frame: mut<Frame>, source: Source, base: Location | null, pl
         selected = outside;
     }
     // Nothing can write behind this read loan while it lives, so a copy of the value is the same loan.
-    const form = fixed ? "Snapshot(" : "Of(() => ref ";
-    return frame.add(runtimeCall("Loan", ["." + form, ")"], [selected]));
+    return fixed ? frame.add(runtimeCall("Loan", [".Snapshot(", ")"], [selected])) : readerLoan(frame, selected);
+}
+
+function captured(frame: Frame, slot: uint32): boolean {
+    for (const capture of frame.routine.captures) {
+        if (capture === slot) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A loan that reads its place through a function. C# lends the place of a field, and none of an input of a constructor, so
+// a capture whose place is lent becomes a field.
+function readerLoan(frame: mut<Frame>, place: uint32): uint32 {
+    let at = place;
+    while (true) {
+        const row: borrow<Expression> = frame.routine.expressions[at];
+        if (is<Reference>(row)) {
+            const slot = row.slot;
+            if (!row.constant && captured(frame, slot)) {
+                frame.routine.lent.insert(slot);
+            }
+            break;
+        }
+        if (is<FieldAccess>(row)) {
+            at = row.receiver;
+        } else if (is<Syntax>(row) && row.projection && row.children.len() !== 0) {
+            at = row.children[0];
+        } else {
+            break;
+        }
+    }
+    return frame.add(runtimeCall("Loan", [".Of(() => ref ", ")"], [place]));
 }
 
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
@@ -673,4 +707,82 @@ export function ownedCall(source: Source, use: Use): boolean {
 export function lentPlace(source: Source, use: Use): boolean {
     const call = is<Call<Use, Invocation>>(source.body.expression(use.expression).kind);
     return source.body.place(use) !== null || (call && is<Lend>(use.access) && !ownedCall(source, use));
+}
+
+// A written arm: its block and the value at the end of it.
+export class Arm {
+    readonly block: uint32;
+    readonly value: uint32;
+
+    constructor(block: uint32, value: uint32) {
+        this.block = block;
+        this.value = value;
+    }
+}
+
+export class Arms {
+    readonly condition: uint32;
+    readonly yes: Arm;
+    readonly no: Arm;
+    // Whether the place is written, and whether it is a stored loan.
+    readonly writable: boolean;
+    readonly stored: boolean;
+
+    constructor(condition: uint32, yes: owned<Arm>, no: owned<Arm>, writable: boolean, stored: boolean) {
+        this.condition = condition;
+        this.yes = move(yes);
+        this.no = move(no);
+        this.writable = writable;
+        this.stored = stored;
+    }
+}
+
+export function joinArms(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Conditional<Use>,
+    arms: Arms,
+): uint32 {
+    // Both sides of a list belong to one storage group, so the join has their form.
+    if (arms.stored || !frame.routine.expressionTypes[arms.yes.value].listForm.isEmpty()) {
+        frame.type = frame.routine.expressionTypes[arms.yes.value];
+    }
+    const returning = frame.returnPlace !== null && frame.returnPlace === id.position;
+    const places =
+        !arms.stored &&
+        (arms.writable ||
+            frame.type.lentOptional ||
+            (addressable(frame, source, node.yes, arms.yes.value) &&
+                addressable(frame, source, node.no, arms.no.value) &&
+                (!frame.type.union || returning || sameLayout(frame, arms.yes.value, arms.no.value)) &&
+                !frame.type.view));
+    if (
+        frame.routine.blocks[arms.yes.block].nodes.len() === 0 &&
+        frame.routine.blocks[arms.no.block].nodes.len() === 0
+    ) {
+        let choice = new NativeConditional(arms.condition, arms.yes.value, arms.no.value);
+        choice.byRef = places;
+        return frame.add(move(choice));
+    }
+    if (places && returning) {
+        // Each reference stays within the arm that evaluated its owner.
+        frame.routine.enter(arms.yes.block);
+        frame.emit(new Return(arms.yes.value, true));
+        frame.routine.leave();
+        frame.routine.enter(arms.no.block);
+        frame.emit(new Return(arms.no.value, true));
+        frame.routine.leave();
+        frame.emit(new If(arms.condition, arms.yes.block, arms.no.block));
+        frame.returnPlace = null;
+        return frame.add(new DefaultValue());
+    }
+    if (places && !arms.writable && (frame.type.lentOptional || (node.yes.mode.read() && node.no.mode.read()))) {
+        const local = joinReads(frame, arms.yes.block, arms.yes.value, arms.no.block, arms.no.value);
+        frame.emit(new If(arms.condition, arms.yes.block, arms.no.block));
+        return frame.add(new Syntax(["", ".At"], [local]));
+    }
+    const result = chosen(frame, arms.yes.block, arms.yes.value, arms.no.block, arms.no.value);
+    frame.emit(new If(arms.condition, arms.yes.block, arms.no.block));
+    return result;
 }

@@ -61,11 +61,11 @@ class One<T> { value: T; constructor(value: owned<T>) { this.value = move(value)
 class Bad { code: uint32; constructor(code: uint32) { this.code = code; } }
 class Worse { constructor() {} }
 type Small<T> = One<T> | Bad;
-type Large<T> = One<T> | Bad | Worse;
+type Large<T> = One<T> | One<uint8[]> | Bad | Worse;
 function large<T>(x: Large<T>): uint32 { if (is<Worse>(x)) { return 100; } return is<Bad>(x) ? x.code : 50; }
 function small<T>(x: Small<T>): uint32 { return is<Bad>(x) ? x.code : 60; }
 function widen<T>(x: Small<T>): uint32 { return large<T>(x); }
-function narrow<T>(x: Large<T>): uint32 { if (is<Worse>(x)) { return 101; } return small<T>(x); }
+function narrow<T>(x: Large<T>): uint32 { if (is<Worse>(x)) { return 101; } if (is<One<uint8[]>>(x)) { return 102; } return small<T>(x); }
 export function main(): void {
     const first = new One<boolean>(true);
     if (large<boolean>(first) !== 50 || narrow<string>(new Worse()) !== 101) { throw new Error("large"); }

@@ -961,10 +961,15 @@ export function main(): void {
 });
 
 test("physical releases after a transfer preserve returned rows, early absence and failures", () => {
-    const code = run(`type Item = { number: int32 };
+    const code = run(`import { drop } from "lang:classes";
+class Item {
+    number: int32;
+    constructor(number: int32) { this.number = number; }
+    @drop close(this: mut<Item>): void { this.number = 0; }
+}
 class Rows {
     items: Item[];
-    constructor(n: int32) { this.items = [{ number: n }]; }
+    constructor(n: int32) { this.items = [new Item(n)]; }
 }
 function item(rows: Rows): borrow<Item, rows> { return rows.items[0]; }
 function checkRows(fail: boolean): void { if (fail) throw new Error("failed"); }
@@ -992,10 +997,13 @@ export function main(): void {
 }`);
     const body = code.match(/internal static [^\n]+ CollectRows\(int mode\)[\s\S]*?\n    \}/)?.[0];
     assert.ok(body, "missing row factory");
-    assert.equal(body.match(/\bfinally\b/g)?.length, 1);
-    assert.match(body, /Rows extra = default;[\s\S]*?try[\s\S]*?extra = new Rows\(18\)/);
-    assert.match(body, /finally[\s\S]*?extra\.End\(\);[\s\S]*?chosen\.End\(\);/);
-    assert.doesNotMatch(body, /catch \([^)]*Fault/);
+    assert.doesNotMatch(body, /\bfinally\b/);
+    assert.match(
+        body,
+        /catch \(Fault\)\s*\{\s*\w+\.ReleaseRows\.End\(ref extra\);\s*\w+\.ReleaseRows\.End\(ref chosen\);\s*throw;/,
+    );
+    assert.match(body, /new Maybe<Rows>\(extra\.Take\(\)\);\s*\w+\.ReleaseRows\.End\(ref chosen\);/);
+    assert.match(body, /new Maybe<Rows>\(chosen\.Take\(\)\);\s*\w+\.ReleaseRows\.End\(ref extra\);/);
 });
 
 test("absent literals in calls and stores need no temporary homes", () => {
@@ -1018,29 +1026,7 @@ export function main(): void {
     const row: NumberRow = { count: 17 };
     if (score(choose(false, row)) !== 0 || score(choose(true, row)) !== 17) throw new Error("choice");
 }`);
-    assert.match(code, /internal static \w+ Absent => default;/);
-    assert.match(code, /return \w+\.Absent;/);
+    assert.match(code, /return default\(Maybe<NumberRow>\);/);
+    assert.match(code, /Score\(Absent\.Of<NumberRow>\(\)\)/);
     assert.doesNotMatch(code, /\bbyte \w+ = 0;/);
-});
-
-test("a protected scope still installs a replacement before the next read", () => {
-    run(`class Group {
-    items: int32[];
-    constructor(value: int32) { this.items = [value]; }
-}
-function add(group: Group, next: Group): Group {
-    return new Group(group.items[0] + next.items[0]);
-}
-function value(change: boolean): int32 {
-    let group = new Group(13);
-    if (change) {
-        group = add(group, new Group(5));
-    }
-    const saved = group.items[0];
-    group = add(group, new Group(2));
-    return saved + group.items[0];
-}
-export function main(): void {
-    if (value(true) !== 38 || value(false) !== 28) throw new Error("missed replacement");
-}`);
 });

@@ -170,6 +170,8 @@ export class Callables {
     types: Map<uint32, string>;
     // The types of which a function needs the executor.
     called: Set<uint32>;
+    // The types whose call takes the function. Its body ends the captures itself.
+    once: Set<uint32>;
     executor: string;
 
     constructor() {
@@ -177,6 +179,7 @@ export class Callables {
         this.forms = new Map<string, CallableForm>();
         this.types = new Map<uint32, string>();
         this.called = new Set<uint32>();
+        this.once = new Set<uint32>();
         this.executor = "";
     }
 }

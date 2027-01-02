@@ -22,7 +22,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Constant` | `typeid<T>()` | native: one function for all types |
 | `Shape` | `T \| null`, `T[N]`, a class with arguments | native |
 | `Shape` | `F<T>` | native: [a trait with a generic member type](#a-type-function) |
-| `Choice` | | open, as the shared design provides |
+| `Choice` | | open: one body for each answer. That is level 3 of the [shared order](../../../shared/design/hld/definitions.md) without an approval, so it is an open defect and no rule |
 
 The range decides and not the program. An interface that a number of any library answers takes the second row also if no call passes a number.
 

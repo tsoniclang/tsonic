@@ -133,6 +133,8 @@ export class Routine {
     result: Type;
     attributes: Attribute[];
     captures: uint32[];
+    // The captures of an arrow of which the body lends the place. C# lends the place of a field, and none of an input.
+    lent: Set<uint32>;
     // The function type whose class an arrow extends. A function with a name and a local function have none.
     base: string;
     inputs: uint32[];
@@ -455,6 +457,7 @@ export class Routine {
         this.nested = [];
         this.attributes = [];
         this.captures = [];
+        this.lent = new Set<uint32>();
         this.base = "";
         this.inputs = [];
         this.variables = [];

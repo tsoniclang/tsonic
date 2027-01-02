@@ -128,3 +128,25 @@ export function main(): void {
 }
 `);
 });
+
+test("a protected scope still installs a replacement before the next read", () => {
+    run(`class Group {
+    items: int32[];
+    constructor(value: int32) { this.items = [value]; }
+}
+function add(group: Group, next: Group): Group {
+    return new Group(group.items[0] + next.items[0]);
+}
+function value(change: boolean): int32 {
+    let group = new Group(13);
+    if (change) {
+        group = add(group, new Group(5));
+    }
+    const saved = group.items[0];
+    group = add(group, new Group(2));
+    return saved + group.items[0];
+}
+export function main(): void {
+    if (value(true) !== 38 || value(false) !== 28) throw new Error("missed replacement");
+}`);
+});

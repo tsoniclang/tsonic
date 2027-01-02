@@ -48,7 +48,8 @@ function apply(f: (n: int32) => int32): int32 { return f(40); }
 export function main(): void {
     if (apply(add) !== 41 || apply(sub) !== 39) throw new Error("mixed");
 }`);
-    assert.match(code, /\bD\d+\(/);
+    assert.match(code, /return f\.Invoke\(40\);/);
+    assert.match(code, /class AddFunction : Function<int, int>/);
 });
 
 test("a guard reads a returned fixed array before clearing the temporary", () => {

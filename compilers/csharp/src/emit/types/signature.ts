@@ -329,7 +329,8 @@ export function application(shapes: Shapes, scopes: Scopes, target: Id<InstanceK
     const owner = subject.owner;
     if (owner !== null && table.generics.form(owner) !== null) {
         const declared = key === null ? null : key.owner;
-        result.owner = argumentTypes(shapes, scopes, new Written(declared, owner, 0));
+        let types: Type[] = [];
+        result.owner = argumentTypes(shapes, scopes, new Written(declared, owner, 0), types);
     }
     const declaration = program.generic(target);
     if (declaration === null) {

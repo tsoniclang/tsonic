@@ -21,7 +21,6 @@ import {
     callOnly,
     discard,
     finishNever,
-    joinReads,
     loaded,
     mark,
 } from "../frame/frame.js";
@@ -32,7 +31,6 @@ import {
     CheckedElement,
     Reference,
     Negated,
-    Syntax,
     Binary,
     Child,
     Conditional as NativeConditional,
@@ -110,12 +108,14 @@ import { elementOf, ElementUse, beginAggregate, array, sliceOf } from "../values
 import { conversion, binaryNumber, unaryNumber, comparison } from "../values/number.js";
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
-import { If, Declare, Assign, Return } from "../../tree/statement.js";
+import { If, Declare, Assign } from "../../tree/statement.js";
 import {
     droppedHome,
     readPlace,
     addressable,
-    sameLayout,
+    Arm,
+    Arms,
+    joinArms,
     requireLocation,
     storedLocation,
     inputPlace,
@@ -453,44 +453,8 @@ export function writeConditional(
         frame.performed = done;
         return done;
     }
-    // Both sides of a list belong to one storage group, so the join has their form.
-    if (stored || !frame.routine.expressionTypes[first].listForm.isEmpty()) {
-        frame.type = frame.routine.expressionTypes[first];
-    }
-    const returning = frame.returnPlace !== null && frame.returnPlace === id.position;
-    const places =
-        !stored &&
-        (writable ||
-            frame.type.lentOptional ||
-            (addressable(frame, source, node.yes, first) &&
-                addressable(frame, source, node.no, second) &&
-                (!frame.type.union || returning || sameLayout(frame, first, second)) &&
-                !frame.type.view));
-    if (frame.routine.blocks[yes].nodes.len() === 0 && frame.routine.blocks[no].nodes.len() === 0) {
-        let choice = new NativeConditional(condition, first, second);
-        choice.byRef = places;
-        return frame.add(move(choice));
-    }
-    if (places && returning) {
-        // Each reference stays within the arm that evaluated its owner.
-        frame.routine.enter(yes);
-        frame.emit(new Return(first, true));
-        frame.routine.leave();
-        frame.routine.enter(no);
-        frame.emit(new Return(second, true));
-        frame.routine.leave();
-        frame.emit(new If(condition, yes, no));
-        frame.returnPlace = null;
-        return frame.add(new DefaultValue());
-    }
-    if (places && !writable && (frame.type.lentOptional || (node.yes.mode.read() && node.no.mode.read()))) {
-        const local = joinReads(frame, yes, first, no, second);
-        frame.emit(new If(condition, yes, no));
-        return frame.add(new Syntax(["", ".At"], [local]));
-    }
-    const result = chosen(frame, yes, first, no, second);
-    frame.emit(new If(condition, yes, no));
-    return result;
+    const arms = new Arms(condition, new Arm(yes, first), new Arm(no, second), writable, stored);
+    return joinArms(frame, source, id, node, arms);
 }
 
 export function writeShortCircuit(

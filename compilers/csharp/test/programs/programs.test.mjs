@@ -106,11 +106,17 @@ test("a constructor, a local loan and a move preserve native identity and conten
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `import { reference } from "lang:classes";
+        `import { drop, reference } from "lang:classes";
+class Mark {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop close(this: mut<Mark>): void { this.n = 0; }
+}
 @reference
 class Box {
     value: int32;
-    constructor(value: int32) { this.value = value; }
+    private readonly mark: Mark;
+    constructor(value: int32) { this.value = value; this.mark = new Mark(value); }
 }
 function change(x: mut<Box>): void { x.value += 1; }
 export function main(): void {
@@ -125,7 +131,7 @@ export function main(): void {
     const base = join(cwd, "out/csharp");
     const code = moduleSource(cwd);
     assert.match(code, /\.Take\(\)/);
-    assert.match(code, /finally \{ .*\.End\(\)/);
+    assert.match(code, /finally \{ \w+\.ReleaseBox\.End\(ref b\); \}/);
     execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
         cwd,
         timeout: 30000,

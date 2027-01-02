@@ -666,12 +666,18 @@ export function main(): void {
 });
 
 test("authored parameterless methods take priority over generated storage names", () => {
-    const code = run(`class Buffer {
-    rows: int32[];
-    constructor() { this.rows = [3]; }
-    take(this: mut<this>): int32 { this.rows[0] += 1; return this.rows[0]; }
-    end(): int32 { return this.rows[0]; }
-    takeStorage(): int32 { return this.rows[0]; }
+    const code = run(`import { drop } from "lang:classes";
+class Row {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop close(this: mut<Row>): void { this.n = 0; }
+}
+class Buffer {
+    rows: Row[];
+    constructor() { this.rows = [new Row(3)]; }
+    take(this: mut<this>): int32 { this.rows[0].n += 1; return this.rows[0].n; }
+    end(): int32 { return this.rows[0].n; }
+    takeStorage(): int32 { return this.rows[0].n; }
 }
 class Packet {
     inner: Buffer;
@@ -687,7 +693,8 @@ export function main(): void {
     assert.match(code, /internal readonly int End\(\)/);
     assert.match(code, /internal readonly int TakeStorage\(\)/);
     assert.match(code, /internal Buffer TakeStorage2\(\)/);
-    assert.match(code, /\.EndStorage2\(\)/);
+    assert.match(code, /b\.TakeStorage2\(\)/);
+    assert.match(code, /internal void EndStorage2\(\)/);
 });
 
 test("a generic array keeps equivalent item releases together and distinct paths apart", () => {
@@ -904,7 +911,7 @@ export function main(): void {
     assert.doesNotMatch(code, /Text\.Equal\(/);
 });
 
-test("an unnamed optional closes a phantom loading cycle without splitting other uses", () => {
+test("an optional key of its own class loads and leaves one struct for all uses", () => {
     const code = run(`class Key<T> {
     n: int32;
     constructor(n: int32) { this.n = n; }
@@ -922,8 +929,7 @@ export function main(): void {
         throw new Error("layout");
 }`);
     assert.equal(code.match(/struct Key\b/g)?.length, 1);
-    assert.match(code, /Maybe<Key> _parent/);
-    assert.doesNotMatch(code, /Key</);
+    assert.match(code, /Maybe<Key<Entry>> _parent/);
 });
 
 test("a generic class and its function call two members of one bound through the policy", () => {
@@ -990,7 +996,7 @@ export function main(): void {
     const flag = new Key<boolean>(2);
     if (key.n + flag.n !== 8) throw new Error("key");
 }`);
-    assert.match(code, /#pragma warning disable CS0649\s+internal Point _point;/);
+    assert.match(code, /#pragma warning disable CS0649\s+internal struct Phantom\s+\{\s+internal Point _point;/);
 });
 
 test("an imported declaration and an anonymous layout can expose the same name", () => {

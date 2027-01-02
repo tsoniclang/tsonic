@@ -42,7 +42,7 @@ export function functionClasses(callables: Callables): string {
         lines.push(`    internal abstract ${output} Invoke(${inputList(callables, family, inputs)});`);
         lines.push("}");
     }
-    return lines.len() === 0 ? "" : "#nullable enable\nnamespace Tsonic.Runtime;\n\n" + lines.join("\n") + "\n";
+    return lines.len() === 0 ? "" : "namespace Tsonic.Runtime;\n\n" + lines.join("\n") + "\n";
 }
 
 // The executor is the first input, or the last one with a default if only some functions of the name need it.
@@ -161,7 +161,7 @@ function passed(
 ): string {
     const name = `a${position}`;
     if (loan) {
-        return type.address ? name : `${mode}${name}.Value`;
+        return type.address ? name : `${mode}${name}${type.content()}`;
     }
     if (type.address) {
         return `${symbols.support("Loan")}.Snapshot(${name})`;
@@ -252,7 +252,7 @@ export function arrowClass(symbols: mut<Symbols>, row: Routine, body: string[], 
         const written = loan ? `${symbols.support("Loan")}<${type}>` : type;
         const capture = loan ? variable.backing : variable.name;
         captures.push(`${written} ${capture}`);
-        if (keepsFields(row)) {
+        if (row.lent.contains(slot) || keepsFields(row)) {
             fields.push(`        internal ${written} ${capture} = ${capture};`);
         }
     }
@@ -323,14 +323,16 @@ export function importedClass(symbols: Symbols, call: DelegateCall, invoke: stri
     return move(lines);
 }
 
-// The value of an input of such a class in the form of a slot.
-export function importedInput(symbols: Symbols, type: uint32, position: uint32): string {
-    const form = formOf(symbols, functionBase(symbols, type));
+// The value of an input of such a class as the delegate takes it, and its result as the class returns it. A delegate that this
+// program declares can have the form of the class itself: Action<Maybe<ErrorValue>>.
+export function importedInput(symbols: Symbols, call: DelegateCall, position: uint32): string {
+    const form = formOf(symbols, functionBase(symbols, call.id));
     const family = symbols.callables.families[form.family];
-    return opened(form.inputs[position].type, family.loan(position) ? `a${position}.Value` : `a${position}`);
+    const value = family.loan(position) ? `a${position}.Value` : `a${position}`;
+    return call.inputs[position].type.optional ? value : opened(form.inputs[position].type, value);
 }
 
-export function importedResult(symbols: Symbols, type: uint32, value: string): string {
-    const form = formOf(symbols, functionBase(symbols, type));
-    return form.result === "value" ? stored(form.output, value) : value;
+export function importedResult(symbols: Symbols, call: DelegateCall, value: string): string {
+    const form = formOf(symbols, functionBase(symbols, call.id));
+    return form.result === "value" && !call.result.type.optional ? stored(form.output, value) : value;
 }
