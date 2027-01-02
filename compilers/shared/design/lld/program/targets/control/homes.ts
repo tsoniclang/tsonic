@@ -158,6 +158,13 @@ export class PublishedProof {
     }
 }
 
+/** [lld] Map a verified slot to one plus its published binding position. Start with
+ * declared bindings in source order, then append the remaining slots in slot order.
+ * Use this same order for publication and correspondence between proofs. */
+export function homePositions(code: Verified): Uint32Vector {
+    design();
+}
+
 export class Homes {
     /** [lld] Both kinds of extended read are known before a move can be selected. */
     readonly delayed: DelayedReads;

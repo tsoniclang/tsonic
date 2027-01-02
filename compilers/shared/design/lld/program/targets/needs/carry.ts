@@ -9,7 +9,10 @@
  * Keep method requirements on their own calls. A runtime carrier without a declaration has no such edge.
  * Visit the calls that a selected application reaches. At each call put the arguments in the place of the
  * parameters of the requirement:
- *   a closed argument: the supplier is recorded and nothing goes on;
+ *   a closed argument: the supplier is recorded and nothing goes on. This includes
+ *   a composed term for which verification gives a closed image. Index the images by
+ *   complete substitution before solving, using paired fields, slots, expressions and
+ *   results. They supply applications and never decide the form of a declaration.
  *   an open term that the caller writes, or a remapped one: ask supply.
  * A remapped subject whose parameters come back to the same places is the same subject. So
  * swap<A, B> that calls swap<B, A> has two requirements and ends. A subject grows only if one argument

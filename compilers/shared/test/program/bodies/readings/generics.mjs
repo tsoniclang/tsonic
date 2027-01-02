@@ -137,6 +137,7 @@ export function genericCases() {
         loanLayout,
         failureFinally,
         differentExit,
+        temporaryExit,
         boundRecursion,
         foldedPhases,
         endConstruction,
@@ -486,6 +487,49 @@ function boundRecursion(api) {
     for (const row of rows) {
         assert.equal(api.growingCall(assembly, selected, row.number), true);
     }
+}
+
+function temporaryExit(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        class File { @drop close(this: mut<File>): void {} }
+        function read<T>(x: borrow<T>): void {}
+        function inspect<T>(make: () => T): void { read<T>(make()); }
+        export function run(): void { inspect<File>(() => new File()); }
+    `,
+        "inspect",
+    );
+    assert.equal(rows.length, 1);
+    const number = rows[0].number;
+    const needs = api.coverageNeeds(assembly, selected);
+    const property = () => api.coverageProperty(assembly, selected, needs, number);
+    const prefix = api.coveragePrefix(assembly, selected, needs, number);
+    assert.ok(prefix > 0);
+    const plan = api.coveragePlan(needs, selected, number);
+    const empty = plan.entries.find(entry => api.variantStart(entry.start) === "NoWork");
+    const exit = plan.entries.find(entry => {
+        if (api.variantStart(entry.start) !== "StepRef") {
+            return false;
+        }
+        const ref = entry.start.value;
+        const step = plan.generals[ref.plan.position].steps[ref.position];
+        if (api.variantStep(step) !== "Action") {
+            return false;
+        }
+        const work = step.value.work;
+        return api.variantWork(work) === "EndValue" && work.value.value.root.value.position >= prefix;
+    });
+    assert.ok(empty);
+    assert.ok(exit);
+    assert.equal(property(), 0);
+    // The closed member still ends the argument temporary. Remove only
+    // that cleanup from the corresponding exit of the joined body.
+    const previous = exit.start;
+    exit.start = empty.start;
+    assert.equal(property(), 11);
+    exit.start = previous;
+    assert.equal(property(), 0);
 }
 
 function differentExit(api) {

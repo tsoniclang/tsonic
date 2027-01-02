@@ -1,6 +1,7 @@
 import { ValueUses } from "../../../src/program/targets/parameters/uses.js";
 import { Definitions } from "../../../src/program/targets/definitions.js";
 import { Groups } from "../../../src/program/targets/needs/groups.js";
+import type { TemplateTypes } from "../../../src/core/bodies/body.js";
 import { uncovered } from "../../../src/program/targets/needs/coverage.js";
 import { Needs } from "../../../src/program/targets/needs/sites.js";
 import { Requirements } from "../../../src/program/targets/needs/carry.js";
@@ -373,7 +374,22 @@ export function endConstruction(assembly: Assembly, selected: Selection, number:
         const form = definition.form(key, site, requirements);
         const direct = requirements.direct(key);
         if (whole) {
-            return direct !== null && is<ByParameter>(form) && form.requirement.same(direct);
+            if (direct === null || !is<ByParameter>(form) || !form.requirement.same(direct)) {
+                return false;
+            }
+            const head = requirements.of(own);
+            const supplied = requirements.instance(id);
+            for (let j: uint32 = 0; j < head.count(); j += 1) {
+                if (head.at(j).same(direct)) {
+                    const value = rowAt(supplied, j);
+                    if (!is<FromTerm>(value) || !program.types.kind(value.term).same(kindList)) {
+                        return false;
+                    }
+                    const actual = program.at(program.instance(id).application.actuals, 0);
+                    return program.types.argument(value.term, 0).same(actual);
+                }
+            }
+            return false;
         }
         const values = definition.supply(key, site, requirements);
         if (direct !== null || !is<AsWritten>(form) || rowCount(values) !== 1) {
@@ -658,6 +674,13 @@ export function branchEnds(assembly: Assembly, selected: Selection, number: uint
 // the verified member or making a writable view available to a target.
 export function coverageNeeds(assembly: Assembly, selected: Selection): origins<Needs, assembly | selected> {
     return new Needs(assembly.program, selected);
+}
+
+export function coveragePrefix(assembly: Assembly, selected: Selection, needs: Needs, number: uint32): uint32 {
+    const form = needs.written.form(new Id<InstanceKey>(number));
+    const template: borrow<TemplateTypes | null> = selected.facts.bodies.written(assembly.program, form).body.rows
+        .template;
+    return template === null ? 0 : template.bindingCount;
 }
 
 export function coveragePlan(needs: Needs, selected: Selection, number: uint32): borrow<Cleanup, needs | selected> {

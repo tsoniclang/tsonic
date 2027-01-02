@@ -1,5 +1,7 @@
 import type { Demand } from "../../rows/demand.js";
-import type { TemplateTypes } from "../../../core/bodies/body.js";
+import type { Slot } from "../../../core/storage/slot.js";
+import type { BodyList } from "../../rows/body-list.js";
+import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { familyLoans } from "../family-loans.js";
 import { Point } from "../../../core/bodies/structure.js";
 import { declared } from "../families.js";
@@ -100,6 +102,7 @@ class Solver {
     private named: PairIndex;
     private closed: PairIndex;
     private instances: PairIndex;
+    private images: PairIndex;
     private mappedShapes: PairIndex;
     private directShapes: PairIndex;
     private typeValues: List<List<Supplier>>;
@@ -123,6 +126,7 @@ class Solver {
         this.named = new PairIndex();
         this.closed = new PairIndex();
         this.instances = new PairIndex();
+        this.images = new PairIndex();
         this.mappedShapes = new PairIndex();
         this.directShapes = new PairIndex();
         this.typeValues = createList<List<Supplier>>();
@@ -140,6 +144,87 @@ class Solver {
                         this.shapes.insert(owner.position, key.owner.position, representative.position);
                     }
                 }
+            }
+        }
+    }
+
+    // A remapping still names its open constructor. Supply the verified
+    // type when the whole substitution is closed, including a whole-term need.
+    private image(this: mut<Solver>, wanted: PairIndex, map: Arguments, source: TypeId | null, actual: TypeId): void {
+        if (source === null || wanted.lookup(source.position, 0) === null || this.program.types.open(actual)) {
+            return;
+        }
+        const subject = this.terms.substitute(this.program, source, map);
+        if (is<Id<TypeRow>>(subject)) {
+            return;
+        }
+        const args: borrow<List<Subject>> = this.terms.at(subject).arguments;
+        for (let i: uint32 = 0; i < rowCount(args); i += 1) {
+            const value = rowAt(args, i);
+            if (!is<Id<TypeRow>>(value) || this.program.types.open(value)) {
+                return;
+            }
+        }
+        const prior = this.images.insert(subject.position, 0, actual.position);
+        if (prior !== null && prior !== actual.position) {
+            throw new Error("Two closed images for the same substitution");
+        }
+    }
+
+    indexImages(this: mut<Solver>, program: Program, selected: Selection): void {
+        let wanted = new PairIndex();
+        for (let i: uint32 = 0; i < this.needs.count(); i += 1) {
+            const term = this.needs.at(new Id<Need>(i)).subject;
+            if (program.types.open(term) && !is<Variable>(program.types.at(term).shape)) {
+                wanted.insert(term.position, 0, 0);
+            }
+        }
+        if (wanted.count() === 0) {
+            return;
+        }
+        const demands: borrow<List<Demand>> = selected.facts.demand;
+        for (let i: uint32 = 0; i < rowCount(demands); i += 1) {
+            const type = rowAt(demands, i).subject;
+            if (!is<Id<TypeRow>>(type) || program.types.open(type) || owner(program, type) === null) {
+                continue;
+            }
+            const layout = program.classLayout(type);
+            if (layout !== null) {
+                let map = new Arguments();
+                application(program, type, map);
+                for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
+                    const field = program.field(program.at(layout.fields, j));
+                    this.image(wanted, map, field.declared, field.type);
+                }
+            }
+        }
+        const bodies: borrow<BodyList> = selected.facts.bodies;
+        for (let i: uint32 = 0; i < bodies.count; i += 1) {
+            if (!selected.facts.index.body(i)) {
+                continue;
+            }
+            const body: borrow<Body> = bodies.code(program, i).body;
+            const open: borrow<TemplateTypes | null> = body.rows.template;
+            if (open === null) {
+                continue;
+            }
+            const key = bodies.identity(i);
+            const root = is<Id<InstanceKey>>(key) ? key : program.closure(key).owner;
+            const declaration = program.rows.sourceOwner(root);
+            if (declaration === null) {
+                continue;
+            }
+            const map = applicationArguments(program, root, declaration);
+            const output = body.result;
+            if (output !== null) {
+                this.image(wanted, map, open.result, output.type);
+            }
+            for (let j: uint32 = 0; j < open.slots.count(); j += 1) {
+                this.image(wanted, map, open.slots.at(j), body.slot(new Id<Slot>(j)).type);
+            }
+            const tree = body.structure();
+            for (let j: uint32 = 0; j < open.expressions.count(); j += 1) {
+                this.image(wanted, map, open.expressions.at(j), rowAt(tree.expressions, j).type);
             }
         }
     }
@@ -406,6 +491,12 @@ class Solver {
         const subject = request.subject;
         const term = this.terms.term(subject);
         const own = this.needs.at(use).own;
+        if (!is<Id<TypeRow>>(subject)) {
+            const image = this.images.lookup(subject.position, 0);
+            if (image !== null) {
+                return this.concrete(new Id<TypeRow>(image), request.id, request.contract);
+            }
+        }
         if (!this.program.types.open(term)) {
             return this.concrete(term, request.id, request.contract);
         }
@@ -767,6 +858,7 @@ export class Requirements {
         const groups = new Groups(program, selected, needs, move(links));
         const uses = new Uses(program, selected, needs);
         let result = new Solver(program, selected, needs, language, groups);
+        result.indexImages(program, selected);
         closedUses(program, selected, result, groups, uses);
         result.solve(language);
         result.closeApplications(selected, language);

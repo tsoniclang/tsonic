@@ -39,8 +39,9 @@ export class Written {
     }
 
     /** [lld] Validate the form stamp, path and binding extent even for an absent result.
-     * Resolve by declared position. Null means a recorded omission or a generated local
-     * outside the declared prefix. Each caller must specify which case it accepts. */
+     * Resolve declared bindings by original declaration. For an added home, follow
+     * the original source slot across both proofs and resolve its local home.
+     * Null means the member has no corresponding place. */
     binding(id: BodyId, at: BindingRef): BindingRef | null {
         design();
     }

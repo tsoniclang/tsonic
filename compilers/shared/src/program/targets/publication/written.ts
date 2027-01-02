@@ -8,6 +8,7 @@ import { type Occurrence, ExpressionRef, StatementRef, BindingRef } from "../../
 import { type borrow, Error, is, move, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
+import { homePositions } from "../control/homes.js";
 import { Host, type SelectedBody } from "../control/bodies.js";
 import { SelectionIssue } from "../selection/facts.js";
 import { ReadyTasks } from "../selection/ready.js";
@@ -26,6 +27,7 @@ export class Written {
     private readonly next: Uint32Vector;
     private readonly forms: Uint32Vector;
     private readonly positions: PairIndex;
+    private readonly homes: PairIndex;
     private readonly rows: List<SelectedBody>;
 
     constructor(program: Program, selected: Selection) {
@@ -52,6 +54,7 @@ export class Written {
             }
         }
         let positions = new PairIndex();
+        let homes = new PairIndex();
         let rows = createList<SelectedBody>();
         if (shared.count() !== 0) {
             const ready = new ReadyTasks(program, bodies);
@@ -61,6 +64,32 @@ export class Written {
                 const number = shared.at(i);
                 const members = new Members(program, selected, number, next);
                 const view = new Observations(program, selected.facts, number, new Host(), members);
+                const template: borrow<TemplateTypes | null> = view.code.body.rows.template;
+                if (template === null) {
+                    throw new Error("No template for a written form");
+                }
+                const slots: borrow<Uint32Vector> = view.homes.slots;
+                if (template.bindingCount < slots.count()) {
+                    for (let at = number + 1; at !== 0; at = next.at(at - 1)) {
+                        const member = at - 1;
+                        const code = bodies.code(program, member);
+                        const mapping: borrow<TemplateTypes | null> = code.body.rows.template;
+                        if (mapping === null || mapping.path !== template.path) {
+                            throw new Error("Generated home crosses a template path");
+                        }
+                        const local = homePositions(code);
+                        for (let j = template.bindingCount; j < slots.count(); j += 1) {
+                            const slot = slots.at(j);
+                            if (slot >= template.slots.count()) {
+                                continue;
+                            }
+                            const paired = mapping.localSlot(template.sourceSlot(slot));
+                            if (paired !== null) {
+                                homes.insert(member, j, local.at(paired) - 1);
+                            }
+                        }
+                    }
+                }
                 const body = publishBody(view, ready, suppliers, fields, selected.facts.storage);
                 if (is<SelectionIssue>(body)) {
                     throw new Error(body.reason);
@@ -74,6 +103,7 @@ export class Written {
         this.next = move(next);
         this.forms = move(forms);
         this.positions = move(positions);
+        this.homes = move(homes);
         this.rows = move(rows);
     }
 
@@ -118,10 +148,10 @@ export class Written {
         if (source === null || member === null || source.path !== member.path) {
             throw new Error("Binding crosses a template path");
         }
-        if (at.position >= source.bindingCount) {
-            return null;
-        }
-        const position = member.localBinding(source.sourceBinding(at.position));
+        const position =
+            at.position >= source.bindingCount
+                ? this.homes.lookup(number, at.position)
+                : member.localBinding(source.sourceBinding(at.position));
         if (position === null) {
             return null;
         }

@@ -251,7 +251,6 @@ class Routes {
     readonly closed: borrow<Cleanup, actual>;
     readonly application: BodyId;
     readonly path: uint32;
-    readonly declared: uint32;
     constructor(requirements: Requirements, joined: SelectedBody, actual: SelectedBody, member: TemplateTypes) {
         this.joined = joined;
         this.actual = actual;
@@ -261,7 +260,6 @@ class Routes {
         this.closed = actual.plan();
         this.application = actual.id;
         this.path = member.path;
-        this.declared = member.bindingCount;
     }
 
     point(a: Point, b: Point): boolean {
@@ -315,7 +313,7 @@ class Routes {
                 continue;
             }
             const plan = rowAt(this.closed.generals, start.plan.position);
-            const member = memberSteps(plan, this.declared);
+            const member = memberSteps(plan);
             if (tail(member, start) === 0) {
                 continue;
             }
@@ -569,7 +567,7 @@ function arm(kept: Uint32Vector, yes: StepRef | null, no: StepRef | null, curren
     return a === b ? a : current;
 }
 
-function memberSteps(closed: General, declared: uint32): Uint32Vector {
+function memberSteps(closed: General): Uint32Vector {
     let kept = new Uint32Vector(rowCount(closed.steps));
     for (let i: uint32 = 0; i < rowCount(closed.steps); i += 1) {
         const step = rowAt(closed.steps, i);
@@ -578,11 +576,6 @@ function memberSteps(closed: General, declared: uint32): Uint32Vector {
             position = arm(kept, step.yes, step.no, position);
         } else if (is<Install>(step.work)) {
             position = tail(kept, step.success);
-        } else {
-            const place = endBinding(step.work);
-            if (place !== null && place.position >= declared) {
-                position = tail(kept, step.success);
-            }
         }
         kept.append(position);
     }

@@ -821,6 +821,28 @@ export class PublishedProof {
     }
 }
 
+export function homePositions(code: Verified): Uint32Vector {
+    const tree = code.body.structure();
+    const count = code.body.slotCount();
+    let positions = zeros(count);
+    let next = rowCount(tree.bindings);
+    for (let i: uint32 = 0; i < rowCount(tree.bindings); i += 1) {
+        const local = rowAt(tree.bindings, i);
+        const slot = local.slot.position;
+        if (positions.at(slot) !== 0 || local.binding.position !== i) {
+            throw new Error("Inconsistent binding index");
+        }
+        positions.replace(slot, i + 1);
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (positions.at(i) === 0) {
+            next += 1;
+            positions.replace(i, next);
+        }
+    }
+    return move(positions);
+}
+
 export class Homes {
     readonly delayed: DelayedReads;
     readonly slots: Uint32Vector;
@@ -837,27 +859,15 @@ export class Homes {
         const code: borrow<Verified> = proof.code;
         const tree = code.body.structure();
         const count = code.body.slotCount();
-        let slots = new Uint32Vector(count);
-        let positions = zeros(count);
+        let slots = zeros(count);
+        const positions = homePositions(code);
         let scopes = zeros(code.body.scopeCount());
         for (let i: uint32 = 0; i < rowCount(tree.scopes); i += 1) {
             const scope = rowAt(tree.scopes, i);
             scopes.replace(scope.proof.position, i + 1);
         }
-        for (let i: uint32 = 0; i < rowCount(tree.bindings); i += 1) {
-            const local = rowAt(tree.bindings, i);
-            const slot = local.slot.position;
-            if (positions.at(slot) !== 0 || local.binding.position !== i) {
-                throw new Error("Inconsistent binding index");
-            }
-            slots.append(slot);
-            positions.replace(slot, i + 1);
-        }
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (positions.at(i) === 0) {
-                slots.append(i);
-                positions.replace(i, slots.count());
-            }
+            slots.replace(positions.at(i) - 1, i);
         }
         let storage = new StorageFacts(program, selected, proof, points, makers);
         let counters = zeros(count);
