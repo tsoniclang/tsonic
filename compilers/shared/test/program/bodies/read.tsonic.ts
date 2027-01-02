@@ -1134,10 +1134,12 @@ export function directApplications(
 ): List<uint32> {
     const program: borrow<Program> = assembly.program;
     const needs = new Needs(program, selected);
-    const groups = new Groups(program, selected, needs, null);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const forms = new WrittenDefinitions(program, selected, requirements);
     const id = new Id<InstanceKey>(number);
-    const members = groups.members(id);
-    const written = needs.written.body(selected, needs.written.form(id));
+    const members = requirements.groups().members(id);
+    const written = forms.body(id);
     let result = createList<uint32>();
     for (let i: uint32 = 0; i < written.expressionCount(); i += 1) {
         const ref = written.expressionRef(i);
@@ -1150,8 +1152,8 @@ export function directApplications(
             if (!is<Id<InstanceKey>>(member)) {
                 throw new Error("Unexpected arrow in a routine group");
             }
-            const local = needs.written.here(member, input);
-            if (!is<ExpressionRef>(local)) {
+            const local = forms.expression(member, input);
+            if (local === null) {
                 continue;
             }
             const kind: borrow<PublishedExpression> = selected.body(member.position, new Host()).expression(local).kind;
@@ -1679,8 +1681,8 @@ export function requirementEffects(assembly: Assembly, selected: Selection, numb
         if (!is<Call<Use, Invocation>>(kind)) {
             continue;
         }
-        const local = needs.written.here(id, ref);
-        if (!is<ExpressionRef>(local) || definitions.requirement(id, local) === null) {
+        const local = forms.expression(id, ref);
+        if (local === null || definitions.requirement(id, local) === null) {
             continue;
         }
         const closed: borrow<PublishedExpression> = selected.body(number, new Host()).expression(local).kind;

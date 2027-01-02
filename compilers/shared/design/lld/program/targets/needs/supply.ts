@@ -7,7 +7,7 @@
 import { design } from "../../../design.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import type { IdList } from "../../../base/identity/list.js";
-import type { BindingRef } from "../../../core/bodies/structure.js";
+import type { BindingRef, ExpressionRef } from "../../../core/bodies/structure.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
 import type { ImplicitlyCopyable, borrow, origins, owned, uint32 } from "../../../platform/core.js";
@@ -136,6 +136,13 @@ export class WrittenDefinitions {
     /** [lld] Project a binding of the written definition to the application.
      * Preserve identity checks and absence on a discarded edge. */
     binding(id: BodyId, at: BindingRef): BindingRef | null {
+        design();
+    }
+    /** [lld] Project a checked expression of this written definition to the
+     * same occurrence in an application. Reject a foreign stamp or invalid
+     * position. Only an occurrence absent in this application returns null.
+     * This is the existing occurrence relation, for storage only. */
+    expression(id: BodyId, at: ExpressionRef): ExpressionRef | null {
         design();
     }
     at(id: BodyId): origins<WrittenDefinition, this> {

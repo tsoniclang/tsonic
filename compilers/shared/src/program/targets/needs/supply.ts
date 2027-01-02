@@ -399,6 +399,14 @@ export class WrittenDefinitions {
         return this.table.declared().written.binding(id, at);
     }
 
+    expression(id: BodyId, at: ExpressionRef): ExpressionRef | null {
+        const local = this.table.declared().written.here(id, at);
+        if (local === null || is<ExpressionRef>(local)) {
+            return local;
+        }
+        throw new Error("An expression cannot correspond to a statement");
+    }
+
     at(id: BodyId): origins<WrittenDefinition, this> {
         return this.view(this.position(id));
     }

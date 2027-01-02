@@ -181,6 +181,10 @@ export function writtenDefinitions(api) {
     }
     for (const id of outer) {
         assert.deepEqual(api.directApplications(assembly, selected, id, null), callers);
+        // The same expression position in a called definition is not ours.
+        for (const foreign of callers) {
+            assert.throws(() => api.directApplications(assembly, selected, id, foreign), /outside this selected body/);
+        }
     }
     // An identical body from a different declaration can never join this group.
     assert.notEqual(base[leaves[0] + 1], base[unrelated[0] + 1]);
