@@ -596,12 +596,12 @@ Read the following table in the declared range of the subject. A closed call nam
 | `Operate` | Operator, conversion or checked arithmetic | Native. Use the operation or an exact trait on its operands. `PartialEq` preserves NaN inequality. Keep range checks, rounding, overflow and failure routes. |
 | `Copy` | A selected copy | Native. Use `Copy` for a bitwise copy and `Clone` for the corresponding copy operation. Never copy a move. |
 | `End` | Destruction with the required order, timing and effects | Native. Use ordinary destruction or a consuming trait. `Drop` alone cannot return a failure. |
-| `End` | A runtime trait on a foreign leaf with no applicable implementation | Parameter under [A foreign release](#a-foreign-release). |
+| `End` | A runtime trait on a foreign leaf | Native. Use the fixed marker or its projection under [A foreign release](#a-foreign-release). |
 | `Lend` | Input, stored loan or result | Native. Keep independent lifetimes, mutability, projections, unsized views and optional references. Return the original address. A compact read by value may need `Copy`. Returning a reference alone imposes no such bound. |
 | `Constant` | A source constant, a value expression or a bare const argument | Native. Use a const parameter of the exact type or the expression over it. Keep ordinary conditions open. |
-| `Constant` | A type number | Native for a unique associated constant on the subject. For a collision see [A program type number](#a-program-type-number). |
+| `Constant` | A type number | Native. Keep the identity on the source binder if the value representation alone loses it. See [A program type number](#a-program-type-number). |
 | `Shape` | Named types, loans, associated types, arrays of a bare parameter and applications of a type function | Native. Preserve fixed arguments, repeated positions, layout and lifetimes. See [Applied types](#applied-types). |
-| `Shape` or `Constant` | A computed constant required as a type argument | Parameter under [A computed length](#a-computed-length). |
+| `Shape` or `Constant` | A computed length required in an exact type position with no existing binder or native projection for that length | Parameter under [A computed length](#a-computed-length). |
 | `Choice` | The checker removed different statements | Open under D6. Keep the checked alternatives and report them independently. No approved `Separate` answer. |
 
 No row authorizes a step by itself. Record each agreement with the corresponding rule before enabling the answer. A new unsupported range is a design question. No writer may resolve it by specializing.
@@ -613,7 +613,15 @@ A local consuming trait can express a total or fallible end even on a foreign ty
     use release_lib::{Release, Ticket};
     impl Release for Ticket { fn release(self, log: &mut Vec<i32>) { log.push(self.0) } }
 
-Rust 1.98.1 rejects this with E0117. `struct Local` in the consuming crate makes `impl Release<Local> for Ticket` legal. Use that fixed marker throughout a uniform delegation. Only a range requiring different witnesses needs `fn finish<T: Release<W>, W>(v: T, log: &mut Vec<i32>)`. Forward the same `W` through the container, once per independently varying operation. A test releasing two vectors through one caller produced `2, 1, 4, 3` and the fixed marker produced `5`. See [release paths](#release-paths-of-generic-definitions).
+Rust 1.98.1 rejects this with E0117. A local marker in the runtime trait argument permits the implementation for the exact foreign leaf. Use it directly when fixed. When the marker depends on the subject, project it from the original binder with a trait local to the consuming crate.
+
+    trait Route: TryRelease<Self::Via> { type Via; }
+    impl Route for Ticket<'_> { type Via = Here; }
+    impl Route for Job<'_> { type Via = (); }
+    impl<T: Route> Route for Vec<T> { type Via = T::Via; }
+    fn finish<T: Route>(value: T) -> Result<(), Failure> { value.try_release() }
+
+Apply the same rule to `Release` and to each carrier that delegates to its element. Use the existing runtime walk. A mixed range of local and foreign leaves needs no extra argument. The fallible test with two lists and a nested cell, optional value and array released items in order `4, 3, 2, 1, 6, 5, 8, 7` and retained errors `2` and `8`. An independently varying choice for the same subject and operation would need a new review.
 
 #### A computed length
 
@@ -627,7 +635,13 @@ Growing recursive terms are a separate question. `count::<{N - 1}>()` fails the 
 
     fn number<T>() -> std::any::TypeId { std::any::TypeId::of::<T>() }
 
-This fails with E0310. Adding `'static` can exclude legal loans and still yields no program number. Use a local trait with an associated `const NUMBER: u32` when each Rust type has one such number. Source aliases share it. If distinct source identities have the same Rust representation, two implementations of the trait for that representation conflict (E0119). In that case pass the number through `fn relay<T, const ID: u32>(x: &T) -> u32 { ident::<T, ID>(x) }`. The test with two numbers on `u32` models erasure. It gives no reason to treat aliases as different types.
+This fails with E0310. Adding `'static` can exclude legal loans and still yields no program number. Use an associated constant on the subject when its representation identifies it. Aliases share one identity. Distinct nominal types can keep their own Rust identity. When two source types must use the same representation, use the source type as the original binder and project its representation where the value is stored.
+
+    trait Source { type Repr: ?Sized; const ID: u32; }
+    fn number<T: Source>(_: &T::Repr) -> u32 { T::ID }
+    fn relay<T: Source>(x: &T::Repr) -> u32 { number::<T>(x) }
+
+Write the source argument explicitly when inference from `Repr` is ambiguous. This works with two numbers for `u32` storage and with a borrowed value whose lifetime is shorter than `'static`. Preserve the original references and native interfaces. A transparent wrapper alone cannot turn a returned `&u32` into a reference to the wrapper.
 
 #### Applied types
 
@@ -641,7 +655,9 @@ Rust rejects this spelling with E0109. A generic associated type works. Declare 
     impl<A, B> Rule<A> for Both<A, B> { fn run(&self, _: A) {} }
     impl<A, B> Rule<B> for Both<A, B> { fn run(&self, _: B) {} }
 
-Rust rejects these implementations with E0119 because `A` and `B` may coincide. Use distinct traits for distinct source operations and qualify their names. If the very same open operation has no coherent receiver implementation, the parameter candidate is a static operation selected by the caller. In particular an unbounded `T` cannot call `clone` under an ordinary test (E0277). A caller can pass `Present` or `Absent` implementing `CloneIf<T>` to a single generic caller. This is an experiment for a call across the remaining D6 alternatives. It authorizes no new body.
+Rust rejects these implementations with E0119 because `A` and `B` may coincide. Qualifying the call or giving the trait an associated argument leaves the conflict. Use distinct traits for distinct source operations. Check all arguments of the trait reference. For example, `Rule<Vec<A>>` and `Rule<Option<B>>` are disjoint even on the same receiver. Changing the receiver to `&Both<A, B>` fails where the caller requires `Both<A, B>`.
+
+An overlapping implementation alone gives no reason to introduce a parameter. First establish that the source admits different selections after accounting for the receiver, the trait arguments and the existing binders. A supplied operation for this case remains unapproved.
 
 Rust supplies its native obligations to shared. Shared carries them to callers, including recursive calls and arrows. With `outer<A, B>` calling `inner<A>` twice and `inner<B>` once, both binders acquire the bound of `inner`. Each call retains its own supply. Place field and indispensable layout bounds on the type. Put operation bounds on the method that needs them, subject to Rust's rules for the implementation.
 
@@ -1081,7 +1097,7 @@ element would have native destruction as a separate local.
 
 Classify Rust storage before refining definitions. Use the native key for no physical release or ordinary Rust drop on every path. Preserve observable order, failure, executor inputs and recursive queues. The class retains one declaration and one public spelling across these uses. Distinguish the end trait, executor convention and retained hook receiver when selecting a release implementation. Measure variation within each such group. A native Drop applies to the declaration as a whole.
 
-Use a type parameter when a bound expresses the operation. Ordinary native drop needs no release bound. An owner parameter carried only by a marker needs no bound on its own. A method that owns a value of that parameter or forwards it to another operation can still require the bound. An explicit end of ordered storage requires its element operation even if a single element drops natively. A release calling a hook uses the hook's receiver application, retaining fixed arguments and binding the varying ones with the required traits. Preserve that application through owning fields of enclosing types. The runtime defines Release<W = ()> and TryRelease<W = ()>. Every runtime container or helper that only delegates cleanup forwards the same W of its element in Release and TryRelease. Write W explicitly on every generic delegation. An added zero-size marker for a foreign leaf is a supplied operation under rule 62. It requires a rule showing why no direct Rust implementation works. Where admitted, bind it at the exact leaf. Its enclosing containers retain their normal order and failure handling. Keep the operation generic in the witness across the group. Forward that obligation through calls and explicit ends. A generated end binds its independent witnesses in the trait argument. Use inference only with one applicable implementation. Use an explicit witness for an ambiguous operation. Preserve the selected end and its failure before completing a fallible adapter. Keep witnesses off stored types. Native Drop cannot bind an operation witness. Preserve the explicit consuming end and its verified exit.
+Use a type parameter when a bound expresses the operation. Ordinary native drop needs no release bound. An owner parameter carried only by a marker needs no bound on its own. A method that owns a value of that parameter or forwards it to another operation can still require the bound. An explicit end of ordered storage requires its element operation even if a single element drops natively. A release calling a hook uses the hook's receiver application, retaining fixed arguments and binding the varying ones with the required traits. Preserve that application through owning fields of enclosing types. The runtime defines Release<W = ()> and TryRelease<W = ()>. Every runtime container or helper that only delegates cleanup forwards the same W of its element in Release and TryRelease. Use the fixed marker of the exact leaf or the associated type of [a foreign release](#a-foreign-release). Keep the same projection through every delegating container. Do not add a witness parameter for a marker that follows from the subject. Preserve the selected end and its failure before completing a fallible adapter. Keep witnesses off stored types. Native Drop cannot bind an operation witness. Preserve the explicit consuming end and its verified exit.
 
 Distinguish explicit fallible or executor-dependent calls when their conventions differ. Keep queued recursive payloads typed. The release queue determines its storage. Shared alone forms routine groups.
 

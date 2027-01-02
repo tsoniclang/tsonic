@@ -8,7 +8,8 @@
  * End: a slot whose open type contains a parameter and whose end the joined body has.
  * Lend: an input, a stored loan or a result whose open type is a loan of a term with a parameter.
  * Shape: each term with a parameter that a field, a head, a local or an operation writes. The bare
- * parameter is no Shape.
+ * parameter is no Shape. Include each nested application that writes a declaration with its own
+ * requirements, even if no operation of the definition reads its fields.
  * Number the needs by declaration, then in the order of their first site. Nothing of it depends on the
  * order in which applications were found.
  */

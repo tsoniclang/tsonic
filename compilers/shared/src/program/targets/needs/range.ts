@@ -59,6 +59,7 @@ export class Range {
     readonly bounds: IdList<TypeRow>;
     readonly types: IdList<TypeRow>;
     readonly every: boolean;
+    readonly uniform: boolean;
     readonly contract: Contract | null;
     readonly bodies: uint32;
     readonly expands: boolean;
@@ -66,12 +67,14 @@ export class Range {
         bounds: owned<IdList<TypeRow>>,
         types: owned<IdList<TypeRow>>,
         every: boolean,
+        uniform: boolean,
         contract: owned<Contract | null>,
         call: CallRange,
     ) {
         this.bounds = move(bounds);
         this.types = move(types);
         this.every = every;
+        this.uniform = uniform;
         this.contract = move(contract);
         this.bodies = call.bodies;
         this.expands = call.expands;

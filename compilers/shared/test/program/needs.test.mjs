@@ -20,8 +20,9 @@ test("a call keeps its dispatch suppliers and both arrow paths", () => {
     assert.equal(api.dispatch(), true);
 });
 
-test("a declared member retains independent effects, modes and loan obligations", () => {
-    assert.equal(api.declaredContract(), true);
+test("a member keeps the same effects, modes and loans for uniform and conditional answers", () => {
+    assert.equal(api.declaredContract(true), true);
+    assert.equal(api.declaredContract(false), true);
 });
 
 test("each rule has one heading and each transition refers to its own rule", () => {

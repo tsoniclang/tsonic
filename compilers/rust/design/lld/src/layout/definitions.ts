@@ -15,12 +15,15 @@ import type { EndPlan } from "./ends.js";
  * on the substituted argument, retaining the enclosing operation for a composite and the call's actual substitution.
  * Follow the table in 01-output.md, Generic definitions in Rust, for every need and declared range.
  * Use the existing Family binder for a generic associated type. Use one associated number per Rust
- * representation when coherent. Only differing identities on the same representation require an ID.
- * Keep a bare source const and a value expression native. For a computed length in a type position
- * carry the checked length. A growing value-only number takes its ordinary argument on every edge.
+ * representation when coherent. For distinct identities on one representation, keep the
+ * source binder and project its representation and associated number. Preserve aliases and loans.
+ * Keep a bare source const and a value expression native. Carry a checked computed length in an
+ * exact type position only if the existing binders and their native projections cannot express it. A growing value-only number takes its ordinary argument on every edge.
  * Check coherence of the complete trait reference for an open call to multiple bodies. A closed call
  * always has its selected body. A native consuming trait suffices for a fallible end. Distinguish
- * a fixed local marker at a foreign leaf from an independently varying witness through a container.
+ * a fixed local marker at a foreign leaf from the associated marker of the subject. Derive the latter
+ * from the element through each runtime carrier. Neither needs a new parameter. Overlapping Rust
+ * implementations alone never license a supplied operation. Check all existing binders first.
  * Use native support first. A supplied argument cites one agreed rule. A separate body cites two, in order.
  * Neither physical storage classification nor the location of a method may add a routine group.
  * Publish the type and field shapes before choosing names. Read the requirements and site supplies of the final definitions

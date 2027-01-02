@@ -118,7 +118,7 @@ export function dispatch(): boolean {
     );
 }
 
-export function declaredContract(): boolean {
+export function declaredContract(uniform: boolean): boolean {
     let modes = createList<PassingMode>();
     appendRow(modes, ownedPassing);
     appendRow(modes, readPassing);
@@ -126,7 +126,9 @@ export function declaredContract(): boolean {
     const contract = new Contract(mutablePassing, move(modes), new Loans(true, false), effects);
     let types = new IdList<TypeRow>();
     types.append(new Id<TypeRow>(8));
-    const range = new Range(new IdList<TypeRow>(), move(types), false, move(contract), new CallRange(2, true));
+    let bounds = new IdList<TypeRow>();
+    bounds.append(new Id<TypeRow>(7));
+    const range = new Range(move(bounds), move(types), false, uniform, move(contract), new CallRange(2, true));
     const view: borrow<Contract | null> = range.contract;
     if (view === null) {
         return false;
@@ -145,6 +147,8 @@ export function declaredContract(): boolean {
         range.bodies === 2 &&
         range.expands &&
         !range.every &&
+        range.uniform === uniform &&
+        range.bounds.at(0).position === 7 &&
         range.types.at(0).position === 8
     );
 }

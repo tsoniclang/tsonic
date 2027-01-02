@@ -71,7 +71,9 @@ export class Call {
     }
 }
 
-/** [lld] The checked operation with its rounding and its check. `second` is the other type of a conversion or of two operands. */
+/** [lld] The checked operation with its rounding and its check. The subject of a conversion is its source and
+ * `second` is the destination. For a binary operation `second` is the right operand type. Only a unary
+ * operation has no second type. */
 export class Operate implements ImplicitlyCopyable {
     readonly operation: Arithmetic | Unary | Compare | Convert;
     readonly second: TypeId | null;

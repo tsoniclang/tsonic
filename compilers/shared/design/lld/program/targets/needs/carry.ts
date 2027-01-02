@@ -4,6 +4,9 @@
  *   a definition gets a requirement: visit its callers;
  *   a need is Separate: divide the applications of its definition in Groups;
  *   a definition divides: each open call of it is asked again with the number of its bodies.
+ * A Shape that writes a class, named record or union is a use of its declaration. Carry the requirements
+ * placed on that declaration through its arguments, including nested uses, even for a native Shape.
+ * Keep method requirements on their own calls. A runtime carrier without a declaration has no such edge.
  * Visit the calls that a selected application reaches. At each call put the arguments in the place of the
  * parameters of the requirement:
  *   a closed argument: the supplier is recorded and nothing goes on;
@@ -141,8 +144,11 @@ export class Requirements {
     of(own: DeclarationId): IdList<Requirement> {
         design();
     }
-    /** [lld] One supplier for each requirement of the called definition, in its order. `written` is the body that has the call. */
-    supply(written: BodyId, call: Site): borrow<List<Supplier>, this> {
+    /** [lld] One supplier per requirement of the used declaration, in order. A body holds a call or
+     * a use of a type. A written type holds a field. A need absent at this site is an internal error.
+     * An empty list means the use exists and the declaration has no requirements.
+     */
+    supply(written: BodyId | TypeId, need: NeedId, site: Site): borrow<List<Supplier>, this> {
         design();
     }
 }

@@ -50,7 +50,10 @@ export class WrittenDefinition {
     form(need: NeedId, site: Site, requirements: Requirements): Form {
         design();
     }
-    supply(call: Site, requirements: Requirements): borrow<List<Supplier>, requirements> {
+    /** [lld] Look up this exact use. Several nested types or a call and a type can share a site.
+     * Reject a need that is absent there.
+     */
+    supply(need: NeedId, site: Site, requirements: Requirements): borrow<List<Supplier>, requirements> {
         design();
     }
     /** [lld] Whether a member of this group stores the loan of this place, or hands it to an interface. */

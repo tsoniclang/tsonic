@@ -33,12 +33,7 @@ export class Contract {
     readonly fails: uint32;
     readonly waits: uint32;
     readonly executor: uint32;
-    constructor(
-        receiver: PassingMode | null,
-        inputs: owned<List<PassingMode>>,
-        loans: Loans,
-        effects: MemberEffects,
-    ) {
+    constructor(receiver: PassingMode | null, inputs: owned<List<PassingMode>>, loans: Loans, effects: MemberEffects) {
         design();
     }
 }
@@ -72,6 +67,8 @@ export class CallRange implements ImplicitlyCopyable {
  * `bounds` are the declared bounds in source order. `types` has the admitted declarations as open
  * types: `Above`, `Box<T>`, `int32`. `every` is true without a bound that limits them, and `types` is
  * empty then. A parameter that stands twice in the subject stays one parameter.
+ * `uniform` holds for a bounded, nonempty range if each admitted type answers each bound exactly once
+ * under its own bounds alone. Unrestricted ranges and missing answers give no such proof.
  * `bodies` is the number of written bodies among which an open argument of a Call chooses, normally one.
  * It grows when the called definition divides. That is a new question to the target.
  * `expands`: the term is an argument of a call that leads back to this definition with a larger term, as
@@ -81,6 +78,7 @@ export class Range {
     readonly bounds: IdList<TypeRow>;
     readonly types: IdList<TypeRow>;
     readonly every: boolean;
+    readonly uniform: boolean;
     readonly contract: Contract | null;
     readonly bodies: uint32;
     readonly expands: boolean;
@@ -88,6 +86,7 @@ export class Range {
         bounds: owned<IdList<TypeRow>>,
         types: owned<IdList<TypeRow>>,
         every: boolean,
+        uniform: boolean,
         contract: owned<Contract | null>,
         call: CallRange,
     ) {

@@ -14,7 +14,7 @@ A target uses the first level that keeps the meaning.
 | 2 | one more compile-time parameter that carries a number, a type or an operation | a policy, a witness, `const HALF: usize` |
 | 3 | one more body | `outer_b` beside `outer` |
 
-Each step from one level to the next needs its own evidence and its own agreement. That level 1 fails is no evidence for level 3. Level 3 also needs the proof that a parameter fails and that a caller cannot pass it on. The evidence is a native program that the compiler of the target refuses, or one that it accepts and that breaks an obligation: the comparison of NaN, the lifetime of a loan, the handler of a failure, the order of ends. A difference in the value or the type of an argument alone is carried by a parameter.
+Use a native form whenever it preserves the language guarantees and meets the agreed performance limits. Before adding a parameter, both reviewers must examine the native alternatives and agree on evidence that none meets those conditions. Their agreement authorizes level 2. Level 3 also requires the project owner's explicit approval for each case. That level 1 fails is no evidence for level 3. Level 3 also needs the proof that a parameter fails and that a caller cannot pass it on. The evidence is a native program that the compiler of the target refuses, or one that it accepts and that breaks an obligation: the comparison of NaN, the lifetime of a loan, the handler of a failure, the order of ends. A difference in the value or the type of an argument alone is carried by a parameter.
 
 The number of calls never changes a form. `f<T>` has the same head if the program applies it once or a hundred times.
 
@@ -70,6 +70,8 @@ With a need, shared gives the range of its subject: everything that the declarat
 
 For `R extends Rule<int32>` the range has every implementation of `Rule` in the program and its libraries, used or not, native ones and conditional ones included. For a parameter without a bound it is every type. Unions, lists, function types and parameters that repeat keep their own shape.
 
+A bounded range is `uniform` when it contains at least one admitted type and every such type answers every bound exactly once under its own declared bounds alone. An unrestricted range, a range with no proved answer, a further condition on an implementation or several possible answers make it nonuniform. Uniformity and the effects of the member are independent.
+
 For a call of a member the range also has the contract of all its implementations together:
 
 - From the declarations: the mode of the receiver and of each input, and whether the result borrows from the receiver or an input keeps it. Every implementation has to agree with the declared signature, so these are the same for all.
@@ -109,7 +111,14 @@ An answer `Native` or `Parameter` leaves a requirement on the definition: a boun
 4. For an open argument the target says what it takes to supply the requirement: a list of requirements of the caller, or `Separate`.
 5. A definition with a new requirement puts all its callers on the list of work again.
 
-**Repeated parameters.** Requirements belong to subjects, supplies belong to calls. If `outer<A, B>` calls `inner<A>(a)` and `inner<B>(b)`, the one requirement of `inner` gives `outer` two. If both calls pass `A`, `outer` has one requirement and both calls name it as their supplier. Each call keeps its own record of suppliers in the order of the source.
+**Writing a type.** A `Shape` that uses a class, named record or union carries the requirements placed on that declaration. Substitute the arguments of the written type and record each supplier at the site in the same way as for a call. Follow nested applications as well. Identify a use by its written body or type, its need and its site. If the need does not occur there, report an internal error. An empty supplier list is valid for a use with no requirements. A requirement of a method stays with the method. The answer to `Shape` itself can be native.
+
+    class Box<T> { value: T; }
+    function show<T>(box: borrow<Box<T>>): void {}
+
+If writing `Box<T>` requires an operation on `T`, the input of `show` needs that operation even though its body never reads `value`. A runtime type with no such declaration has only the needs of its own use.
+
+**Repeated parameters.** Requirements belong to subjects and supplies belong to individual uses. If `outer<A, B>` calls `inner<A>(a)` and `inner<B>(b)`, the one requirement of `inner` gives `outer` two. If both calls pass `A`, `outer` has one requirement and both calls name it as their supplier. Each call keeps its own record of suppliers in the order of the source.
 
 **No growing types.** Carrying forms no new type. The subject in the caller is a term that the caller writes itself, or a remapped term: the term of the called definition and, for each parameter in it, what stands there in the caller. Two remapped terms are the same if the term and the arguments are the same. A function `swap<N, M>` that needs `N / 2` and calls `swap<M, N>` has two requirements, for `N / 2` and for `M / 2`. The next call leads back to the first, so the work ends.
 
@@ -213,4 +222,4 @@ The stored loan positions that a class declares have the same count and order in
 
 ## Cost
 
-Needs are read once for each definition. Carrying visits a call again only when the called definition got a requirement, so its work is the sum over all calls of the requirements that they pass. Verification does one more pass over the sites of each joined body and its arrows, once for each definition and answer of its choices, never for each caller. Fewer bodies then pass through selection, writing and the native compiler.
+Needs are read once for each definition. Carrying revisits a call or a written type when its declaration gains a requirement. Its work is proportional to the requirements passed at those uses. Verification does one more pass over the sites of each joined body and its arrows, once for each definition and answer of its choices, never for each caller. Fewer bodies then pass through selection, writing and the native compiler.
