@@ -2,17 +2,7 @@
 
 from std.builtin.rebind import downcast
 
-from .block import Box
-
-
-trait Lent(Movable):
-    """A union with a view. A loan of one arm can come from a place where no union exists, so the view is its form."""
-
-    comptime Read[o: ImmOrigin]: ImplicitlyCopyable & Deinitable
-
-    @staticmethod
-    def lend[o: ImmOrigin](ref[o] value: Self) -> Self.Read[o]:
-        ...
+from .block import Box, Lent
 
 
 trait Family:
@@ -154,6 +144,35 @@ def lendany[T: Movable, //, o: ImmOrigin](ref[o] value: T) -> ReadOf[T, o]:
 def lendsome[T: Movable, o: ImmOrigin](ref[o] value: Maybe[T]) -> ReadOf[Maybe[T], o]:
     """The read loan of `T | null`. The arm of a type that contains itself is lent without its block."""
     return lendany(rebind[Pointer[Maybe[T], o]](Pointer(to=value))[])
+
+
+@always_inline
+def somelent[T: Movable, o: ImmOrigin](loan: ReadOf[T, o]) -> ReadOf[Maybe[T], o]:
+    """The loan of a value as the loan of `T | null`."""
+    comptime if nullable[T]:
+        return rebind_var[ReadOf[Maybe[T], o]](loan)
+    else:
+        var inside = rebind[ShownOf[ItemOf[Maybe[T]], o]](loan)
+        return rebind_var[ReadOf[Maybe[T], o]](Optional[ShownOf[ItemOf[Maybe[T]], o]](inside))
+
+
+@always_inline
+def nonelent[T: Movable, o: ImmOrigin = ImmStaticOrigin]() -> ReadOf[Maybe[T], o]:
+    return rebind_var[ReadOf[Maybe[T], o]](Optional[ShownOf[ItemOf[Maybe[T]], o]](None))
+
+
+@always_inline
+def missinglent[T: Movable, o: ImmOrigin](loan: ReadOf[Maybe[T], o]) -> Bool:
+    return not rebind[Optional[ShownOf[ItemOf[Maybe[T]], o]]](loan)
+
+
+@always_inline
+def insomelent[T: Movable, o: ImmOrigin](loan: ReadOf[Maybe[T], o]) -> ReadOf[T, o]:
+    """The loan of the value behind a test. Where T is nullable itself, it is the whole loan."""
+    comptime if nullable[T]:
+        return rebind_var[ReadOf[T, o]](loan)
+    else:
+        return rebind_var[ReadOf[T, o]](rebind[Optional[ShownOf[ItemOf[Maybe[T]], o]]](loan).value())
 
 
 @always_inline

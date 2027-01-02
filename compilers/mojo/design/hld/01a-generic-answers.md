@@ -220,6 +220,8 @@ The declared view comes before the value, because a union of numbers can be both
 
 The test is an identity of types: `T` is the `Optional` of its own element. A list has an iterator as well, and it is not the `Optional` of its element. Mojo folds the aliases before it checks a call, so `Maybe[String]` is `Optional[String]` and `Maybe[Optional[String]]` is `Optional[String]`, in closed code as in generic code. `some(value^)`, `none[T]()` and `missing[T](value)` of the runtime build and test such a value. Closed code keeps the plain operations of `Optional`.
 
+A read loan of `T | null` is `ReadOf[Maybe[T], o]`. `somelent[T, o](loan)` and `nonelent[T, o]()` make it from the loan of a value and from nothing, `missinglent[T, o](loan)` tests it, and `insomelent[T, o](loan)` is the loan of the value behind the test. Where `T` is nullable itself, the loan of the value is the whole loan. The loan of a box is the loan of the value in it, so `Box` implements `Lent`.
+
 A conformance that an extension adds cannot decide this: Mojo ignores it while it folds an alias (`maybe_extension`). Evidence: `maybe`, with `T` as `String`, `Optional[String]` and `Int32`. No class has an extra parameter for such a field.
 
 ### A parameter that stands for a type that contains itself

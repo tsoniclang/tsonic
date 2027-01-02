@@ -10,6 +10,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Field } from "@core/storage/layout";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
+import { rowAt } from "@platform/list";
 import type { Types } from "@types/formation/formation";
 import { NumericOperation } from "@types/domains/operators";
 import { opAdd, opDivide, opMultiply, type NumericOperator, opRemainder, opSubtract } from "@syntax/tokens/operators";
@@ -42,7 +43,6 @@ import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
 import { dispatched, onlyArm, absence, tagged } from "../../layout/union.js";
 import {
-    runtimeArmof,
     runtimeAsyncSequence,
     runtimeEmptyChange,
     runtimeBox,
@@ -53,6 +53,7 @@ import {
     RuntimeName,
     runtimeReturned,
     runtimeSpace,
+    runtimeStoredarm,
     runtimeTask,
     runtimeWhich,
 } from "../../runtime/catalog.js";
@@ -526,7 +527,8 @@ function receivers(link: Link, type: TypeId): boolean {
 
 // ItemToResult[T, U, o]: the alias that chooses the struct of a closed type.
 function termType(link: mut<Link>, type: TypeId): Id<Type> {
-    const binding = link.common(link.names.terms.at(link.layout.terms.number(type)));
+    const name: string = rowAt(link.names.terms, link.layout.terms.number(type));
+    const binding = link.common(name);
     const actuals = link.layout.terms.actuals(type);
     let inputs = new IdList<Type>();
     for (let i: uint32 = 0; i < actuals.count(); i += 1) {
@@ -599,7 +601,7 @@ export function storedArm(link: mut<Link>, arm: TypeId, inside: Id<Type>): Id<Ty
     if (link.layout.boxes.has(arm)) {
         return runtime1(link, runtimeBox, inside);
     }
-    return link.layout.boxes.asks(arm) ? runtime1(link, runtimeArmof, inside) : inside;
+    return link.layout.boxes.asks(arm) ? runtime1(link, runtimeStoredarm, inside) : inside;
 }
 
 // §13. Only a payload with a source end needs an owner for lost delivery.

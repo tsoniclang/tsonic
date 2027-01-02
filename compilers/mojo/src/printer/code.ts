@@ -22,7 +22,7 @@ import {
     TypeValue,
     Unary,
 } from "../tree/expression.js";
-import { Intrinsic } from "../tree/intrinsic.js";
+import { Intrinsic, intrinsicBool } from "../tree/intrinsic.js";
 import type { Method, StructForm, StructItem } from "../tree/item.js";
 import { AbsentLiteral, FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral } from "../tree/literal.js";
 import { accessStrength, choiceStrength, orStrength } from "../tree/precedence.js";

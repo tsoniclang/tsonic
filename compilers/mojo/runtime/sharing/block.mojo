@@ -2,6 +2,7 @@
 
 from std.memory.alloc import unsafe_alloc
 
+from .form import ShownOf, shown
 from .place import Deep, lend
 
 comptime Address = Pointer[NoneType, MutUntrackedOrigin]
@@ -58,11 +59,24 @@ def dropped[T: Deinitable & Movable](at: Address):
     value.unsafe_free()
 
 
-struct Box[T: Movable](Movable, Deep, not Deinitable else "a defect of the compiler: a box that is not released"):
+trait Lent(Movable):
+    """A type whose loan is not its address. A loan of one arm of a union can come from a place where no union exists, so
+    the view of the union is its form."""
+
+    comptime Read[o: ImmOrigin]: ImplicitlyCopyable & Deinitable
+
+    @staticmethod
+    def lend[o: ImmOrigin](ref[o] value: Self) -> Self.Read[o]:
+        ...
+
+
+struct Box[T: Movable](Lent, Deep, not Deinitable else "a defect of the compiler: a box that is not released"):
     """An arm of a union that contains the union again, in a block of its own."""
 
     # Only a type that contains itself has a block.
     comptime isdeep: Bool = True
+    # A loan goes to the value and not to its block.
+    comptime Read[o: ImmOrigin]: ImplicitlyCopyable & Deinitable = ShownOf[Self.T, o]
     var block: Pointer[Self.T, MutUntrackedOrigin]
 
     def __init__(out self, var value: Self.T):
@@ -72,6 +86,10 @@ struct Box[T: Movable](Movable, Deep, not Deinitable else "a defect of the compi
     def at[O: Origin, //](ref[O] self) -> ref[O] Self.T:
         # The box keeps its block live with the access of the loan.
         return self.block.unsafe_mut_cast[O.mut]().unsafe_origin_cast[O]()[]
+
+    @staticmethod
+    def lend[o: ImmOrigin](ref[o] value: Self) -> Self.Read[o]:
+        return shown(value.at())
 
     def take(deinit self) -> Self.T:
         """The value. Its block is freed."""

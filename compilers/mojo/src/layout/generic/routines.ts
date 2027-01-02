@@ -119,8 +119,8 @@ export class Routines {
         return this.callers.at(this.first(number)) !== noneNeeds;
     }
 
-    // Some applications do not need it, and their callers can have none. The type of the input is then a parameter of the
-    // function, and such a caller gives NoneType().
+    // Some applications do not need it, and their callers can have none. An alias then chooses the type of the input from the
+    // arguments of the function, and such a caller gives NoneType().
     optionalExecutor(number: uint32): boolean {
         return this.callers.at(this.first(number)) === someNeed;
     }

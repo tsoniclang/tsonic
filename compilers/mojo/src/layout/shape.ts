@@ -29,7 +29,7 @@ import {
     kindVoid,
     numeric,
 } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
+import { type TypeId, Variable } from "@types/rows/type-rows";
 import { runtimeFailure, type RuntimeName } from "../runtime/catalog.js";
 import {
     type Intrinsic,
@@ -67,6 +67,7 @@ import {
     numberUInt128,
     numberUInt8,
 } from "../tree/intrinsic.js";
+import { numbers } from "./generic/answers.js";
 import { dispatched, scalar, scalarUnion } from "./union.js";
 
 export function nativeCount(program: Program, type: TypeId): uint32 | null {
