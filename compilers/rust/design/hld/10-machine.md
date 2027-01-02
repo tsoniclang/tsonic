@@ -52,6 +52,14 @@ and fetch_add. Write each closed MemoryOrder as a static Ordering. Both
 compare outcomes give the observed word. Addition wraps. The shared
 matrix excludes illegal widths, operations and order pairs.
 
+For an open word the element's native Scalar trait selects the same inline
+atomic as its associated Cell. The word's declaration requires Scalar on the
+element. The operations use that trait with the orders from the instruction.
+Only an integer addition needs the stronger FetchAdd trait. Carry that
+requirement on the operation and its callers, leaving other methods available
+for booleans and pointers. A pointer stays a NonNull value at the boundary
+and an AtomicPtr in the cell, with no integer conversion.
+
 Read ListAction, SliceAction and ReplaceValue directly on the checked
 call. Keep the supplied bounds, identities and loan modes. The prefix
 plan recognizes the same Push and read Part actions. Select the owned

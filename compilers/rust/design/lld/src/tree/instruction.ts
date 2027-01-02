@@ -1,4 +1,6 @@
 /** [lld]
+ * Split the element operation into its cleanup policy and executor bit.
+ * An open atomic instruction names the bound element. The native trait selects the matching cell and the representation of the observed value.
  * Owns: Checked element and growth rows of a machine instruction.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
@@ -13,10 +15,11 @@ export class MachineElement implements ImplicitlyCopyable {
     readonly carrier: Carrier | null;
     readonly kind: Kind;
     readonly address: boolean;
+    readonly word: string | null;
     readonly policy: uint32;
 
     readonly executor: boolean;
-    constructor(carrier: Carrier | null, kind: Kind, address: boolean, policy: uint32, executor: boolean) {
+    constructor(carrier: Carrier | null, kind: Kind, address: boolean, operation: uint32, word: string | null) {
         design();
     }
 }

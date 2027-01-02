@@ -422,7 +422,7 @@ test("atomic exchange returns the observed value on either outcome and prepares 
             try { cell.compareExchange(2, fail()); } catch (e) { return log.load() * 10 + cell.load(); }
             return -3;
         }`);
-    assert.match(body, /if \w+\.compare_exchange\(digit\(&log, 1i32\), digit\(&log, 2i32\)\) != 1/);
+    assert.match(body, /if \w+\.compare_exchange\(&digit\(&log, 1i32\), &digit\(&log, 2i32\)\) != 1/);
     checkClient(project, "assert_eq!(library::update(), 1232);");
 });
 
@@ -443,7 +443,11 @@ test("an atomic cell exchanges a boolean and every signed and unsigned width", (
     );
     const all = project.files.map(file => file.text).join("\n");
     assert.equal(all.match(/\bstruct Atomic\w*\s*</g)?.length, 1);
-    assert.match(all, /struct Atomic<T, U>\s*\{[^}]*word: U,/);
+    assert.match(
+        all,
+        /struct Atomic<T:\s*(?:tsonic_runtime::atomic::)?Scalar>\s*\{[^}]*word: (?:tsonic_runtime::atomic::)?Cell<T>,/,
+    );
+    assert.doesNotMatch(all, /\bFetchAdd\b/);
     checkClient(
         project,
         types

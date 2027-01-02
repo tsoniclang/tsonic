@@ -8,6 +8,7 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { EndPlan } from "./ends.js";
 /** [lld]
+ * A native word shape requires its element bound on the enclosing declaration. Forward an atomic operation through the corresponding open subject.
  * Compare layout duties through the published binding map of the written definition. Discarded branches have no application binding.
  * A Rust const parameter has its own identity without a field.
  * Only unused type parameters require PhantomData.
@@ -156,7 +157,7 @@ export class Families {
         design();
     }
 
-    /** [lld] Identify an applied storage type that Rust cannot name in terms of the class binders, including a native atomic word or a type function application. */
+    /** [lld] Identify an applied storage type that Rust cannot name in terms of the class binders, such as a type function application. An atomic word is the associated cell of its declared element. */
     fieldSlot(type: TypeId, field: uint32): uint32 | null {
         design();
     }

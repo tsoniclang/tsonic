@@ -2,6 +2,7 @@ import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Operate, NeedId } from "@program/targets/needs/need";
 import type { Requirements } from "@program/targets/needs/carry";
 /** [lld]
+ * Derive Scalar from native word shapes and operations, and FetchAdd only from integer addition. Use the projected element of each requirement, including forwarded uses.
  * Obtain scalar membership from the declared range. A possible string rules out a Rust Copy bound.
  * Owns Rust predicates for requirements and the concrete implementations supplied on closed edges.
  * For a member, project the receiver and each argument of its declared bound structurally. Include closed, repeated,
@@ -145,6 +146,14 @@ export class Bounds {
         design();
     }
 
+    /** [lld] Native representation required by a stored word. */
+    cellBound(owner: TypeId, position: uint32): string | null {
+        design();
+    }
+    /** [lld] Strongest word operation in this written head, including forwarded calls. */
+    wordBound(id: InstanceId, position: uint32): string | null {
+        design();
+    }
     /** [lld] Bound on the binder for this copy. Null for positions with no copy duty. */
     copyBound(id: InstanceId, position: uint32): string | null {
         design();

@@ -701,7 +701,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `storage/place.rs` | Test saved indices and disjoint typed projections. |
 | `storage/space.rs` | Lifetime-bound aggregate and zero-extent marker. No raw local storage. |
 | `text/text.rs` | Join prepared UTF-8 parts and separated lists in order. The arguments are loans. The result is a String. |
-| `sharing/atomic.rs` | Provide a sequentially consistent cell for each supported scalar. |
+| `sharing/atomic.rs` | Select the native inline cell for a generic element, pass the requested order to each atomic operation and require an integer for addition. Preserve pointer provenance. |
 | `sharing/scope.rs` | Join the borrowed work before the scope ends and deliver failures. |
 | `storage/unknown.rs` | Retain handle identity and the full range of each numeric representation. |
 | `text/needle.rs` | Give character and substring search the same byte boundary operations. |

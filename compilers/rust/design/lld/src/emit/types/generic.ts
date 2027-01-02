@@ -4,6 +4,8 @@ import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 /** [lld]
+ * Bind every impl to the storage requirements of its owner, even if the method does not access the field.
+ * Use one native associated cell per open word and print its bound on both storage and operations. A closed word has the corresponding concrete representation.
  * A fixed actual in a written call is authoritative wherever it occurs.
  * A group representative supplies storage for a varying shape only.
  * A direct unsigned array length is a usize const on the existing binder.

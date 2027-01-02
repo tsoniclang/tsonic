@@ -18,15 +18,17 @@ export class MachineElement implements ImplicitlyCopyable {
     readonly carrier: Carrier | null;
     readonly kind: Kind;
     readonly address: boolean;
+    readonly word: string | null;
     readonly policy: uint32;
 
     readonly executor: boolean;
-    constructor(carrier: Carrier | null, kind: Kind, address: boolean, policy: uint32, executor: boolean) {
-        this.executor = executor;
+    constructor(carrier: Carrier | null, kind: Kind, address: boolean, operation: uint32, word: string | null) {
+        this.executor = operation > 2;
         this.carrier = carrier;
         this.kind = kind;
         this.address = address;
-        this.policy = policy;
+        this.word = word;
+        this.policy = operation > 2 ? operation - 2 : operation;
     }
 }
 

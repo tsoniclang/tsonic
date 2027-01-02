@@ -1,3 +1,4 @@
+import { carrierWord } from "@types/rows/carrier";
 import type { BindingRef } from "@core/bodies/structure";
 import { Task } from "@program/targets/control/bodies";
 import type { Program } from "@program/rows/program";
@@ -29,7 +30,6 @@ import {
     kindUInt32,
     kindStaticValue,
     kindBlock,
-    kindUnsafeCell,
     kindList,
     kindSlice,
     kindNominal,
@@ -287,7 +287,14 @@ function parameters(tree: mut<Tree>, offset: uint32, count: uint32, page: Source
         let slot = parameter(position);
         slot.constDomain = constDomain(page.program, subject.actual(page.program, position));
         if (slot.constDomain === null) {
-            slot.requirement = families.bounds.copyBound(families.groups().instance(key), position);
+            const first = families.groups().instance(key);
+            const owner = subject.owner;
+            const stored =
+                owner === null || position >= subject.offset
+                    ? null
+                    : families.bounds.cellBound(families.groups().type(owner), position);
+            slot.requirement =
+                families.bounds.wordBound(first, position) ?? stored ?? families.bounds.copyBound(first, position);
             const release = endOfParameter(page.layout, key, position);
             if (release !== null) {
                 const prior = slot.requirement;
@@ -347,6 +354,7 @@ export function structParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, c
             : forms.layout.families.storageArgument(forms.program, owner, i);
         let slot = parameter(i);
         slot.constDomain = constDomain(forms.program, actual);
+        slot.requirement = forms.layout.families.bounds.cellBound(forms.layout.families.groups().type(owner), i);
         rows.append(tree.types.add(slot));
     }
     return tree.types.run(rows);
@@ -482,16 +490,27 @@ export function argument(
             );
             return new Type(kind.same(kindSlice) ? "slice" : "Vec", tree.types.add(child), null, null);
         }
-        if (kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
-            const carrier = forms.program.types.carrier(id);
-            if (carrier !== null) {
-                const child = argument(tree, forms, scope, forms.program.types.argument(open, 0), carrier.element);
-                const block = representation(tree, carrier, forms.program.types.kind(carrier.element), child, false);
-                if (block !== null) {
-                    return block;
-                }
+        const carrier = forms.program.types.carrier(open);
+        if (carrier !== null && forms.program.types.open(open)) {
+            const closedCarrier = forms.program.types.carrier(id);
+            if (closedCarrier === null || !carrier.kind.same(closedCarrier.kind)) {
+                throw new Error("Rust carrier shape disagrees with its declared type");
             }
-            throw new Error("Missing Rust block element");
+            const child = argument(tree, forms, scope, carrier.element, closedCarrier.element);
+            if (carrier.kind.same(carrierWord)) {
+                return new Type("tsonic_runtime::atomic::Cell", tree.types.add(child), null, null);
+            }
+            const block = representation(
+                tree,
+                closedCarrier,
+                forms.program.types.kind(closedCarrier.element),
+                child,
+                false,
+            );
+            if (block === null) {
+                throw new Error("Missing Rust block element");
+            }
+            return block;
         }
         if (
             (kind.same(kindUnion) || kind.same(kindRecord) || kind.same(kindNominal)) &&

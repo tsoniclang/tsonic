@@ -1,6 +1,10 @@
 import { BoxOption } from "../../tree/choices.js";
 import type { Facts } from "@program/targets/selection/facts";
 import type { Source } from "../frame/source.js";
+import { routineSubject } from "@program/targets/parameters/subject";
+import type { InstanceKey } from "@core/storage/key";
+import type { Id } from "@base/identity/id";
+import { parameter } from "../types/generic.js";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
@@ -39,7 +43,7 @@ function instruction(
         return null;
     }
     const op = target.operation;
-    if (is<Atomic>(op) && !validWord(op, element.kind, element.address)) {
+    if (is<Atomic>(op) && element.word === null && !validWord(op, element.kind, element.address)) {
         return null;
     }
     if ((cloneOf(op) === null) !== (growth === null)) {
@@ -87,7 +91,6 @@ export function machineCall(
                 : target.type
             : carrier.element;
     const operation = layout.families.elementOperation(page.body, type);
-    const policy: uint32 = operation > 2 ? operation - 2 : operation;
     // AppendOwned distinguishes the supplying array from a supplying list.
     // Other typed operations select their representation by element.
     let kind = program.types.kind(type);
@@ -95,8 +98,24 @@ export function machineCall(
         const source = rowAt(call.inputs, 2);
         kind = program.types.kind(page.body.expression(source.expression).type);
     }
-    const executor = operation > 2;
-    const element = new MachineElement(carrier, kind, pointerClass(program, type), policy, executor);
+    let word: string | null = null;
+    if (is<Atomic>(op) && program.types.open(type)) {
+        const id = page.body.id;
+        const parent = is<Id<InstanceKey>>(id) ? id : program.closure(id).owner;
+        const slot = layout.families.binder(program, parent, type);
+        if (
+            slot === null ||
+            layout.families.bounds.wordBound(layout.families.groups().instance(parent), slot) === null
+        ) {
+            return null;
+        }
+        const actual = routineSubject(program, layout.selection, parent).actual(program, slot);
+        if (!validWord(op, program.types.kind(actual), pointerClass(program, actual))) {
+            return null;
+        }
+        word = parameter(slot).name;
+    }
+    const element = new MachineElement(carrier, kind, pointerClass(program, type), operation, word);
     const inputs =
         is<ErrorAction>(op) && errorNativeError.same(op.action)
             ? resourceContent(frame, values)

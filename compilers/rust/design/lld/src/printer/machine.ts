@@ -1,4 +1,5 @@
 /** [lld]
+ * Write open atomic instruction calls through the native element trait, keeping operands in source order, both orders and the observed result.
  * A literal failure uses the quoted static slice directly. A computed message transfers the String to the failure.
  * An atomic character needs no parentheses inside a cast. Retain grouping for compound operands.
  * Owns: Print the closed operations of part 10 with the expression printer.

@@ -10,10 +10,16 @@ const { constants, parse } = await import(new URL("./declarations.ts", shared));
 
 const approved = [
     [
+        "runtime/sharing/atomic.rs",
+        143,
+        "1c16ee6be5c755ee06a1c02d204a605f3d861eb6b66f4d0c026b5ed8d2f041ad",
+        "Ada A-4421 and Claude B-3781 and B-3786, 2 January 2027. Select the native associated atomic cell with explicit orders and pointer provenance.",
+    ],
+    [
         "runtime/collections/list.rs",
         211,
-        "043ad2b69a2ec22b856e593f0c5fe9a5bd76a7957313739c6e4b3dda5aaebcbe",
-        "Claude and Ada, Jeswin B-3276, 2027-01-01. Rust HLD 1 rule 30, site arguments removed, 6d260fb570.",
+        "0788ea91844fcf7768dad7f2e4cd73afe298f757ec8c7ad1654d9809feed7d73",
+        "Ada A-4427 and Claude B-3786, 2 January 2027. Forward the selected release witness on clear and resize.",
     ],
     [
         "runtime/text/needle.rs",
@@ -89,9 +95,9 @@ const approved = [
     ],
     [
         "runtime/numbers/number.rs",
-        96,
-        "92ec876a7a76da0cd738435545336617b0def6454beaf6efd349499f5f79f1c6",
-        "LLD 2 §14. Core A-2536 approves checked 128-bit arithmetic and float bounds. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
+        313,
+        "a282d03344f6205ce9473effffb77134dca620ebacd7bcdc59be859f1d131147",
+        "Ada A-4427 and Claude B-3786, 2 January 2027. Use native static scalar predicates for shifts, arithmetic, literals and conversions.",
     ],
     [
         "runtime/numbers/number_text.rs",
@@ -113,9 +119,9 @@ const approved = [
     ],
     [
         "runtime/sharing/releases.rs",
-        374,
-        "3ddeb5c80046a668daa55032f7b72fce91b13d3dc693b3b5674fa3e1010d4b8d",
-        "Claude B-3336 and B-3337, Ada A-3902, 1 January 2027. Use native String owners and str loans at the selected runtime boundary.",
+        475,
+        "6d96695d1dedaa13469bfbca39a1f7fb8910480d7005e892fa397b96d385ed88",
+        "Ada A-4427 and Claude B-3786, 2 January 2027. Carry the release witness through container cleanup, preserving order and last failure.",
     ],
     [
         "runtime/sharing/scope.rs",
@@ -228,7 +234,6 @@ const approved = [
 ];
 
 const remaining = [
-    ["runtime/sharing/atomic.rs", 47, "d2793abcb921b2a102536e60be4e95c6babc7a42cb6d1dc1d5a4423256c6e5ec"],
     ["test/cost/basics/hand.rs", 48, "cb4e98966c1338550bdcfd6716a19bcacedacd4836a58935bc77dd8211f32f96"],
     ["test/cost/growth/hand.rs", 16, "1042a824ce4eaa40a8723e4f4beda633638e034910f4781abe69d062937e60e4"],
     ["test/cost/measure.rs", 58, "707e0124b5527d1f6f31863f84169aa9543c62413d291087e1900e29eb43dc09"],

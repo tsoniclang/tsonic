@@ -196,10 +196,24 @@ export class MachinePrinter {
         out.text(") } }");
     }
 
+    private traitMethod(out: mut<Writer>, element: string, method: string): void {
+        out.text("<");
+        out.text(element);
+        out.text(" as ");
+        out.path(method === "fetch_add" ? "tsonic_runtime::atomic::FetchAdd" : "tsonic_runtime::atomic::Scalar");
+        out.text(">::");
+        out.text(method);
+    }
+
     private word(out: mut<Writer>, tree: Tree, row: Instruction, op: Atomic): void {
         const a = op.action;
         const pointer = row.element.address;
+        const element = row.element.word;
         if (is<Init>(a)) {
+            if (element !== null) {
+                this.traitMethod(out, element, "create");
+                return this.argumentsTo(out, tree, row);
+            }
             const name = pointer ? "std::sync::atomic::AtomicPtr" : atomicName(row.element.kind);
             if (name === null) {
                 throw new Error("Missing atomic type");
@@ -224,11 +238,25 @@ export class MachinePrinter {
                 : is<CompareExchange>(a)
                   ? "compare_exchange"
                   : "fetch_add";
-        this.atomic(
-            out,
-            tree,
-            new AtomicMethod(name, row.inputs, order(success), failure === null ? null : order(failure), pointer),
+        const method = new AtomicMethod(
+            name,
+            row.inputs,
+            order(success),
+            failure === null ? null : order(failure),
+            pointer,
         );
+        if (element === null) {
+            return this.atomic(out, tree, method);
+        }
+        this.traitMethod(out, element, name);
+        out.text("(&(");
+        this.input(out, tree, row, 0);
+        out.text("), ");
+        for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
+            this.input(out, tree, row, i);
+            out.text(", ");
+        }
+        atomicEnd(out, method);
     }
 
     private shrink(out: mut<Writer>, row: Instruction): void {

@@ -1,4 +1,5 @@
 import { carrierWord } from "@types/rows/carrier";
+import { Atomic, MachineTarget } from "@core/operations/machine";
 import { classSubject, routineSubject } from "@program/targets/parameters/subject";
 import { Bounds, Variation, NativeRequirements } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
@@ -10,10 +11,12 @@ import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Range } from "@program/targets/needs/range";
 import { type Language, Part, Supply } from "@program/targets/needs/answers";
 import {
+    type Fact,
     type Need,
     type NeedId,
     type Answer,
     Rules,
+    Call,
     FieldSite,
     Native,
     Shape,
@@ -32,7 +35,7 @@ import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount, appendRow, createList } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Host, type SelectedBody } from "@program/targets/control/bodies";
+import { type Target, Host, type SelectedBody } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/publication/select";
 import type { Definitions } from "@program/targets/definitions";
 import {
@@ -80,9 +83,17 @@ export class NativeForms implements Language {
         const program: borrow<Program> = this.program;
         const kind = program.types.kind(subject);
         let parts = createList<Part>();
-        if (is<Shape>(need.fact)) {
-            if (is<StaticCalculation>(program.types.at(subject).shape)) {
+        const carrier = program.types.carrier(subject);
+        const word = carrier !== null && carrier.kind.same(carrierWord);
+        const fact: borrow<Fact> = need.fact;
+        if (is<Shape>(fact)) {
+            if (word || is<StaticCalculation>(program.types.at(subject).shape)) {
                 appendRow(parts, new Part(id, null, this.onClass(need)));
+            }
+        } else if (is<Call>(fact)) {
+            const target: borrow<Target> = fact.target;
+            if (!grows && word && is<MachineTarget>(target) && is<Atomic>(target.operation)) {
+                appendRow(parts, new Part(id, null, false));
             }
         } else if (is<EndNeed>(need.fact) || is<Copy>(need.fact)) {
             const element =
@@ -157,8 +168,7 @@ function supportedOpen(program: Program, source: Definitions, open: TypeId, clos
         (!kind.same(kindList) &&
             !kind.same(kindArray) &&
             !kind.same(kindNominal) &&
-            !kind.same(kindBlock) &&
-            !kind.same(kindUnsafeCell)) ||
+            program.types.carrier(open) === null) ||
         !kind.same(program.types.kind(closed))
     ) {
         return false;
@@ -196,8 +206,7 @@ function supportedRecord(program: Program, selection: Selection, source: Definit
 }
 
 // Some declared applications have no Rust type constructor. For example
-// Word<T> selects a native atomic type, not a generic Atomic<T>. Retain
-// that field's actual storage as a further argument of the declaration.
+// Only storage that cannot be expressed in the declared binders needs a slot.
 function nativeArgument(program: Program, open: TypeId): boolean {
     if (!program.types.open(open)) {
         return false;
@@ -207,10 +216,6 @@ function nativeArgument(program: Program, open: TypeId): boolean {
         return shape.asked;
     }
     const kind = program.types.kind(open);
-    const carrier = program.types.carrier(open);
-    if (carrier !== null && carrier.kind.same(carrierWord)) {
-        return true;
-    }
     if (kind.same(kindCallable) || kind.same(kindInterface)) {
         return true;
     }

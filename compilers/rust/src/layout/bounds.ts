@@ -1,7 +1,9 @@
+import { carrierWord } from "@types/rows/carrier";
 import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { IdList } from "@base/identity/list";
 import { endLinks, endSubject, type EndPlan } from "./ends.js";
 import { ScalarSet } from "@types/builtins/open-numbers";
+import { Atomic, FetchAdd, MachineTarget } from "@core/operations/machine";
 import { kindString, kindRecord, kindArray, kindList, kindUnion } from "@types/domains/domains";
 import { arity, argument } from "./union.js";
 import { Id } from "@base/identity/id";
@@ -11,14 +13,24 @@ import { type InstanceId, type InstanceKey, RequirementKey } from "@core/storage
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, rowAt, rowCount, type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Host } from "@program/targets/control/bodies";
+import { type Target, Host } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/publication/select";
 import type { Definitions } from "@program/targets/definitions";
 import type { Groups } from "@program/targets/needs/groups";
 import type { Requirements } from "@program/targets/needs/carry";
-import { Call, Copy, Constant, Operate, End, type NeedId, type Subject, type Fact } from "@program/targets/needs/need";
-import { routineSubject } from "@program/targets/parameters/subject";
-import { InterfaceType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import {
+    Shape,
+    Call,
+    Copy,
+    Constant,
+    Operate,
+    End,
+    type NeedId,
+    type Subject,
+    type Fact,
+} from "@program/targets/needs/need";
+import { classSubject, routineSubject } from "@program/targets/parameters/subject";
+import { ClassType, InterfaceType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
 export class Term implements ImplicitlyCopyable {
     readonly slot: uint32 | null;
@@ -455,6 +467,78 @@ function include(
     appendRow(clauses, bound);
 }
 
+// A shape contributes its representation, an operation its own capability.
+// The subject is already in the binders of the receiving definition.
+function wordElement(view: Choices, subject: Subject): TypeId | null {
+    const terms = view.requirements.terms();
+    const term = terms.term(subject);
+    const carrier = view.program.types.carrier(term);
+    if (carrier === null || !carrier.kind.same(carrierWord)) {
+        return null;
+    }
+    return terms.term(view.child(subject, carrier.element));
+}
+
+function cellDemand(view: Choices): PairIndex {
+    let required = new PairIndex();
+    for (let i: uint32 = 0; i < view.rules.types.count(); i += 1) {
+        const type = view.rules.types.at(i);
+        const shape = view.program.types.at(type).shape;
+        if (!is<ClassType>(shape) || shape.actuals.count === 0 || !view.groups.type(type).same(type)) {
+            continue;
+        }
+        const head = view.requirements.of(shape.declaration);
+        for (let j: uint32 = 0; j < head.count(); j += 1) {
+            const row = view.requirements.at(head.at(j));
+            if (!is<Shape>(view.requirements.need(row.need).fact)) {
+                continue;
+            }
+            const element = wordElement(view, row.subject);
+            if (element !== null) {
+                const slot = classSubject(view.program, type).position(view.program, element);
+                if (slot !== null) {
+                    required.insert(type.position, slot, 1);
+                }
+            }
+        }
+    }
+    return move(required);
+}
+
+function wordDemand(view: Choices): PairIndex {
+    let required = new PairIndex();
+    for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        if (!view.selected.facts.index.body(i) || !view.groups.instance(id).same(id)) {
+            continue;
+        }
+        const definition = view.rules.written.at(id);
+        for (let j: uint32 = 0; j < definition.requirements.count(); j += 1) {
+            const row = view.requirements.at(definition.requirements.at(j));
+            const fact: borrow<Fact> = view.requirements.need(row.need).fact;
+            let add = false;
+            if (is<Call>(fact)) {
+                const target: borrow<Target> = fact.target;
+                if (!is<MachineTarget>(target) || !is<Atomic>(target.operation)) {
+                    continue;
+                }
+                add = is<FetchAdd>(target.operation.action);
+            } else if (!is<Shape>(fact)) {
+                continue;
+            }
+            const element = wordElement(view, row.subject);
+            if (element !== null) {
+                const slot = view.slot(id, element);
+                if (slot !== null) {
+                    const operation: uint32 = add ? 1 : 0;
+                    required.insert(i, slot * 2 + operation, 1);
+                }
+            }
+        }
+    }
+    return move(required);
+}
+
 // A physical end is selected only for a published End. The outer
 // container consumes its owned positions, never its loans.
 function demand(view: Choices, required: mut<PairIndex>, id: InstanceId, subject: Subject): void {
@@ -615,6 +699,8 @@ export class Bounds {
     readonly scalars: List<ScalarBound>;
     private readonly groups: Uint32Vector;
     private readonly implementations: Uint32Vector;
+    private readonly cells: PairIndex;
+    private readonly words: PairIndex;
     private readonly copies: PairIndex;
     private readonly releases: PairIndex;
     private readonly suppliers: PairIndex;
@@ -633,6 +719,8 @@ export class Bounds {
         let scalars = createList<ScalarBound>();
         collect(view, witnesses, terms, direct, scalars);
         this.scalars = move(scalars);
+        this.cells = cellDemand(view);
+        this.words = wordDemand(view);
         const copies = copyDemand(view);
         let modes = new PairIndex();
         const text = ScalarSet.member(kindString);
@@ -705,6 +793,17 @@ export class Bounds {
 
     routed(id: InstanceId, position: uint32, operation: uint32): boolean {
         return this.policies.lookup(id.position, position * 4 + operation) !== null;
+    }
+
+    cellBound(owner: TypeId, position: uint32): string | null {
+        return this.cells.lookup(owner.position, position) === null ? null : "tsonic_runtime::atomic::Scalar";
+    }
+
+    wordBound(id: InstanceId, position: uint32): string | null {
+        if (this.words.lookup(id.position, position * 2 + 1) !== null) {
+            return "tsonic_runtime::atomic::FetchAdd";
+        }
+        return this.words.lookup(id.position, position * 2) === null ? null : "tsonic_runtime::atomic::Scalar";
     }
 
     copyBound(id: InstanceId, position: uint32): string | null {
