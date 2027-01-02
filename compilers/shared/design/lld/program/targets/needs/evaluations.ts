@@ -12,7 +12,7 @@ import type { BodyId } from "../../../core/storage/key.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { TypeRow } from "../../../types/rows/type-rows.js";
 import type { List } from "../../../platform/list.js";
-import type { borrow, ImplicitlyCopyable, owned } from "../../../platform/core.js";
+import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
 import type { Site } from "./need.js";
 import type { Program } from "../../rows/program.js";
 import type { Selection } from "../publication/select.js";
@@ -49,6 +49,17 @@ export class Evaluation {
 
 export class Evaluations {
     constructor(program: Program, selected: Selection, needs: Needs, uses: Uses) {
+        design();
+    }
+    /** [lld] Enumerate the same entries in written form and expression order for targets that declare associated items. */
+    count(): uint32 {
+        design();
+    }
+    entry(index: uint32): borrow<Evaluation, this> {
+        design();
+    }
+    /** [lld] Return the entry number of the exact occurrence and verify the result type as in at. */
+    position(value: Computed): uint32 {
         design();
     }
     at(value: Computed): borrow<Evaluation, this> {

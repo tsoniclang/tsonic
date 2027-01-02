@@ -248,11 +248,23 @@ export class Evaluations {
         this.rows = move(rows);
     }
 
+    count(): uint32 {
+        return rowCount(this.rows);
+    }
+
+    entry(index: uint32): borrow<Evaluation, this> {
+        return rowAt(this.rows, index);
+    }
+
     at(value: Computed): borrow<Evaluation, this> {
+        return this.entry(this.position(value));
+    }
+
+    position(value: Computed): uint32 {
         const position = this.index.lookup(value.at.owner.serial, value.at.position);
         if (position === null || !rowAt(this.rows, position).value.type.same(value.type)) {
             throw new Error("Unknown computed value");
         }
-        return rowAt(this.rows, position);
+        return position;
     }
 }
