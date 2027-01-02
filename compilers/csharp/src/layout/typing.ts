@@ -409,15 +409,9 @@ function handleWritten(shapes: Shapes, scopes: mut<Scopes>, written: Written): T
     return result;
 }
 
-function structName(shapes: Shapes, scopes: mut<Scopes>, written: Written): string {
+export function structName(shapes: Shapes, scopes: mut<Scopes>, written: Written): string {
     const program: borrow<Program> = shapes.program;
-    const row: borrow<ClassLayout | null> = program.classLayout(shapes.sample(written.type));
-    const key = row === null ? null : row.form.external;
-    const linked = key === null ? null : shapes.declarations.get(key);
-    const path = linked === null ? null : qualified(linked.split("\u0060")[0]);
-    if (path === null) {
-        throw new Error("A struct owner without its CLR name");
-    }
+    const path = clrName(shapes, shapes.sample(written.type));
     let args: string[] = [];
     for (let i: uint32 = 0; i < program.types.argumentCount(written.type); i += 1) {
         const item = element(shapes, scopes, part(program, written, i));
@@ -426,7 +420,19 @@ function structName(shapes: Shapes, scopes: mut<Scopes>, written: Written): stri
         }
         args.push(slotName(item));
     }
-    return "global::" + path + (args.len() === 0 ? "" : "<" + args.join(", ") + ">");
+    return path + (args.len() === 0 ? "" : "<" + args.join(", ") + ">");
+}
+
+// The class of .NET behind a type, without its arguments.
+export function clrName(shapes: Shapes, type: TypeId): string {
+    const row: borrow<ClassLayout | null> = shapes.program.classLayout(type);
+    const key = row === null ? null : row.form.external;
+    const linked = key === null ? null : shapes.declarations.get(key);
+    const path = linked === null ? null : qualified(linked.split("\u0060")[0]);
+    if (path === null) {
+        throw new Error("A struct owner without its CLR name");
+    }
+    return "global::" + path;
 }
 
 export function foreignType(shapes: Shapes, type: TypeId): Type {

@@ -74,7 +74,7 @@ import {
     While,
     Yield,
 } from "../../tree/statement.js";
-import { Type } from "../../tree/type.js";
+import { runeName, Type } from "../../tree/type.js";
 import { completeAt, completedAt, declareGuards } from "../cleanup/entries.js";
 import { closePhysical, intervals, openInterval, suffix } from "../cleanup/ordered.js";
 import { comments } from "../comments.js";
@@ -87,7 +87,7 @@ import type { Source } from "../frame/source.js";
 import { emitOffer } from "../suspension/close.js";
 import { hasEnd, localType, writtenOf } from "../types/declared.js";
 import { enumerate, extentOf, sliceOf } from "../values/array.js";
-import { constantOperand } from "../values/constant.js";
+import { codeOf, constantOperand } from "../values/constant.js";
 import { growing } from "../values/growth.js";
 import { Conversion } from "../values/optional.js";
 import { taken } from "../values/transfer.js";
@@ -518,8 +518,10 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
         return;
     }
     const input = writeExpression(frame, source, node.subject.expression, false);
-    const subject = observe(frame, source, node.subject, input);
+    const value = observe(frame, source, node.subject, input);
     completeAt(frame, source, node.subject.observe);
+    const character = frame.routine.expressionTypes[value].keyword === runeName;
+    const subject = character ? frame.add(new Syntax(["", ".Value"], [value])) : value;
     let cases: Case[] = [];
     const miss = node.miss;
     let otherwise = false;
@@ -535,7 +537,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
                 if (value === null) {
                     throw new Error("Unrepresentable switch constant");
                 }
-                keys.push(frame.add(move(value)));
+                keys.push(frame.add(character ? codeOf(value) : move(value)));
             }
         }
         const body = switchBody(frame, source, arm.body);

@@ -1,17 +1,19 @@
 // The classes of function values: what the functions behind each name ask for, and how a call and an arrow use the form of
 // its type.
 import { Id } from "@base/identity/id";
+import { FunctionValue } from "@core/bodies/expressions";
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { ClosureKey, ExternalKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { SelectedBody } from "@program/targets/control/bodies";
+import type { PublishedExpression, SelectedBody } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/publication/select";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Routines } from "../../layout/generic/routines.js";
 import type { Layout } from "../../layout/layout.js";
 import { optionalLoan, storedInput } from "../../layout/loan.js";
-import type { Scopes } from "../../layout/scopes.js";
+import { type Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes } from "../../layout/size.js";
 import { callableForm, closedCallable } from "../../layout/typing.js";
 import type { Alternatives } from "../../layout/view.js";
@@ -41,9 +43,6 @@ export function callableFamilies(program: Program, choices: Alternatives, layout
                 family.kept.insert(input);
             }
             layout.detached.insert(method);
-            if (is<Id<ClosureKey>>(layout.shapes.body(method).id)) {
-                layout.arrows.set(method, row.key);
-            }
         }
         entered(choices, layout, form, type);
     }
@@ -58,6 +57,26 @@ export function callableFamilies(program: Program, choices: Alternatives, layout
             layout.callables.families[form.family].ask(needed);
         }
         entered(choices, layout, form, type);
+    }
+}
+
+// An arrow has the type that the function around it writes, with the parameters of that function.
+export function arrowTypes(layout: mut<Layout>): void {
+    const shapes: borrow<Shapes> = layout.shapes;
+    const routines: borrow<Routines> = shapes.table.routines;
+    for (let i: uint32 = 0; i < routines.count(); i += 1) {
+        if (!shapes.selected.facts.index.body(i) || routines.first(i) !== i) {
+            continue;
+        }
+        const body: borrow<SelectedBody> = routines.body(i);
+        for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
+            const row = body.expression(body.expressionRef(j));
+            const operation: borrow<PublishedExpression> = row.kind;
+            const arrow = is<FunctionValue<Use>>(operation) ? operation.functionId : null;
+            if (is<Id<ClosureKey>>(arrow)) {
+                layout.arrows.set(routines.first(shapes.selected.facts.bodies.closure(arrow)), row.type.position);
+            }
+        }
     }
 }
 
@@ -112,12 +131,12 @@ function entered(choices: Alternatives, layout: mut<Layout>, form: CallableForm,
 }
 
 // The form of an arrow that becomes an object. A local function of C# has the types of its own.
-export function arrowForm(layout: Layout, body: SelectedBody): CallableForm | null {
+export function arrowForm(layout: Layout, scopes: mut<Scopes>, body: SelectedBody): CallableForm | null {
     if (!is<Id<ClosureKey>>(body.id) || layout.locals.containsKey(body.number)) {
         return null;
     }
     const type = layout.arrows.get(body.number);
-    return type === null ? null : closedCallable(layout.shapes, new Id<TypeRow>(type));
+    return type === null ? null : callableForm(layout.shapes, scopes, new Written(new Id<TypeRow>(type), 0));
 }
 
 // The form of the function that a call names, with the parameters of the body around it.

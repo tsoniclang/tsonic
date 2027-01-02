@@ -172,7 +172,7 @@ class Probe
         if (held != "abc🌙-12false" || old != "abc") throw new Exception("claim");
         uint scan = 0;
         foreach (uint c in new uint[] {97,98,99,0x1f319,45,49,50,102,97,108,115,101})
-            if (!StringScalars.TryNextScalar(text, ref scan, out uint at) || at != c) throw new Exception("scalar");
+            if (!StringScalars.TryNextScalar(text, ref scan, out var at) || at.Value != c) throw new Exception("scalar");
         if (StringScalars.TryNextScalar(text, ref scan, out _) || scan != 13) throw new Exception("end");
         var other = string.Concat(old, old);
         var bracketed = string.Concat("{", old, "}");

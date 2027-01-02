@@ -5,9 +5,9 @@ import { kindVoid } from "@types/domains/domains";
 import { type TypeId, Variable } from "@types/rows/type-rows";
 import { parametersOf } from "../layout/generic/operation.js";
 import { NativeParameter } from "../layout/generic/heads.js";
-import { Root, Scopes, Written } from "../layout/scopes.js";
+import { payloadOf, Root, Scopes, Written } from "../layout/scopes.js";
 import type { Shapes } from "../layout/size.js";
-import { armType, slotType } from "../layout/typing.js";
+import { armType, clrName, slotType, structName } from "../layout/typing.js";
 import { Adapter, Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
 
@@ -28,20 +28,24 @@ export function uniformAdapter(shapes: Shapes, row: External, id: uint32, closed
     }
     let scopes = new Scopes(move(root));
     const given = `<${names.join(", ")}>`;
-    const home = owner === null ? "" : closedName(armType(shapes, owner).keyword) + given;
+    const home = owner === null ? "" : clrName(shapes, owner) + given;
+    const own = owner === null ? null : ownerSlot(armType(shapes, owner), home);
     const signature = row.signature;
     const content = signature.content;
-    let output = row.constructs()
-        ? new Type(home)
-        : slotType(shapes, scopes, new Written(program.types.resultType(pattern), 0));
+    let output =
+        row.constructs() && own !== null
+            ? own
+            : crossing(shapes, scopes, program.types.resultType(pattern), closed.result);
     if (!content.owned() && !program.types.kind(signature.result).same(kindVoid)) {
-        output.address = true;
-        output.refReturn = "ref ";
+        let place = output.type;
+        place.address = true;
+        place.refReturn = "ref ";
+        output = straight(place, output.mode);
     }
     let adapter = new Adapter(
         id,
         row.constructs() ? "new " + home : owner === null ? closedName(closed.name) + given : closed.name,
-        straight(output, ""),
+        output,
         closed.fails,
         closed.executionMayFail,
     );
@@ -50,14 +54,46 @@ export function uniformAdapter(shapes: Shapes, row: External, id: uint32, closed
     adapter.nativeCaller = closed.nativeCaller;
     const offset: uint32 = signature.receiver ? 1 : 0;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
-        const type =
-            i < offset
-                ? new Type(home)
-                : slotType(shapes, scopes, new Written(program.types.parameterType(pattern, i - offset), 0));
-        adapter.inputs.push(straight(type, closed.inputs[i].mode));
+        const given = closed.inputs[i];
+        let input = own;
+        if (input === null || i >= offset) {
+            input = crossing(shapes, scopes, program.types.parameterType(pattern, i - offset), given);
+        }
+        input.mode = given.mode;
+        input.byReference = given.byReference;
+        adapter.inputs.push(input);
     }
     adapter.parameters = move(names);
     return move(adapter);
+}
+
+// The object of a class of .NET. One with an end lies behind Foreign: a0.As<Reservation<H, T>>().
+function ownerSlot(closed: Type, home: string): Transport {
+    if (!closed.foreign()) {
+        return straight(new Type(home), "");
+    }
+    const type = closed.foreignValue ? closed.named(`global::Tsonic.Runtime.ForeignValue<${home}>`) : closed;
+    return new Transport(type, type, 0, home);
+}
+
+// A type without a parameter crosses as in every other call. The value of a parameter crosses as it lies in its slot, and
+// so does an object of .NET without an end.
+function crossing(shapes: Shapes, scopes: mut<Scopes>, pattern: TypeId, closed: Transport): Transport {
+    const program: borrow<Program> = shapes.program;
+    if (!program.types.open(pattern)) {
+        return closed;
+    }
+    const written = new Written(pattern, 0);
+    const type = slotType(shapes, scopes, written);
+    const payload = payloadOf(program, written);
+    const item = payload === null ? type : slotType(shapes, scopes, payload);
+    if (item.foreign()) {
+        const name = structName(shapes, scopes, payload ?? written);
+        return new Transport(type, item, closed.armIndex, name);
+    }
+    return payload === null || item.variable
+        ? straight(type, "")
+        : new Transport(type, item, closed.armIndex, item.keyword);
 }
 
 // The value crosses as it lies in its slot.

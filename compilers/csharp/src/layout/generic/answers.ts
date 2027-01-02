@@ -24,14 +24,13 @@ import {
     Shape,
 } from "@program/targets/needs/need";
 import type { Range } from "@program/targets/needs/range";
-import type { Needs } from "@program/targets/needs/sites";
+import type { Needs, Question } from "@program/targets/needs/sites";
 import { NumericOperator } from "@syntax/tokens/operators";
 import { scalarCount, scalarKind } from "@types/builtins/open-numbers";
 import {
     floating,
     type Kind,
     kindApplication,
-    kindChar,
     kindNominal,
     kindUnion,
     kindVariable,
@@ -96,54 +95,66 @@ export class CSharpLanguage implements Language {
     }
 }
 
-// Whether the tag of the union answers: the test names some of its alternatives, and no two of them can be one type.
+// Whether the tag of the union answers: the test names some of its alternatives, and no other one can be one type with
+// them.
 export function readsTag(program: Program, needs: Needs, subject: TypeId, choice: Choice): boolean {
     const types: borrow<Types> = program.types;
-    if (choice.disposal || !types.kind(subject).same(kindUnion) || !distinctArms(types, subject)) {
+    if (choice.disposal || !types.kind(subject).same(kindUnion)) {
         return false;
     }
     const question = needs.test(choice.test);
     if (question.predicate !== null || question.alternatives.count() === 0) {
         return false;
     }
-    for (let i: uint32 = 0; i < question.alternatives.count(); i += 1) {
-        if (!armOf(types, subject, question.alternatives.at(i))) {
+    let found: uint32 = 0;
+    for (let i: uint32 = 0; i < types.memberCount(subject); i += 1) {
+        const arm = types.member(subject, i);
+        if (wanted(question, arm)) {
+            found += 1;
+        } else if (meets(types, question, arm)) {
             return false;
         }
     }
-    return true;
+    return found === question.alternatives.count();
 }
 
-function armOf(types: Types, union: TypeId, arm: TypeId): boolean {
-    for (let i: uint32 = 0; i < types.memberCount(union); i += 1) {
-        if (types.member(union, i).same(arm)) {
+function wanted(question: Question, arm: TypeId): boolean {
+    for (let i: uint32 = 0; i < question.alternatives.count(); i += 1) {
+        if (question.alternatives.at(i).same(arm)) {
             return true;
         }
     }
     return false;
 }
 
-// One<T> | Two<T> | Bad: yes. T | Bad and One<T> | One<uint8[]>: no, since an argument can make one type of two.
-function distinctArms(types: Types, union: TypeId): boolean {
-    for (let i: uint32 = 0; i < types.memberCount(union); i += 1) {
-        const left = types.member(union, i);
-        const kind = types.kind(left);
-        if (kind.same(kindVariable) || kind.same(kindApplication)) {
-            return false;
-        }
-        for (let j: uint32 = 0; j < i; j += 1) {
-            const right = types.member(union, j);
-            const nominal = kind.same(kindNominal) && types.kind(right).same(kindNominal);
-            const closed = !types.open(left) && !types.open(right);
-            const same = nominal
-                ? types.nominalOwner(left).same(types.nominalOwner(right))
-                : kind.same(types.kind(right));
-            if (same && !closed) {
-                return false;
-            }
+// Whether an argument can make this alternative one type with an alternative that the test names.
+function meets(types: Types, question: Question, arm: TypeId): boolean {
+    for (let i: uint32 = 0; i < question.alternatives.count(); i += 1) {
+        if (!distinct(types, question.alternatives.at(i), arm)) {
+            return true;
         }
     }
-    return true;
+    return false;
+}
+
+// One<T> and Bad: yes. T and Bad, One<T> and One<uint8[]>: no.
+function distinct(types: Types, left: TypeId, right: TypeId): boolean {
+    if (!types.open(left) && !types.open(right)) {
+        return !left.same(right);
+    }
+    const one = types.kind(left);
+    const other = types.kind(right);
+    if (
+        one.same(kindVariable) ||
+        one.same(kindApplication) ||
+        other.same(kindVariable) ||
+        other.same(kindApplication)
+    ) {
+        return false;
+    }
+    return one.same(kindNominal) && other.same(kindNominal)
+        ? !types.nominalOwner(left).same(types.nominalOwner(right))
+        : !one.same(other);
 }
 
 // Whether a bound reaches the member without a function between: the subject is a parameter, and every type that its
@@ -214,14 +225,13 @@ function scalar(kind: Kind): boolean {
     return scalarName(kind) !== null;
 }
 
-// `char` is a uint in C#.
 function number(kind: Kind): boolean {
-    return numeric(kind) !== null || kind.same(kindChar);
+    return numeric(kind) !== null;
 }
 
 function integral(kind: Kind): boolean {
     const domain = numeric(kind);
-    return kind.same(kindChar) || (domain !== null && !floating(domain));
+    return domain !== null && !floating(domain);
 }
 
 function float(kind: Kind): boolean {

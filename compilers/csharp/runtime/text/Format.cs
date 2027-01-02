@@ -7,7 +7,7 @@ namespace Tsonic.Runtime;
 
 internal static class StringFormat
 {
-    internal static string Character(uint code) => new Rune((int)code).ToString();
+    internal static string Character(Rune value) => value.ToString();
     internal static string Of(bool value) => value ? "true" : "false";
     internal static string Of<T>(T value) where T : IBinaryInteger<T> =>
         value.ToString(null, CultureInfo.InvariantCulture);

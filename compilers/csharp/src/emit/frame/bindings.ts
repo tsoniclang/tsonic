@@ -257,7 +257,7 @@ export class Homes {
             }
             routine.explicitReceiver = true;
         }
-        const arrow = arrowForm(layout, body);
+        const arrow = arrowForm(layout, scopes, body);
         if (arrow !== null && !layout.shapes.table.routines.needsExecutor(routine.method)) {
             // The class can have the input for another function of its type.
             routine.caller = distinct("executor", routine.taken);

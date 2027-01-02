@@ -12,7 +12,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Call` of a native operation | one C# declaration for all arguments | native |
 | `Call` of a native operation or of an overloaded function | several C# declarations | native: [the type answers](#the-type-answers) |
 | `Call` of a function value | | native: [an abstract class for each form of function](#a-function-value) |
-| `Operate`: order | only numbers and `char` | native: `IComparisonOperators` |
+| `Operate`: order | only numbers | native: `IComparisonOperators` |
 | `Operate`: `===` | | native: `Ask.Same`, [the type answers](#the-type-answers) |
 | `Operate`: arithmetic | only numbers | native: `IAdditionOperators` and the others of .NET, in `checked` or `unchecked` as selected |
 | `Operate`: conversion | from whole numbers, or between floating-point numbers | native: `CreateTruncating`, `CreateChecked` |
@@ -36,7 +36,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Choice` | a result that nobody uses, of a type with and without tasks | native: [a result that nobody uses](#a-result-that-nobody-uses) |
 | `Choice` | the alternatives of a union whose types always differ, such as `One<T> \| Two<T> \| Bad` | native: `value.Tag is 7U`, [a choice at compile time](#a-choice-at-compile-time) |
 | `Choice` | any other test, if no two types of the range are one type in C# | native: [the type answers](#the-type-answers) |
-| `Choice`, `Constant` | two types of the range would be one type in C#, such as `char` and `uint32` | native: one of them is a struct of its own, [two types of the source with one type in C#](#two-types-of-the-source-with-one-type-in-c) |
+| `Choice`, `Constant` | two types of the range would be one type in C#, such as `char` and `uint32` | native: `char` is `System.Text.Rune`, [two types of the source with one type in C#](#two-types-of-the-source-with-one-type-in-c) |
 
 A call whose arguments are closed is no open need. It names the selected function directly.
 
@@ -132,7 +132,7 @@ Its type arguments are those of the interface, and the caller writes them: `Comp
 
 **Equality.** A body for several types writes `Ask.Same(in left, in right)` for every `===` between two values of a parameter, also if the range has only numbers. The table above gives the bound of .NET for the order, where a number has an operator that `Ask` has not. `Ask.Same` uses `EqualityComparer<T>.Default`, and a struct of the program implements `IEquatable<T>`. Two types stand before it: `float` and `double`, because the comparer calls NaN equal to NaN, and `string`, because its comparison is then direct. A composed value compares its parts with `Ask.Same` too, so NaN inside a record or a `Maybe<double>` is not equal to itself. An operator that the source declares for a class is a member of that class and is never replaced by `Equals`.
 
-**A word.** `Interlocked.Exchange<T>` and `CompareExchange<T>` take numbers, `bool` and `char`. A pointer is a struct and answers itself with its address. An addition has one instruction for each number: `typeof(T) == typeof(int)` and then `Interlocked.Add` on the same place, seen as `int` through `MemoryMarshal.Cast`. A loop of exchanges takes 254 to 302 ms with four threads, this form 96 and a closed body 92 to 107.
+**A word.** `Interlocked.Exchange<T>` and `CompareExchange<T>` take numbers and `bool`. A pointer is a struct and answers itself with its address. An addition has one instruction for each number: `typeof(T) == typeof(int)` and then `Interlocked.Add` on the same place, seen as `int` through `MemoryMarshal.Cast`. A loop of exchanges takes 254 to 302 ms with four threads, this form 96 and a closed body 92 to 107.
 
 **Times.** 100 million operations, native build. The last column has the operation in a body for the closed type, or through a type argument where marked with P.
 
@@ -160,7 +160,13 @@ No form allocates. Evidence: `generic-ask-type`, programs `one`, `two` and `thre
 
 ## Two types of the source with one type in C#
 
-`char` and `uint32` were both `uint` in C#. Copy, end and equality are the same for them, but `typeid<T>()`, `is<char>(x)` and a member that both answer can differ. So `char` has a struct of its own with one field, as .NET has `Rune`. It costs nothing: a loop over characters takes 47 ms with the number and 47 ms with the struct.
+`char` and `uint32` were both `uint` in C#. Copy, end and equality are the same for them, but `typeid<T>()`, `is<char>(x)` and a member that both answer can differ. So a `char` is `System.Text.Rune`, the type of .NET for one Unicode scalar. It has four bytes, compares with `==` and `<`, and can be a key. A loop over the characters of a text takes 49 ms with `Rune` and 114 ms with the number, because `Rune.TryCreate` reads a character without a pair directly.
+
+    case char("A"): return 1;        switch (c.Value) { case 65: return 1; }
+    c.code                           (uint)c.Value
+    char(code)                       Scalar.FromCode(code)        // fails for a surrogate and above 0x10FFFF
+
+`Rune` has no interface for its operators. A body that compares values of a `T` with `char` in its range therefore asks a function of the output for the order.
 
 In `T | Bad` the parameter can itself be `Bad`. The body that makes the union from a `T` asks for it and stores the alternative that the closed type has:
 
@@ -228,17 +234,29 @@ Evidence: `constant-parameter`, `constant-argument`, `constant-length`, `statics
 
 ## A field whose type C# cannot write
 
-C# has no type functions, no length of an array as a parameter, and no type chosen by another type. The source parameter `N` or `F` has no other use in C#, so the storage takes its place:
+C# has no type functions, no length of an array as a parameter, and no type chosen by another type. Three types of the source have no name in C# for that reason: `T[N]`, `F<T>`, and a union whose alternatives do not say which application of its alias it is. Their storage is an argument. The parameter `N` or `F` that only chose the storage is not written, so the number of arguments is that of the source:
 
     class Queue<F> { entries: F<int32>; }          struct Queue<TEntries> { internal TEntries _entries; }
     class Grid<T, N> { rows: T[N]; }               struct Grid<T, TRows> { internal TRows _rows; }
     class Pair<T, U, N> { a: T[N]; b: U[N]; }      struct Pair<T, U, TFields>
 
-- The number of arguments is that of the source. `TRows` is `Fixed<int, V4<int>>`, and a loop to `N` reads the length of the storage.
-- `Pair` has two such fields and one parameter for them. Its argument is one struct with both, `Fields4<T, U>`, which is written once for each declaration and number. Each field keeps its own place and its own loans.
-- Two type functions with the same `F<int32>` stay two types, because the language tells them apart. The storage of the second one is a struct of its own around it.
+**A length that is written as a number** needs no argument. `T[4]` is `Fixed<T, V4<T>>` for every `T`: a list of up to 256 elements lies in its owner, whatever its elements are, and a longer one is a `ListBlock<T>`. So the declaration gives the form, and a new caller does not change it. The list asks `T` for the copy and the end of its elements, as every other container does.
 
-**One case needs an argument more.** A class that stores `T[N]` and also a value whose own type names `N`:
+One thing overrides this: a list that cannot lie in its owner, because it would contain itself, has a slice that outlives the owner's place, or takes more than 64 KB there. `T[256]` of a `T` that is again a list of 256 lists of 256 numbers would take 128 MiB. Such a list is a `ListBlock<T>`, and so are all lists of that length in the program if a generic definition names `T[256]`. The program keeps one body and one type for it, and no program is refused.
+
+**A length that is a parameter.** `TRows` is `Fixed<int, V4<int>>`. The body makes the list with `TRows.Create([…])` and asks it for its span with `TRows.Part(ref rows)`, both from `where TRows : struct, IRows<TRows, T>`. A body that only reads the number `N` reads the length of the storage:
+
+    while (i < N)                  while (i < TRows.Length)
+
+A list that is too large for its owner is `Fixed<T, Long<T, Number1000>>`, with an array on the heap, so that its type has the length too.
+
+**Two such fields with one parameter.** `Pair` takes one struct with both, `Fields4<T, U>`, which is written once for each declaration and number. Each field keeps its own place and its own loans.
+
+**A union without a family.** `type Pair<A, B> = One<A> | One<B> | Bad`: the union `One<int32> | One<string> | Bad` belongs to `Pair<int32, string>` and to `Pair<string, int32>`, and the language has one type for both. So C# has one struct for it, `OneOfIntOrOneOfStringOrBad`, and a generic body that holds a `Pair<A, B>` takes that struct as its argument: `static uint First<A, B, TPair>(in TPair pair)`. The function that tests an alternative and the one that reads it are members of the output, as for every other question about a parameter. A union whose alternatives name each parameter in a place of its own, such as `One<T> | Two<T> | Bad`, has a family and keeps its own arguments.
+
+**Two type functions with the same result.** `Queue<F>` and `Queue<G>` stay two types when `F<int32>` and `G<int32>` are equal, because the language tells them apart: `typeid` differs, and so can `F<string>`. The storage of the second one is a struct of its own around the same value. It has no field beside it and costs nothing for each object.
+
+**One case needs an argument more.** A class that stores `T[N]` and gives `N` on to another generic definition:
 
     class Grid<T, N extends comptime<uint32>> { rows: T[N]; box: Box<N>; }
     function touch<N extends comptime<uint32>>(one: mut<Box<N>>, other: mut<Box<N>>): void { … }
@@ -246,13 +264,13 @@ C# has no type functions, no length of an array as a parameter, and no type chos
 
     struct Grid<T, N, TRows>
 
-`grid.box` must be exactly the `Box<N>` that `touch` gets for `other`, so the class needs `N`. C# cannot compute `T[N]` from `T` and `N`: the length of an `InlineArray` is a constant (CS0182), and a type parameter has no member types (CS0704). So the storage is an argument of its own.
+`grid.box` must be exactly the `Box<N>` that `touch` gets for `other`. A struct that reads the length of `TRows` would make another type of it. So the class needs `N`. It does not need it for a function that only computes with the number: `half<N>()` is `Half<Length<TRows, T>>()`. What counts is whether the parameter of the called function reaches an argument of a generic type or a `typeid`, directly or through further calls. C# cannot compute `T[N]` from `T` and `N`: the length of an `InlineArray` is a constant (CS0182), and a type parameter has no member types (CS0704). So the storage is an argument of its own.
 
-A list of fixed length is a `Fixed<int, V4<int>>`, or a `ListBlock<int>` if it is large. Both answer one interface of the runtime, `where TRows : struct, IRows<TRows, T>`. A body makes the list with `TRows.Create([…])` and asks it for its span with `TRows.Part(ref rows)`. An input that no place keeps is that span and has no extra argument:
+An input that no place keeps is a span and has no extra argument:
 
     function at<N extends comptime<uint32>>(rows: int32[N], i: uint32): int32 { return i < N ? rows[i] : 0; }
 
-    static int At<N>(ReadOnlySpan<int> rows, uint i) where N : struct, Number<uint> => i < default(N).Value ? rows[(int)i] : 0;
+    static int At(ReadOnlySpan<int> rows, uint i) => i < (uint)rows.Length ? rows[(int)i] : 0;
 
 A span cannot wait, so a list that is read after an `await` or a `yield`, that is taken, or whose loan is kept or returned is no such input. A field, a local and a result need the type of the list itself, `TRows`. It needs no argument for the end, because the list answers that itself.
 

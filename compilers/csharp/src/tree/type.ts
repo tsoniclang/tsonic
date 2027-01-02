@@ -264,6 +264,9 @@ export function bindingType(): Type {
     return type;
 }
 
+// One Unicode scalar: a `char` of the source.
+export const runeName = "global::System.Text.Rune";
+
 // The name of a type as an argument or as the type of a slot. A shared object is a handle there. The handle names the
 // object, so that every class has a handle with its own end.
 export function slotName(type: Type): string {

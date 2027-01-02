@@ -65,7 +65,7 @@ export function writeBody(
         return internal("selected return type", body.definition.site);
     }
     const whole = lendsParameter(layout.shapes, body) || wholeUnion(selected.unions.result(number));
-    const arrow = arrowForm(layout, body);
+    const arrow = arrowForm(layout, scopes, body);
     if (arrow === null) {
         routine.result = selectedResult(
             layout.shapes.table.routines.definition(number),

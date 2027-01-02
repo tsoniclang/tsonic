@@ -26,7 +26,7 @@ import type { Layout } from "../../layout/layout.js";
 import { identity, ownStruct } from "../../layout/class.js";
 import { armTag, tagged } from "../../layout/union.js";
 import { scalarLiteral } from "../../layout/shape.js";
-import { TextLiteral, Aggregate, localLiteral, type Operand } from "../../tree/expression.js";
+import { Aggregate, Literal, localLiteral, type Operand, TextLiteral } from "../../tree/expression.js";
 import { Data, type Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 
@@ -196,4 +196,14 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
         aggregate.items.push(move(item));
     }
     return move(aggregate);
+}
+
+// C# has labels for numbers and not for a Rune.
+export function codeOf(character: Operand): Literal {
+    if (!is<Literal>(character)) {
+        throw new Error("A label without its character");
+    }
+    let code = new Literal(new Type("int"), character.bits);
+    code.digits = `${character.bits.word3}`;
+    return move(code);
 }

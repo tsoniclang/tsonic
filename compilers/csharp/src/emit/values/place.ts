@@ -3,6 +3,7 @@ import { BindingRef } from "@core/bodies/structure";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { ArmPath, type Component, FieldPath, SavedIndex } from "@program/targets/control/events";
+import type { Types } from "@types/formation/formation";
 import type { TypeId } from "@types/rows/type-rows";
 import { absence, storedTag } from "../../layout/union.js";
 import {
@@ -80,7 +81,7 @@ export function projection(
 
 // Whether the step from a loan to its value ends there, and does not go on into the cell that the value is.
 function lendsItself(source: Source, scopes: mut<Scopes>, value: Type, to: TypeId): boolean {
-    const types = source.program.types;
+    const types: borrow<Types> = source.program.types;
     const whole = named(source.layout.shapes, scopes, writtenOf(value, to));
     return whole.scope === 0 ? whole.type.same(to) : types.carrier(whole.type) === null || types.carrier(to) !== null;
 }

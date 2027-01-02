@@ -13,7 +13,7 @@ import type { Supplied, TestAnswer } from "@program/targets/needs/answers";
 import { Call, Choice, Constant, Fact, type Need, Operate, type Subject } from "@program/targets/needs/need";
 import type { Selection } from "@program/targets/publication/select";
 import { OpenOperation } from "@types/builtins/open-numbers";
-import { kindVoid, numeric } from "@types/domains/domains";
+import { kindUnion, kindVoid, numeric } from "@types/domains/domains";
 import { NumericConversion, NumericOperation, type PrimitiveWitness, Relation } from "@types/domains/operators";
 import { Scalar } from "@types/domains/value";
 import { Types } from "@types/formation/formation";
@@ -422,7 +422,7 @@ function parameterOf(program: Program, subject: Subject): uint32 | null {
 function operationAnswer(layout: Layout, row: AnswerRow, need: Need, reads: Reads): MemberAnswer {
     const fact: borrow<Fact> = need.fact;
     if (is<Choice>(fact)) {
-        return testAnswer(layout, row, reads);
+        return testAnswer(layout, row, need, reads);
     }
     if (is<Constant>(fact)) {
         return identityAnswer(row.term);
@@ -490,11 +490,11 @@ function add(routine: mut<Routine>, value: owned<Expression>, type: Type): uint3
 }
 
 // A closed type passes a test always or never. A union passes it with some of its alternatives.
-function testAnswer(layout: Layout, row: AnswerRow, reads: Reads): MemberAnswer {
+function testAnswer(layout: Layout, row: AnswerRow, need: Need, reads: Reads): MemberAnswer {
     if (row.constant !== null) {
         return new TextAnswer("true");
     }
-    const own = reads.type(0);
+    const own = closedItem(layout.shapes, row.term);
     let tags: string[] = [];
     for (const arm of row.passing) {
         tags.push(`${storedTag(layout.shapes, own, row.term, arm)}U`);
@@ -502,9 +502,12 @@ function testAnswer(layout: Layout, row: AnswerRow, reads: Reads): MemberAnswer 
     if (tags.len() === 0) {
         throw new Error("A test without an answer");
     }
+    const given = layout.shapes.program.types.kind(need.subject).same(kindUnion);
     let routine = new Routine(0, own);
     const value = add(routine, reads.at(0), own);
-    const result = add(routine, new Syntax(["(", `).Tag is ${tags.join(" or ")}`], [value]), new Type("bool"));
+    const match = ` is ${tags.join(" or ")}`;
+    let parts: string[] = given ? ["", match] : ["(", `).Tag${match}`];
+    const result = add(routine, new Syntax(move(parts), [value]), new Type("bool"));
     return new OperationAnswer(move(routine), result);
 }
 

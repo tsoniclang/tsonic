@@ -12,6 +12,7 @@ import { Requirements } from "@program/targets/needs/carry";
 import { Choice, Constant, Fact, type Need, Operate } from "@program/targets/needs/need";
 import { type Contract, effectNever } from "@program/targets/needs/range";
 import { NumericOperator } from "@syntax/tokens/operators";
+import { kindUnion } from "@types/domains/domains";
 import { Relation } from "@types/domains/operators";
 import { Types } from "@types/formation/formation";
 import type { TypeId } from "@types/rows/type-rows";
@@ -277,7 +278,11 @@ export function operationHead(layout: Layout, need: Need, types: OperationTypes,
         return new MemberHead(name, new Type("uint"), []);
     }
     if (is<Choice>(fact)) {
-        return new MemberHead(name, truth(), [new MemberInput("value", "in ", type)]);
+        // A union has one tag for each alternative of its declaration, whether it is a value or a loan.
+        const union = layout.shapes.program.types.kind(need.subject).same(kindUnion);
+        return union
+            ? new MemberHead(name, truth(), [new MemberInput("tag", "", new Type("uint"))])
+            : new MemberHead(name, truth(), [new MemberInput("value", "in ", type)]);
     }
     if (!is<Operate>(fact)) {
         throw new Error("A member without an operation");

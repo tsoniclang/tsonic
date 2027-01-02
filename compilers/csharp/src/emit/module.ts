@@ -5,7 +5,7 @@ import { Id } from "@base/identity/id";
 import type { DeliveryKey, InstanceKey } from "@core/storage/key";
 import type { CSharpOptions } from "../selection/options.js";
 import { Alternatives, dispatchKey } from "../layout/view.js";
-import { callableFamilies } from "./types/callable.js";
+import { arrowTypes, callableFamilies } from "./types/callable.js";
 import { memberForms } from "./types/member.js";
 import { bodyScopes, closedApplication } from "./types/signature.js";
 import { localType } from "./types/declared.js";
@@ -107,6 +107,7 @@ function entries(program: Program, choices: Alternatives, layout: mut<Layout>, m
     }
     memberForms(layout);
     callableFamilies(program, choices, layout);
+    arrowTypes(layout);
     for (const family of choices.deliveries) {
         for (const index of family.value) {
             const item = program.delivery(new Id<DeliveryKey>(index));

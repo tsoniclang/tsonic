@@ -80,7 +80,7 @@ declarations. Private fields are internal. Keep frozen and restricted separate.
 | InterfaceType | `x:Shape` | `Shape` | reference receiver | typed dispatch carrier | boxing a mutable struct on each call loses `x.move()` updates |
 | Primitive.Int128 | `n:int128` | `Int128 n` | signed | — | exact bits |
 | Primitive.UInt128 | `n:uint128` | `UInt128 n` | unsigned | — | exact bits |
-| Primitive.Char | `c:char` | `uint c` | Unicode scalar | — | no surrogate or lone UTF-16 unit |
+| Primitive.Char | `c:char` | `Rune c` | Unicode scalar | — | no surrogate or lone UTF-16 unit |
 
 ### Operand placement
 

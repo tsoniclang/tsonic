@@ -1,6 +1,7 @@
 import { binaryDigits } from "../platform/format.js";
 import { functionKey } from "../tree/callable.js";
 import type { Literal } from "../tree/expression.js";
+import { runeName } from "../tree/type.js";
 
 import type { Symbols } from "./types.js";
 
@@ -52,6 +53,9 @@ export function numberText(value: Literal, symbols: Symbols | null): string {
             return `global::System.BitConverter.UInt32BitsToSingle(${bits.word3}U)`;
         }
         return `global::System.BitConverter.UInt64BitsToDouble(((${bits.word2}UL << 32) | ${bits.word3}UL))`;
+    }
+    if (name === runeName) {
+        return `new ${name}(${value.bits.word3}U)`;
     }
     const digits = value.digits.isEmpty() ? `${value.bits.word3}` : value.digits;
     if (name === "int") {

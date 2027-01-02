@@ -1,3 +1,4 @@
+import { runeName } from "../tree/type.js";
 import { assemblyInstance } from "./platform.js";
 import {
     kindInt16,
@@ -176,8 +177,11 @@ export function scalarName(kind: Kind): string | null {
     if (kind.same(kindInt32)) {
         return "int";
     }
-    if (kind.same(kindUInt32) || kind.same(kindChar)) {
+    if (kind.same(kindUInt32)) {
         return "uint";
+    }
+    if (kind.same(kindChar)) {
+        return runeName;
     }
     if (kind.same(kindInt64)) {
         return "long";

@@ -66,7 +66,7 @@ export function machineCall(symbols: Symbols, row: MachineUnit, args: string[], 
         return wordCall(row, args);
     }
     if (name === "CharCode") {
-        return args[0];
+        return `(uint)${args[0]}.Value`;
     }
     const tail = owner === "Scalar" || name === "Import" ? siteArgument(site) : "";
     return symbols.support(owner) + "." + name + "(" + args[0] + tail + ")";

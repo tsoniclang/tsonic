@@ -24,7 +24,14 @@ import {
     opShiftRightUnsigned,
     opSubtract,
 } from "@syntax/tokens/operators";
-import { conversionRule, convertTruncateOrFault, floating, kindString, numeric } from "@types/domains/domains";
+import {
+    conversionRule,
+    convertTruncateOrFault,
+    floating,
+    kindString,
+    kindUnion,
+    numeric,
+} from "@types/domains/domains";
 import { signedInteger } from "@types/domains/numbers";
 import {
     compareIdentity,
@@ -156,7 +163,9 @@ export function choice(frame: mut<Frame>, source: Source, id: ExpressionRef, val
         }
         return null;
     }
-    return frame.add(new Syntax([`${member.with("")}(`, ")"], [value]));
+    const union = source.program.types.kind(shapes.table.generics.asked.requirements.need(asked.need).subject);
+    const end = union.same(kindUnion) ? ".Tag)" : ")";
+    return frame.add(new Syntax([`${member.with("")}(`, end], [value]));
 }
 
 // An operation on a type parameter: CompilerServices.Add<T>(left, right), or the operator if .NET has an interface for it.

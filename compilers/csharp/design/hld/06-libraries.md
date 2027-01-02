@@ -473,7 +473,7 @@ package roots for dependencies and native images. Use the shared
   Put method and constructor input attributes on the parameter named by
   the shared subject in the exported declaration. Skip the receiver when
   numbering written inputs. Never apply the marker to the forwarding call.
-* Carry `char` as `uint`. Text advance already produces the verified scalar
+* Carry `char` as `System.Text.Rune`. Text advance already produces the verified scalar
   bits. Preserve these bits from literals to switches, ordering, zero
   initialization and `.code`. Use four bytes in arrays and records.
   Convert `code8` through a checked signed eight-bit bound and `code16`
