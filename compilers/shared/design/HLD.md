@@ -10,6 +10,8 @@ Each target describes the libraries it can read and supplies [external contracts
 
 [Generic types and conditions](hld/generics.md) describes how a declaration supplies
 evidence, when an open application can reduce and what an instance must settle.
+[Generic definitions](hld/definitions.md) describes what a generic function or class of the output requires,
+which applications share it and how its body is proven.
 
 ## Basis
 

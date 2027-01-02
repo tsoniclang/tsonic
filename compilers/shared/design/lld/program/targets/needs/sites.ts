@@ -1,0 +1,37 @@
+/** [lld]
+ * Read the needs of every definition from its joined body, and the fields and heads of its class.
+ * One walk in source order over the function and then its arrows. Read only expressions, bindings,
+ * statements and exits that exist already with their open types and call keys.
+ * A need without a parameter in its subject is none. A subject with a parameter that stands in a closed
+ * place, as in the address of a declared function, is one.
+ * Copy: only where the use of the value is a selected copy.
+ * End: a slot whose open type contains a parameter and whose end the joined body has.
+ * Lend: an input, a stored loan or a result whose open type is a loan of a term with a parameter.
+ * Shape: each term with a parameter that a field, a head, a local or an operation writes. The bare
+ * parameter is no Shape.
+ * Number the needs by declaration, then in the order of their first site. Nothing of it depends on the
+ * order in which applications were found.
+ */
+import { design } from "../../../design.js";
+import type { IdList } from "../../../base/identity/list.js";
+import type { DeclarationId } from "../../../names/declarations/declaration.js";
+import type { borrow } from "../../../platform/core.js";
+import type { Program } from "../../rows/program.js";
+import type { Selection } from "../publication/select.js";
+import type { Need, NeedId, Site } from "./need.js";
+
+export class Needs {
+    constructor(program: Program, selected: Selection) {
+        design();
+    }
+    at(id: NeedId): borrow<Need, this> {
+        design();
+    }
+    of(own: DeclarationId): IdList<Need> {
+        design();
+    }
+    /** [lld] All needs of one site. A call of `make<T>(value)` can have Call, Shape and End at once. */
+    here(own: DeclarationId, site: Site): IdList<Need> {
+        design();
+    }
+}

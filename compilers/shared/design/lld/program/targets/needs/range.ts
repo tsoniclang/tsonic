@@ -1,0 +1,90 @@
+/** [lld]
+ * What the declarations admit for the subject of a need. Neither the calls of the program nor their
+ * number enter. Read the bounds of the parameter, and for each bound the implementations in the program
+ * and its libraries: used, unused, native and conditional ones.
+ * A target reads the kinds of types here and decides on which level its language covers them all.
+ */
+import { design } from "../../../design.js";
+import type { IdList } from "../../../base/identity/list.js";
+
+import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { Effects } from "../../../verify/effects/effects.js";
+import type { PassingMode, TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import type { Program } from "../../rows/program.js";
+import type { Need, NeedId } from "./need.js";
+
+export const effectNever: uint32 = 0;
+export const effectAlways: uint32 = 1;
+/** [lld] Implementations disagree, or one has no checked body because no application uses it. */
+export const effectDiffers: uint32 = 2;
+
+/** [lld]
+ * The contract of a bound member for all implementations together. Modes, loans and retention come from
+ * the declared signature, which every implementation has to satisfy. The three effects come from the
+ * checked bodies and the declared effects of native operations.
+ */
+export class Contract {
+    readonly receiver: PassingMode | null;
+    readonly inputs: List<PassingMode>;
+    readonly lendsReceiver: boolean;
+    readonly keepsReceiver: boolean;
+    readonly fails: uint32;
+    readonly waits: uint32;
+    readonly executor: uint32;
+    constructor(
+        receiver: PassingMode | null,
+        inputs: owned<List<PassingMode>>,
+        loans: Loans,
+        effects: MemberEffects,
+    ) {
+        design();
+    }
+}
+
+export class Loans implements ImplicitlyCopyable {
+    readonly lends: boolean;
+    readonly keeps: boolean;
+    constructor(lends: boolean, keeps: boolean) {
+        design();
+    }
+}
+
+export class MemberEffects implements ImplicitlyCopyable {
+    readonly fails: uint32;
+    readonly waits: uint32;
+    readonly executor: uint32;
+    constructor(fails: uint32, waits: uint32, executor: uint32) {
+        design();
+    }
+}
+
+/** [lld]
+ * `bounds` are the declared bounds in source order. `types` has the admitted declarations as open
+ * types: `Above`, `Box<T>`, `int32`. `every` is true without a bound that limits them, and `types` is
+ * empty then. A parameter that stands twice in the subject stays one parameter.
+ */
+export class Range {
+    readonly bounds: IdList<TypeRow>;
+    readonly types: IdList<TypeRow>;
+    readonly every: boolean;
+    readonly contract: Contract | null;
+    constructor(
+        bounds: owned<IdList<TypeRow>>,
+        types: owned<IdList<TypeRow>>,
+        every: boolean,
+        contract: owned<Contract | null>,
+    ) {
+        design();
+    }
+}
+
+/** [lld] One range for equal bounds and member. Form it at the first question and keep it. */
+export class Ranges {
+    constructor(program: Program, effects: Effects) {
+        design();
+    }
+    at(this: mut<Ranges>, program: Program, id: NeedId, need: Need): borrow<Range, this> {
+        design();
+    }
+}

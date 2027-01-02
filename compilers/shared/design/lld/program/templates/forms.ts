@@ -1,20 +1,30 @@
 /** [lld]
- * Group published applications by template, non-type arguments and branch choices before
- * joining duties. Ignore singletons. With evidence and effects still available, collect
- * the maximum of no work, total end and fallible end per declared type in that group.
- * Any member can be selected as representative by a later refinement or ranking. A closed
- * proof with those requirements is sufficient. Only when the chosen member
- * lacks work, verify the form with the joined bounds in the ordinary checker.
- * Never change a closed application or use a target to construct proof steps.
- * Use the declaration identity across reconstructions of the same template.
- * A fresh occurrence stamp identifies a tree and cannot identify a declaration.
- * Join failures of direct static requirements at their expression positions, independently of the joined ends. Recheck exactly the missing duties and call outcomes. A member with every duty and route uses its ordinary proof.
+ * Prove one body for each definition and each answer of its choices, before a target is known.
+ * Group the applications by declaration and by the choices that removed statements, in the function and
+ * in its arrows. A number or the identity of a type makes no group. A single application is a group too.
+ *
+ * Begin with template.whole. Take out only the sides that a compile-time choice removed. A condition on a
+ * number stays with both sides and is open. Never begin with the body of an application, because
+ * Decisions.term and Selection.part dropped sides there. Those closed bodies remain the evidence for
+ * demand, execution, effects and findings: a call in a side that no application reaches demands nothing.
+ *
+ * For each open slot take the strongest duty of the members: no work, a total end, an end that can fail.
+ * For each call through a requirement take whether a member can fail or wait there. For each run-time
+ * check take the weakest of proven, only in tests and always. Do this by the place in the source and the step there,
+ * in the function and in every arrow. An arrow has the path of the template, mapped to its number in each
+ * application. An arrow that no member reaches gets no body.
+ *
+ * Verify the function and its arrows with these marks in the ordinary checker. The marks are the question
+ * and no proof. If one member has every site and every mark, its own proof is the form and nothing is
+ * verified again. Verify once for each form, never for each caller.
+ * Use the declaration identity across reconstructions of the same template. A fresh occurrence stamp
+ * identifies a tree and cannot identify a declaration. Never change a closed application.
  */
 import { design } from "../../design.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Constant } from "../../core/storage/constant.js";
-import type { mut } from "../../platform/core.js";
+import type { mut, uint32 } from "../../platform/core.js";
 import type { Effects } from "../../verify/effects/effects.js";
 import type { Facts, Group, Pending } from "../applications/pending.js";
 
@@ -23,7 +33,17 @@ export class Forms {
         design();
     }
 
-    additional(group: Group, stamps: mut<BodyStamps>): Group | null {
+    count(): uint32 {
+        design();
+    }
+
+    /** [lld] The function and its arrows with the marks, to be checked. Null if a member has them all. */
+    joined(form: uint32, stamps: mut<BodyStamps>): Group | null {
+        design();
+    }
+
+    /** [lld] The member whose own proof is the form, or null. */
+    complete(form: uint32): uint32 | null {
         design();
     }
 }

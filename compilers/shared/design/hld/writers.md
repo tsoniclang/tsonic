@@ -9,11 +9,10 @@ which instances have equivalent selected operations. These are permissions. A wr
 and how to use a permission. Keeping the checked concrete operation is always valid. Shared makes no
 cost or speed decision. Representation, bounds and expressibility enter as data supplied by the writer.
 
-Under [rule 62](output.md), Definitions.groups reports equivalent instances from the selection alone.
-A writer may use one, several or all definitions in each group. To express its own splits, call refine
-with opaque keys per type and per instance, indexed by program id. Different keys split members.
-A split propagates to callers and enclosing layouts. Equal keys never join different groups. The writer
-owns the result. The original groups, program, closed arguments and application sites remain intact.
+For a generic function or class a writer reads its [written definition](definitions.md#what-a-writer-reads):
+the joined body, what its head requires, and what each call supplies. The target has answered before how its
+language expresses each requirement. The writer does not read the closed body of one application and makes
+no groups of its own.
 Use the original slot, expression, call, result and field types to identify binders at each occurrence.
 A variable in an original type identifies its declaring scope and parameter position. Read both. A
 question left by inference is not a declared parameter and supplies no such correspondence.
