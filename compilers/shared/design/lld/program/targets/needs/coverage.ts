@@ -1,4 +1,8 @@
 /** [lld]
+ * When a result binding needs projection, check both ends of the same callable:
+ * the declaration's provider paths and the exact binding of this application from
+ * header specialization. A subtree or common path may expand to zero or many paths.
+ * A binding that needs no projection must still be identical.
  * At a checked copy site compare the same mapped input and the Copy subject. Admit only a checked direct call or a projection through the loan without another acquisition. Retain all comparisons of failure and order for both.
  * The table that lets an application use the joined body. For each site of the joined body, by its
  * place in the source and the step there, and for each property record what the application does.

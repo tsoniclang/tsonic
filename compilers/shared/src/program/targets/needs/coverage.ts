@@ -872,7 +872,17 @@ export function uncovered(
     ) {
         return new Gap(application, result, 2);
     }
-    if (!a.result.origins.same(b.result.origins)) {
+    if (is<Id<InstanceKey>>(application)) {
+        const declared = program.types.resultBindingId(program.rows.declaredSignature(own).type);
+        const applied = program.instance(application).signature.origins;
+        if (
+            !a.result.origins.same(declared) ||
+            !b.result.origins.same(applied) ||
+            (!declared.same(applied) && !program.types.binding(declared).needsProjection())
+        ) {
+            return new Gap(application, result, 3);
+        }
+    } else if (!a.result.origins.same(b.result.origins)) {
         return new Gap(application, result, 3);
     }
     if (b.fails && !a.fails) {

@@ -147,6 +147,13 @@ export class Definitions {
         design();
     }
 
+    /** [lld] Image of a written alternative under this instance's checked substitution,
+     * shared by its arrows. Return null for an unknown union or a non-member.
+     * This direction is defined even when alternatives collapse or exchange places. */
+    armImage(application: InstanceId, union: TypeId, member: TypeId): TypeId | null {
+        design();
+    }
+
     /** [lld] Project a member of from into to. Use the complete pattern and its image in either direction. Return null for a non-member or an unproved correspondence. */
     arm(to: TypeId, from: TypeId, member: TypeId): TypeId | null {
         design();

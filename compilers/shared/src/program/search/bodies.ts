@@ -536,6 +536,7 @@ export class Bodies {
         if (demand.symbolic || demand.early !== (symbolic === null)) {
             throw new Error("Wrong application table for verification");
         }
+        let forms: Forms | null = null;
         if (symbolic !== null && this.templates.hasFinalProof(headers, symbolic)) {
             const proof = this.templates.proof(0);
             for (let i: uint32 = 0; i < bindings.count(); i += 1) {
@@ -547,10 +548,7 @@ export class Bodies {
                 const declared = proof.effects();
                 rows.recordFailure(method, declared.doubtful(body) ? null : declared.fails(body));
             }
-            const forms = new Forms(this.pending, facts, effects, rows.constants, proof, symbolic);
-            if (!forms.verify(this.stamps, rows, reports)) {
-                return false;
-            }
+            forms = new Forms(this.pending, facts, effects, rows.constants, proof, symbolic, rows.proofOf);
         }
         const groups = new Groups(facts, effects);
         let demands = new Demands();
@@ -603,6 +601,15 @@ export class Bodies {
             }
         }
         if (!demands.solve(reports) || !threads.solve(reports)) {
+            return false;
+        }
+        // Only the individual applications have a request site for a diagnostic.
+        if (
+            reports.findingCount() === before &&
+            forms !== null &&
+            symbolic !== null &&
+            !forms.verify(facts, this.templates.proof(0), symbolic, this.stamps, rows, reports)
+        ) {
             return false;
         }
         // Verification also visits unpublished template instances.

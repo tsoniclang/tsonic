@@ -866,7 +866,15 @@ function signature(view: Observations, id: BodyId, homes: owned<List<InputHome>>
     const loans = output.content.owned()
         ? null
         : storage.loans(view.selected.loans.nodes.slots.result(view.program, view.selected.bodies, view.number));
-    const result = new Result(view.resultType(output.result), output.content, output.origins, loans);
+    const declaration =
+        view.writing && body.rows.template !== null && is<Id<InstanceKey>>(id)
+            ? view.program.rows.sourceOwner(id)
+            : null;
+    const origins =
+        declaration === null
+            ? output.origins
+            : view.program.types.resultBindingId(view.program.rows.declaredSignature(declaration).type);
+    const result = new Result(view.resultType(output.result), output.content, origins, loans);
     const convention = new ReturnConvention(result, view.fails);
     let receiver: BindingRef | null = null;
     let parameters = createList<BindingRef>();

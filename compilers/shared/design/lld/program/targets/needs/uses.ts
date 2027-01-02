@@ -1,4 +1,6 @@
 /** [lld] Read a selected application through the path and occurrence of the written proof.
+ * A surviving coalescence tests the absence arm of the checked left operand.
+ * Its test has no separate selected expression. A folded answer still takes precedence.
  * A nonunion match gives the single matched type, including absence.
  * A union match gives its members. A known false result needs no member.
  * Keep the answers of type tests independent of whether the test still has an expression.

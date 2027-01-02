@@ -300,6 +300,48 @@ export function inputNames(assembly: Assembly, selected: Selection, body: Select
     return move(result);
 }
 
+export function applicationArms(assembly: Assembly, selected: Selection, number: uint32, wrapped: boolean): uint32 {
+    const program: borrow<Program> = assembly.program;
+    const definitions = new Definitions(program, selected);
+    const body = selected.body(number, new Host());
+    const id = new Id<InstanceKey>(number);
+    const union = definitions.binding(id, rowAt(body.signature.parameters, 0));
+    if (union === null || definitions.armImage(id, union, union) !== null) {
+        throw new Error("Expected an open union and no image of a non-member");
+    }
+    let mapped: uint32 = 0;
+    for (let i: uint32 = 0; i < program.types.memberCount(union); i += 1) {
+        const arm = program.types.member(union, i);
+        const image = definitions.armImage(id, union, arm);
+        if (image === null) {
+            throw new Error("Missing projected alternative");
+        }
+        if (!program.types.open(arm)) {
+            if (!image.same(arm)) {
+                throw new Error("A fixed alternative changed");
+            }
+            continue;
+        }
+        const parameter = wrapped ? program.types.argument(arm, 0) : arm;
+        const result = wrapped ? program.types.argument(image, 0) : image;
+        const expected = definitions.argument(id, parameter);
+        if (expected === null || !expected.same(result)) {
+            throw new Error("Alternative did not follow its own binder");
+        }
+        mapped += 1;
+    }
+    return mapped;
+}
+
+export function coveredForm(assembly: Assembly, selected: Selection, number: uint32): uint32 {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const forms = new WrittenDefinitions(program, selected, requirements);
+    return forms.at(new Id<InstanceKey>(number)).body.number;
+}
+
 export function checkedArms(assembly: Assembly, selected: Selection, number: uint32): boolean {
     const program: borrow<Program> = assembly.program;
     const definitions = new Definitions(program, selected);

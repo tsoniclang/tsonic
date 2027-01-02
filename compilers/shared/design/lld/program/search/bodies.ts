@@ -10,7 +10,8 @@
  * requirements. Check the whole group in isolation with the same verifier and solve its demands.
  * At delivery record a nonempty set of omissions once for the application, including all of its arrows.
  * Keep the extra proof of each affected body at its instance and template path, including arrows.
- * The ordinary verification and inspection of each application are independent.
+ * Diagnose individual applications before checking additional forms. A joined proof has no
+ * single request site and must never mask the location of a failing concrete request.
  * Excludes: Choosing the group
  */
 

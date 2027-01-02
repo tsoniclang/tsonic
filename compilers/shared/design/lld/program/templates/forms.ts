@@ -48,12 +48,15 @@ import type { Demand } from "../applications/demand.js";
 import { design } from "../../design.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
+import type { PairIndex } from "../../base/identity/pair-index.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { mut, uint32 } from "../../platform/core.js";
 import type { Effects } from "../../verify/effects/effects.js";
 import type { Facts, Group, Pending } from "../applications/pending.js";
 
 export class Forms {
+    /** [lld] Gather duties and index the application and arrow paths before taking the groups.
+     * Retain no borrow of the pending bodies after gathering. */
     constructor(
         pending: Pending,
         facts: Facts,
@@ -61,13 +64,21 @@ export class Forms {
         constants: Arena<Constant>,
         proof: Proof,
         symbolic: Demand,
+        proofOf: mut<PairIndex>,
     ) {
         design();
     }
 
-    /** [lld] Verify each missing form once in the symbolic scope. Publish the proof and the path
-     * correspondence for every member, without retaining the demands or the verifier. */
-    verify(stamps: mut<BodyStamps>, rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
+    /** [lld] Only after the individual applications and their obligations succeed, verify each
+     * missing form once in the symbolic scope. Publish its proof without retaining the verifier. */
+    verify(
+        closed: Facts,
+        proof: Proof,
+        symbolic: Demand,
+        stamps: mut<BodyStamps>,
+        rows: mut<ProgramRows>,
+        reports: mut<Reports>,
+    ): boolean {
         design();
     }
 
@@ -76,7 +87,7 @@ export class Forms {
     }
 
     /** [lld] The function and its arrows with the marks, to be checked. Null if a member has them all. */
-    joined(form: uint32, stamps: mut<BodyStamps>): Group | null {
+    joined(closed: Facts, proof: Proof, symbolic: Demand, form: uint32, stamps: mut<BodyStamps>): Group | null {
         design();
     }
 

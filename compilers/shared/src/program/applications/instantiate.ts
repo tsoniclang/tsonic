@@ -60,7 +60,16 @@ import type { Code, CallSite, DeclaredUse, CopyUse, Part, References, Requiremen
 import { Conversion, type Template } from "../../instances/template.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
 import type { Quotation } from "../../types/formation/quotations.js";
-import { Error, type ImplicitlyCopyable, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
+import {
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type owned,
+    type borrow,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -71,7 +80,7 @@ import type { Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
 import { BaseProjection, noArguments, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
-import { kindVoid } from "../../types/domains/domains.js";
+import { kindUnion, kindVoid } from "../../types/domains/domains.js";
 import { Selected } from "../../typing/rows/targets.js";
 import { bind, Methods, NestedCalls, ObservedCall, CallProjection, signature } from "../projection/applications.js";
 import { Decisions } from "../projection/decisions.js";
@@ -376,6 +385,7 @@ class Filling {
         reports: mut<Reports>,
     ): boolean {
         const references: borrow<References> = this.part.references;
+        let images: PairIndex | null = null;
         const count = references.types.count() + references.asked.count();
         if (!reports.admitWork(chargeSpecialization, count, this.site)) {
             return false;
@@ -394,10 +404,28 @@ class Filling {
                 throw new Error("Open type in a closed body");
             }
             map.types.insert(type.position, 0, result.position);
+            if (headers.types().open(type) && headers.types().kind(type).same(kindUnion)) {
+                const arms = headers.types().memberCount(type);
+                if (!reports.admitWork(chargeSpecialization, arms, this.site)) {
+                    return false;
+                }
+                if (images === null) {
+                    images = new PairIndex();
+                }
+                for (let j: uint32 = 0; j < arms; j += 1) {
+                    const arm = headers.types().member(type, j);
+                    const image = context.project(headers, arm, this.site, reports);
+                    if (image === null) {
+                        return false;
+                    }
+                    images.insert(type.position, arm.position, image.position);
+                }
+            }
             if (used) {
                 demand.layouts.include(headers, result);
             }
         }
+        map.armImages = move(images);
         return true;
     }
 
@@ -680,12 +708,14 @@ class Filling {
     // Null after a finding or if the work is refused.
     bodies(
         whole: Part,
+        arms: owned<PairIndex | null>,
         headers: mut<Headers>,
         demand: Demand,
         map: mut<Relocation>,
         reports: mut<Reports>,
         stamps: mut<BodyStamps>,
     ): Projected | null {
+        let images = move(arms);
         const sites = new DimensionSites(demand.bindings, demand.externals);
         const dimensions = new Dimensions(this.shared.constants, sites, this.site);
         let bodies = createList<Body>();
@@ -716,11 +746,13 @@ class Filling {
                 let selected = new Ways();
                 const fields = new SharedFields(headers.types(), shapes);
                 const code = this.part.code(i);
-                const change = new BodySpecialization(fields, map);
                 let template = origins(this.shared, code, whole.body(path), path, headers);
                 if (i === 0) {
                     template.signature = this.signature(headers);
+                    template.armImages = move(images);
+                    images = null;
                 }
+                const change = new BodySpecialization(fields, map);
                 const closed = substitute(change, code, move(template), selected, stamps);
                 if (closed.rows.template === null) {
                     missing = true;
@@ -852,7 +884,9 @@ export class Expansion {
             return null;
         }
         filling.supply(headers, new Application(key, this.template), demand, map, output);
-        let projected = filling.bodies(this.template.whole, headers, demand, map, reports, this.stamps);
+        const arms = move(map.armImages);
+        map.armImages = null;
+        let projected = filling.bodies(this.template.whole, move(arms), headers, demand, map, reports, this.stamps);
         if (reports.inspecting && projected !== null) {
             const empty = new PairIndex();
             projected.relocation = move(map.types);

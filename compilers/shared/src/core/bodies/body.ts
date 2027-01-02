@@ -308,6 +308,7 @@ export class TemplateTypes {
     // The type of a returned value. An asynchronous function returns a T and has the result Task<T> in its signature.
     readonly result: TypeId | null;
     signature: TypeId | null;
+    armImages: PairIndex | null;
 
     constructor(
         source: Body,
@@ -327,6 +328,15 @@ export class TemplateTypes {
         this.positions = move(positions);
         this.result = open === null ? (result === null ? null : result.type) : open.result;
         this.signature = open === null ? null : open.signature;
+        this.armImages = null;
+        if (open !== null && open.armImages !== null) {
+            const prior: borrow<PairIndex> = open.armImages;
+            let images = new PairIndex();
+            for (let i: uint32 = 0; i < prior.count(); i += 1) {
+                images.insert(prior.leftAt(i), prior.rightAt(i), prior.valueAt(i));
+            }
+            this.armImages = move(images);
+        }
         this.choices = move(choices);
         this.steps = move(steps);
         this.slots = move(slots);

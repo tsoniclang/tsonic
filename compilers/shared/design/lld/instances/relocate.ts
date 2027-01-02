@@ -38,6 +38,8 @@ export class ProjectedCall implements ImplicitlyCopyable {
 
 export class Relocation {
     types: PairIndex;
+    /** [lld] Open union and written alternative to projected type, per application. */
+    armImages: PairIndex | null;
     copies: PairIndex;
     targets: PairIndex;
     witnesses: Witnesses;

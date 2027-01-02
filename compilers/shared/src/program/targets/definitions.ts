@@ -293,6 +293,15 @@ export class Definitions {
         return this.names.name(this.scope.program, this.scope.selected, this.scope.sources, type);
     }
 
+    armImage(application: InstanceId, union: TypeId, member: TypeId): TypeId | null {
+        const open: borrow<TemplateTypes | null> = this.scope.program.instance(application).code.body.rows.template;
+        if (open === null || open.armImages === null) {
+            return null;
+        }
+        const image = open.armImages.lookup(union.position, member.position);
+        return image === null ? null : new Id<TypeRow>(image);
+    }
+
     arm(to: TypeId, from: TypeId, member: TypeId): TypeId | null {
         return arm(this.scope.program.types, to, from, member);
     }

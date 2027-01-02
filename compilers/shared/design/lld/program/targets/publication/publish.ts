@@ -1,4 +1,6 @@
 /** [lld]
+ * A written function's result has its declared origin paths. Never attach the expanded
+ * paths of the application used to number that function to an open result.
  * Read the selected identity of an arrow or named function at the
  * corresponding member occurrence before publishing the written body.
  * Publish a narrowing only on a reachable payload projection, stamped for this body.

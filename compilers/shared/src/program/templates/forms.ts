@@ -290,11 +290,6 @@ function publishLiteral(
 }
 
 export class Forms {
-    private readonly pending: borrow<Pending, pending>;
-    private readonly facts: borrow<Facts, facts>;
-    private readonly proof: borrow<Proof, proof>;
-    private readonly symbolic: borrow<Demand, symbolic>;
-    private readonly groups: Uint32Vector;
     private readonly roots: Uint32Vector;
     private readonly completed: Uint32Vector;
     private readonly paths: PairIndex;
@@ -308,6 +303,7 @@ export class Forms {
         constants: Arena<Constant>,
         proof: Proof,
         symbolic: Demand,
+        proofOf: mut<PairIndex>,
     ) {
         if (facts.demand.symbolic || !symbolic.symbolic || facts.demand.early) {
             throw new Error("The open and closed tables of a form must be distinct");
@@ -407,11 +403,25 @@ export class Forms {
                 completed.replace(first, i + 1);
             }
         }
-        this.pending = pending;
-        this.facts = facts;
-        this.proof = proof;
-        this.symbolic = symbolic;
-        this.groups = move(groups);
+        for (let i: uint32 = 0; i < groups.count(); i += 1) {
+            const name = groups.at(i);
+            if (name === 0) {
+                continue;
+            }
+            const chosen = completed.at(name - 1);
+            const owner = chosen === 0 ? name - 1 : chosen - 1;
+            proofOf.insert(i, 0, owner);
+            const projected = rowAt(pending.groups, i);
+            if (projected !== null) {
+                for (let b: uint32 = 1; b < rowCount(projected.bodies); b += 1) {
+                    const open: borrow<TemplateTypes | null> = rowAt(projected.bodies, b).rows.template;
+                    if (open === null) {
+                        throw new Error("No source path for a proof member");
+                    }
+                    proofOf.insert(i, open.path, pending.firsts.at(i) + b - 1);
+                }
+            }
+        }
         this.roots = move(roots);
         this.paths = move(paths);
         this.maximum = move(maximum);
@@ -452,22 +462,22 @@ export class Forms {
         return move(joined);
     }
 
-    joined(form: uint32, stamps: mut<BodyStamps>): Group | null {
+    joined(closed: Facts, proof: Proof, symbolic: Demand, form: uint32, stamps: mut<BodyStamps>): Group | null {
         if (this.complete(form) !== null) {
             return null;
         }
         const first = this.roots.at(form);
-        const declaration = this.facts.demand.at(first);
-        const template = this.proof.template(declaration);
-        const root = this.proof.root(declaration);
+        const declaration = closed.demand.at(first);
+        const template = proof.template(declaration);
+        const root = proof.root(declaration);
         const part: borrow<Part> = template.whole;
         let bodies = createList<Body>();
         for (let path: uint32 = 0; path < part.count(); path += 1) {
             const code = part.code(path);
-            const types = this.facts.headers.types();
-            let open = origins(this.proof.shared, code, code.body, path, this.facts.headers);
+            const types = closed.headers.types();
+            let open = origins(proof.shared, code, code.body, path, closed.headers);
             if (path === 0) {
-                const result = types.resultType(this.symbolic.header(root.position).signature);
+                const result = types.resultType(symbolic.header(root.position).signature);
                 open.signature = types.kind(result).same(kindVoid) ? null : result;
             }
             let body = chosenForm(code.body, stamps);
@@ -480,9 +490,16 @@ export class Forms {
         return new Group(root, template.range.closures, move(projected));
     }
 
-    verify(stamps: mut<BodyStamps>, rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
-        const facts = new Facts(this.facts.headers, this.symbolic);
-        const groups = new Groups(facts, this.proof.effects());
+    verify(
+        closed: Facts,
+        proof: Proof,
+        symbolic: Demand,
+        stamps: mut<BodyStamps>,
+        rows: mut<ProgramRows>,
+        reports: mut<Reports>,
+    ): boolean {
+        const facts = new Facts(closed.headers, symbolic);
+        const groups = new Groups(facts, proof.effects());
         const before = reports.findingCount();
         let obligations = new Demands();
         let workers = new Threads();
@@ -490,26 +507,20 @@ export class Forms {
             if (this.complete(f) !== null) {
                 continue;
             }
-            const form = this.joined(f, stamps);
+            const form = this.joined(closed, proof, symbolic, f, stamps);
             if (form === null) {
                 return false;
             }
-            let verified = groups.check(move(form), this.proof.shared.constants, obligations, workers, reports);
+            let verified = groups.check(move(form), proof.shared.constants, obligations, workers, reports);
             if (verified === null || reports.findingCount() !== before) {
                 return false;
             }
             const first = this.roots.at(f);
-            const templateBody = this.proof.template(this.facts.demand.at(first));
+            const templateBody = proof.template(closed.demand.at(first));
             const constants: borrow<IdList<Constant>> = templateBody.whole.references.constants;
             for (let i: uint32 = 0; i < constants.count(); i += 1) {
                 const literal = constants.at(i);
-                const value = publishLiteral(
-                    rows,
-                    this.proof.shared,
-                    this.facts.headers.types(),
-                    this.facts.demand,
-                    literal,
-                );
+                const value = publishLiteral(rows, proof.shared, closed.headers.types(), closed.demand, literal);
                 rows.bindLiteral(literal, value);
             }
             while (verified.count() !== 0) {
@@ -527,25 +538,6 @@ export class Forms {
         }
         if (!obligations.solve(reports) || !workers.solve(reports)) {
             return false;
-        }
-        for (let i: uint32 = 0; i < this.groups.count(); i += 1) {
-            const name = this.groups.at(i);
-            if (name === 0) {
-                continue;
-            }
-            const chosen = this.completed.at(name - 1);
-            const owner = chosen === 0 ? name - 1 : chosen - 1;
-            rows.proofOf.insert(i, 0, owner);
-            const projected = rowAt(this.pending.groups, i);
-            if (projected !== null) {
-                for (let b: uint32 = 1; b < rowCount(projected.bodies); b += 1) {
-                    const open: borrow<TemplateTypes | null> = rowAt(projected.bodies, b).rows.template;
-                    if (open === null) {
-                        throw new Error("No source path for a proof member");
-                    }
-                    rows.proofOf.insert(i, open.path, this.pending.firsts.at(i) + b - 1);
-                }
-            }
         }
         return true;
     }

@@ -1,4 +1,8 @@
 /** [lld]
+ * Project each arm of a referenced open union while the actual arguments are in scope.
+ * Charge the alternatives as work. Retain just their forward images under the open
+ * union and member, once on the root for the entire application. Do not demand a
+ * layout for an arm solely because the projection was recorded.
  * After filling every path, the completed relocation gives all reasons for missing correspondence.
  * A missing reason or a reason without an affected body is an internal error.
  * Keep the original positions and planned phase changes of the selected code with the open types.

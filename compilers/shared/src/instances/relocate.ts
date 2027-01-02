@@ -73,6 +73,7 @@ export class Relocation {
     private projected: List<ProjectedCall>;
     private views: PairIndex;
     types: PairIndex;
+    armImages: PairIndex | null;
     copies: PairIndex;
     targets: PairIndex;
     witnesses: Witnesses;
@@ -101,6 +102,7 @@ export class Relocation {
         this.constants = new PairIndex();
         this.closures = new PairIndex();
         this.types = new PairIndex();
+        this.armImages = null;
         this.copies = new PairIndex();
         this.targets = new PairIndex();
         this.witnesses = new Witnesses();

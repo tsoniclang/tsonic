@@ -224,6 +224,8 @@ export class TemplateTypes {
     readonly result: TypeId | null;
     /** [lld] The open result of the signature, set once for the body of a function. It differs from result for a Task. */
     signature: TypeId | null;
+    /** [lld] Open union and written alternative to projected type, per application. */
+    armImages: PairIndex | null;
 
     constructor(
         source: Body,

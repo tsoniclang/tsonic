@@ -155,6 +155,8 @@ export function genericCases() {
         frameDefinitions,
         ambiguousArms,
         remainingArms,
+        projectedArms,
+        projectedResults,
         optionalArms,
         callableFields,
         listDefinitions,
@@ -1434,6 +1436,52 @@ function remainingArms(api) {
                 assert.equal(api.checkedArms(assembly, selected, row.number), true, name);
             }
         }
+    }
+}
+
+function projectedArms(api) {
+    const source = `
+        class One<T> { constructor() {} }
+        class Bad {}
+        type Pair<A, B> = One<A> | One<B> | Bad;
+        type Opt<T> = T | Bad;
+        function choose<A, B>(v: Pair<A, B>): boolean { return is<Bad>(v); }
+        function missing<T>(v: Opt<T>): boolean { return is<Bad>(v); }
+        export function run(): boolean {
+            return choose<int32, string>(new Bad()) && choose<string, int32>(new Bad()) && missing<Bad>(new Bad());
+        }
+    `;
+    for (const [name, count] of [
+        ["choose", 2],
+        ["missing", 1],
+    ]) {
+        const { assembly, selected, rows } = subjectRows(api, source, name);
+        assert.equal(rows.length, count);
+        for (const row of rows) {
+            assert.equal(api.applicationArms(assembly, selected, row.number, name === "choose"), count);
+        }
+    }
+}
+
+function projectedResults(api) {
+    for (const reverse of [false, true]) {
+        const calls = ["pick<int32>(null, 3);", 'pick<string>(null, "b");'];
+        if (reverse) {
+            calls.reverse();
+        }
+        const source = `
+            class Box<T> {
+                value: T;
+                constructor(value: owned<T>) { this.value = move(value); }
+            }
+            function pick<T>(first: owned<T | null>, other: owned<T>): Box<T> {
+                return new Box<T>(move(first) ?? move(other));
+            }
+            export function run(): void { ${calls.join(" ")} }
+        `;
+        const { assembly, selected, rows } = subjectRows(api, source, "pick");
+        assert.equal(rows.length, 2);
+        assert.equal(new Set(rows.map(row => api.coveredForm(assembly, selected, row.number))).size, 1);
     }
 }
 

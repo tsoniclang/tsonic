@@ -3,8 +3,9 @@ import type { BodyList } from "../../rows/body-list.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
-import { kindTask } from "../../../types/domains/domains.js";
-import { Call, Start, TypeTest, Scalar, Interpolate } from "../../../core/bodies/expressions.js";
+import type { Types } from "../../../types/formation/formation.js";
+import { kindAbsence, kindTask } from "../../../types/domains/domains.js";
+import { Call, Coalesce, Start, TypeTest, Scalar, Interpolate } from "../../../core/bodies/expressions.js";
 import { ExpressionRef, Point, StatementRef, type Occurrence } from "../../../core/bodies/structure.js";
 import {
     type BodyId,
@@ -208,6 +209,22 @@ export class Uses {
         }
         const closed = this.selected.body(this.number(application), new Host());
         const kind: borrow<PublishedExpression> = closed.expression(local).kind;
+        if (is<Coalesce<Use>>(expression) && is<Coalesce<Use>>(kind)) {
+            const left = closed.expression(kind.left.expression).type;
+            const types: borrow<Types> = this.program.types;
+            for (let i: uint32 = 0; i < types.memberCount(left); i += 1) {
+                const arm = types.member(left, i);
+                if (types.kind(arm).same(kindAbsence)) {
+                    if (left.same(arm)) {
+                        return true;
+                    }
+                    let yes = new IdList<TypeRow>();
+                    yes.append(arm);
+                    return move(yes);
+                }
+            }
+            return false;
+        }
         if (!is<TypeTest<Use>>(kind)) {
             throw new Error("Type test has neither an answer nor selected arms");
         }
