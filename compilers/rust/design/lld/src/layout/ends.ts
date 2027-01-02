@@ -1,5 +1,7 @@
+import type { InstanceId } from "@core/storage/key";
 import type { Groups } from "@program/targets/needs/groups";
 /** [lld]
+ * Share the marker choice for each published end and operation across its open suppliers, including callers that see only ordinary arguments.
  * Owns: Classification of physical Rust destruction before selecting generic representatives.
  * Compute boxing and copy facts from actual storage edges. Add native release work to shared's
  * selected ends. Plan queue identities before checking direct descent. Propagate observable
@@ -7,8 +9,7 @@ import type { Groups } from "@program/targets/needs/groups";
  * A generic owner can use native Drop only if its hook is callable for all receiver
  * arguments of the declaration without an added bound. Select explicit release
  * otherwise, before propagating ordered work to the containing storage.
- * After selection project each foreign operation through the stored type arguments of retained layouts.
- * Index a marked slot at its position plus one and reserve zero for the whole layout. Reuse this relation for calls and field ends.
+ * Use a separate key for each argument and operation. A local application with an implementation of its own stops projection.
  * Excludes: Reconstructing program cleanup, comparing release paths or claiming emitted names.
  */
 import { design } from "../../design.js";
@@ -84,7 +85,12 @@ export function endSubject(program: Program, argumentType: TypeId): TypeId {
     design();
 }
 
-/** [lld] Close foreign operation demand over selected type applications, including recursive references to the same layout. */
+/** [lld] Query a selected operation at its zero-based argument position. */
+export function endLink(links: PairIndex, owner: TypeId, slot: uint32, fails: boolean): boolean {
+    design();
+}
+
+/** [lld] Mark a selected argument when a delegating chain reaches a foreign leaf for the requested operation. A local class retains the marker inside its own implementation. */
 export function endLinks(
     program: Program,
     source: Definitions,
@@ -93,4 +99,31 @@ export function endLinks(
     foreign: PairIndex,
 ): PairIndex {
     design();
+}
+
+/** [lld] Select one marker convention per shared end and operation. Only the shared solver identifies corresponding obligations. */
+export function endPolicies(groups: Groups, demands: PairIndex, foreign: PairIndex, origins: PairIndex): PairIndex {
+    design();
+}
+
+/** [lld] Differences between a selected representative and its family, by parameter and by stored position. */
+export class Variation {
+    varying: PairIndex;
+    explicit: PairIndex;
+    places: PairIndex;
+    constructor() {
+        design();
+    }
+    /** [lld] Mark an owned field or binding if only some applications require an explicit end. */
+    place(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+        design();
+    }
+    /** [lld] Compare the substitutions at this position, including consuming end needs. */
+    compareEnds(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+        design();
+    }
+    /** [lld] Require an explicit end for mixed applications and elements consumed in ordered storage. */
+    ordered(program: Program, ends: EndPlan, id: InstanceId, position: uint32): boolean {
+        design();
+    }
 }

@@ -1,3 +1,4 @@
+import { checkReadParameters } from "../architecture/read-parameters.mjs";
 import { emitText } from "./source.mjs";
 import { stagePlatform } from "../programs/applications/packages.mjs";
 import { caseApi, shared } from "../support/adapter.mjs";
@@ -47,6 +48,8 @@ test("a string read leaves the independent value type open", () => {
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    checkReadParameters(body, [["Lookup::probe", 0]], { "Lookup::new": 0, "Lookup::probe": 0, narrow: 0, wide: 0 });
     assert.equal((code.match(/fn probe\b/g) ?? []).length, 1);
     assert.match(code, /fn probe<ReadT: \?Sized>\([^{}]*key: &ReadT[^{}]*T: std::borrow::Borrow<ReadT>/);
     assert.doesNotMatch(code, /ReadT: (?:Clone|ToOwned)|\.to_owned\(\)/);

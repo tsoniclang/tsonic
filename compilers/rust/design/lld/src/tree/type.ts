@@ -1,6 +1,9 @@
 import type { NumericBits } from "@platform/bits";
 import type { Run } from "./run.js";
 /** [lld]
+ * A qualified associated type has a subject, trait and member spelling.
+ * A predicate equating a member context binds the lifetime of that context.
+ * Start with no declared lifetime. Only signature lending or the quantifier of an actual predicate declares names. A reference inside a type does not itself declare a lifetime.
  * A closed scalar supplied as a const argument keeps the exact bits for
  * the ordinary literal printer. A direct usize extent uses decimal syntax.
  * Keep a const parameter domain separate from trait bounds. An array extent
@@ -19,6 +22,8 @@ import type { Id } from "@base/identity/id";
 
 export class Arity implements ImplicitlyCopyable {
     readonly accepted: uint32;
+    /** [lld] Optional starting position of the scalar copies for this adapter in Tree.inputCopies. */
+    copies: uint32 | null;
     readonly forwarded: uint32;
 
     constructor(count: uint32, receives: boolean, forwards: boolean) {
@@ -53,6 +58,8 @@ export class ArrowForm implements ImplicitlyCopyable {
 }
 
 export class Type implements ImplicitlyCopyable {
+    qualified: boolean;
+    bindsContext: boolean;
     bounds: Run<Type> | null;
     // A closed spelling in this file, never a replacement for the actual arguments.
     application: string | null;

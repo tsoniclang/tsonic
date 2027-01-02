@@ -1,7 +1,10 @@
+import { type Requirements } from "@program/targets/needs/carry";
+import { Choice, type Fact, Site } from "@program/targets/needs/need";
 import { copyUse } from "../types/generic.js";
 import { localMode } from "../frame/bindings.js";
 import { readPassing } from "@types/rows/type-rows";
-import { Call, Field as Member, Projection, Read, ThroughLoan } from "@core/bodies/expressions";
+import { DetachTask } from "../../tree/choices.js";
+import { Call, Start, Field as Member, Projection, Read, ThroughLoan } from "@core/bodies/expressions";
 import { BindingRef, Point, samePoint } from "@core/bodies/structure";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32 } from "@platform/core";
@@ -52,6 +55,7 @@ import { absence, nullable } from "../../layout/union.js";
 import { ErrorAction, errorMessage } from "@core/operations/machine";
 import {
     Extract,
+    Launch,
     Field,
     Global,
     Instruction,
@@ -518,4 +522,45 @@ export function finishUse(
         handoff(frame, page, use, delivered);
     }
     return delivered;
+}
+
+// A declared background choice belongs to the use's handoff. Its ordinary
+// End already sits in the selected cleanup of that use.
+export function startValue(
+    frame: mut<Frame>,
+    page: Source,
+    node: Start<Use>,
+    child: ExpressionId | null,
+): ExpressionId | null {
+    const joined = node.background && disposalAt(frame, page, node.task);
+    const value = finishUse(frame, page, node.task, child, null);
+    if (value === null || joined) {
+        return null;
+    }
+    return node.background ? frame.expression(new Launch(value, 0, new DetachTask(), null, false)) : value;
+}
+
+function disposalAt(frame: mut<Frame>, page: Source, use: Use): boolean {
+    const definition = page.layout.families.written.at(page.body.id);
+    const own = definition.own;
+    if (own === null) {
+        return false;
+    }
+    const table: borrow<Requirements> = page.layout.families.requirements;
+    const uses = table.declared().here(own, new Site(definition.path, use.handoff));
+    for (let i: uint32 = 0; i < uses.count(); i += 1) {
+        const id = uses.at(i);
+        const fact: borrow<Fact> = table.need(id).fact;
+        if (is<Choice>(fact) && fact.disposal) {
+            const saved = use.save;
+            if (saved === null) {
+                throw new Error("A conditional disposal must own the completed result");
+            }
+            // Even a native drop must run at this handoff. Keeping the
+            // temporary until the Rust scope ends would move the effect.
+            frame.disposals.insert(saved.position, 0, id.position);
+            return true;
+        }
+    }
+    return false;
 }

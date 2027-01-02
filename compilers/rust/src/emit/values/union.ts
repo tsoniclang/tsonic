@@ -33,7 +33,7 @@ import { BindingRef } from "@core/bodies/structure";
 import { Declared, type PublishedExpression, type Invocation, type Target } from "@program/targets/control/bodies";
 import { MoveValue, type Suspension, type Use } from "@program/targets/control/events";
 import { type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
-import { type Source, sourceSignature } from "../frame/source.js";
+import { type Source, sourceSignature, directRoutine } from "../frame/source.js";
 import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -171,6 +171,9 @@ export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value:
             return answer;
         }
     }
+    // The declared union determines the type test. The physical storage
+    // determines the enum and the spelling of its corresponding variant.
+    const storage = union ? page.unionStorage(row.value.expression, type) : type;
     let tags = new IdList<VariantPath>();
     for (let i: uint32 = 0; i < rowCount(row.types); i += 1) {
         const member = rowAt(row.types, i);
@@ -178,7 +181,8 @@ export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value:
             return frame.expression(new Matches(value, true));
         }
         if (union && contains(page.program, type, member)) {
-            const arm = tag(frame.tree, forms, type, member, loan);
+            const image = page.armImage(storage, type, member);
+            const arm = tag(frame.tree, forms, storage, image, loan);
             tags.append(frame.tree.tags.add(arm));
         }
     }
@@ -283,7 +287,11 @@ export function storedView(frame: Frame, page: Source, use: Use): boolean {
         if (is<Id<TypeRow>>(signature)) {
             const target: borrow<Target> = kind.target.target;
             if (sourceSignature(target)) {
-                return page.program.types.resultBinding(signature).access.read();
+                const body = directRoutine(page, target);
+                return (
+                    page.program.types.resultBinding(signature).access.read() &&
+                    (body === null || !page.layout.wholeResult(body, expression.type))
+                );
             }
             // A built-in operation refers to the stored union itself. It has made no loan of the arms.
             return false;
@@ -494,6 +502,17 @@ function packPayload(frame: mut<Frame>, page: Source, source: ArmSource, target:
     return nullable(page.program, target) ? frame.expression(new Optional(loan)) : loan;
 }
 
+function absentArm(frame: mut<Frame>, forms: Forms, source: ArmSource): ExpressionId {
+    const at = frame.tree.expressionAt(source.value);
+    if (is<Optional>(at) && at.value === null) {
+        return source.value;
+    }
+    let absenceValue = new Evaluate(source.value);
+    absenceValue.annotation = valueType(frame.tree, forms, source.type);
+    frame.statement(absenceValue);
+    return frame.expression(new Optional(null));
+}
+
 // The input can be a selected owner even when the cast result is read.
 // Build the source pattern from its storage and the target from this use.
 export function convertUnion(
@@ -505,19 +524,23 @@ export function convertUnion(
 ): ExpressionId {
     const forms = new Forms(page.program, page.layout);
     if (absence(page.program, source.type)) {
-        const at = frame.tree.expressionAt(source.value);
-        if (is<Optional>(at) && at.value === null) {
-            return source.value;
-        }
-        let absenceValue = new Evaluate(source.value);
-        absenceValue.annotation = valueType(frame.tree, forms, source.type);
-        frame.statement(absenceValue);
-        return frame.expression(new Optional(null));
+        return absentArm(frame, forms, source);
     }
     if (page.program.types.open(target)) {
         const joined = joinedArm(frame, page, target, source.type, source.value);
         if (joined !== null) {
             return joined;
+        }
+        if (tagged(page.program, target)) {
+            const image = page.layout.families.groups().type(target);
+            if (
+                !page.program.types.open(image) &&
+                (target.same(source.type) || contains(page.program, target, source.type))
+            ) {
+                const member = target.same(source.type) ? image : page.armImage(image, target, source.type);
+                const actual = new ArmSource(member, source.value, source.loan, source.write);
+                return convertUnion(frame, page, actual, image, read);
+            }
         }
     }
     if (!page.program.types.kind(source.type).same(kindUnion)) {
@@ -682,10 +705,10 @@ export function resultUnion(
     }
     const from = page.program.types.kind(given).same(kindUnion);
     const to = page.program.types.kind(type).same(kindUnion);
-    const target: borrow<Target> = call.target.target;
-    const whole = read && is<Id<InstanceKey>>(target) && page.layout.wholeResult(target, given);
+    const target = directRoutine(page, call.target.target);
+    const whole = read && target !== null && page.layout.wholeResult(target, given);
     let place = whole ? frame.tree.loanPlace(value) : value;
-    if (from && read && is<Id<InstanceKey>>(target) && page.layout.optionalReference(target)) {
+    if (from && read && target !== null && page.layout.optionalReference(target)) {
         const payload = optionalPayload(page.program, given);
         if (payload !== null) {
             if (page.program.types.kind(payload).same(kindString)) {

@@ -20,6 +20,9 @@ export class StructNames {
     joins: List<string>;
     questions: List<string>;
     constructors: List<string>;
+    typeKey: string;
+    dispose: string;
+    tryDispose: string;
     readForm: string;
     endMarker: string;
     endRoute: string;
@@ -36,6 +39,9 @@ export class StructNames {
         this.joins = createList<string>();
         this.questions = createList<string>();
         this.constructors = createList<string>();
+        this.typeKey = "";
+        this.dispose = "";
+        this.tryDispose = "";
         this.readForm = "";
         this.endMarker = "";
         this.endRoute = "";

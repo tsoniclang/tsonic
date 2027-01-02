@@ -1,5 +1,7 @@
 import type { Families } from "../layout/definitions.js";
 /** [lld]
+ * Reserve native disposal trait names only when a supplied task reaches such a choice.
+ * Reserve the identity trait before claiming user type names in that module.
  * Allocate a local trait for a checked record question about a type parameter. Other type tests use their own representation.
  * Keep generated union projection names in the same namespace as the other native trait names.
  * Each used constructor arity gets one collision-free trait name in the type module.

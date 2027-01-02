@@ -1,10 +1,35 @@
 import type { Program } from "@program/rows/program";
 import type { BindingRef } from "@core/bodies/structure";
-import type { ExternalId } from "@core/storage/key";
+import type { ExternalId, InstanceId, InstanceKey } from "@core/storage/key";
 import type { Id } from "@base/identity/id";
-import type { Cloned } from "../../tree/expression.js";
-import type { Expression } from "../../tree/expression.js";
+import type { Cloned, Expression } from "../../tree/expression.js";
+import type { IdList } from "@base/identity/list";
+import { design } from "../../../design.js";
+import type { mut, uint32 } from "@platform/core";
+import type { Use } from "@program/targets/control/events";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import type { Tree } from "../../tree/tree.js";
+import type { Run } from "../../tree/run.js";
+import type { Type } from "../../tree/type.js";
+import type { Routine } from "../../tree/routine.js";
+import type { Source } from "../frame/source.js";
+import type { Term } from "../../layout/bounds.js";
+import type { Layout } from "../../layout/layout.js";
+import type { Forms } from "./typing.js";
+
 /** [lld]
+ * A plain routine binds each required member context to unit for every
+ * executor lifetime. Never bind the unused methods of the same trait.
+ * A trait parameter used only as the referent of reads accepts ?Sized.
+ * Its argument is the caller's read type, including str for native text.
+ * A nested function that refers to the enclosing type through a symbolic
+ * operand uses the same source binders, in the same order. At an item use,
+ * supply those arguments explicitly even if none occurs in its input types.
+ * Print the local route on the method that needs it when the subject is a parameter of its owner. Keep ordinary runtime bounds on their binders.
+ * Choose the stored open field before requesting a closed spelling. A substituted owned pointer uses its declared parameter types and creates no demand for a closed alias.
+ * A read type stored by an enclosing class is bound on the class and on its impl, never
+ * again by a method. Use the same name when applying a nested callback record. Use the
+ * native referent for a fixed argument and the caller's read parameter for an open one.
  * Use the routine read view for a record parameter used only by a function pointer through a shared reference. Its declaration allows an unsized referent.
  * When an applied field uses the constructor of its own class parameter, constrain that binder and store the associated type directly.
  * Refer to the conditional field capability of the selected structural question. Both tests and reads use its checked positive arms.
@@ -20,7 +45,7 @@ import type { Expression } from "../../tree/expression.js";
  * A projected input alone cannot determine an owner by Rust inference. Name the owner in the
  * call and infer only the extra view. Apply ToOwned to the borrowed binding, never a stored field.
  * Use the read form chosen by the definition at both the formal and its forwarded sites.
- * For an extra read type Q of owner K, print Q: ?Sized and K: Borrow<Q>. Constrain
+ * For an extra read type Q of owner K, print Q: ?Sized. Require K: Borrow<Q> on conversion. Constrain
  * the read on its observed operations. Require Q: ToOwned<Owned = K> only to copy
  * into K by that operation. Never convert an input to an owner just to make the call.
  * A lexical scalar operation uses the same propagated Rust predicate as a member. Its receiver is the selected type, independently of the way an input is lent.
@@ -39,7 +64,7 @@ import type { Expression } from "../../tree/expression.js";
  * Demand no release from a receiver parameter occurring only in a marker. Keep independent requirements of the method.
  * A planned field operation on a generic container must also have the bound on its stored element.
  * Substitute the referent of a parameter field under its original address and preserve the lifetime of that address, including after other loan fields.
- * Collect a static end bound for a retained argument only when emitting a physical release call. Select ordinary, fallible and executor forms separately. Preserve the Rust type argument order.
+ * Collect a static end bound for a retained argument only when emitting a physical release call. For each executor convention use the same joined operation as the body. Preserve the Rust type argument order.
  * For each retained parameter attach the selected bounds with arguments substituted in this routine. Within a trait definition substitute by the open contract argument positions.
  * Take enum arguments from the shared binding of the selected enum. Map each variable through its open identity, even when arguments occur in a different order in different arms. Preserve the loan wrapper and optionality of each occurrence. Use the retained arm identity for inference.
  * Use the declared positions for routine parameters, names, bounds, inference and explicit arguments.
@@ -67,20 +92,11 @@ import type { Expression } from "../../tree/expression.js";
  * Project a foreign operation marker from the existing subject. No operation binder is added to
  * the method, its calls, a storage declaration or a Drop implementation.
  */
-import type { IdList } from "@base/identity/list";
-import { design } from "../../../design.js";
-import type { InstanceId, InstanceKey } from "@core/storage/key";
-import type { mut, uint32 } from "@platform/core";
-import type { Use } from "@program/targets/control/events";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import type { Tree } from "../../tree/tree.js";
-import type { Run } from "../../tree/run.js";
-import type { Type } from "../../tree/type.js";
-import type { Routine } from "../../tree/routine.js";
-import type { Source } from "../frame/source.js";
-import type { Term } from "../../layout/bounds.js";
-import type { Layout } from "../../layout/layout.js";
-import type { Forms } from "./typing.js";
+
+/** [lld] Put projected cleanup on the consuming method when its parameter belongs to the receiver. */
+export function endPredicates(tree: mut<Tree>, page: Source, id: InstanceId, rows: mut<IdList<Type>>): void {
+    design();
+}
 
 /** [lld] Use the source parameter name for a single direct read field and a name derived from the field otherwise. Select a different Rust word for each field. */
 export function traitBounds(
@@ -90,10 +106,6 @@ export function traitBounds(
     start: uint32,
     rows: mut<IdList<Type>>,
 ): void {
-    design();
-}
-
-export function readParameters(tree: mut<Tree>, forms: Forms, type: TypeId): Run<Type> {
     design();
 }
 
@@ -107,7 +119,7 @@ export function variantStorage(tree: mut<Tree>, forms: Forms, union: TypeId, arm
 }
 
 /** [lld] Replace variables only where a declared field type identifies one. */
-export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index: uint32, storage: Type): Type {
+export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index: uint32): Type | null {
     design();
 }
 /** [lld] Name a binding or result in its written scope. A type parameter, array,
@@ -116,7 +128,11 @@ export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index
  * A closure uses its enclosing declaration's binder coordinates.
  * Retain the written shape and its binders. Follow the published
  * binding correspondence or result to the same application's layout for
- * nominal storage. Never derive the written shape from a closed type. */
+ * nominal storage. Never derive the written shape from a closed type.
+ * A read of a nullable parameterized value keeps its loan on the
+ * payload. An option of references and a reference to an option use
+ * different signatures. A read of a tagged family keeps the selected loan enum with the
+ * written arguments. Keep a joined payload and a whole loan distinct. */
 export function routineType(
     tree: mut<Tree>,
     page: Source,
@@ -139,6 +155,11 @@ export function copyUse(page: Source, use: Use, value: Id<Expression>): Cloned |
 }
 
 /** [lld] Attach separate binder lists for the implementation and method. */
+/** [lld] Declare or apply the enclosing generic head of an arrow with type operands. */
+export function arrowArguments(tree: mut<Tree>, page: Source, declaration: boolean): Run<Type> | null {
+    design();
+}
+
 export function bindRoutine(tree: mut<Tree>, page: Source, item: mut<Routine>, id: InstanceId): void {
     design();
 }
@@ -177,11 +198,6 @@ export function contractType(tree: mut<Tree>, forms: Forms, contract: TypeId, op
     design();
 }
 
-/** [lld] Retain the original address or optional wrapper around an applied generic type. */
-export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
-    design();
-}
-
 /** [lld] Read referent for a binder with a distinct owner. Null when the ordinary parameter suffices. */
 export function readSubject(page: Source, type: TypeId): Type | null {
     design();
@@ -191,27 +207,23 @@ export function readSubject(page: Source, type: TypeId): Type | null {
 /** [lld] Resolve the scalar in the enclosing routine or its arrow. Only
  * numeric operations can use this spelling. Require the projected binder
  * or an exact primitive. No fallback to a reached member's actual type. */
+export function contextOfMember(tree: mut<Tree>, forms: Forms, index: uint32, name: string): Type {
+    design();
+}
+
+/** [lld] Resolve a scalar operand by its lexical binder or concrete type. */
 export function scalarName(page: Source, type: TypeId): string {
-    design();
-}
-
-export function parameter(index: uint32): Type {
-    design();
-}
-
-/** [lld] Project a closed argument through its originating open type and scope. */
-export function argument(
-    tree: mut<Tree>,
-    forms: Forms,
-    scope: InstanceId | TypeId | null,
-    open: TypeId | null,
-    id: TypeId,
-): Type {
     design();
 }
 
 /** [lld] Identify the trait required by a selected physical end. */
 export function endBound(layout: Layout, type: TypeId, ordered: boolean): string | null {
+    design();
+}
+
+/** [lld] Name the native trait of the same operation used to emit the end.
+ * Only operations with a caller take the driver's selected type argument. */
+export function operationBound(layout: Layout, operation: uint32): string | null {
     design();
 }
 

@@ -4,7 +4,7 @@ import type { Source } from "../frame/source.js";
 import { routineSubject } from "@program/targets/parameters/subject";
 import type { InstanceKey } from "@core/storage/key";
 import type { Id } from "@base/identity/id";
-import { parameter } from "../types/generic.js";
+import { parameter } from "../types/typing.js";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";

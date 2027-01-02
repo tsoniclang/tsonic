@@ -1,5 +1,5 @@
 import { baseSubject } from "@program/targets/needs/need";
-import { readAddress, save, sharedReference } from "./places.js";
+import { readAddress, save, placeReference } from "./places.js";
 import { concat } from "../../platform/format.js";
 import { Read, type Cast, type Scalar } from "@core/bodies/expressions";
 import type { PublishedExpression, Calculation } from "@program/targets/control/bodies";
@@ -30,6 +30,7 @@ import {
     IfValue,
     Excluded,
     Fallible,
+    Indirect,
     Instruction,
     TailValue,
     Truth,
@@ -122,6 +123,13 @@ export function checkedValue(
     }
     if (!is<Path>(outcome)) {
         written(frame, page, event, signalFailed, outcome);
+        return delivered;
+    }
+    // A total indirect call already yields a value, even when its pointer
+    // also admits fallible suppliers and the call discharges that result.
+    const supplied = frame.tree.expressionAt(delivered);
+    if (is<Indirect>(supplied) && !(supplied.fails ?? false)) {
+        handled(frame, page, event, signalFailed, nativeSignal);
         return delivered;
     }
     const exit: borrow<Departure> = outcome.transfer;
@@ -226,7 +234,7 @@ export function readOperand(frame: mut<Frame>, page: Source, use: Use, value: Ex
         return value;
     }
     let args = new IdList<Expression>();
-    args.append(sharedReference(frame, value));
+    args.append(placeReference(frame, value, false));
     const path = concat("std::borrow::Borrow::<", concat(view.name, ">::borrow"));
     const inputs = frame.tree.expressions.run(args);
     const loan = frame.expression(new Builtin(path, inputs, false));
@@ -248,7 +256,7 @@ export function observeComparison(frame: mut<Frame>, page: Source, use: Use, val
     if (saved !== null) {
         // A module item is stable across the other operand. Store its address
         // rather than attempting to move a non-Copy value out of a static.
-        const loan = sharedReference(frame, place);
+        const loan = placeReference(frame, place, false);
         const staged = save(frame, page, saved, loan);
         place = frame.tree.dereference(staged);
     }

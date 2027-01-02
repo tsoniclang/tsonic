@@ -52,7 +52,7 @@ import { separate } from "../expressions/separate.js";
 import { eventAt, outcomesAt, returningReceiver, written } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { constantInput } from "../values/constant.js";
+import { constantInput } from "../types/evaluations.js";
 import type { Block } from "../../tree/block.js";
 import {
     Hold,

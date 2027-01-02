@@ -1,22 +1,32 @@
-import { routineType, bindRoutine } from "./types/generic.js";
-import type { SourceSite } from "@program/targets/refusal";
+import {
+    routineType,
+    arrowArguments,
+    bindRoutine,
+    endPredicates,
+    traitBounds,
+    predicateArgument,
+} from "./types/generic.js";
+import { type SourceSite, Refusal } from "@program/targets/refusal";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
-import type { ClosureKey, InstanceKey } from "@core/storage/key";
-import { is } from "@platform/core";
-import type { borrow, mut, uint32 } from "@platform/core";
+import type { ClosureKey, InstanceKey, InstanceId } from "@core/storage/key";
+import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { AsyncSequence, Executor, SequenceBody, Task } from "@program/targets/control/bodies";
-import type { SelectedBody, Signature } from "@program/targets/control/bodies";
-import { Refusal } from "@program/targets/refusal";
+import {
+    AsyncSequence,
+    Executor,
+    SequenceBody,
+    Task,
+    type SelectedBody,
+    type Signature,
+} from "@program/targets/control/bodies";
 import type { ResultBinding } from "@types/rows/origins";
 import { Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import type { Frame } from "./frame/frame.js";
-import { callerLoan } from "./frame/source.js";
-import type { Source } from "./frame/source.js";
-import { lentType, namesOf } from "./types/typing.js";
-import { callerParameter } from "../layout/driver.js";
+import { callerLoan, type Source } from "./frame/source.js";
+import { lentType, namesOf, parameter, readType, Forms } from "./types/typing.js";
+import { caller, callerParameter } from "../layout/driver.js";
 import { environmentName } from "../layout/environment.js";
 import { aggregate, type Layout } from "../layout/layout.js";
 import { Lending } from "../layout/origins.js";
@@ -25,12 +35,49 @@ import { concat } from "../platform/format.js";
 import { internal } from "../selection/diagnostic.js";
 import { closureName } from "../selection/names.js";
 import type { Block } from "../tree/block.js";
-import { Routine } from "../tree/routine.js";
-import type { Effects, RoutineName } from "../tree/routine.js";
+import { Routine, type Effects, type RoutineName } from "../tree/routine.js";
 import { Parameter, Type } from "../tree/type.js";
+import { routineSubject } from "@program/targets/parameters/subject";
+import type { Bounds } from "../layout/bounds.js";
+import type { Tree } from "../tree/tree.js";
+import { numericRule } from "./values/number.js";
+import { questionBounds } from "./types/questions.js";
+import { joinBounds } from "./types/joins.js";
+import { contexts, evaluationBounds } from "./types/evaluations.js";
 
 export function needsFrame(body: SelectedBody): boolean {
     return is<SequenceBody | AsyncSequence>(body.form) || (is<Task>(body.form) && body.canSuspend);
+}
+
+function implicitInputs(
+    frame: mut<Frame>,
+    page: Source,
+    inputs: mut<IdList<Parameter>>,
+    held: boolean,
+): boolean | null {
+    const signature: borrow<Signature> = page.body.signature;
+    const id = page.body.id;
+    let hasExecutor = false;
+    for (let i: uint32 = 0; i < rowCount(signature.implicit); i += 1) {
+        const input = rowAt(signature.implicit, i);
+        if (is<Executor>(input.purpose)) {
+            hasExecutor = true;
+            const projected =
+                is<Id<InstanceKey>>(id) && !held
+                    ? contexts(frame.tree, new Forms(page.program, page.layout), id, false)
+                    : null;
+            if (projected !== null) {
+                const name = caller(frame.tree);
+                inputs.append(frame.tree.parameters.add(new Parameter(name, projected)));
+                continue;
+            }
+            const key = callerParameter(frame.tree, page.layout.executorPath(), inputs, held);
+            if (key === null) {
+                return null;
+            }
+        }
+    }
+    return hasExecutor;
 }
 
 export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effects: Effects): Routine | Refusal {
@@ -109,24 +156,25 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
         const name = frame.name(id);
         inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
     }
-    const held = effects.waits && !effects.yields;
-    let hasExecutor = false;
-    for (let i: uint32 = 0; i < rowCount(signature.implicit); i += 1) {
-        const input = rowAt(signature.implicit, i);
-        if (is<Executor>(input.purpose)) {
-            hasExecutor = true;
-            const key = callerParameter(frame.tree, page.layout.executorPath(), inputs, held);
-            if (key === null) {
-                return internal("selected executor parameter", body.definition.site);
-            }
-        }
+    const hasExecutor = implicitInputs(frame, page, inputs, effects.waits && !effects.yields);
+    if (hasExecutor === null) {
+        return internal("selected executor parameter", body.definition.site);
     }
     const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
     if (is<Id<InstanceKey>>(id)) {
         bindRoutine(frame.tree, page, item, id);
+        if (page.layout.families.generic(id)) {
+            item.predicates = predicates(frame.tree, page, id, item.result.declared);
+        }
         item.leading = sourceNotes(frame, page, page.body.definition.site, false, true);
         item.trailing = sourceNotes(frame, page, page.body.definition.site, true, true);
+    } else {
+        item.parameters = arrowArguments(frame.tree, page, true);
+        if (item.parameters !== null) {
+            const owner = page.program.closure(id).owner;
+            item.predicates = predicates(frame.tree, page, owner, item.result.declared);
+        }
     }
     item.outlives = scoped;
     item.prefix = frame.prefix;
@@ -203,4 +251,93 @@ export function sourceNotes(
         }
     }
     return lines.count() === 0 ? null : frame.tree.comments.run(lines);
+}
+
+function readPredicates(tree: mut<Tree>, page: Source, id: InstanceId, rows: mut<IdList<Type>>): void {
+    const bounds: borrow<Bounds> = page.layout.families.bounds;
+    const subject = routineSubject(page.program, page.layout.selection, id);
+    for (let i: uint32 = 0; i < subject.count; i += 1) {
+        const view = readType(bounds, id, i);
+        if (view === null) {
+            continue;
+        }
+        const owner = parameter(i).name;
+        const receiver = subject.owner;
+        const held = receiver !== null && page.layout.families.readSlot(receiver, i) !== null;
+        if (bounds.addsRead(id, i) && (!held || bounds.copyBound(id, i) !== null)) {
+            let binder = parameter(i);
+            let traits = new IdList<Type>();
+            const bound = concat("std::borrow::Borrow<", concat(view.name, ">"));
+            traits.append(tree.types.add(new Type(bound, null, null, null)));
+            binder.bounds = tree.types.run(traits);
+            rows.append(tree.types.add(binder));
+        }
+        if (bounds.copyBound(id, i) !== null) {
+            let copied = view;
+            let traits = new IdList<Type>();
+            const bound = concat("ToOwned<Owned = ", concat(owner, ">"));
+            traits.append(tree.types.add(new Type(bound, null, null, null)));
+            copied.bounds = tree.types.run(traits);
+            rows.append(tree.types.add(copied));
+        }
+    }
+}
+
+function scalarPredicates(tree: mut<Tree>, forms: Forms, id: InstanceId, rows: mut<IdList<Type>>): void {
+    const bounds: borrow<Bounds> = forms.layout.families.bounds;
+    const start = rows.count();
+    for (let i: uint32 = 0; i < rowCount(bounds.scalars); i += 1) {
+        const item = rowAt(bounds.scalars, i);
+        if (!item.routine.same(id)) {
+            continue;
+        }
+        let subject = predicateArgument(tree, forms, item.left);
+        const other = item.right;
+        const right = other === null ? null : predicateArgument(tree, forms, other).name;
+        const op = item.operation;
+        const name =
+            op === null ? "tsonic_runtime::number::Literal" : numericRule(op.operation, subject.name, right).bound;
+        if (name === null) {
+            continue;
+        }
+        const slot = item.left.slot;
+        if (slot !== null && (name === "PartialEq" || name === "PartialOrd")) {
+            const read = readType(bounds, id, slot);
+            if (read !== null) {
+                subject = read;
+            }
+        }
+        let seen = false;
+        for (let j = start; j < rows.count(); j += 1) {
+            const prior = tree.types.at(rows.at(j));
+            const predicates = prior.bounds;
+            if (
+                prior.name === subject.name &&
+                predicates !== null &&
+                tree.types.at(tree.types.item(predicates, 0)).name === name
+            ) {
+                seen = true;
+                break;
+            }
+        }
+        if (!seen) {
+            let names = new IdList<Type>();
+            names.append(tree.types.add(new Type(name, null, null, null)));
+            subject.bounds = tree.types.run(names);
+            rows.append(tree.types.add(subject));
+        }
+    }
+}
+
+function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32): Run<Type> | null {
+    let rows = new IdList<Type>();
+    const forms = new Forms(page.program, page.layout);
+    traitBounds(tree, forms, id, start, rows);
+    endPredicates(tree, page, id, rows);
+    readPredicates(tree, page, id, rows);
+    scalarPredicates(tree, forms, id, rows);
+    evaluationBounds(tree, page, id, rows);
+    joinBounds(tree, forms, id, rows);
+    questionBounds(tree, forms, id, rows);
+    return rows.count() === 0 ? null : tree.types.run(rows);
 }

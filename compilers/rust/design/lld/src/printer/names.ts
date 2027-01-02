@@ -141,3 +141,8 @@ export function typeParameters(tree: Tree, args: Run<Type> | null, initial: stri
 export function sequenceAlias(out: mut<Writer>, tree: Tree, type: Type): boolean {
     design();
 }
+
+/** [lld] Match the entire type name and return its public alias, including for direct re-exports. */
+export function published(tree: Tree, name: string): string {
+    design();
+}

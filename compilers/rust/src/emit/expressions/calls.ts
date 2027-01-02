@@ -5,8 +5,10 @@ import { type PublishedExpression, Declared } from "@program/targets/control/bod
 import { Call as CallNeed, type NeedId, Site } from "@program/targets/needs/need";
 import { Fixed } from "@program/targets/needs/supply";
 import { effectNever, type Contract } from "@program/targets/needs/range";
+import { memberRead } from "../../layout/union.js";
 import { OverloadKey, RequirementKey } from "@core/storage/key";
 import type { Tree } from "../../tree/tree.js";
+import { contextArgument, memberContext } from "../types/evaluations.js";
 import { callTypes, copyUse, ownerTypes } from "../types/generic.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -23,17 +25,17 @@ import type { Invocation, Target as SharedTarget } from "@program/targets/contro
 import { CopyValue, Deferred, Immediate, Lend, MoveValue } from "@program/targets/control/events";
 import type { Use } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/publication/select";
-import { ClassType, type PassingMode } from "@types/rows/type-rows";
+import { readPassing, type PassingMode } from "@types/rows/type-rows";
 import { kindString, kindUnion, kindVoid } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
 import { directBase, jointGrant } from "./adjacent.js";
-import { borrowPlace, literalRead, readsUnion } from "./places.js";
+import { borrowPlace, literalRead, placeReference, readsUnion } from "./places.js";
 import { separate } from "./separate.js";
 import { readOperand } from "./results.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { type Source, sourceSignature } from "../frame/source.js";
+import { type Source, sourceSignature, directRoutine } from "../frame/source.js";
 import { jobAt } from "../operations/job.js";
 import { machineCall } from "../operations/machine.js";
 import { Forms } from "../types/typing.js";
@@ -179,39 +181,6 @@ function literalHome(frame: mut<Frame>, page: Source, use: Use): ExpressionId | 
     return is<Literal>(kind) ? stable(frame.tree, new Forms(page.program, page.layout), kind.constant) : null;
 }
 
-function directGroup(page: Source, call: Call<Use, Invocation>): Id<InstanceKey> | null {
-    const target: borrow<SharedTarget> = call.target.target;
-    if (is<Id<InstanceKey>>(target)) {
-        return target;
-    }
-    if (is<Declared>(target)) {
-        const key = target.key;
-        if (!is<RequirementKey | OverloadKey>(key)) {
-            if (key.made()) {
-                const owner = key.owner;
-                if (owner === null) {
-                    throw new Error("A declared clone has no owner");
-                }
-                const shape = page.program.types.at(owner).shape;
-                if (!is<ClassType>(shape)) {
-                    return null;
-                }
-                const method = page.program.cloneMethod(shape.declaration);
-                if (method === null) {
-                    return null;
-                }
-                const operator = page.layout.families.requirements.functionBody(method);
-                if (operator === null) {
-                    throw new Error("Missing selected clone method of a declared class");
-                }
-                return operator;
-            }
-            return page.layout.families.requirements.functionBody(key.declaration());
-        }
-    }
-    return null;
-}
-
 export function prepareInput(
     frame: mut<Frame>,
     page: Source,
@@ -227,7 +196,7 @@ export function prepareInput(
         frame.wholeInputs.insert(use.expression.position, 0, 1);
         return;
     }
-    const body = directGroup(page, call);
+    const body = directRoutine(page, call.target.target);
     if (body === null) {
         return;
     }
@@ -325,6 +294,49 @@ function grantInput(frame: mut<Frame>, page: Source, use: Use, value: Expression
     }
 }
 
+function callableStorage(page: Source, call: Call<Use, Invocation>): TypeId {
+    const callee: borrow<Use | null> = call.callee;
+    if (callee !== null) {
+        return page.expressionStorage(callee.expression);
+    }
+    const signature: borrow<CallSignature | TypeId> = call.target.signature;
+    if (is<Id<TypeRow>>(signature)) {
+        return signature;
+    }
+    throw new Error("Missing Rust callable value");
+}
+
+function pointerInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    const place = frame.tree.isReference(value) ? frame.tree.dereference(value) : value;
+    const view = readOperand(frame, page, use, place);
+    return view.same(place) ? value : placeReference(frame, view, false);
+}
+
+function workerInput(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    index: uint32,
+    value: ExpressionId,
+): ExpressionId | null {
+    const worker = call.target.scopedWorker;
+    let operand = value;
+    if (worker !== null) {
+        const inputs = page.program.instance(worker).signature.inputs;
+        const parameter = page.program.input(page.program.at(inputs, index));
+        operand = deliverUnion(frame, page, rowAt(call.inputs, index), value, parameter.type);
+    }
+    return jobAt(frame, page, call, index, operand);
+}
+
+function declaredInput(page: Source, signature: TypeId, index: uint32, actual: TypeId): TypeId {
+    const formal = page.program.types.parameterType(signature, index);
+    if (!page.program.types.kind(formal).same(kindUnion)) {
+        return actual;
+    }
+    return page.program.types.open(formal) && page.program.types.kind(actual).same(kindUnion) ? actual : formal;
+}
+
 export function handoff(
     frame: mut<Frame>,
     page: Source,
@@ -337,7 +349,7 @@ export function handoff(
     const offset: uint32 = receiver === null ? 0 : 1;
     const destination: borrow<SharedTarget> = call.target.target;
     const signature: borrow<CallSignature | TypeId> = call.target.signature;
-    const body = directGroup(page, call);
+    const body = directRoutine(page, call.target.target);
     const source = sourceSignature(destination);
     const declaredMember = is<Declared>(destination) && is<RequirementKey | OverloadKey>(destination.key);
     const lends = is<Id<TypeRow>>(signature)
@@ -354,24 +366,16 @@ export function handoff(
         let address = false;
         let changing = false;
         if (is<Id<TypeRow>>(signature)) {
-            if (
-                is<Callable>(call.target.target) &&
-                i >= offset &&
-                i - offset < page.program.types.parameterCount(signature)
-            ) {
+            const input =
+                source && !declaredMember && i >= offset && i - offset < page.program.types.parameterCount(signature);
+            if (is<Callable>(destination) && input) {
                 wanted = page.program.types.parameterType(signature, i - offset);
-                const callee: borrow<Use | null> = call.callee;
-                const actual = callee === null ? signature : page.expressionStorage(callee.expression);
+                const actual = callableStorage(page, call);
                 const mode = page.program.types.parameterAccess(actual, i - offset);
-                address = page.layout.pointer(page.program.types.parameterType(actual, i - offset), mode);
+                address =
+                    page.layout.families.callbackScalar(actual, i - offset) ||
+                    page.layout.pointer(page.program.types.parameterType(actual, i - offset), mode);
                 changing = mode.mutable();
-                if (mode.read() && address && page.program.types.open(wanted)) {
-                    const original = values.at(i);
-                    const view = readOperand(frame, page, use, original);
-                    if (!view.same(original)) {
-                        values.replace(i, frame.expression(new Address(view, false, true)));
-                    }
-                }
             } else if (is<Declared>(destination)) {
                 const type = page.body.expression(use.expression).type;
                 wanted = type;
@@ -385,14 +389,18 @@ export function handoff(
                         const position = self === null ? i : i - 1;
                         const key = destination.key;
                         if (is<RequirementKey>(key)) {
-                            compact = page.layout.memberInput(key.member.position, position);
+                            compact =
+                                memberRead(page.program, key, position) !== null
+                                    ? readPassing
+                                    : page.layout.memberInput(key.member.position, position);
                         }
                         mode = compact ?? rowAt(member.inputs, position);
                     }
-                } else if (source && i >= offset && i - offset < page.program.types.parameterCount(signature)) {
+                } else if (input) {
                     mode = page.program.types.parameterAccess(signature, i - offset);
+                    wanted = declaredInput(page, signature, i - offset, type);
                 }
-                address = page.layout.pointer(type, mode);
+                address = page.layout.pointer(wanted, mode);
                 changing = mode.mutable();
             } else if (is<MachineTarget>(call.target.target)) {
                 wanted = call.target.target.storedInput(page.program.types, i);
@@ -403,14 +411,11 @@ export function handoff(
             address = page.layout.pointer(input.type, input.content);
             changing = input.content.mutable();
         }
-        const worker = call.target.scopedWorker;
-        let operand = values.at(i);
-        if (worker !== null && i >= offset) {
-            const inputs = page.program.instance(worker).signature.inputs;
-            const parameter = page.program.input(page.program.at(inputs, i - offset));
-            operand = deliverUnion(frame, page, use, operand, parameter.type);
+        if (is<Callable>(destination) && address && !changing && i >= offset) {
+            const supplied = values.at(i);
+            values.replace(i, pointerInput(frame, page, use, supplied));
         }
-        const job = i < offset ? null : jobAt(frame, page, call, i - offset, operand);
+        const job = i < offset ? null : workerInput(frame, page, call, i - offset, values.at(i));
         if (job !== null) {
             values.replace(i, job);
         } else if (wanted !== null && body !== null && page.layout.wholeInput(body, i, wanted)) {
@@ -465,6 +470,43 @@ function finishInputs(
         : is<Declared>(destination) && is<RequirementKey | OverloadKey>(destination.key)
           ? contractExecutor(page.layout.selection, memberContract(page, call))
           : call.target.requiresExecutor;
+    if (is<Declared>(destination) && is<RequirementKey | OverloadKey>(destination.key)) {
+        if (needsCaller) {
+            values.append(memberContext(frame.tree, page, invocationNeed(page, call).position));
+        }
+        return;
+    }
+    if (page.layout.selection.facts.driver.executor !== null) {
+        const target = directRoutine(page, call.target.target);
+        if (target !== null && taskBody(frame, page, call) === null) {
+            const families: borrow<Families> = page.layout.families;
+            const owner = page.body.id;
+            const groups = families.groups();
+            const forward =
+                is<Id<InstanceKey>>(owner) &&
+                is<Declared>(destination) &&
+                families.disposals.conditional(groups.instance(owner)) &&
+                families.disposals.conditional(groups.instance(target));
+            const written = families.written.at(owner);
+            const input = forward
+                ? contextArgument(
+                      frame.tree,
+                      page,
+                      target,
+                      needsCaller,
+                      written.supply(
+                          invocationNeed(page, call),
+                          new Site(written.path, call.invoke),
+                          families.requirements,
+                      ),
+                  )
+                : contextArgument(frame.tree, page, target, needsCaller, null);
+            if (input !== null) {
+                values.append(input);
+                return;
+            }
+        }
+    }
     if (needsCaller) {
         const owns = taskBody(frame, page, call) !== null;
         callerArgument(frame.tree, values, owns);
@@ -623,6 +665,28 @@ function methodSyntax(tree: Tree, page: Source, receiver: Use | null, invocation
     return !page.layout.consumes(page.body.expression(receiver.expression).type, invocation.item.name);
 }
 
+// A fixed answer names the declaration. The types of a particular call
+// belong to its site, even if another use chose the same declaration.
+function callImage(page: Source, site: Site, fixed: Id<InstanceKey>): Id<InstanceKey> {
+    const requirements: borrow<Requirements> = page.layout.families.requirements;
+    const events = requirements.events();
+    const groups = requirements.groups();
+    const target = groups.instance(fixed);
+    const image = events.target(page.body.id, site);
+    if (is<Id<InstanceKey>>(image) && groups.instance(image).same(target)) {
+        return image;
+    }
+    // The operation can be excluded in this application and reached in a sibling.
+    const members = groups.members(page.body.id);
+    for (let i: uint32 = 0; i < rowCount(members); i += 1) {
+        const next = events.target(rowAt(members, i), site);
+        if (is<Id<InstanceKey>>(next) && groups.instance(next).same(target)) {
+            return next;
+        }
+    }
+    throw new Error("Missing selected application of a declared call");
+}
+
 function directInvocation(
     frame: mut<Frame>,
     page: Source,
@@ -646,10 +710,14 @@ function directInvocation(
     if (invocationRow.item.method) {
         invocationRow.receiverSyntax = methodSyntax(frame.tree, page, call.receiver, invocationRow);
     }
+    const image =
+        open === null || open.made()
+            ? destination
+            : callImage(page, new Site(page.layout.families.written.at(own).path, call.invoke), destination);
     if (invocationRow.item.owner !== null && !invocationRow.receiverSyntax) {
-        invocationRow.ownerActuals = ownerTypes(frame.tree, page, open, destination, args);
+        invocationRow.ownerActuals = ownerTypes(frame.tree, page, open, image, args);
     }
-    invocationRow.actuals = callTypes(frame.tree, page, open, destination, args);
+    invocationRow.actuals = callTypes(frame.tree, page, open, image, args);
     return frame.expression(invocationRow);
 }
 
@@ -679,7 +747,7 @@ function declaredCall(
         return frame.expression(dispatch);
     }
     if (key.made()) {
-        const operator = directGroup(page, call);
+        const operator = directRoutine(page, call.target.target);
         if (operator !== null) {
             const inputs = frame.tree.expressions.run(values);
             return directInvocation(frame, page, call, operator, inputs);
@@ -757,10 +825,7 @@ function application(
     const fails = invocation.fails;
     let result: ExpressionId;
     if (is<Callable>(destination)) {
-        if (callee === null) {
-            throw new Error("Missing Rust callable value");
-        }
-        const type = page.expressionStorage(callee.expression);
+        const type = callableStorage(page, call);
         const form = page.layout.arrow(page.program, type);
         const action = new CallForm(form, form.plain ? null : fails);
         result = form.readMethod(destination.exclusive)
@@ -806,7 +871,7 @@ export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>
     const target: borrow<SharedTarget> = call.target.target;
     const selection: borrow<Selection> = page.layout.selection;
     let index: uint32;
-    const body = directGroup(page, call);
+    const body = directRoutine(page, call.target.target);
     if (body !== null) {
         index = selection.facts.bodies.instance(body);
     } else {

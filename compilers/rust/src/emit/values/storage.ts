@@ -15,9 +15,9 @@ import type { TypeId } from "@types/rows/type-rows";
 import { IdList } from "@base/identity/list";
 import { nativeField } from "../../layout/class.js";
 import { fieldPath } from "../../layout/packed.js";
-import { Adapt, Builtin, Cast, type Expression, Field, Load, Optional } from "../../tree/expression.js";
+import { Adapt, Builtin, Cast, type Expression, Field, Optional } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
-import { type Forms, borrowedScalar } from "../types/typing.js";
+import { type Forms, borrowedScalar, borrowedRecordField } from "../types/typing.js";
 import { belowArm, patternPath } from "./arm.js";
 
 // The place of one field. A native field keeps the form of its storage.
@@ -43,7 +43,13 @@ export function fieldPlace(
         }
     }
     const place = tree.expressions.add(field);
-    return borrowedScalar(forms, type, position) ? tree.expressions.add(new Load(place, true)) : place;
+    if (borrowedRecordField(forms, type, position)) {
+        tree.referenceResult(place);
+        if (borrowedScalar(forms, type, position)) {
+            return tree.loanPlace(place);
+        }
+    }
+    return place;
 }
 
 function storageForm(tree: Tree, place: Id<Expression>): FieldStorage {

@@ -1,5 +1,12 @@
 import type { Run } from "../tree/run.js";
 /** [lld]
+ * Bind a context lifetime at the individual predicate. Spell a projection with
+ * its complete subject and trait so equal member names remain independent.
+ * Spell the disposal input as a borrow of the associated Context of the applied trait.
+ * Write any explicit application on the function path before the adapter invokes it.
+ * Use a reference pattern for marked scalar inputs of a pointer adapter. Bind the copy at entry so even a saved closure infers its reference inputs.
+ * Combine this with the existing effect and executor adjustments in one adapter.
+ * Render the builtin forms first. Only a named type enters path shortening, lifetime naming and generic argument printing.
  * Tuples and function pointers print a single ordered list of input types. Only the latter have a result.
  * An associated union payload uses the fully applied trait, including each independently bound arm.
  * A partial constructor witness is a tuple of the head marker followed by its captured types.
@@ -103,7 +110,7 @@ export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
     design();
 }
 
-export function functionItem(out: mut<Writer>, row: FunctionValue): void {
+export function functionItem(out: mut<Writer>, tree: Tree, row: FunctionValue): void {
     design();
 }
 
@@ -120,11 +127,6 @@ export function jobCall(out: mut<Writer>, row: JobValue): void {
     design();
 }
 
-export function jobEnd(out: mut<Writer>, row: FunctionValue, capture: Captured | null): void {
-    design();
-}
-
-/** [lld] Match the entire type name and return its public alias, including for direct re-exports. */
-export function published(tree: Tree, name: string): string {
+export function jobEnd(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
     design();
 }

@@ -1,4 +1,6 @@
 /** [lld] Emit a conditional read capability for a structural test of a
+ * Use the declared role of the predicate subject. A read of an optional record is an option
+ * of the borrowed payload. Project its fields under the borrow of the test input.
  * An input used only by reference may be unsized. On a forwarding routine use the subject mapped into that routine by the shared requirement.
  * Only supplies carrying a test answer index the declared questions. Derived cleanup and copy requests have no question slot.
  * declared parameter. The static implementations consume the positive arms

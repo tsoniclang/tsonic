@@ -1,10 +1,12 @@
+import { Disposals } from "./questions.js";
+import type { ReadHeads } from "./union.js";
 import { carrierWord } from "@types/rows/carrier";
 import { Atomic, MachineTarget } from "@core/operations/machine";
 import { classSubject, routineSubject } from "@program/targets/parameters/subject";
-import { Bounds, Variation, NativeRequirements } from "./bounds.js";
+import { Bounds, NativeRequirements } from "./bounds.js";
 import { Constructors } from "./constructors.js";
 import { Joins } from "./joins.js";
-import type { EndPlan } from "./ends.js";
+import { type EndPlan, Variation } from "./ends.js";
 import { type FieldNames, fieldTaken } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
 import type { Requirements } from "@program/targets/needs/carry";
@@ -18,14 +20,17 @@ import {
     type NeedId,
     type Answer,
     Rules,
+    Parameter,
     Call,
     FieldSite,
     Native,
     Shape,
     Copy,
+    Constant,
+    Choice,
     End as EndNeed,
 } from "@program/targets/needs/need";
-import { arity, argument, includesSlot, readRecord } from "./union.js";
+import { arity, argument, callbackRead, includesSlot, readRecord } from "./union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
@@ -43,6 +48,8 @@ import {
     kindArray,
     kindUnsafeCell,
     kindBlock,
+    kindBoolean,
+    kindChar,
     kindCallable,
     kindRecord,
     kindInterface,
@@ -51,14 +58,17 @@ import {
 } from "@types/domains/domains";
 import { Application, ClassType, StaticCalculation, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
-// Every admitted answer uses the original binders.
+// An isolated read is native. A second type may be needed only at the combined head.
 export class NativeForms implements Language {
     private readonly program: borrow<Program, program>;
     private readonly names: Rules;
+    readonly mixed: Parameter;
 
     constructor(program: Program) {
         this.program = program;
-        this.names = new Rules();
+        let names = new Rules();
+        this.mixed = new Parameter(names.add("Read and owner types"));
+        this.names = move(names);
     }
 
     rules(): borrow<Rules, this> {
@@ -70,7 +80,7 @@ export class NativeForms implements Language {
     }
 
     onClass(need: Need): boolean {
-        if (is<Copy>(need.fact)) {
+        if (is<Copy | EndNeed>(need.fact)) {
             return false;
         }
         for (let i: uint32 = 0; i < rowCount(need.sites); i += 1) {
@@ -95,6 +105,10 @@ export class NativeForms implements Language {
         } else if (is<Call>(fact)) {
             const target: borrow<Target> = fact.target;
             if (!grows && word && is<MachineTarget>(target) && is<Atomic>(target.operation)) {
+                appendRow(parts, new Part(id, null, false));
+            }
+        } else if ((is<Constant>(fact) && fact.identity) || (is<Choice>(fact) && fact.disposal)) {
+            if (!grows) {
                 appendRow(parts, new Part(id, null, false));
             }
         } else if (is<EndNeed>(need.fact) || is<Copy>(need.fact)) {
@@ -171,18 +185,68 @@ function carriesNative(program: Program, constructors: Constructors, open: TypeI
     return false;
 }
 
+// A pointer field has one result convention even if a concrete function
+// signature participates in more than one generic field.
+function callbackFields(program: Program, rules: NativeRequirements, ends: EndPlan): PairIndex {
+    let inputs = new PairIndex();
+    for (let index: uint32 = 0; index < rules.types.count(); index += 1) {
+        const type = rules.types.at(index);
+        if (!program.types.kind(type).same(kindRecord)) {
+            continue;
+        }
+        const family = rules.source.record(type);
+        if (family === null) {
+            continue;
+        }
+        for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+            const open = program.types.argument(family.pattern, i);
+            if (!program.types.kind(open).same(kindCallable)) {
+                continue;
+            }
+            const signature = program.types.argument(type, i);
+            if (ends.selection.facts.failures.value(open)) {
+                inputs.insert(signature.position, 0, 1);
+            }
+            for (let j: uint32 = 0; j < program.types.parameterCount(open); j += 1) {
+                const formal = program.types.parameterType(open, j);
+                if (!is<Variable>(program.types.at(formal).shape) || !callbackRead(program, family.pattern, formal)) {
+                    continue;
+                }
+                const kind = program.types.kind(program.types.parameterType(signature, j));
+                if (kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar)) {
+                    inputs.insert(signature.position, j + 1, 1);
+                }
+            }
+        }
+    }
+    return move(inputs);
+}
+
 class NativeFields {
+    readonly callbackInputs: PairIndex;
     readonly projections: PairIndex;
+    readonly reads: PairIndex;
+    readonly owners: PairIndex;
     private readonly positions: PairIndex;
     private readonly types: PairIndex;
     private readonly widths: Uint32Vector;
 
-    constructor(program: Program, source: Definitions, types: IdList<TypeRow>, constructors: Constructors) {
+    constructor(
+        program: Program,
+        rules: NativeRequirements,
+        groups: Groups,
+        constructors: Constructors,
+        ends: EndPlan,
+    ) {
+        const types: borrow<IdList<TypeRow>> = rules.types;
+        const source: borrow<Definitions> = rules.source;
         let positions = new PairIndex();
         let declared = new PairIndex();
         let storage = new PairIndex();
         let widths = zeros(program.types.count());
         let projections = new PairIndex();
+        let reads = new PairIndex();
+        let owners = new PairIndex();
         for (let i: uint32 = 0; i < types.count(); i += 1) {
             const type = types.at(i);
             if (readRecord(program, source, type)) {
@@ -196,6 +260,16 @@ class NativeFields {
             let width = arity(program, source, type);
             if (width === 0) {
                 continue;
+            }
+            const head = groups.type(type).position;
+            const count = width;
+            for (let slot: uint32 = 0; slot < count; slot += 1) {
+                if (rules.fieldReads.extra(head, slot) !== null) {
+                    reads.insert(type.position, slot, width);
+                    owners.insert(type.position, width, slot);
+                    storage.insert(type.position, width, program.types.argument(type, slot).position);
+                    width += 1;
+                }
             }
             for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
                 const field = program.field(program.at(layout.fields, j));
@@ -224,6 +298,9 @@ class NativeFields {
         this.types = move(storage);
         this.widths = move(widths);
         this.projections = move(projections);
+        this.reads = move(reads);
+        this.owners = move(owners);
+        this.callbackInputs = callbackFields(program, rules, ends);
     }
 
     width(type: TypeId): uint32 {
@@ -416,6 +493,31 @@ function recordPositions(
 
 // A machine end consumes the stored record. Its own operation can fail even
 // when no individual type parameter is the type of that record.
+// Index native heads when the implementation is selected. Only the head
+// comes from a supplier. Arguments always come from the projected term.
+function operandHeads(program: Program, requirements: Requirements, ends: EndPlan): PairIndex {
+    const declared = requirements.declared();
+    const rows = requirements.supplied();
+    let result = new PairIndex();
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const row = rowAt(rows, i);
+        const index = row.need.position;
+        if (row.excluded !== null || index >= declared.count() || program.types.open(row.term)) {
+            continue;
+        }
+        const fact: borrow<Fact> = declared.at(row.need).fact;
+        if (is<EndNeed>(fact)) {
+            if (ends.stepGroup(row.term) === null || !ends.consumingEnd(row.term)) {
+                continue;
+            }
+        } else if (!(is<Constant>(fact) && fact.identity) && !(is<Choice>(fact) && fact.disposal)) {
+            continue;
+        }
+        result.insert(index, 0, row.term.position);
+    }
+    return move(result);
+}
+
 function recordEnds(program: Program, requirements: Requirements, ends: EndPlan): PairIndex {
     const needs = requirements.declared();
     const rows = requirements.supplied();
@@ -466,8 +568,10 @@ export class Families {
     readonly constructors: Constructors;
     readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
+    readonly disposals: Disposals;
     readonly source: borrow<Definitions, rules>;
     readonly requirements: borrow<Requirements, requirements>;
+    readonly fieldReads: borrow<ReadHeads, rules>;
     readonly written: borrow<WrittenDefinitions, rules>;
     private readonly program: borrow<Program, program>;
     private readonly routinesBySlot: Variation;
@@ -477,6 +581,7 @@ export class Families {
     private readonly layoutsBySlot: Variation;
     private readonly recordSlots: PairIndex;
     private readonly recordOperations: PairIndex;
+    private readonly heads: PairIndex;
 
     groups(): borrow<Groups, this> {
         return this.requirements.groups();
@@ -523,11 +628,14 @@ export class Families {
         this.written = rules.written;
         this.joins = new Joins(program, ends.selection, rules.written, groups);
         this.constructors = new Constructors(program, ends.selection, types);
-        this.nativeFields = new NativeFields(program, source, types, this.constructors);
+        this.fieldReads = rules.fieldReads;
+        this.nativeFields = new NativeFields(program, rules, groups, this.constructors, ends);
         this.recordSlots = recordPositions(program, ends, source, groups, types);
         this.recordOperations = recordEnds(program, requirements, ends);
+        this.heads = operandHeads(program, requirements, ends);
         this.receivers = releaseOwners(program, ends, groups, types);
         this.layoutsBySlot = layoutVariation(program, ends, source, this.receivers, types);
+        this.disposals = new Disposals(program, requirements, ends);
         this.bounds = new Bounds(program, ends, rules, requirements, positions);
         this.routinesBySlot = move(positions);
         this.ends = ends;
@@ -548,6 +656,16 @@ export class Families {
             is<Id<InstanceKey>>(id) &&
             this.routinesBySlot.places.lookup(this.groups().instance(id).position, ref.position) !== null
         );
+    }
+
+    operandHead(index: uint32): TypeId | null {
+        const type = this.heads.lookup(index, 0);
+        return type === null ? null : new Id<TypeRow>(type);
+    }
+
+    recordOperation(id: NeedId): uint32 {
+        const need = this.requirements.need(id);
+        return this.recordOperations.lookup(need.own.position, need.subject.position) ?? 0;
     }
 
     bindingEnd(body: SelectedBody, ref: BindingRef): BindingEnd {
@@ -643,6 +761,25 @@ export class Families {
 
     projects(owner: TypeId, position: uint32): boolean {
         return this.nativeFields.projections.lookup(owner.position, position) !== null;
+    }
+
+    callbackFails(signature: TypeId): boolean {
+        return (
+            this.nativeFields.callbackInputs.lookup(signature.position, 0) !== null ||
+            this.ends.selection.facts.failures.value(signature)
+        );
+    }
+
+    callbackScalar(signature: TypeId, position: uint32): boolean {
+        return this.nativeFields.callbackInputs.lookup(signature.position, position + 1) !== null;
+    }
+
+    readSlot(owner: TypeId, position: uint32): uint32 | null {
+        return this.nativeFields.reads.lookup(owner.position, position);
+    }
+
+    readOwner(owner: TypeId, position: uint32): uint32 | null {
+        return this.nativeFields.owners.lookup(owner.position, position);
     }
 
     fieldSlot(type: TypeId, field: uint32): uint32 | null {

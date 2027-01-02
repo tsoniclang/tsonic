@@ -18,7 +18,7 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import { type Source, sourceSignature } from "../frame/source.js";
 import { Forms } from "../types/typing.js";
 import { ArmSource, common, patternPath, selectArm } from "../values/arm.js";
-import { constantInput } from "../values/constant.js";
+import { constantInput } from "../types/evaluations.js";
 import { converts, fieldPlace } from "../values/storage.js";
 import { resultPassing } from "../../layout/loan.js";
 import { fieldPath } from "../../layout/packed.js";
@@ -128,12 +128,15 @@ export function selectPlace(
 ): ExpressionId {
     const root = place.root;
     let type = is<BindingRef>(root) ? page.bindingStorage(root) : page.program.constant(root).type;
+    let written = is<BindingRef>(root) ? page.body.binding(root).type : type;
     const forms = new Forms(page.program, page.layout);
     let result = value;
     let fieldReference = false;
     const form = page.body.form;
     for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
         const part = rowAt(place.path, i);
+        const parent = written;
+        written = componentType(part);
         const previousReference = fieldReference;
         fieldReference = false;
         if (is<FieldPath>(part)) {
@@ -168,6 +171,11 @@ export function selectPlace(
             }
             const fixed = page.program.types.kind(type).same(kindArray);
             result = indexedPlace(frame, result, index, fixed);
+            type =
+                fixed || page.program.types.kind(type).same(kindList)
+                    ? page.program.types.argument(type, 0)
+                    : part.type;
+            continue;
         } else if (is<Deref>(part)) {
             if (i === 0 && is<BindingRef>(root) && page.layout.valueBinding(page.body.number, root.position)) {
                 continue;
@@ -186,15 +194,16 @@ export function selectPlace(
                 return result;
             }
             const owner = new ArmSource(type, result, false, write);
+            const member = is<ArmPath>(part) ? page.armImage(type, parent, part.type) : part.type;
             const arm = is<ArmPath>(part)
-                ? selectArm(frame.tree, forms, owner, part.type)
+                ? selectArm(frame.tree, forms, owner, member)
                 : common(frame.tree, forms, owner, part);
             if (arm === null) {
                 throw new Error("Missing Rust projection");
             }
             result = arm;
+            type = member;
         }
-        type = componentType(part);
     }
     return result;
 }
@@ -226,11 +235,11 @@ export function projectionPlace(page: Source, use: Use): borrow<Location | null,
     return right.backing;
 }
 
-// Keep the observation of the source when the implicit copy itself has no consumer.
-export function sharedReference(frame: mut<Frame>, place: ExpressionId): ExpressionId {
-    return frame.expression(new Address(place, false, true));
+export function placeReference(frame: mut<Frame>, place: ExpressionId, write: boolean): ExpressionId {
+    return frame.expression(new Address(place, write, true));
 }
 
+// Keep the observation of the source when the implicit copy itself has no consumer.
 export function discard(frame: mut<Frame>, value: ExpressionId): void {
     if (frame.tree.quiet(value)) {
         return;
@@ -239,7 +248,7 @@ export function discard(frame: mut<Frame>, value: ExpressionId): void {
     let observed = value;
     if (is<Cloned>(row)) {
         const place = row.value;
-        observed = sharedReference(frame, place);
+        observed = placeReference(frame, place, false);
     }
     frame.statement(new Evaluate(observed));
 }

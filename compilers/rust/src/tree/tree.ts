@@ -81,6 +81,7 @@ export class Tree {
     preserveSpelling: boolean;
     usesAlloc: boolean;
     usage: Usage;
+    inputCopies: Uint32Vector;
     lifetimes: Uint32Vector;
     activeArm: Id<Expression> | null;
     joint: PairIndex;
@@ -534,6 +535,7 @@ export class Tree {
         this.preserveSpelling = false;
         this.usesAlloc = false;
         this.usage = new Usage();
+        this.inputCopies = new Uint32Vector(0xffff_ffff);
         this.lifetimes = new Uint32Vector(0xffff_ffff);
         this.activeArm = null;
         this.joint = new PairIndex();

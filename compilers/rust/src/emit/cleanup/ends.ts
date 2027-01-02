@@ -1,3 +1,4 @@
+import { disposeValue } from "../types/evaluations.js";
 import { type CleanupInput, RangeCall } from "./input.js";
 import { Protected, Sequence, type StatementKind } from "@core/bodies/statements";
 import {
@@ -41,6 +42,15 @@ export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: 
     const item = consumed(frame, value);
     const root = end.value.root;
     if (is<BindingRef>(root) && rowCount(end.value.path) === 0) {
+        const choice = frame.disposals.lookup(root.position, 0);
+        if (choice !== null && page.layout.families.disposals.transfers(choice)) {
+            const call = disposeValue(frame.tree, page, choice, item);
+            const failure = page.layout.families.disposals.fails(choice) ? failed : null;
+            let operation = new EndCall(call, failure, false);
+            operation.range = true;
+            frame.statement(operation);
+            return;
+        }
         frame.statement(bindingStatement(page, root, item, failed));
         return;
     }
@@ -49,9 +59,9 @@ export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: 
 
 function bindingStatement(page: Source, root: BindingRef, item: ExpressionId, failed: EndFailure): Destroy | EndCall {
     const action = page.layout.families.bindingEnd(page.body, root);
-    return failed !== null || action.fails
+    return action.fails
         ? new EndCall(item, failed, action.executor)
-        : new Destroy(item, action.native, action.executor);
+        : new Destroy(item, action.native || !action.needed, action.executor);
 }
 
 function nativePlace(page: Source, end: EndValue): boolean {
@@ -246,7 +256,8 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
             return;
         }
         // Building a place records a read. A selected end with no Rust work must not read the binding.
-        if (failed === null && !page.needsEnd(end)) {
+        const disposal = is<BindingRef>(root) && frame.disposals.lookup(root.position, 0) !== null;
+        if (!disposal && failed === null && !page.needsEnd(end)) {
             return;
         }
         const form = page.body.form;

@@ -14,6 +14,12 @@ import type { TypeEnd, Enumeration } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Writer } from "../writer.js";
 
+/** [lld] The runtime forwards the same release marker through arrays and containers. */
+export function projectCarrier(out: mut<Writer>, route: string, carrier: string, array: boolean): void {
+    design();
+}
+
+/** [lld] Begin a call to a consuming operation. */
 export function endCall(out: mut<Writer>, fails: boolean, executor: boolean): void {
     design();
 }

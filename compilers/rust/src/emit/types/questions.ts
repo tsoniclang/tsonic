@@ -1,3 +1,4 @@
+import { placeReference } from "../expressions/places.js";
 import type { Requirements } from "@program/targets/needs/carry";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -6,14 +7,15 @@ import { ExpressionRef, Point } from "@core/bodies/structure";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { Error, is, type borrow, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
-import type { TestAnswer } from "@program/targets/needs/answers";
+import type { TestAnswer, Supplied } from "@program/targets/needs/answers";
 import type { NeedId } from "@program/targets/needs/need";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
 import { fieldPath } from "../../layout/packed.js";
 import { question } from "../../layout/questions.js";
+import { optionalPayload } from "@program/types/type-contents";
 import { nullable, tagged } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
-import { Address, Builtin, type Expression, Load, Method, Projection, VariantPath } from "../../tree/expression.js";
+import { Builtin, type Expression, Method, Projection, VariantPath } from "../../tree/expression.js";
 import { Question, Trait, type TraitMethod } from "../../tree/item.js";
 import type { Run } from "../../tree/run.js";
 import type { Tree } from "../../tree/tree.js";
@@ -21,8 +23,7 @@ import { Type } from "../../tree/type.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { armPath } from "../values/arm.js";
-import { parameter } from "./generic.js";
-import { Forms, valueType } from "./typing.js";
+import { parameter, Forms, contentType, valueType } from "./typing.js";
 
 function unit(): Type {
     return new Type("()", null, null, null);
@@ -38,14 +39,12 @@ function column(forms: Forms, type: TypeId, name: string): string {
     throw new Error("Missing field in a checked structural projection");
 }
 
-function checked(
-    tree: mut<Tree>,
-    forms: Forms,
-    record: TypeId,
-    fields: Run<Type>,
-    type: TypeId,
-    answer: TestAnswer,
-): Question {
+function checked(tree: mut<Tree>, forms: Forms, record: TypeId, fields: Run<Type>, supplied: Supplied): Question {
+    const type = supplied.term;
+    const answer: borrow<TestAnswer | null> = supplied.test;
+    if (answer === null) {
+        throw new Error("Missing structural answer");
+    }
     let positive = new IdList<TypeRow>();
     const constant = answer.constant;
     if (constant !== null && constant) {
@@ -121,7 +120,15 @@ export function questionTraits(tree: mut<Tree>, forms: Forms): void {
             continue;
         }
         const record = question(forms.program, declared, index);
-        const subject = valueType(tree, forms, supplied.term);
+        const need = declared.at(supplied.need);
+        const receiver = forms.layout.families.requirements.functionBody(need.own);
+        const group = receiver === null ? null : forms.layout.families.groups().instance(receiver);
+        const slot = group === null ? null : forms.layout.families.binder(forms.program, group, need.subject);
+        const read = group !== null && slot !== null && forms.layout.families.bounds.unsized(group, slot);
+        const subject =
+            read && optionalPayload(forms.program, supplied.term) !== null
+                ? contentType(tree, forms, supplied.term, readPassing, false)
+                : valueType(tree, forms, supplied.term);
         if (record === null || subject === null) {
             throw new Error("No representation for a supplied question");
         }
@@ -136,7 +143,7 @@ export function questionTraits(tree: mut<Tree>, forms: Forms): void {
         let args = new IdList<Type>();
         args.append(tree.types.add(subject));
         implementation.parameters = tree.types.run(args);
-        implementation.question = checked(tree, forms, record, types, supplied.term, answer);
+        implementation.question = checked(tree, forms, record, types, supplied);
         tree.items.add(implementation);
     }
 }
@@ -177,14 +184,9 @@ export function questionBounds(tree: mut<Tree>, forms: Forms, id: InstanceId, ro
     }
 }
 
-function call(
-    frame: mut<Frame>,
-    page: Source,
-    id: InstanceId,
-    need: NeedId,
-    name: string,
-    value: ExpressionId,
-): ExpressionId {
+function call(frame: mut<Frame>, page: Source, need: NeedId, name: string, value: ExpressionId): ExpressionId {
+    const root = page.body.id;
+    const id = is<Id<InstanceKey>>(root) ? root : page.program.closure(root).owner;
     const contract = capability(
         frame.tree,
         new Forms(page.program, page.layout),
@@ -194,7 +196,7 @@ function call(
     );
     frame.tree.usage.name(concat(contract.name, concat("::", name)));
     let inputs = new IdList<Expression>();
-    inputs.append(frame.expression(new Address(value, false, true)));
+    inputs.append(placeReference(frame, value, false));
     let op = new Builtin(name, frame.tree.expressions.run(inputs), false);
     op.qualification = contract;
     return frame.expression(op);
@@ -232,7 +234,7 @@ export function structuralTest(
                 is<ExpressionRef>(point.node) &&
                 point.node.position === at.position
             ) {
-                return call(frame, page, id, key, "accepts", value);
+                return call(frame, page, key, "accepts", value);
             }
         }
     }
@@ -264,9 +266,9 @@ export function structuralField(
         }
         for (let j: uint32 = 0; j < page.program.types.argumentCount(record); j += 1) {
             if (page.program.types.fieldName(record, j) === name) {
-                const result = call(frame, page, id, key, concat("read_", decimal(j)), value);
+                const result = call(frame, page, key, concat("read_", decimal(j)), value);
                 const present = frame.expression(new Method(result, "unwrap"));
-                return frame.expression(new Load(present, true));
+                return frame.tree.loanPlace(present);
             }
         }
     }

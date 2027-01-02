@@ -1,5 +1,6 @@
 import { zeros } from "@base/identity/uint32-vector";
 import { EndPlan } from "../layout/ends.js";
+import { classReads } from "../layout/union.js";
 import { NativeRequirements } from "../layout/bounds.js";
 import { Definitions } from "@program/targets/definitions";
 import { Needs } from "@program/targets/needs/sites";
@@ -119,7 +120,8 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const requirements = new Requirements(program, selection, needs, move(bridges), language);
     const written = new WrittenDefinitions(program, selection, requirements);
     let ends = new EndPlan(program, selection);
-    const rules = new NativeRequirements(origins, structs.types, written);
+    const reads = classReads(program, origins, structs.types, requirements.groups(), language.mixed);
+    const rules = new NativeRequirements(origins, structs.types, written, language.mixed, reads);
     const families = new Families(program, ends, rules, requirements);
     let modules = new OutputModules(program, output, families, rootNames(aliases, structs, links), options);
     const names = itemNames(program, output, modules, families);

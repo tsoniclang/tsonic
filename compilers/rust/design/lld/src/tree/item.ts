@@ -1,6 +1,9 @@
 import type { Projection, VariantPath } from "./expression.js";
 import { type GateMode } from "./choices.js";
 /** [lld]
+ * A static method with a caller context names its associated type, driver and
+ * implementation projection. A declaration has no implementation projection.
+ * A disposal trait takes the value by ownership. Record whether its implementation transfers the task, which ordinary end it calls, and whether the joined operation returns a failure.
  * A structural question carries the field types, the accepted variants and one native projection per field per accepted variant, in field order.
  * The ordered arms of a projected union identify its constructors and tests. An empty path on an implementation denotes the single bare payload.
  * A family trait binds the arguments of its associated type. The implementation maps those arguments and its own captures to a type.
@@ -416,6 +419,9 @@ export class TraitCall implements ImplicitlyCopyable {
 }
 
 export class TraitMethod implements ImplicitlyCopyable {
+    context: string | null;
+    executor: string | null;
+    projection: Type | null;
     name: string;
     borrowsSelf: boolean;
     readonly call: TraitCall | null;
@@ -455,6 +461,16 @@ export class Question implements ImplicitlyCopyable {
     }
 }
 
+export class Disposal implements ImplicitlyCopyable {
+    readonly executor: string;
+    readonly detach: boolean;
+    readonly operation: uint32;
+    readonly fails: boolean;
+    constructor(detach: boolean, operation: uint32, fails: boolean, executor: string) {
+        design();
+    }
+}
+
 export class Trait implements ImplicitlyCopyable {
     readonly name: string;
     readonly concrete: Type | null;
@@ -467,6 +483,7 @@ export class Trait implements ImplicitlyCopyable {
     joined: Run<Variant> | null;
     family: Run<Type> | null;
     image: Type | null;
+    disposal: Disposal | null;
     constantType: Type | null;
     constantValue: Id<Expression> | null;
     binders: Run<Type> | null;

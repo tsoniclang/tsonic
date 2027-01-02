@@ -1,4 +1,5 @@
 /** [lld]
+ * A saved result at a conditional background handoff identifies its disposal requirement until the corresponding end is emitted.
  * Obtain the written binding type once, with its local mode and whole-loan decision.
  * A selected scalar bound by reference to a type parameter has a reference in the signature and supplies the underlying place to the ordinary use rules.
  * Use the formal layout for the held mode and the type of a read passed by value.
@@ -67,6 +68,7 @@ export class Growing implements ImplicitlyCopyable {
 /** [lld] Writer state for one Rust routine, independent of the runtime frame choice. */
 export class Frame {
     decisions: PairIndex;
+    disposals: PairIndex;
     closedPatterns: PairIndex;
     /** [lld] Selected expression positions whose read must retain the complete union or string for the chosen input. */
     wholeInputs: PairIndex;

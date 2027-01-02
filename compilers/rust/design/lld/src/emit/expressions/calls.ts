@@ -1,4 +1,20 @@
 /** [lld]
+ * Only a static contract admitting the driver takes a context argument.
+ * Select that member's own component or project from the caller executor.
+ * A method with a read-only type argument receives a reference at its
+ * declared input position, independently of a provider's scalar ABI.
+ * Use the declared parameter for a union injection. When the formal has
+ * no union constructor, keep the actual type in the scope of the caller.
+ * A fixed answer determines the routine. Obtain the storage of the actuals
+ * from the corresponding call in its selected application, or a member where
+ * this same site is reached. Require the same group. Use the declared
+ * arguments to project the caller's binders, including nested constructors.
+ * An ordinary call of a mixed routine supplies unit for every projected context. A call with a driver projects its borrows. A mixed caller forwards the exact requirement selected by shared at each call.
+ * A routine with a separate fixed executor reason lends that executor even when one or more operation operands vary.
+ * Read the parameter count only for a callable signature. A machine operation supplies its own storage and a declared member uses its contract.
+ * Use the stored function pointer to decide reference passing for a callable input.
+ * At handoff borrow the generic view of a newly owned argument once. Preserve an
+ * existing reference to a view, including when the invocation has a closed signature.
  * Select the indirect call ABI from the stored callee image. When the written signature lends a parameter with an independent read view, borrow that view after evaluating the operand once.
  * A free operation uses its qualified trait path. All inputs retain their original order. Receiver syntax is reserved for receiver calls.
  * A declared copy is an explicit Copy, without a Call requirement. For a known class read cloneMethod from the published declaration and select its written body, including a total operator. Use this same group when preparing inputs and invoking the method. A bare parameter never names a class method. Only a structural copy can use native copy or clone directly.

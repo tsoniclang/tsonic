@@ -1,5 +1,6 @@
+import { arrowArguments } from "../types/generic.js";
 import { structuralField, structuralTest } from "../types/questions.js";
-import { DetachTask, RetainTask, StartTask } from "../../tree/choices.js";
+import { RetainTask, StartTask } from "../../tree/choices.js";
 import { enterDecision, projectedArm } from "../statements/patterns.js";
 import { inputHome } from "../frame/bindings.js";
 import { bound } from "../values/text.js";
@@ -64,7 +65,7 @@ import { optionalPayload } from "@program/types/type-contents";
 import { kindArray, kindList, kindNever, kindVoid, kindString } from "@types/domains/domains";
 import { type Relation, relationEqual } from "@types/domains/operators";
 import { readPassing } from "@types/rows/type-rows";
-import { invocationEffect, plain } from "../adapters/plain.js";
+import { invocationEffect, plain, pointerArity } from "../adapters/plain.js";
 import { proceed } from "../cleanup/entries.js";
 import { continues } from "../cleanup/route.js";
 import { apart, constantElement, directBase } from "./adjacent.js";
@@ -120,7 +121,7 @@ import {
     shortCircuit,
 } from "./results.js";
 import { tested } from "./separate.js";
-import { finishUse } from "./use.js";
+import { startValue, finishUse } from "./use.js";
 import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { callerLoan, type Source } from "../frame/source.js";
@@ -130,7 +131,7 @@ import { captureName, captureSlot } from "../types/environment.js";
 import { Forms } from "../types/typing.js";
 import { ArmSource, common } from "../values/arm.js";
 import { zeroArray } from "../values/array.js";
-import { constantInput } from "../values/constant.js";
+import { constantInput } from "../types/evaluations.js";
 import { relation } from "../values/number.js";
 import { converts, fieldPlace } from "../values/storage.js";
 import { convertUnion, deliverUnion, readMember, storedView, test, resultUnion } from "../values/union.js";
@@ -153,7 +154,6 @@ import {
     IfValue,
     Initializer,
     Launch,
-    Load,
     Matches,
     Negated,
     ObjectValue,
@@ -244,8 +244,7 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
     }
     if (is<TypeTest<Use>>(node)) {
         const input = operand(frame, page, node.value);
-        const checked = structuralTest(frame, page, use.expression, input);
-        return checked ?? test(frame, page, node, input);
+        return structuralTest(frame, page, id, input) ?? test(frame, page, node, input);
     }
     if (is<Cast<Use>>(node)) {
         if (readProjection(page, use, node)) {
@@ -300,7 +299,8 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return result;
     }
     if (is<Start<Use>>(node)) {
-        return writeStart(frame, page, id, node);
+        const value = writeExpression(frame, page, node.task);
+        return startValue(frame, page, node, value);
     }
     return writeWait(frame, page, id, node);
 }
@@ -357,7 +357,7 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
             // The field holds the loan itself, so a call can lend it again without an address of its referent.
             frame.tree.referenceResult(value);
         }
-        return frame.expression(new Load(value, true));
+        return frame.tree.loanPlace(value);
     }
     const loan = storedView(frame, page, node.base);
     const owner = new ArmSource(type, value, loan, node.base.mode.mutable());
@@ -367,8 +367,7 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
     if (is<SharedField>(part)) {
         const base: borrow<PublishedExpression> = page.body.expression(node.base.expression).kind;
         const subject = is<Read>(base) && is<BindingRef>(base.root) ? page.body.binding(base.root).type : type;
-        const checked = structuralField(frame, page, subject, part.name, value);
-        return checked ?? common(frame.tree, forms, owner, part);
+        return structuralField(frame, page, subject, part.name, value) ?? common(frame.tree, forms, owner, part);
     }
     const index = operand(frame, page, part.selector);
     return element(frame, page, node, use, new ElementOperands(value, index));
@@ -682,7 +681,7 @@ function writeFunctionValue(
     const type = page.body.expression(id).type;
     const forms = new Forms(page.program, page.layout);
     if (!is<Id<ClosureKey>>(target)) {
-        const item = plain(forms, type, target);
+        const item = plain(frame.tree, forms, type, target);
         if (!item.form.pointer) {
             frame.tree.usage.plain(item.alias);
         }
@@ -692,19 +691,23 @@ function writeFunctionValue(
     const index = facts.bodies.closure(target);
     const effect = invocationEffect(forms, page.layout.selection.body(index, new Host()));
     const count = page.program.types.parameterCount(type);
-    const arity = new Arity(count, facts.needsExecutorValue(type), facts.needsExecutor(index));
+    const inputs = new Arity(count, facts.needsExecutorValue(type), facts.needsExecutor(index));
+    const arity = pointerArity(frame.tree, forms, type, inputs);
     let form =
         page.layout.environments.transfers.lookup(target.position, 0) !== null
             ? new ArrowForm(true, "once", false, true, false)
             : page.layout.arrow(page.program, type);
     form.independent = !form.once && page.layout.environments.independent(type, index);
-    const entry = new Arrow(arrowPath(type), closureName(target), arity, effect, form);
+    let entry = new Arrow(arrowPath(type), closureName(target), arity, effect, form);
+    entry.actuals = arrowArguments(frame.tree, page, false);
     if (rowCount(node.captures) === 0) {
         if (frame.directRecord(id)) {
             // Every use calls it, so the native function itself is the value.
             const path = page.layout.routines.closure(target);
             const native = new ArrowForm(true, "pointer", false, false, false);
-            return frame.expression(new Arrow(arrowPath(type), path, new Arity(count, false, false), true, native));
+            let direct = new Arrow(arrowPath(type), path, new Arity(count, false, false), true, native);
+            direct.actuals = entry.actuals;
+            return frame.expression(direct);
         }
         if (!form.pointer && !form.independent && !form.once && !form.job) {
             frame.tree.usage.plain(entry.alias);
@@ -797,11 +800,6 @@ function writeCall(
     frame.statement(new Hold(result, checked));
     proceed(frame, page, node.invoke);
     return frame.tree.read(result);
-}
-
-function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Start<Use>): ExpressionId | null {
-    const task = operand(frame, page, node.task);
-    return node.background ? frame.expression(new Launch(task, 0, new DetachTask(), null, false)) : task;
 }
 
 // A direct call borrowing parent storage stays inside its pinned continuation.

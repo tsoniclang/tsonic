@@ -1,7 +1,26 @@
+import type { WitnessReceiver } from "./questions.js";
+import type { ReadHeads } from "./union.js";
 import type { WrittenDefinitions } from "@program/targets/needs/supply";
-import type { Operate, NeedId } from "@program/targets/needs/need";
+import type { Operate, NeedId, Parameter } from "@program/targets/needs/need";
 import type { Requirements } from "@program/targets/needs/carry";
 /** [lld]
+ * Keep the index of every member requirement in the written definition even
+ * when several member calls impose the same predicate. A predicate collects
+ * just the methods that the definition calls on that subject and those arguments.
+ * A temporary nominal owner uses its class arguments in Rust storage too.
+ * Consider it even if the source did not give the new instance a name.
+ * Retain the projected children and the physical head at each depth.
+ * Look up a nominal application with the current substitution of its children.
+ * Structural families take their layout from the published type group.
+ * A physical head gives the name only, never the binder positions.
+ * Project the subject of each carried identity, conditional disposal and record end
+ * at its owning routine, in the same term arena and with the same substitution as
+ * member arguments. Identify the use by group and position in the written requirements.
+ * A marker on one end of a method cannot attach to another position just because the closed type or receiver is the same.
+ * For the same published End on a formal, all supplying slots project the same marker. Use the shared need identity, never a target call traversal.
+ * Project a route only when the supplied subject, after peeling delegating carriers, needs a foreign implementation for that operation.
+ * Use a foreign route only for the selected operation. An implementation of TryRelease through a local marker does not imply a Release marker or a second trait.
+ * Use the same registered rule for mixed reads in a routine and in its owner. A member never introduces a second binder for a position already on the enclosing type. Collect implementations of projected read views only after choosing the form.
  * Compare actual arguments only to plan release. Variation in storage is a distinct relation on layouts. Quantification of routines comes from declared binders, including those with a single supplied type.
  * An atomic word already requires a sized scalar. The result and the non-temporary bindings
  * determine storage obligations. A returned reference or record of references does not by
@@ -18,6 +37,9 @@ import type { Requirements } from "@program/targets/needs/carry";
  * For a lexical operation the first distinct scalar selector supplies Self and the others supply ordered trait arguments. Project each through the shared remapping of the checked signature. Compare the full selector tuple before checking coherence.
  * A fieldOnly copy or end belongs to the conditional implementation. Demand a routine bound only
  * for an actual use. A read of a generic container alone does not call the end of its payload.
+ * Join total and fallible applications before selecting witnesses for a parameter. Within one
+ * calling convention a fallible end accepts a total supplier through the success adapter. Do
+ * not require a total implementation of a genuinely fallible end. The executor is independent.
  * Derive Scalar from native word shapes and operations, and FetchAdd only from integer addition. Use the projected element of each requirement, including forwarded uses.
  * Obtain scalar membership from the declared range. A possible string rules out a Rust Copy bound.
  * Owns Rust predicates for requirements and the concrete implementations supplied on closed edges.
@@ -39,10 +61,10 @@ import type { Requirements } from "@program/targets/needs/carry";
  */
 import { design } from "../../design.js";
 import type { InstanceId, OverloadKey, RequirementKey } from "@core/storage/key";
-import type { ImplicitlyCopyable, mut, uint32, borrow } from "@platform/core";
+import type { ImplicitlyCopyable, uint32, borrow } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { EndPlan } from "./ends.js";
+import type { EndPlan, Variation } from "./ends.js";
 import type { IdList } from "@base/identity/list";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Definitions } from "@program/targets/definitions";
@@ -65,24 +87,15 @@ export class Witness implements ImplicitlyCopyable {
     readonly requirement: RequirementKey | OverloadKey;
     readonly target: InstanceId;
     readonly receiver: TypeId;
+    readonly family: uint32 | null;
     readonly first: uint32;
     constructor(
         need: NeedId,
         requirement: RequirementKey | OverloadKey,
         target: InstanceId,
-        receiver: TypeId,
+        source: WitnessReceiver,
         first: uint32,
     ) {
-        design();
-    }
-
-    /** [lld] A non-generic requirement answered by an inherent method of the
-     * generic receiver has one implementation for its class declaration.
-     * Match the class of the selected owner even if it is the representative
-     * of a different application. Keep overloads and independently bound
-     * trait or method arguments separate.
-     */
-    receiverClass(program: Program): uint32 | null {
         design();
     }
 
@@ -97,7 +110,15 @@ export class NativeRequirements {
     readonly written: borrow<WrittenDefinitions, written>;
     readonly types: borrow<IdList<TypeRow>, types>;
     readonly source: borrow<Definitions, source>;
-    constructor(source: Definitions, types: IdList<TypeRow>, written: WrittenDefinitions) {
+    readonly mixed: Parameter;
+    readonly fieldReads: borrow<ReadHeads, fieldReads>;
+    constructor(
+        source: Definitions,
+        types: IdList<TypeRow>,
+        written: WrittenDefinitions,
+        mixed: Parameter,
+        fieldReads: ReadHeads,
+    ) {
         design();
     }
 }
@@ -123,36 +144,10 @@ export class Bound implements ImplicitlyCopyable {
     readonly subject: Term;
     readonly witness: uint32;
     readonly first: uint32;
-    constructor(routine: InstanceId, subject: Term, witness: uint32, first: uint32) {
+    readonly position: uint32;
+    constructor(routine: InstanceId, subject: Term, witness: uint32, first: uint32, position: uint32) {
         design();
     }
-}
-
-/** [lld] Differences between a selected representative and its family, by parameter and by stored position. */
-export class Variation {
-    varying: PairIndex;
-    explicit: PairIndex;
-    places: PairIndex;
-    constructor() {
-        design();
-    }
-    /** [lld] Mark an owned field or binding if only some applications require an explicit end. */
-    place(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
-        design();
-    }
-    /** [lld] Compare the substitutions at this position, including consuming end needs. */
-    compareEnds(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
-        design();
-    }
-    /** [lld] Require an explicit end for mixed applications and elements consumed in ordered storage. */
-    ordered(program: Program, ends: EndPlan, id: InstanceId, position: uint32): boolean {
-        design();
-    }
-}
-
-/** [lld] Select the read form for a lexical dispatch axis used solely through reads. */
-export function readSelector(program: Program, key: OverloadKey): boolean {
-    design();
 }
 
 export class Bounds {
@@ -176,8 +171,15 @@ export class Bounds {
     /** [lld] Exact supplied leaves requiring the default marker under the same projected operation. */
     readonly nativeRoutes: PairIndex;
     readonly links: PairIndex;
+    /** [lld] The starting index in arguments for each evaluation tuple of a routine.
+     * Project shared subjects with the same binders and remapping as ordinary predicates.
+     * Keep the site and the tuple order in shared. */
+    readonly operands: PairIndex;
+    readonly evaluations: PairIndex;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
+    readonly memberClauses: PairIndex;
+    readonly called: PairIndex;
     readonly scalars: List<ScalarBound>;
     constructor(
         program: Program,

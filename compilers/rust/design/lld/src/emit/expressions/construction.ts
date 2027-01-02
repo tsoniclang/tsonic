@@ -1,4 +1,5 @@
 /** [lld]
+ * Bind a pointer adapter to its field type before storing it. The input lifetime belongs to each call, including when the adapter copies a scalar.
  * Install the address of a scalar in a generic loan field. Never add another address when the input already supplies a reference.
  * A structural record supplies the field type at its written position, even if the selected storage has already substituted a tagged union.
  * Determine union delivery to a parameter field from the argument of the written owner.

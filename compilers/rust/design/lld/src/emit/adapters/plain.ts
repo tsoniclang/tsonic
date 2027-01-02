@@ -1,3 +1,6 @@
+import type { Tree } from "../../tree/tree.js";
+import type { mut } from "@platform/core";
+import type { Arity } from "../../tree/type.js";
 /** [lld]
  * Owns: Native function values for the supplied invocation.
  * A function or trait adapter calls the written routine, whose result convention can be fallible for a total closed application. Task input and end policy still come from the selected application.
@@ -17,6 +20,12 @@ export function invocationEffect(forms: Forms, body: SelectedBody): TaskStart | 
 }
 
 /** [lld] Match the generated adapter's caller input when a function value names a provider. */
-export function plain(forms: Forms, type: TypeId, target: InstanceId | ExternalId): FunctionValue {
+export function plain(tree: mut<Tree>, forms: Forms, type: TypeId, target: InstanceId | ExternalId): FunctionValue {
+    design();
+}
+
+/** [lld] Adapt the pointer's borrowed scalar arguments to the provider's direct values.
+ * The last executor input remains separate. Leave matching pointers as function items. */
+export function pointerArity(tree: mut<Tree>, forms: Forms, type: TypeId, arity: Arity): Arity {
     design();
 }

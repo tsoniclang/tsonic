@@ -1,4 +1,14 @@
 /** [lld]
+ * Print the associated context before each static method that uses one.
+ * The context is a Copy input. Plain implementations use the unit value.
+ * Dereference just the inputs marked as copies by the implementation,
+ * independently of whether the static call carries a receiver.
+ * The non-parameterized disposal trait supplies the context projection.
+ * A disposal method transfers a task or runs the selected end, never both.
+ * Its associated context borrows the driver or unit, as chosen by the
+ * implementation. Only ordinary ends can propagate errors to the caller.
+ * In each structural field accessor bind the returned loan to the outer input reference.
+ * A payload of the input may have its own independent lifetime.
  * Emit only requested reads, writes and consuming projections. A bare payload passes through. Unbox a recursive arm only when moving it.
  * A structural question matches a reference to its subject. Render each field as an optional loan from the accepting arm and no projection from a rejected arm.
  * A joined union prints its associated payload and the injections and discriminators used by the routine. Collapsed arms use the value directly. Tagged arms use their stored variant.

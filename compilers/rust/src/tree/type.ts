@@ -6,9 +6,11 @@ import type { Id } from "@base/identity/id";
 
 export class Arity implements ImplicitlyCopyable {
     readonly accepted: uint32;
+    copies: uint32 | null;
     readonly forwarded: uint32;
 
     constructor(count: uint32, receives: boolean, forwards: boolean) {
+        this.copies = null;
         this.accepted = receives ? count + 1 : count;
         this.forwarded = forwards ? count + 1 : count;
     }
@@ -54,6 +56,8 @@ export class ArrowForm implements ImplicitlyCopyable {
 }
 
 export class Type implements ImplicitlyCopyable {
+    qualified: boolean;
+    bindsContext: boolean;
     bounds: Run<Type> | null;
     // A closed spelling in this file, never a replacement for the actual arguments.
     application: string | null;
@@ -88,6 +92,8 @@ export class Type implements ImplicitlyCopyable {
 
     constructor(name: owned<string>, inner: Id<Type> | null, extent: uint32 | string | null, second: Id<Type> | null) {
         this.application = null;
+        this.qualified = false;
+        this.bindsContext = false;
         this.readFields = false;
         this.actuals = null;
         this.bounds = null;
@@ -100,7 +106,7 @@ export class Type implements ImplicitlyCopyable {
         this.letter = 1;
         this.inside = 1;
         this.names = null;
-        this.declared = 1;
+        this.declared = 0;
         this.permanent = false;
         this.bound = false;
         this.second = second;

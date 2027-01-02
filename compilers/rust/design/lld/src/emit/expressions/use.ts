@@ -21,6 +21,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { Start } from "@core/bodies/expressions";
 import { Point } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { Use } from "@program/targets/control/events";
@@ -40,6 +41,17 @@ export function finishUse(
     use: Use,
     child: ExpressionId | null,
     owner: Point | null,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] Match only a disposal Choice at this use's exact handoff.
+ * Register its saved binding even when all supplied ends are native. The handoff consumes it before the next statement. */
+export function startValue(
+    frame: mut<Frame>,
+    page: Source,
+    node: Start<Use>,
+    child: ExpressionId | null,
 ): ExpressionId | null {
     design();
 }

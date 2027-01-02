@@ -1,4 +1,6 @@
 /** [lld]
+ * A read record holds one address of each open field. Identify this from the recorded pattern before deciding whether the field also needs a scalar load.
+ * Project each argument within its declaration. This includes applied constructors, joined arms, reference wrappers and the inputs and result of a stored function pointer. A release specialization cannot fix a struct field. A callback input naming a stored owner uses the read slot or the associated projection chosen by layout.
  * A closed argument serving only as a function pointer referent uses the referent of the checked read representation, including str for text.
  * Use the native constructor witness with its captures as the argument of a closed application.
  * A read of an open scalar field in an all-read pattern carries the same address as the open declaration. Keep the original loan on the field.
@@ -23,11 +25,24 @@ import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import type { Layout } from "../../layout/layout.js";
 import type { Lending, LentNames } from "../../layout/origins.js";
-import type { borrow, mut, uint32 } from "@platform/core";
+import type { ImplicitlyCopyable, borrow, mut, uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
-import { type PassingMode, type TypeId } from "@types/rows/type-rows";
+import type { PassingMode, TypeId, TypeRow } from "@types/rows/type-rows";
 import { Type } from "../../tree/type.js";
+import type { Bounds } from "../../layout/bounds.js";
+import type { IdList } from "@base/identity/list";
+import type { Run } from "../../tree/run.js";
+import type { InstanceId } from "@core/storage/key";
+
+/** [lld] A consuming implementation can fix some positions of the owner.
+ * Only its predicates use this substitution. Struct fields stay in declaration scope. */
+export class ReleaseScope implements ImplicitlyCopyable {
+    readonly owner: TypeId;
+    constructor(owner: TypeId) {
+        design();
+    }
+}
 
 export class Forms {
     readonly program: borrow<Program, program>;
@@ -86,6 +101,11 @@ export function borrowedScalar(forms: Forms, owner: TypeId, position: uint32): b
     design();
 }
 
+export function borrowedRecordField(forms: Forms, owner: TypeId, position: uint32): boolean {
+    design();
+}
+
+/** [lld] Read the selected storage and lifetime names for this field. */
 export function fieldType(tree: mut<Tree>, forms: Forms, owner: TypeId, position: uint32): Type | null {
     design();
 }
@@ -105,5 +125,63 @@ export function rustPath(tree: mut<Tree>, path: string): string {
 
 /** [lld] Borrow the cached Rust storage type of a whole enumeration. The caller supplies the lifetime through the usual origin selection. */
 export function wholeType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    design();
+}
+
+/** [lld] Return the native referent for a closed callback input shared by the struct,
+ * field and routine. A by-value input is its own stored type. */
+export function readArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    design();
+}
+
+export function parameter(index: uint32): Type {
+    design();
+}
+
+export function readParameter(index: uint32): Type {
+    design();
+}
+
+export function readType(bounds: Bounds, id: InstanceId, position: uint32): Type | null {
+    design();
+}
+
+export function argument(
+    tree: mut<Tree>,
+    forms: Forms,
+    scope: InstanceId | TypeId | ReleaseScope | null,
+    open: TypeId | null,
+    id: TypeId,
+): Type {
+    design();
+}
+
+export function nominalApplication(tree: mut<Tree>, forms: Forms, id: TypeId, actuals: Run<Type>): Type {
+    design();
+}
+
+export function typeArguments(
+    tree: mut<Tree>,
+    forms: Forms,
+    scope: InstanceId | TypeId | ReleaseScope | null,
+    open: TypeId | null,
+    id: TypeId,
+): Run<Type> {
+    design();
+}
+
+export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
+    design();
+}
+
+export function constructorWitness(tree: mut<Tree>, id: TypeId, captures: IdList<Type>): Type {
+    design();
+}
+
+export function joinArms(forms: Forms, type: TypeId): IdList<TypeRow> {
+    design();
+}
+
+export function joinContract(tree: mut<Tree>, forms: Forms, row: uint32): Type {
     design();
 }

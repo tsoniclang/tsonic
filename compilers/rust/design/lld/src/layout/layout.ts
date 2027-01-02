@@ -1,5 +1,6 @@
 import type { Families } from "./definitions.js";
 /** [lld]
+ * A function pointer carried by a shared field uses the same failure convention at construction, in the field type and when called. The source call keeps its own verified effect.
  * Only a promised member can constrain an inherent receiver and compact its remaining inputs together. Free scalar winners keep their own native inputs behind the operation trait.
  * Use the same whole-result decision for a varying formal type and its concrete callers as in the family key. Preserve the selected convention of an open applied union.
  * Intersect compact value inputs across the selected implementations of a static member.

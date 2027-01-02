@@ -295,3 +295,13 @@ export function sequenceAlias(out: mut<Writer>, tree: Tree, type: Type): boolean
     }
     return false;
 }
+
+export function published(tree: Tree, name: string): string {
+    for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
+        const row = tree.publicNames.row(i);
+        if (name === row.target) {
+            return concat("crate::types::", row.name);
+        }
+    }
+    return name;
+}

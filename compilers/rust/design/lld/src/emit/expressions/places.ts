@@ -1,4 +1,7 @@
 /** [lld]
+ * Follow the written path and the selected storage together. Indexing
+ * selects the stored element. An arm selects its published image and
+ * subsequent fields use that image, including during a change through a loan.
  * Dereferencing a loan preserves the physical owner. A field advances to the stored member of that owner, including after a dereference.
  * Resolve the physical owner and its fields through the binding correspondence.
  * Keep the written binding for order, address, modes and generic obligations.
@@ -93,8 +96,8 @@ export function projectionPlace(page: Source, use: Use): borrow<Location | null,
     design();
 }
 
-/** [lld] Form a read-only reference to an installed native place without changing it or making a copy. */
-export function sharedReference(frame: mut<Frame>, place: ExpressionId): ExpressionId {
+/** [lld] Form a reference to an installed native place under the access granted for this use. Project a change only under an exclusive grant. Never copy the referent. */
+export function placeReference(frame: mut<Frame>, place: ExpressionId, write: boolean): ExpressionId {
     design();
 }
 

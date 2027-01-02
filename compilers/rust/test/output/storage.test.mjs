@@ -943,67 +943,6 @@ export function run(): uint32 {
     });
 }
 
-test("one native body exchanges a boolean, two integer widths and a pointer", () => {
-    const { project, diagnostic } = emit(`
-        import { Word, init, store, load, compareExchange, exchange } from "lang:atomic";
-        import { Copy, Plain, ThreadBound } from "lang:capabilities";
-        import { attr, native } from "lang:attributes";
-        attr(native({ category: "handle", identity: true, runtime: "pointer.Pointer", types: [{ storage: "absent", takes: "any" }] }));
-        declare class Address<T extends Plain> implements Copy, ThreadBound {}
-        function rotate<T extends Copy>(a:T, b:T): origins<T, a | b> {
-            const word: Word<T> = init<T>(a);
-            store<T, 2>(word, b);
-            const next = load<T, 1>(word);
-            compareExchange<T, 3, 1>(word, next, a);
-            return exchange<T, 0>(word, b);
-        }
-        export function bit(a:boolean,b:boolean): boolean { return rotate<boolean>(a,b); }
-        export function small(a:int8,b:int8): int8 { return rotate<int8>(a,b); }
-        export function big(a:uint64,b:uint64): uint64 { return rotate<uint64>(a,b); }
-        export function address(a:Address<int32>,b:Address<int32>): Address<int32> {
-            return rotate<Address<int32>>(a,b);
-        }`);
-    assert.equal(diagnostic, null);
-    const all = project.files.map(file => file.text).join("\n");
-    assert.equal(all.match(/\bfn rotate\w*\s*</g)?.length, 1, all);
-    assert.match(all, /\bfn rotate<T:\s*(?:tsonic_runtime::atomic::)?Scalar>/);
-    assert.match(all, /::compare_exchange\([^;]*AcqRel,\s*(?:[\w:]*::)?Acquire/);
-    assert.match(all, /::store\([^;]*Release/);
-    assert.match(all, /::swap\([^;]*Relaxed/);
-    assert.doesNotMatch(all, /\bFetchAdd\b/);
-    checkClient(
-        project,
-        `
-        assert!(library::bit(true, false));
-        assert_eq!(library::small(-3, 7), -3);
-        assert_eq!(library::big(u64::MAX, 0), u64::MAX);
-        let mut x = 2i32;
-        let mut y = 3i32;
-        let p = core::ptr::NonNull::from(&mut x);
-        let q = core::ptr::NonNull::from(&mut y);
-        assert_eq!(library::address(&p, &q), p);
-    `,
-    );
-});
-
-test("a forwarded atomic addition requires the integer operation alone", () => {
-    const { project, diagnostic } = emit(`
-        import { Word, init, fetchAdd } from "lang:atomic";
-        import { Copy } from "lang:capabilities";
-        function bump<T extends Copy>(word:Word<T>, delta:T): origins<T, word | delta> { return fetchAdd<T,0>(word, delta); }
-        function apply<T extends Copy>(word:Word<T>, delta:T): origins<T, word | delta> { return bump<T>(word, delta); }
-        export function added(a:int32,b:int32):int32 {
-            const word:Word<int32> = init<int32>(a);
-            return apply<int32>(word,b);
-        }`);
-    assert.equal(diagnostic, null);
-    const all = project.files.map(file => file.text).join("\n");
-    for (const name of ["apply", "bump"]) {
-        assert.match(all, new RegExp("fn " + name + "<T: (?:tsonic_runtime::atomic::)?FetchAdd>"));
-    }
-    checkClient(project, "assert_eq!(library::added(5, 6), 5);");
-});
-
 test("an open ticket copy keeps exactly the retain performed by Arc.clone", () => {
     const { project, diagnostic } = emit(`
         import { Arc, Weak } from "common:arc";

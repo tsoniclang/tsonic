@@ -1,17 +1,50 @@
-import type { TypeId } from "@types/rows/type-rows";
-import { Field, SharedField, Projection } from "@core/bodies/expressions";
+import { ClassType, type TypeId } from "@types/rows/type-rows";
+import { Field, SharedField, Projection, Read } from "@core/bodies/expressions";
 import { Declare, type StatementKind } from "@core/bodies/statements";
 import type { Use, Suspension, ItemDelivery } from "@program/targets/control/events";
 import { type PublishedExpression, Callable, Declared, type Target } from "@program/targets/control/bodies";
 import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
-import { type InstanceKey, OverloadKey, RequirementKey } from "@core/storage/key";
+import { type InstanceId, type InstanceKey, OverloadKey, RequirementKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import { readRecord } from "../../layout/union.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Cleanup, EndValue } from "@program/targets/control/cleanup";
 import { Error, type borrow, is, move, type owned, type uint32 } from "@platform/core";
 import { Host, Task, type Domain, type SelectedBody, type Signature } from "@program/targets/control/bodies";
+
+export function directRoutine(page: Source, target: Target): InstanceId | null {
+    if (is<Id<InstanceKey>>(target)) {
+        return target;
+    }
+    if (is<Declared>(target)) {
+        const key = target.key;
+        if (!is<RequirementKey | OverloadKey>(key)) {
+            if (key.made()) {
+                const owner = key.owner;
+                if (owner === null) {
+                    throw new Error("A declared clone has no owner");
+                }
+                const shape = page.program.types.at(owner).shape;
+                if (!is<ClassType>(shape)) {
+                    return null;
+                }
+                const method = page.program.cloneMethod(shape.declaration);
+                if (method === null) {
+                    return null;
+                }
+                const operator = page.layout.families.requirements.functionBody(method);
+                if (operator === null) {
+                    throw new Error("Missing selected clone method of a declared class");
+                }
+                return operator;
+            }
+            return page.layout.families.requirements.functionBody(key.declaration());
+        }
+    }
+    return null;
+}
 
 export function sourceSignature(target: Target): boolean {
     if (is<Declared>(target)) {
@@ -80,6 +113,27 @@ export class Source {
         return this.layout.selection.body(this.body.number, this.body.domain).expression(local).type;
     }
 
+    unionStorage(id: ExpressionRef, type: TypeId): TypeId {
+        if (!this.program.types.open(type)) {
+            return type;
+        }
+        const node: borrow<PublishedExpression> = this.body.expression(id).kind;
+        return is<Read>(node) && is<BindingRef>(node.root)
+            ? this.bindingStorage(node.root)
+            : this.expressionStorage(id);
+    }
+
+    armImage(storage: TypeId, type: TypeId, member: TypeId): TypeId {
+        if (type.same(storage)) {
+            return member;
+        }
+        const image = this.layout.families.source.arm(storage, type, member);
+        if (image === null) {
+            throw new Error("Missing storage image of a tagged union arm");
+        }
+        return image;
+    }
+
     needsEnd(end: EndValue): boolean {
         const root = end.value.root;
         if (is<BindingRef>(root) && rowCount(end.value.path) === 0) {
@@ -116,9 +170,18 @@ export class Source {
     }
 
     fieldView(kind: Projection<Use>): boolean | null {
-        const base = this.body.expression(kind.base.expression).type;
         if (is<Field>(kind.part)) {
-            const fields = this.program.fieldsOf(base);
+            const storage = this.expressionStorage(kind.base.expression);
+            if (readRecord(this.program, this.layout.families.source, storage)) {
+                const source = this.layout.families.source.record(storage);
+                if (
+                    source !== null &&
+                    this.program.types.open(this.program.types.argument(source.pattern, kind.part.position))
+                ) {
+                    return false;
+                }
+            }
+            const fields = this.program.fieldsOf(storage);
             if (fields !== null) {
                 return this.program.field(this.program.at(fields, kind.part.position)).content.read();
             }

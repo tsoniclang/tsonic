@@ -22,6 +22,7 @@ import {
     type Struct,
     type TypeEnd,
     type ThreadImplementation,
+    type Disposal,
     type Trait,
     type TraitEnd,
 } from "../tree/item.js";
@@ -423,6 +424,20 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     const item = tree.methods.at(index);
     const call = item.call;
     out.line();
+    const name = item.context;
+    const driver = item.executor;
+    if (name !== null && driver !== null) {
+        const projection = item.projection;
+        if (projection === null) {
+            contextType(out, name, driver);
+        } else {
+            out.text(concat("type ", name));
+            out.text("<'ctx> = ");
+            printType(out, tree, projection);
+            out.text(";");
+        }
+        out.line();
+    }
     out.text(dispatch ? "pub(crate) fn " : "fn ");
     out.text(item.name);
     out.text(generics(item.result));
@@ -489,7 +504,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         if (!associated || n !== 0) {
             out.text(", ");
         }
-        out.text(associated && tree.methodCopies.lookup(index.position, n) !== null ? "*a" : "a");
+        out.text(tree.methodCopies.lookup(index.position, n) !== null ? "*a" : "a");
         out.text(decimal(n));
         const effect = call.effect;
         if (is<TaskStart>(effect) && effect.caller && n + 1 === call.count) {
@@ -520,13 +535,19 @@ function structural(out: mut<Writer>, tree: Tree, row: Trait): void {
         out.line();
         out.text(concat("fn ", method));
         const constant = arms.count === 0 || (i === 0 && question.complete);
+        if (i !== 0) {
+            out.text("<'value>");
+        }
         out.text(row.concrete !== null && constant ? "(_: &" : "(value: &");
+        if (i !== 0) {
+            out.text("'value ");
+        }
         printType(out, tree, subject);
         out.text(") -> ");
         if (i === 0) {
             out.text("bool");
         } else {
-            out.text("Option<&");
+            out.text("Option<&'value ");
             printType(out, tree, tree.types.at(tree.types.item(question.fields, i - 1)));
             out.text(">");
         }
@@ -657,7 +678,67 @@ function joined(out: mut<Writer>, tree: Tree, row: Trait): void {
     }
 }
 
+function contextType(out: mut<Writer>, name: string, executor: string): void {
+    out.text(concat("type ", name));
+    out.text("<'ctx>: tsonic_runtime::Context<'ctx, ");
+    out.path(executor);
+    out.text(">;");
+}
+
+function disposeMethod(out: mut<Writer>, tree: Tree, row: Trait, action: Disposal): void {
+    const args = row.parameters;
+    if (args === null) {
+        return;
+    }
+    const declaration = row.concrete === null;
+    const driver = action.detach || action.operation > 2;
+    out.line();
+    if (declaration) {
+        contextType(out, "Context", action.executor);
+    } else {
+        out.text("type Context<'ctx> = ");
+        if (driver) {
+            out.text("&'ctx ");
+            out.path(action.executor);
+        } else {
+            out.text("()");
+        }
+        out.text(";");
+    }
+    out.line();
+    if (!declaration) {
+        out.text("#[inline] ");
+    }
+    out.text("fn dispose(value: ");
+    printType(out, tree, tree.types.at(tree.types.item(args, 0)));
+    out.text(driver || declaration ? ", context: Self::Context<'_>)" : ", _: Self::Context<'_>)");
+    if (action.fails) {
+        out.text(" -> Result<(), ");
+        out.path("tsonic_runtime::Failure");
+        out.text(">");
+    }
+    if (declaration) {
+        return out.text(";");
+    }
+    out.text(" { ");
+    const fails = action.operation === 2 || action.operation === 4;
+    if (action.detach) {
+        out.path("crate::tsonic_driver::detach");
+        out.text("(value, context);");
+    } else if (action.operation === 0) {
+        out.text("let _released = value;");
+    } else {
+        endCall(out, fails, driver);
+        out.text(driver ? "value, context)" : "value)");
+        if (!fails) {
+            out.text(";");
+        }
+    }
+    out.text(action.fails && !fails ? " Ok(()) }" : " }");
+}
+
 export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
+    const disposal = row.disposal;
     const type = row.concrete;
     out.text(type === null ? "pub trait " : "impl ");
     if (row.binders !== null) {
@@ -695,6 +776,9 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     out.depth += 1;
     joined(out, tree, row);
     structural(out, tree, row);
+    if (disposal !== null) {
+        disposeMethod(out, tree, row, disposal);
+    }
     const family = row.family;
     if (family !== null) {
         out.line();

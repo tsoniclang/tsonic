@@ -18,10 +18,6 @@ import type { Source } from "../frame/source.js";
 import type { ArmSource } from "../values/arm.js";
 import type { Forms } from "./typing.js";
 
-export function joinedType(tree: mut<Tree>, forms: Forms, id: InstanceId, pattern: TypeId): Type | null {
-    design();
-}
-
 export function joinBounds(tree: mut<Tree>, forms: Forms, id: InstanceId, rows: mut<IdList<Type>>): void {
     design();
 }

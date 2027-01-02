@@ -1,3 +1,4 @@
+import { checkReadParameters } from "../architecture/read-parameters.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { application, build, execute, runClient } from "../support/build.mjs";
@@ -313,6 +314,7 @@ test("a repeated actual never fixes a declared slot at the impl, method or call"
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
+    checkReadParameters(code, [["PairKey::get", 1]], { "PairKey::get": 1, "PairKey::new": 0, count: 2, run: 0 });
     assert.equal(code.match(/impl<T, U> PairKey<T, U>/g)?.length, 1);
     assert.match(
         code,

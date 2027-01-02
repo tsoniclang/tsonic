@@ -18,7 +18,7 @@ import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import { type Environments, environmentName } from "../../layout/environment.js";
 import type { Closure } from "@core/bodies/function";
-import { Arity, type Type } from "../../tree/type.js";
+import { Arity, Type } from "../../tree/type.js";
 import { ClosureCase, FunctionValue } from "../../tree/expression.js";
 import type { ClosureKey, ExternalKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
@@ -174,7 +174,10 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolea
         if (type === null) {
             return false;
         }
-        const lent = lentType(tree, type, lending, lending.input(i));
+        const storage = forms.layout.families.callbackScalar(id, i)
+            ? new Type("&", tree.types.add(type), null, null)
+            : type;
+        const lent = lentType(tree, storage, lending, lending.input(i));
         inputs.append(tree.types.add(lent));
     }
     if (valueExecutor(forms.layout.selection, id)) {

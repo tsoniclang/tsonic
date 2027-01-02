@@ -1,4 +1,7 @@
 /** [lld]
+ * A fixed background task launches once. A declared choice consumes the result in its own handoff cleanup and has no subsequent launch.
+ * Use the same generic arguments for a direct closure item and a stored function value.
+ * For a loan crossing a projection, use the tree operation that returns its referent without copying.
  * Refer to the conditional field capability of the selected structural question. Both tests and reads use its checked positive arms.
  * Evaluate a negated input once before applying logical negation.
  * A generic comparison observes both operands by place in source order. Borrow the associated
@@ -52,7 +55,6 @@ import type {
     Interpolate,
     FunctionValue,
     Call,
-    Start,
     Wait,
 } from "@core/bodies/expressions";
 import type { Arm } from "@core/bodies/statements";
@@ -178,11 +180,6 @@ function writeCall(
     node: Call<Use, Invocation>,
     future: boolean,
 ): ExpressionId | null {
-    design();
-}
-
-/** [lld] Start the task once. At a background handoff transfer its root and route only admission failure through the selected report entry. */
-function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Start<Use>): ExpressionId | null {
     design();
 }
 

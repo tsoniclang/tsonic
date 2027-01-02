@@ -1,3 +1,4 @@
+import type { Tree } from "../../tree/tree.js";
 import { type SelectedBody, Host, Task, AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/publication/select";
 import { bodyExecutor, externalExecutor, valueExecutor } from "../../layout/driver.js";
@@ -6,7 +7,7 @@ import { Id } from "@base/identity/id";
 import type { ExternalId, InstanceId, InstanceKey } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Forms } from "../types/typing.js";
-import { is, type borrow } from "@platform/core";
+import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { concat } from "../../platform/format.js";
 import { routinePath } from "../../selection/members.js";
@@ -28,7 +29,7 @@ export function invocationEffect(forms: Forms, body: SelectedBody): TaskStart | 
     return new TaskStart(forms.layout.releasePolicy(output), bodyExecutor(forms.layout.selection, body.number));
 }
 
-export function plain(forms: Forms, type: TypeId, target: InstanceId | ExternalId): FunctionValue {
+export function plain(tree: mut<Tree>, forms: Forms, type: TypeId, target: InstanceId | ExternalId): FunctionValue {
     const program: borrow<Program> = forms.program;
     const count = program.types.parameterCount(type);
     let direct = forms.layout.arrow(program, type);
@@ -42,7 +43,7 @@ export function plain(forms: Forms, type: TypeId, target: InstanceId | ExternalI
         return new FunctionValue(
             arrowPath(type),
             path,
-            arity,
+            pointerArity(tree, forms, type, arity),
             invocationEffect(forms, selection.body(body, new Host())),
             direct,
         );
@@ -52,8 +53,26 @@ export function plain(forms: Forms, type: TypeId, target: InstanceId | ExternalI
     return new FunctionValue(
         arrowPath(type),
         concat("crate::", externalName(forms.layout.families.groups().external(target) ?? target)),
-        inputs,
+        pointerArity(tree, forms, type, inputs),
         external.rules.effects.mayFail,
         direct,
     );
+}
+
+export function pointerArity(tree: mut<Tree>, forms: Forms, type: TypeId, arity: Arity): Arity {
+    let result = arity;
+    const count = forms.program.types.parameterCount(type);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (forms.layout.families.callbackScalar(type, i)) {
+            result.copies = tree.inputCopies.count();
+            for (let j: uint32 = 0; j < count; j += 1) {
+                tree.inputCopies.append(forms.layout.families.callbackScalar(type, j) ? 1 : 0);
+            }
+            if (arity.forwarded > count) {
+                tree.inputCopies.append(0);
+            }
+            break;
+        }
+    }
+    return result;
 }

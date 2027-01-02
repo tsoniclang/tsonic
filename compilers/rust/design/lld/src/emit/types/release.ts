@@ -1,4 +1,7 @@
 /** [lld]
+ * Require the ordinary trait on a nested nominal field. Associate a marker only with a parameter delegating to a foreign leaf.
+ * Use a projected witness only for the specific operation called by this consuming end. Test the child layout or position for that same operation.
+ * Instantiate each nested predicate in the scope of the consuming implementation. A fixed position contributes its actual type, even deep inside the predicate. Preserve the existing class read parameters and bounds without introducing a new slot.
  * The implementation that releases a class retains the bounds on the constructor parameters of its stored associated types.
  * Owns: Applied arguments, predicates and native marker projections on explicit ends.
  * Omit fixed parameters from binders. Preserve their types on the receiver. Use the same declaration slots as the method.

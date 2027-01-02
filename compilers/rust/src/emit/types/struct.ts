@@ -1,15 +1,17 @@
 import type { Families } from "../../layout/definitions.js";
-import { readParameters, structParameters, fieldStorage } from "./generic.js";
+import { structParameters, fieldStorage } from "./generic.js";
 import { applyEnd } from "./release.js";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
-import { rowCount } from "@platform/list";
+import type { Run } from "../../tree/run.js";
+import { decimal } from "../../platform/format.js";
+import { rowAt, rowCount } from "@platform/list";
 import { environment } from "./environment.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import type { ClosureKey } from "@core/storage/key";
 import { bodyExecutor, callerArgument } from "../../layout/driver.js";
 import { packing } from "./packing.js";
-import { fieldParameter, getterName } from "../../selection/names.js";
+import { RustNames, typeWord, fieldParameter, getterName } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
 import { type ClassLayout, Cleanup as CleanupRow } from "@core/storage/layout";
@@ -28,7 +30,7 @@ import {
 } from "../../tree/item.js";
 import { Address, CurrentOwner, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Destroy, Evaluate, type Statement } from "../../tree/statement.js";
-import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { fieldName, needsStride } from "../../layout/class.js";
@@ -43,8 +45,44 @@ import { staticTraits, trait } from "./interface.js";
 import { kindCallable, kindInterface, kindList, kindRecord } from "@types/domains/domains";
 import { tagged, readRecord } from "../../layout/union.js";
 import { variant } from "./variant.js";
-import { Forms, fieldType, nativeArgument, rustPath, valueType } from "./typing.js";
+import { Forms, nativeArgument, rustPath, valueType } from "./typing.js";
 import { threadPromises } from "./promise.js";
+
+function readName(forms: Forms, type: TypeId, index: uint32): string {
+    const family = forms.layout.families.source.record(type);
+    if (family === null) {
+        throw new Error("Missing declaration of a record of reads");
+    }
+    const pattern = family.pattern;
+    const field = forms.program.types.argument(pattern, index);
+    for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
+        const slot = rowAt(family.parameters, i);
+        const name = slot.name;
+        if (name === null || !field.same(slot.type)) {
+            continue;
+        }
+        let unique = true;
+        for (let j: uint32 = 0; j < forms.program.types.argumentCount(pattern); j += 1) {
+            if (j !== index && forms.program.types.argument(pattern, j).same(field)) {
+                unique = false;
+            }
+        }
+        if (unique) {
+            return name;
+        }
+    }
+    return typeWord(forms.program.types.fieldName(pattern, index), true);
+}
+
+function readParameters(tree: mut<Tree>, forms: Forms, type: TypeId): Run<Type> {
+    let names = new RustNames();
+    let parameters = new IdList<Type>();
+    for (let i: uint32 = 0; i < forms.program.types.argumentCount(type); i += 1) {
+        const word = names.styled("", decimal(i), readName(forms, type, i), "_");
+        parameters.append(tree.types.add(new Type(word, null, null, null)));
+    }
+    return tree.types.run(parameters);
+}
 
 export function emitTypes(
     program: Program,
@@ -401,11 +439,10 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
             types.append(tree.types.item(reads, j));
             continue;
         }
-        const form = fieldType(tree, typesOf, type, j);
-        if (form === null) {
+        const storage = fieldStorage(tree, typesOf, type, j);
+        if (storage === null) {
             return internal("field type", site);
         }
-        const storage = fieldStorage(tree, typesOf, type, j, form);
         types.append(tree.types.add(storage));
     }
     const run = tree.types.run(types);

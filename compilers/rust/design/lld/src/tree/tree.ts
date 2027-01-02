@@ -58,6 +58,8 @@ export class Tree {
     usesAlloc: boolean;
     usage: Usage;
     /** [lld] The names of lifetimes that occurrences of types refer to, see Type.names. */
+    /** [lld] For a pointer adapter one bit per source input, set when the provider takes a scalar by value. */
+    inputCopies: Uint32Vector;
     lifetimes: Uint32Vector;
     activeArm: Id<Expression> | null;
     joint: PairIndex;

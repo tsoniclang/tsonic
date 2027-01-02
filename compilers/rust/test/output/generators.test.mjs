@@ -488,3 +488,33 @@ fn main() {
 }`,
     );
 });
+
+test("computed arguments retain order, multiplicity, fixed positions and class ownership", () => {
+    const { project, diagnostic } = emit(`
+        import { comptime } from "lang:comptime";
+        function smaller(a: uint32, b: uint32): boolean { return a < b; }
+        function decide<A extends comptime<uint32>, B extends comptime<uint32>>(): boolean {
+            return comptime(smaller(A, B));
+        }
+        function via<N extends comptime<uint32>, M extends comptime<uint32>>(): boolean {
+            return decide<N, M>() && !decide<M, N>() && !decide<N, N>() && decide<N, 3>() && decide<N, M>();
+        }
+        class Gate<N extends comptime<uint32>> {
+            admits(): boolean { return decide<N, 3>(); }
+        }
+        export function run(): boolean {
+            const first = new Gate<1>();
+            const second = new Gate<4>();
+            return via<1, 2>() && !via<2, 1>() && !via<4, 5>() && first.admits() && !second.admits();
+        }
+    `);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.map(row => row.text).join("\n");
+    assert.equal(code.match(/\bfn decide\w*\s*</g)?.length, 1, code);
+    assert.equal(code.match(/\bfn via\w*\s*</g)?.length, 1, code);
+    const head = code.match(/\bfn via\s*<[^{}]+/s)?.[0];
+    assert.equal(head?.match(/\(\):/g)?.length, 4, code);
+    assert.match(code, /const VALUE: bool = true;/);
+    assert.match(code, /const VALUE: bool = false;/);
+    runClient(project, "fn main(){assert!(library::run());}");
+});

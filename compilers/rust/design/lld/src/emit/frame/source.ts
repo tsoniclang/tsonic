@@ -1,6 +1,12 @@
+import type { InstanceId } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
 import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
 /** [lld]
+ * Read field modes from the same physical owner used for the projection. An open class lacking physical fields cannot confer a loan on an owned field.
+ * Resolve the direct routine of a closed or declared call once for both sides
+ * of the handoff. A member or an overload uses its trait contract.
+ * A record of read fields with an open field stores the address of the actual argument.
+ * For a union this is the whole union address. Distinguish it from a stored view of its arms.
  * A projected end on an open type must use the same operation as the written
  * storage element. Decide whether an exchange is needed before either successor runs.
  * Borrow the body directly from WrittenDefinitions. A short-lived view of a
@@ -21,6 +27,11 @@ import type { borrow, uint32 } from "@platform/core";
 import type { Domain, SelectedBody, Target } from "@program/targets/control/bodies";
 
 /** [lld] A callable or a declared call uses its source signature for parameter and result loans. A structural copy and a machine operation have their own conventions. */
+export function directRoutine(page: Source, target: Target): InstanceId | null {
+    design();
+}
+
+/** [lld] Does this call expose a source signature? */
 export function sourceSignature(target: Target): boolean {
     design();
 }
@@ -60,6 +71,14 @@ export class Source {
      * A missing occurrence cannot supply a layout. Never search a different
      * application for a name. Preserve the written modes and signature. */
     expressionStorage(id: ExpressionRef): TypeId {
+        design();
+    }
+    /** [lld] A test and its proven projection use the same physical enum. For a read use the binding, otherwise the selected expression. Resolve coincident arms before selecting physical storage. */
+    unionStorage(id: ExpressionRef, type: TypeId): TypeId {
+        design();
+    }
+    /** [lld] Name the variant at that storage through the shared image of the written arm. Require an image. */
+    armImage(storage: TypeId, type: TypeId, member: TypeId): TypeId {
         design();
     }
     /** [lld] Check whole-place work against the family binding plan before reading a displaced or discarded value. Use the selected release on a component. */

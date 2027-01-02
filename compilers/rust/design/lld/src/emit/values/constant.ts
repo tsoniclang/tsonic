@@ -1,5 +1,18 @@
 import type { OutputModules } from "../../selection/modules.js";
+import type { Program } from "@program/rows/program";
+import type { Layout } from "../../layout/layout.js";
+import { design } from "../../../design.js";
+import type { Refusal } from "@program/targets/refusal";
+import type { Expression } from "../../tree/expression.js";
+import type { Forms } from "../types/typing.js";
+import { Id } from "@base/identity/id";
+import { FilledConstant, type ConstantId } from "@core/storage/constant";
+import type { mut } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Tree } from "../../tree/tree.js";
+
 /** [lld]
+ * Preserve the type arguments of a constant applied unit struct with no fields for inference.
  * Resolve a computed expression through its associated constant with all its free arguments in order.
  * At a selected use read a closed id from the program or an open number
  * from its declared domain. Read a static binder in the enclosing routine
@@ -10,26 +23,6 @@ import type { OutputModules } from "../../selection/modules.js";
  * Name a borrowed constant from its contents or storage kind and reuse the same item on subsequent reads.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
-
-import type { Program } from "@program/rows/program";
-import type { Layout } from "../../layout/layout.js";
-import { design } from "../../../design.js";
-import { type Refusal } from "@program/targets/refusal";
-import { type Expression } from "../../tree/expression.js";
-import { type Forms } from "../types/typing.js";
-import { Id } from "@base/identity/id";
-
-import { FilledConstant, type ConstantId } from "@core/storage/constant";
-import { type mut } from "@platform/core";
-import type { TypeId } from "@types/rows/type-rows";
-import type { SymbolicLiteral } from "@program/targets/control/events";
-import type { Source } from "../frame/source.js";
-import type { Tree } from "../../tree/tree.js";
-
-/** [lld] Read the checked constant or the open term of the current body. */
-export function constantInput(tree: mut<Tree>, page: Source, id: ConstantId | SymbolicLiteral): Id<Expression> | null {
-    design();
-}
 
 /** [lld] Keep a borrowed text constant as a static slice. An actual String field makes its enclosing static require lazy initialization. */
 export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {

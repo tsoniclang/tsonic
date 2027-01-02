@@ -1,6 +1,18 @@
 import type { Run } from "../tree/run.js";
-import type { SourceSite } from "@program/targets/refusal";
+import type { SourceSite, Refusal } from "@program/targets/refusal";
+import { design } from "../../design.js";
+import type { mut } from "@platform/core";
+import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Frame } from "./frame/frame.js";
+import type { Source } from "./frame/source.js";
+import type { Block } from "../tree/block.js";
+import type { Routine, Effects } from "../tree/routine.js";
+
 /** [lld]
+ * A routine with a conditional driver uses its disposal contexts in requirement order. Keep a concrete driver for unconditional work.
+ * Bind nested functions to their enclosing generic operands and carry the same predicates.
+ * Retain a method's projected release predicate on its owner parameter alongside its loan and scalar predicates.
+ * Combine the ordinary parameter predicates with computed values, reads, scalar operations, union joins and structural questions once the generic header is known.
  * Derive the address and the origin links from the written signature. Use the same aggregate
  * storage as its rendered type to enumerate internal lifetimes of the inputs and result.
  * A bare binder, including an optional binder, has no separate lifetime slots in the signature.
@@ -14,15 +26,6 @@ import type { SourceSite } from "@program/targets/refusal";
  * Preserve the loan of the binder under Option, including its declared origin, independently of the witness type.
  * Excludes: Converting a producer to a second entry by inspecting consumers.
  */
-
-import { design } from "../../design.js";
-import type { mut } from "@platform/core";
-import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Refusal } from "@program/targets/refusal";
-import type { Frame } from "./frame/frame.js";
-import type { Source } from "./frame/source.js";
-import type { Block } from "../tree/block.js";
-import type { Routine, Effects } from "../tree/routine.js";
 
 /** [lld] SequenceBody and AsyncSequence require a resumable producer. A Task requires a pinned activation exactly when canSuspend. Ordinary and ConstructorBody never do. */
 export function needsFrame(body: SelectedBody): boolean {

@@ -1,4 +1,8 @@
 /** [lld]
+ * At the sole end of a saved open background result, perform the selected disposal operation in place of an ordinary release, keeping the same failure continuation.
+ * A joined exit may contain a failure continuation for a supplier that has
+ * no Rust cleanup. Retain the continuation only for an end that can fail.
+ * For an infallible supplier consume the value at the same point.
  * For a projected open payload the end requirement on the containing routine supplies its
  * operation, failure and executor. Consume the displaced value returned by the exchange.
  * Never move a field out of a mutable loan or end the installed value instead.

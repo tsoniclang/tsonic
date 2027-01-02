@@ -648,6 +648,7 @@ export class TaskStart implements ImplicitlyCopyable {
 }
 
 export class FunctionValue implements ImplicitlyCopyable {
+    actuals: Run<Type> | null;
     readonly alias: string;
     readonly path: string;
     readonly arity: Arity;
@@ -655,6 +656,7 @@ export class FunctionValue implements ImplicitlyCopyable {
     readonly form: ArrowForm;
     constructor(alias: owned<string>, path: owned<string>, arity: Arity, effect: boolean | TaskStart, form: ArrowForm) {
         this.form = form;
+        this.actuals = null;
         this.alias = alias;
         this.path = path;
         this.arity = arity;

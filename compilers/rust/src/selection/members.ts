@@ -1,3 +1,4 @@
+import { Constant, type Fact, type Need } from "@program/targets/needs/need";
 import { question } from "../layout/questions.js";
 import { OverloadKey } from "@core/storage/key";
 import type { Families } from "../layout/definitions.js";
@@ -348,6 +349,17 @@ function appliedUnions(program: Program, selected: Selected, families: Families,
     }
 }
 
+function hasIdentity(families: Families): boolean {
+    const declarations = families.requirements.declared();
+    for (let i: uint32 = 0; i < declarations.count(); i += 1) {
+        const fact: borrow<Fact> = declarations.at(new Id<Need>(i)).fact;
+        if (is<Constant>(fact) && fact.identity) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function reserveContracts(program: Program, families: Families, words: mut<RustNames>, style: boolean): void {
     const declared = families.requirements.declared();
     for (let i: uint32 = 0; i < declared.count(); i += 1) {
@@ -361,6 +373,13 @@ function reserveContracts(program: Program, families: Families, words: mut<RustN
     }
     if (families.constructors.arities().count() !== 0) {
         reserveType(words, "tsonic_types", "Family");
+    }
+    if (hasIdentity(families)) {
+        reserveType(words, "tsonic_types", "TypeKey");
+    }
+    if (families.disposals.any()) {
+        reserveType(words, "tsonic_types", "Dispose");
+        reserveType(words, "tsonic_types", "TryDispose");
     }
     if (families.requirements.evaluations.count() !== 0) {
         reserveType(words, "tsonic_types", "Evaluation");
@@ -397,6 +416,13 @@ function contractNames(
     }
     for (let i: uint32 = 0; i < families.constructors.arities().count(); i += 1) {
         appendRow(names.constructors, words.claimType("tsonic_types", "Family"));
+    }
+    if (hasIdentity(families)) {
+        names.typeKey = words.claimType("tsonic_types", "TypeKey");
+    }
+    if (families.disposals.any()) {
+        names.dispose = words.claimType("tsonic_types", "Dispose");
+        names.tryDispose = words.claimType("tsonic_types", "TryDispose");
     }
     for (let i: uint32 = 0; i < families.requirements.evaluations.count(); i += 1) {
         appendRow(names.evaluations, words.claimType("tsonic_types", "Evaluation"));

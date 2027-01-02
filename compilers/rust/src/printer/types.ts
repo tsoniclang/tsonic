@@ -15,6 +15,7 @@ import {
     ReleaseForm,
     releaseHeader,
     releaseTrait,
+    projectCarrier,
     releaseSignature,
     smallRelease,
     stepOwner,
@@ -32,6 +33,7 @@ import {
     lifetimeName,
     origin,
     routinePath,
+    published,
 } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
@@ -68,7 +70,11 @@ export function whereBounds(out: mut<Writer>, tree: Tree, predicates: Run<Type> 
         printType(out, tree, subject);
         for (let j: uint32 = 0; j < bounds.count; j += 1) {
             out.text(j === 0 ? ": " : " + ");
-            printType(out, tree, tree.types.at(tree.types.item(bounds, j)));
+            const bound = tree.types.at(tree.types.item(bounds, j));
+            if (bound.bindsContext) {
+                out.text("for<'ctx> ");
+            }
+            printType(out, tree, bound);
         }
         out.text(",");
     }
@@ -76,26 +82,11 @@ export function whereBounds(out: mut<Writer>, tree: Tree, predicates: Run<Type> 
     out.line();
 }
 
-function projectCarrier(out: mut<Writer>, route: string, carrier: string, array: boolean): void {
-    out.line();
-    out.text("impl<T: ");
-    out.text(route);
-    out.text(array ? ", const N: usize> " : "> ");
-    out.text(route);
-    out.text(" for ");
-    out.text(carrier);
-    out.text(" { type Via = T::Via; }");
-}
-
 function projectLeaf(out: mut<Writer>, tree: Tree, route: string, leaf: Type, marker: string): void {
     out.line();
-    out.text("impl ");
-    out.text(route);
-    out.text(" for ");
+    out.text(concat("impl ", concat(route, " for ")));
     printType(out, tree, leaf);
-    out.text(" { type Via = ");
-    out.text(marker);
-    out.text("; }");
+    out.text(concat(" { type Via = ", concat(marker, "; }")));
 }
 
 // The runtime implements the entire walk. The local trait only selects
@@ -292,6 +283,15 @@ function object(out: mut<Writer>, tree: Tree, type: Type, inner: Type, names: Na
 
 function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     const inner = type.inner;
+    const trait = type.second;
+    if (type.qualified && inner !== null && trait !== null) {
+        out.text("<");
+        printType(out, tree, tree.types.at(inner));
+        out.text(" as ");
+        printType(out, tree, tree.types.at(trait));
+        out.text(concat(">::", type.name));
+        return;
+    }
     const extent = type.extent;
     const value = type.constant;
     if (value !== null) {
@@ -364,6 +364,11 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
         out.text(">");
         return;
     }
+    renderNamed(out, tree, type, names);
+}
+
+function renderNamed(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
+    const inner = type.inner;
     const name = type.name === "borrowed-local" ? "tsonic_runtime::Borrowed" : type.name;
     if (out.surface && sequenceAlias(out, tree, type)) {
         return;
@@ -937,17 +942,19 @@ export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text(";");
 }
 
-export function functionItem(out: mut<Writer>, row: FunctionValue): void {
+export function functionItem(out: mut<Writer>, tree: Tree, row: FunctionValue): void {
     const effect = row.effect;
     const direct = is<boolean>(effect) && (row.form.plain || effect);
-    if (direct && row.arity.accepted === row.arity.forwarded) {
-        return out.path(row.path);
+    if (direct && row.arity.copies === null && row.arity.accepted === row.arity.forwarded) {
+        out.path(row.path);
+        return pathArguments(out, tree, row.actuals);
     }
-    adapterInputs(out, row);
+    adapterInputs(out, tree, row);
     if (!direct) {
         openCall(out, effect);
     }
     out.path(row.path);
+    pathArguments(out, tree, row.actuals);
     out.text("(");
     adapterArguments(out, row, false);
     if (!direct) {
@@ -985,40 +992,43 @@ export function jobCall(out: mut<Writer>, row: JobValue): void {
     }
 }
 
-export function jobEnd(out: mut<Writer>, row: FunctionValue, capture: Captured | null): void {
+export function jobEnd(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
     out.text(capture === null ? ", |_| " : ", |environment| ");
     openCall(out, row.effect);
     out.path(row.path);
+    pathArguments(out, tree, row.actuals);
     out.text(capture === null ? "()" : "(environment)");
     closeCall(out, row.effect, null);
     if (capture === null) {
-        out.text(", |()| Ok(()))");
-    } else {
-        out.text(", ");
-        out.path("tsonic_runtime::TryRelease::try_release");
-        out.text(")");
+        return out.text(", |()| Ok(()))");
     }
+    out.text(", ");
+    out.path("tsonic_runtime::TryRelease::try_release");
+    out.text(")");
 }
 
-function adapterInputs(out: mut<Writer>, row: FunctionValue): void {
+function adapterInputs(out: mut<Writer>, tree: Tree, row: FunctionValue): void {
+    const start = row.arity.copies;
     out.text("|");
     for (let i: uint32 = 0; i < row.arity.accepted; i += 1) {
         if (i !== 0) {
             out.text(", ");
+        }
+        if (start !== null && i < row.arity.forwarded && tree.inputCopies.at(start + i) !== 0) {
+            out.text("&");
         }
         out.text(i < row.arity.forwarded ? concat("a", decimal(i)) : "_");
     }
     out.text("| ");
 }
 
-// The executor is the last argument of an adapter.
 function lastArgument(row: FunctionValue): string | null {
     return row.arity.forwarded === 0 ? null : concat("a", decimal(row.arity.forwarded - 1));
 }
 
-function adapterArguments(out: mut<Writer>, row: FunctionValue, capture: boolean): void {
+function adapterArguments(out: mut<Writer>, row: FunctionValue, environment: boolean): void {
     for (let i: uint32 = 0; i < row.arity.forwarded; i += 1) {
-        if (i !== 0 || capture) {
+        if (i !== 0 || environment) {
             out.text(", ");
         }
         out.text("a");
@@ -1029,14 +1039,4 @@ function adapterArguments(out: mut<Writer>, row: FunctionValue, capture: boolean
         }
     }
     out.text(")");
-}
-
-export function published(tree: Tree, name: string): string {
-    for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
-        const row = tree.publicNames.row(i);
-        if (name === row.target) {
-            return concat("crate::types::", row.name);
-        }
-    }
-    return name;
 }

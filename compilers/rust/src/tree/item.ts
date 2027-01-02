@@ -491,6 +491,9 @@ export class TraitCall implements ImplicitlyCopyable {
 }
 
 export class TraitMethod implements ImplicitlyCopyable {
+    context: string | null;
+    executor: string | null;
+    projection: Type | null;
     name: string;
     borrowsSelf: boolean;
     readonly call: TraitCall | null;
@@ -502,6 +505,9 @@ export class TraitMethod implements ImplicitlyCopyable {
     constructor(call: TraitCall | null, inputs: Run<Type>, result: Type, receiver: owned<string>, plain: boolean) {
         this.name = "";
         this.borrowsSelf = false;
+        this.context = null;
+        this.executor = null;
+        this.projection = null;
         this.plain = plain;
         this.call = call;
         this.inputs = inputs;
@@ -543,6 +549,19 @@ export class Question implements ImplicitlyCopyable {
     }
 }
 
+export class Disposal implements ImplicitlyCopyable {
+    readonly executor: string;
+    readonly detach: boolean;
+    readonly operation: uint32;
+    readonly fails: boolean;
+    constructor(detach: boolean, operation: uint32, fails: boolean, executor: string) {
+        this.executor = executor;
+        this.detach = detach;
+        this.operation = operation;
+        this.fails = fails;
+    }
+}
+
 export class Trait implements ImplicitlyCopyable {
     readonly name: string;
     readonly concrete: Type | null;
@@ -555,6 +574,7 @@ export class Trait implements ImplicitlyCopyable {
     joined: Run<Variant> | null;
     family: Run<Type> | null;
     image: Type | null;
+    disposal: Disposal | null;
     constantType: Type | null;
     constantValue: Id<Expression> | null;
     binders: Run<Type> | null;
@@ -571,6 +591,7 @@ export class Trait implements ImplicitlyCopyable {
         this.question = null;
         this.family = null;
         this.image = null;
+        this.disposal = null;
         this.constantType = null;
         this.constantValue = null;
         this.binders = null;

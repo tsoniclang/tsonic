@@ -1,3 +1,7 @@
+import type { InstanceId, InstanceKey } from "@core/storage/key";
+import { routineSubject } from "@program/targets/parameters/subject";
+import { Host } from "@program/targets/control/bodies";
+import { rowAt, rowCount } from "@platform/list";
 import type { IdList } from "@base/identity/list";
 import type { Groups } from "@program/targets/needs/groups";
 import type { Definitions } from "@program/targets/definitions";
@@ -339,8 +343,13 @@ export function endSubject(program: Program, argumentType: TypeId): TypeId {
     }
 }
 
-// Position zero summarizes the layout. Slots start at one. An application
-// can itself occur in another application of the same generic class.
+// Total and fallible release may have different witnesses at the same slot.
+export function endLink(links: PairIndex, owner: TypeId, slot: uint32, fails: boolean): boolean {
+    const operation: uint32 = fails ? 2 : 1;
+    return links.lookup(owner.position, slot * 2 + operation) !== null;
+}
+
+// Only the runtime carriers forward their marker. A local class resolves its own fields.
 export function endLinks(
     program: Program,
     source: Definitions,
@@ -348,44 +357,112 @@ export function endLinks(
     types: IdList<TypeRow>,
     foreign: PairIndex,
 ): PairIndex {
-    let retained = new PairIndex();
-    if (foreign.count() !== 0) {
-        for (let i: uint32 = 0; i < types.count(); i += 1) {
-            const type = types.at(i);
-            const owner = groups.type(type);
-            if (!owner.same(type)) {
-                retained.insert(owner.position, 0, 1);
-            }
-        }
-    }
     let links = new PairIndex();
-    let changed = foreign.count() !== 0;
-    while (changed) {
-        const before = links.count();
-        for (let i: uint32 = 0; i < types.count(); i += 1) {
-            const type = types.at(i);
-            if (retained.lookup(groups.type(type).position, 0) === null) {
-                continue;
-            }
-            const owner = groups.type(type);
-            const width = arity(program, source, owner);
-            for (let j: uint32 = 0; j < width; j += 1) {
-                if (links.lookup(owner.position, j + 1) !== null) {
-                    continue;
-                }
-                const value = endSubject(program, argument(program, source, owner, type, j));
-                const child = groups.type(value);
-                if (
-                    foreign.lookup(value.position, 1) !== null ||
-                    foreign.lookup(value.position, 2) !== null ||
-                    links.lookup(child.position, 0) !== null
-                ) {
-                    links.insert(owner.position, j + 1, 1);
-                    links.insert(owner.position, 0, 1);
+    if (foreign.count() === 0) {
+        return move(links);
+    }
+    for (let i: uint32 = 0; i < types.count(); i += 1) {
+        const type = types.at(i);
+        const owner = groups.type(type);
+        const width = arity(program, source, owner);
+        for (let j: uint32 = 0; j < width; j += 1) {
+            const value = endSubject(program, argument(program, source, owner, type, j));
+            for (let action: uint32 = 1; action <= 2; action += 1) {
+                if (foreign.lookup(value.position, action) !== null) {
+                    links.insert(owner.position, j * 2 + action, 1);
                 }
             }
         }
-        changed = links.count() !== before;
     }
     return move(links);
+}
+
+// A caller can supply a strict subset of the arguments of a callee.
+// Match the End published by shared, independently of the member order.
+export function endPolicies(groups: Groups, demands: PairIndex, foreign: PairIndex, origins: PairIndex): PairIndex {
+    let routed = new PairIndex();
+    let policies = new PairIndex();
+    if (foreign.count() === 0) {
+        return move(policies);
+    }
+    for (let i: uint32 = 0; i < demands.count(); i += 1) {
+        const key = demands.rightAt(i);
+        const operation = key % 4;
+        if (foreign.lookup(demands.valueAt(i), operation) === null) {
+            continue;
+        }
+        const first = groups.instance(new Id<InstanceKey>(demands.leftAt(i)));
+        policies.insert(first.position, key, 1);
+        const need = origins.lookup(first.position, key >> 2);
+        if (need !== null) {
+            routed.insert(need, operation, 1);
+        }
+    }
+    for (let i: uint32 = 0; i < demands.count(); i += 1) {
+        const first = groups.instance(new Id<InstanceKey>(demands.leftAt(i)));
+        const key = demands.rightAt(i);
+        const need = origins.lookup(first.position, key >> 2);
+        if (need !== null && routed.lookup(need, key % 4) !== null) {
+            policies.insert(first.position, key, 1);
+        }
+    }
+    return move(policies);
+}
+
+function mixedEnd(ends: EndPlan, a: TypeId, b: TypeId): boolean {
+    return !a.same(b) && (ends.operation(a) !== 0 || ends.operation(b) !== 0);
+}
+
+// A family can contain a native drop and an infallible release. Its
+// parameter then needs the release operation whichever member came first.
+export class Variation {
+    varying: PairIndex;
+    explicit: PairIndex;
+    places: PairIndex;
+
+    constructor() {
+        this.varying = new PairIndex();
+        this.explicit = new PairIndex();
+        this.places = new PairIndex();
+    }
+
+    // Shared compares bindings and fields by position, separately from
+    // the arguments. Two arguments can have the same closed type.
+    place(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+        if (mixedEnd(ends, a, b)) {
+            this.places.insert(group, slot, 1);
+        }
+    }
+
+    compareEnds(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+        if (mixedEnd(ends, a, b)) {
+            this.explicit.insert(group, slot, 1);
+        }
+    }
+
+    // A single element may have an ordinary Rust destructor even when its
+    // container must explicitly visit every live member in reverse order.
+    ordered(program: Program, ends: EndPlan, id: InstanceId, position: uint32): boolean {
+        if (this.explicit.lookup(id.position, position) !== null) {
+            return true;
+        }
+        const body = ends.selection.body(id.position, new Host());
+        for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+            const binding = rowAt(body.bindings, i);
+            const open = binding.declared;
+            if (open === null || !binding.mode.owned() || ends.operation(binding.type) === 0) {
+                continue;
+            }
+            const kind = program.types.kind(open);
+            if (!kind.same(kindList) && !kind.same(kindArray)) {
+                continue;
+            }
+            const element = program.types.argument(open, 0);
+            const slot = routineSubject(program, ends.selection, id).position(program, element);
+            if (slot !== null && slot === position) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

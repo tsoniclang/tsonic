@@ -1,5 +1,25 @@
 #![forbid(unsafe_code)]
 
+// Each static obligation borrows the driver or needs no runtime input.
+// Independent obligations compose without equating their context types.
+pub trait Context<'a, E>: Copy {
+    fn from_executor(executor: &'a E) -> Self;
+}
+
+impl<'a, E> Context<'a, E> for () {
+    #[inline] fn from_executor(_: &'a E) -> Self {}
+}
+
+impl<'a, E> Context<'a, E> for &'a E {
+    #[inline] fn from_executor(executor: &'a E) -> Self { executor }
+}
+
+impl<'a, E: 'a, A: Context<'a, E>, B: Context<'a, E>> Context<'a, E> for (A, B) {
+    #[inline] fn from_executor(executor: &'a E) -> Self {
+        (A::from_executor(executor), B::from_executor(executor))
+    }
+}
+
 // Invoked only at a release selected by Program. These implementations never
 // run from Drop. Rust still owns the storage left after each explicit release.
 // The default covers runtime implementations. A generated local marker

@@ -1,11 +1,12 @@
+import { receiverFamily, WitnessReceiver } from "./questions.js";
 import { carrierWord } from "@types/rows/carrier";
 import type { WrittenDefinitions } from "@program/targets/needs/supply";
-import type { IdList } from "@base/identity/list";
-import { endLinks, endSubject, type EndPlan } from "./ends.js";
+import { IdList } from "@base/identity/list";
+import { endLinks, endPolicies, endSubject, type EndPlan, type Variation } from "./ends.js";
 import { ScalarSet } from "@types/builtins/open-numbers";
 import { Atomic, FetchAdd, MachineTarget } from "@core/operations/machine";
-import { kindString, kindRecord, kindArray, kindList, kindUnion } from "@types/domains/domains";
-import { arity, argument, storesSlot } from "./union.js";
+import { kindNominal, kindString, kindRecord, kindArray, kindList, kindUnion } from "@types/domains/domains";
+import { arity, argument, storageRole, ReadHeads } from "./union.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
@@ -13,7 +14,7 @@ import { type InstanceId, type InstanceKey, OverloadKey, RequirementKey } from "
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, rowAt, rowCount, type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { type Target, Host } from "@program/targets/control/bodies";
+import type { Target } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/publication/select";
 import type { Definitions } from "@program/targets/definitions";
 import type { Groups } from "@program/targets/needs/groups";
@@ -25,12 +26,13 @@ import {
     Call,
     Copy,
     Constant,
+    Choice,
     Operate,
     End,
     overloadSubject,
-    overloadSelector,
     type Need,
     type NeedId,
+    type Parameter,
     type Subject,
     type Fact,
 } from "@program/targets/needs/need";
@@ -57,41 +59,21 @@ export class Witness implements ImplicitlyCopyable {
     readonly requirement: RequirementKey | OverloadKey;
     readonly target: InstanceId;
     readonly receiver: TypeId;
+    readonly family: uint32 | null;
     readonly first: uint32;
     constructor(
         need: NeedId,
         requirement: RequirementKey | OverloadKey,
         target: InstanceId,
-        receiver: TypeId,
+        source: WitnessReceiver,
         first: uint32,
     ) {
         this.need = need;
         this.requirement = requirement;
         this.target = target;
-        this.receiver = receiver;
+        this.receiver = source.type;
+        this.family = source.family;
         this.first = first;
-    }
-
-    receiverClass(program: Program): uint32 | null {
-        const application = program.instance(this.target).application;
-        const owner = application.owner;
-        if (
-            !is<RequirementKey>(this.requirement) ||
-            this.parameters(program) !== 0 ||
-            owner === null ||
-            application.actuals.count !== 0
-        ) {
-            return null;
-        }
-        const head = program.types.at(this.receiver).shape;
-        const selected = program.types.at(owner).shape;
-        return is<ClassType>(head) &&
-            head.actuals.count !== 0 &&
-            is<ClassType>(selected) &&
-            head.declaration.same(selected.declaration) &&
-            program.classLayout(this.receiver) !== null
-            ? head.declaration.position
-            : null;
     }
 
     parameters(program: Program): uint32 {
@@ -105,7 +87,17 @@ export class NativeRequirements {
     readonly types: borrow<IdList<TypeRow>, types>;
     readonly source: borrow<Definitions, source>;
 
-    constructor(source: Definitions, types: IdList<TypeRow>, written: WrittenDefinitions) {
+    readonly mixed: Parameter;
+    readonly fieldReads: borrow<ReadHeads, fieldReads>;
+    constructor(
+        source: Definitions,
+        types: IdList<TypeRow>,
+        written: WrittenDefinitions,
+        mixed: Parameter,
+        fieldReads: ReadHeads,
+    ) {
+        this.mixed = mixed;
+        this.fieldReads = fieldReads;
         this.written = written;
         this.types = types;
         this.source = source;
@@ -131,8 +123,10 @@ export class Bound implements ImplicitlyCopyable {
     readonly subject: Term;
     readonly witness: uint32;
     readonly first: uint32;
-    constructor(routine: InstanceId, subject: Term, witness: uint32, first: uint32) {
+    readonly position: uint32;
+    constructor(routine: InstanceId, subject: Term, witness: uint32, first: uint32, position: uint32) {
         this.routine = routine;
+        this.position = position;
         this.subject = subject;
         this.witness = witness;
         this.first = first;
@@ -141,64 +135,6 @@ export class Bound implements ImplicitlyCopyable {
 
 // Only a difference in substitution can turn a native operation at
 // the representative into an explicit end for another family member.
-function mixedEnd(ends: EndPlan, a: TypeId, b: TypeId): boolean {
-    return !a.same(b) && (ends.operation(a) !== 0 || ends.operation(b) !== 0);
-}
-
-// A family can contain a native drop and an infallible release. Its
-// parameter then needs the release operation whichever member came first.
-export class Variation {
-    varying: PairIndex;
-    explicit: PairIndex;
-    places: PairIndex;
-
-    constructor() {
-        this.varying = new PairIndex();
-        this.explicit = new PairIndex();
-        this.places = new PairIndex();
-    }
-
-    // Shared compares bindings and fields by position, separately from
-    // the arguments. Two arguments can have the same closed type.
-    place(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
-        if (mixedEnd(ends, a, b)) {
-            this.places.insert(group, slot, 1);
-        }
-    }
-
-    compareEnds(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
-        if (mixedEnd(ends, a, b)) {
-            this.explicit.insert(group, slot, 1);
-        }
-    }
-
-    // A single element may have an ordinary Rust destructor even when its
-    // container must explicitly visit every live member in reverse order.
-    ordered(program: Program, ends: EndPlan, id: InstanceId, position: uint32): boolean {
-        if (this.explicit.lookup(id.position, position) !== null) {
-            return true;
-        }
-        const body = ends.selection.body(id.position, new Host());
-        for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
-            const binding = rowAt(body.bindings, i);
-            const open = binding.declared;
-            if (open === null || !binding.mode.owned() || ends.operation(binding.type) === 0) {
-                continue;
-            }
-            const kind = program.types.kind(open);
-            if (!kind.same(kindList) && !kind.same(kindArray)) {
-                continue;
-            }
-            const element = program.types.argument(open, 0);
-            const slot = routineSubject(program, ends.selection, id).position(program, element);
-            if (slot !== null && slot === position) {
-                return true;
-            }
-        }
-        return false;
-    }
-}
-
 class Choices {
     readonly program: borrow<Program, program>;
     readonly requirements: borrow<Requirements, requirements>;
@@ -253,13 +189,21 @@ class Choices {
             return leaf(slot, this.closed(id, slot));
         }
         let children = createList<Term>();
+        let images = new IdList<TypeRow>();
         const count = arity(this.program, this.rules.source, type);
         for (let i: uint32 = 0; i < count; i += 1) {
             const part = argument(this.program, this.rules.source, type, type, i);
             const child = this.child(subject, part);
-            appendRow(children, this.project(terms, id, child));
+            const value = this.project(terms, id, child);
+            appendRow(children, value);
+            images.append(value.type);
         }
-        return application(terms, type, children);
+        // Rebuild the physical head from this substitution, including nested
+        // constructors. The written arguments stay in their original slots.
+        const image = is<ClassType>(this.program.types.at(type).shape)
+            ? this.program.types.existing(type, null, images)
+            : this.groups.type(type);
+        return application(terms, image ?? type, children);
     }
 
     arguments(
@@ -361,10 +305,19 @@ function providers(view: Choices, witnesses: mut<List<Witness>>, terms: mut<List
                 continue;
             }
             const start = view.arguments(terms, null, contract, key).first;
+            const family = is<RequirementKey>(key)
+                ? receiverFamily(
+                      view.program,
+                      row.term,
+                      target,
+                      view.requirements.terms().term(contract),
+                      members.providers(i),
+                  )
+                : null;
             if (first.at(i) === 0) {
                 first.replace(i, rowCount(witnesses) + 1);
             }
-            appendRow(witnesses, new Witness(member.need, key, target, row.term, start));
+            appendRow(witnesses, new Witness(member.need, key, target, new WitnessReceiver(row.term, family), start));
         }
     }
     let names = new PairIndex();
@@ -430,7 +383,7 @@ function collect(
             const subject = view.project(terms, id, requirement.subject);
             const args = view.arguments(terms, id, contract, fact.open);
             if (subject.varies || args.varies) {
-                appendRow(clauses, new Bound(id, subject, witness, args.first));
+                appendRow(clauses, new Bound(id, subject, witness, args.first, j));
             }
         }
     }
@@ -443,11 +396,11 @@ function applications(program: Program, witnesses: List<Witness>, terms: List<Te
     for (let i: uint32 = 0; i < rowCount(witnesses); i += 1) {
         const left = rowAt(witnesses, i);
         const key = left.requirement;
-        const receiver = left.receiverClass(program);
+        const receiver = left.family;
         let first = i;
         for (let j: uint32 = 0; j < i; j += 1) {
             const right = rowAt(witnesses, j);
-            const candidate = right.receiverClass(program);
+            const candidate = right.family;
             if (
                 receiver === null
                     ? candidate !== null || !left.receiver.same(right.receiver)
@@ -535,7 +488,7 @@ function include(
     groups: Uint32Vector,
     terms: List<Term>,
     count: uint32,
-): void {
+): uint32 {
     for (let i: uint32 = 0; i < rowCount(clauses); i += 1) {
         const prior = rowAt(clauses, i);
         if (
@@ -555,10 +508,12 @@ function include(
             }
         }
         if (equal) {
-            return;
+            return i;
         }
     }
+    const index = rowCount(clauses);
     appendRow(clauses, bound);
+    return index;
 }
 
 // A shape contributes its representation, an operation its own capability.
@@ -685,7 +640,7 @@ function copyDemand(view: Choices): PairIndex {
     return move(required);
 }
 
-function releaseDemand(view: Choices, ends: EndPlan): PairIndex {
+function releaseDemand(view: Choices, ends: EndPlan, origins: mut<PairIndex>): PairIndex {
     let required = new PairIndex();
     let selected = new PairIndex();
     for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
@@ -697,6 +652,10 @@ function releaseDemand(view: Choices, ends: EndPlan): PairIndex {
         for (let j: uint32 = 0; j < definition.requirements.count(); j += 1) {
             const row = view.requirements.at(definition.requirements.at(j));
             if (!row.fieldOnly && is<End>(view.requirements.need(row.need).fact)) {
+                const slot = view.slot(id, view.requirements.terms().term(row.subject));
+                if (slot !== null) {
+                    origins.insert(i, slot, row.need.position);
+                }
                 demand(view, required, id, row.subject);
             }
         }
@@ -707,6 +666,9 @@ function releaseDemand(view: Choices, ends: EndPlan): PairIndex {
                 continue;
             }
             const ordered = view.positions.ordered(view.program, ends, id, position);
+            let total: TypeId | null = null;
+            let withExecutor: TypeId | null = null;
+            const base = position * 4;
             for (let j: uint32 = 0; j < rowCount(members); j += 1) {
                 const member = rowAt(members, j);
                 if (!is<Id<InstanceKey>>(member)) {
@@ -714,9 +676,21 @@ function releaseDemand(view: Choices, ends: EndPlan): PairIndex {
                 }
                 const value = view.closed(member, position);
                 const operation: uint32 = ordered && ends.nativeEnd(value) ? 1 : ends.operation(value);
-                if (operation !== 0) {
-                    selected.insert(i, position * 4 + operation, value.position);
+                if (operation === 1) {
+                    total = value;
+                } else if (operation === 3) {
+                    withExecutor = value;
+                } else if (operation !== 0) {
+                    selected.insert(i, base + operation, value.position);
                 }
+            }
+            // One fallible invocation also handles total suppliers. Asking for
+            // the converse would lose the failure or reject a valid owner.
+            if (total !== null && selected.lookup(i, base + 2) === null) {
+                selected.insert(i, base + 1, total.position);
+            }
+            if (withExecutor !== null && selected.lookup(i, base + 4) === null) {
+                selected.insert(i, base + 3, withExecutor.position);
             }
         }
     }
@@ -782,30 +756,8 @@ function endSuppliers(
     return move(result);
 }
 
-// Determine the two roles before looking at a concrete substitution. A
-// parameter used only through shared references can be unsized itself.
-function storageRole(view: Choices, id: InstanceId, type: TypeId): boolean {
-    const body = view.rules.written.body(id);
-    const result = body.signature.result;
-    if (storesSlot(view.program, result.type, result.mode.read(), type)) {
-        return true;
-    }
-    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
-        const binding = rowAt(body.bindings, i);
-        if (!binding.temporary && storesSlot(view.program, binding.type, binding.mode.read(), type)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-const unsizedRead: uint32 = 1;
-const associatedRead: uint32 = 2;
-const additionalRead: uint32 = 3;
-
-function readDemand(view: Choices, copies: PairIndex, words: PairIndex, owners: mut<PairIndex>): PairIndex {
-    let reads = new PairIndex();
-    const text = ScalarSet.member(kindString);
+function readDemand(view: Choices, copies: PairIndex, words: PairIndex, owners: mut<PairIndex>): ReadHeads {
+    let reads = new ReadHeads(view.rules.mixed);
     for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         if (!view.selected.facts.index.body(i)) {
@@ -821,19 +773,21 @@ function readDemand(view: Choices, copies: PairIndex, words: PairIndex, owners: 
             for (let j: uint32 = 0; j < rowCount(body.signature.parameters); j += 1) {
                 const row = body.binding(rowAt(body.signature.parameters, j));
                 const slot = view.slot(id, row.type);
-                if (slot === null || !row.mode.read() || reads.lookup(i, slot) !== null) {
+                if (slot === null || !row.mode.read()) {
                     continue;
                 }
                 if (words.lookup(i, slot * 2) !== null || words.lookup(i, slot * 2 + 1) !== null) {
                     continue;
                 }
-                const domain = view.program.types.scalarBases(row.type);
-                if (domain !== null && text !== null && !domain.contains(text)) {
-                    continue;
-                }
+                const receiver = subject.owner;
+                const inherited = receiver !== null && slot < subject.offset;
+                const readOnly =
+                    receiver !== null && view.rules.fieldReads.unsized(view.groups.type(receiver).position, slot);
                 const owned =
-                    slot < subject.offset || copies.lookup(i, slot) !== null || storageRole(view, id, row.type);
-                reads.insert(i, slot, !owned ? unsizedRead : domain === null ? additionalRead : associatedRead);
+                    (inherited && !readOnly) ||
+                    copies.lookup(i, slot) !== null ||
+                    (!inherited && storageRole(view.program, body, row.type));
+                reads.record(view.program, i, slot, row.type, owned);
             }
         }
     }
@@ -846,7 +800,7 @@ function readDemand(view: Choices, copies: PairIndex, words: PairIndex, owners: 
         const first = view.groups.instance(id);
         const subject = routineSubject(view.program, view.selected, id);
         for (let j: uint32 = 0; j < subject.count; j += 1) {
-            if ((reads.lookup(first.position, j) ?? 0) === associatedRead) {
+            if (reads.projects(first.position, j)) {
                 owners.insert(view.program.types.representation(subject.actual(view.program, j)).position, 0, 1);
             }
         }
@@ -854,22 +808,51 @@ function readDemand(view: Choices, copies: PairIndex, words: PairIndex, owners: 
     return move(reads);
 }
 
-// An overload may dispatch on a borrowed scalar only if the selector
-// never supplies an owned input, a writable place or the result.
-export function readSelector(program: Program, key: OverloadKey): boolean {
-    if ((overloadSelector(program, key, null) ?? 1) === 0) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < program.types.parameterCount(key.signature); i += 1) {
-        if ((overloadSelector(program, key, i) ?? 1) === 0 && !program.types.parameterAccess(key.signature, i).read()) {
-            return false;
+function evaluationTerms(view: Choices, terms: mut<List<Term>>, operands: mut<PairIndex>): PairIndex {
+    let starts = new PairIndex();
+    for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        if (!view.selected.facts.index.body(i) || !view.groups.instance(id).same(id)) {
+            continue;
+        }
+        const definition = view.rules.written.at(id);
+        const own = definition.own;
+        if (own === null) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < definition.requirements.count(); j += 1) {
+            const row = view.requirements.at(definition.requirements.at(j));
+            const fact: borrow<Fact> = view.requirements.need(row.need).fact;
+            const type = view.requirements.terms().term(row.subject);
+            if (
+                (is<Constant>(fact) && fact.identity) ||
+                (is<Choice>(fact) && fact.disposal) ||
+                (is<End>(fact) && !row.fieldOnly && view.program.types.kind(type).same(kindRecord))
+            ) {
+                const value = view.project(terms, id, row.subject);
+                operands.insert(i, j, rowCount(terms));
+                appendRow(terms, value);
+            }
+        }
+        for (let j: uint32 = 0; j < view.requirements.evaluationCount(own); j += 1) {
+            const tuple = view.requirements.evaluationAt(own, j);
+            let parts = createList<Term>();
+            for (let k: uint32 = 0; k < rowCount(tuple.arguments); k += 1) {
+                appendRow(parts, view.project(terms, id, rowAt(tuple.arguments, k)));
+            }
+            starts.insert(i, j, rowCount(terms));
+            for (let k: uint32 = 0; k < rowCount(parts); k += 1) {
+                appendRow(terms, rowAt(parts, k));
+            }
         }
     }
-    return true;
+    return move(starts);
 }
 
 export class Bounds {
-    private readonly reads: PairIndex;
+    readonly operands: PairIndex;
+    readonly evaluations: PairIndex;
+    private readonly reads: ReadHeads;
     readonly readOwners: PairIndex;
     private readonly byNeed: PairIndex;
     readonly witnesses: List<Witness>;
@@ -879,6 +862,8 @@ export class Bounds {
     private readonly policies: PairIndex;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
+    readonly memberClauses: PairIndex;
+    readonly called: PairIndex;
     readonly scalars: List<ScalarBound>;
     private readonly groups: Uint32Vector;
     private readonly implementations: Uint32Vector;
@@ -902,6 +887,9 @@ export class Bounds {
         let scalars = createList<ScalarBound>();
         const operations = providers(view, witnesses, terms);
         collect(view, terms, direct, scalars, operations);
+        let operands = new PairIndex();
+        this.evaluations = evaluationTerms(view, terms, operands);
+        this.operands = move(operands);
         this.byNeed = move(operations);
         this.scalars = move(scalars);
         this.cells = cellDemand(view);
@@ -920,25 +908,26 @@ export class Bounds {
         let owners = new PairIndex();
         this.reads = readDemand(view, modes, words, owners);
         this.words = move(words);
+        for (let i: uint32 = 0; i < rules.types.count(); i += 1) {
+            const owner = rules.types.at(i);
+            if (program.types.kind(owner).same(kindNominal) && program.types.applied(owner)) {
+                const head = groups.type(owner).position;
+                for (let j: uint32 = 0; j < program.types.argumentCount(owner); j += 1) {
+                    if (rules.fieldReads.projects(head, j)) {
+                        owners.insert(program.types.representation(program.types.argument(owner, j)).position, 0, 1);
+                    }
+                }
+            }
+        }
         this.readOwners = move(owners);
         this.copies = move(modes);
-        const releases = releaseDemand(view, ends);
+        let origins = new PairIndex();
+        const releases = releaseDemand(view, ends, origins);
         let foreign = new PairIndex();
         let demands = new PairIndex();
         this.suppliers = endSuppliers(view, ends, releases, foreign, demands);
         const links = endLinks(program, rules.source, groups, rules.types, foreign);
-        let policies = new PairIndex();
-        for (let i: uint32 = 0; i < demands.count(); i += 1) {
-            const subject = new Id<TypeRow>(demands.valueAt(i));
-            const key = demands.rightAt(i);
-            if (
-                foreign.lookup(subject.position, key % 4) !== null ||
-                links.lookup(groups.type(subject).position, 0) !== null
-            ) {
-                const first = groups.instance(new Id<InstanceKey>(demands.leftAt(i)));
-                policies.insert(first.position, key, 1);
-            }
-        }
+        const policies = endPolicies(groups, demands, foreign, origins);
         let nativeRoutes = new PairIndex();
         for (let i: uint32 = 0; i < demands.count(); i += 1) {
             const first = groups.instance(new Id<InstanceKey>(demands.leftAt(i)));
@@ -958,17 +947,23 @@ export class Bounds {
         const implementations = applications(program, witnesses, terms);
         const sets = contracts(witnesses, implementations);
         let clauses = createList<Bound>();
+        let members = new PairIndex();
+        let called = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(direct); i += 1) {
             const bound = rowAt(direct, i);
             const key = bound.witness;
             const count = rowAt(witnesses, key).parameters(program);
-            include(clauses, bound, sets, terms, count);
+            const clause = include(clauses, bound, sets, terms, count);
+            members.insert(bound.routine.position, bound.position, clause);
+            called.insert(clause, rowAt(witnesses, key).need.position, 1);
         }
         this.groups = move(sets);
         this.implementations = move(implementations);
         this.witnesses = move(witnesses);
         this.arguments = move(terms);
         this.clauses = move(clauses);
+        this.memberClauses = move(members);
+        this.called = move(called);
     }
     suppliesEnd(type: TypeId, owner: TypeId, fails: boolean): boolean {
         const offset: uint32 = this.plainLayout(owner) ? 2 : 0;
@@ -996,15 +991,15 @@ export class Bounds {
     }
 
     unsized(id: InstanceId, position: uint32): boolean {
-        return (this.reads.lookup(id.position, position) ?? 0) === unsizedRead;
+        return this.reads.unsized(id.position, position);
     }
 
     projectsRead(id: InstanceId, position: uint32): boolean {
-        return (this.reads.lookup(id.position, position) ?? 0) === associatedRead;
+        return this.reads.projects(id.position, position);
     }
 
     addsRead(id: InstanceId, position: uint32): boolean {
-        return (this.reads.lookup(id.position, position) ?? 0) === additionalRead;
+        return this.reads.extra(id.position, position) !== null;
     }
 
     copyBound(id: InstanceId, position: uint32): string | null {

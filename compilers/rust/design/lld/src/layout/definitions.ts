@@ -1,6 +1,8 @@
+import { Disposals } from "./questions.js";
+import type { ReadHeads } from "./union.js";
 import type { Language, Supply } from "@program/targets/needs/answers";
 import type { Requirements } from "@program/targets/needs/carry";
-import type { Need, NeedId, Answer, Rules } from "@program/targets/needs/need";
+import type { Need, NeedId, Answer, Rules, Parameter } from "@program/targets/needs/need";
 import type { Range } from "@program/targets/needs/range";
 import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Groups } from "@program/targets/needs/groups";
@@ -10,6 +12,8 @@ import type { Constructors } from "./constructors.js";
 import type { Joins } from "./joins.js";
 import type { EndPlan } from "./ends.js";
 /** [lld]
+ * An identity or disposal over a composite subject requires the entire applied type. Carry it unchanged over a non-expanding edge, including a native generic handle.
+ * Represent read parameters of a class once, before native storage arguments, in source position order. Share each slot across all fields and methods of that type. A projection needs no slot.
  * Read each routine binder once from the declared subject, skipping aliases. Compare its applications only for different end handling, never for whether to quantify the binder.
  * Retain the collapse-prone union patterns of the shared definitions next to their native layout choices.
  * Share the local class declaration index between native copies and constructor projections.
@@ -25,7 +29,7 @@ import type { EndPlan } from "./ends.js";
  * Read the supplied operations for the whole record at its declared End. Join failure and executor
  * independently. A storage end consumes the record through that operation even when it is not a bare binder.
  * Keep a record parameter generic if all its fields use native destruction, even for a single application.
- * Keep copy requirements on the routine or the conditional implementation that uses them.
+ * Keep copy and consuming end requirements on the routine or the conditional implementation that uses them. A field's consuming end does not constrain an unrelated borrowing method.
  * Index a declared class by its source identity to read the written fields independently of any caller.
  * A native word shape requires its element bound on the enclosing declaration. Forward an atomic operation through the corresponding open subject.
  * Compare layout duties through the published binding map of the written definition. Discarded branches have no application binding.
@@ -82,8 +86,9 @@ import type { Bounds, NativeRequirements } from "./bounds.js";
 
 /** [lld] Resolve native obligations before forming groups. No output names or representative-dependent input. */
 export class NativeForms implements Language {
-    /** [lld] The reviewed native forms need no extra parameter and no separate body.
-     * Keep the rule table empty. Read storage through the program. */
+    readonly mixed: Parameter;
+    /** [lld] Register Read and owner types once. Each need alone remains native.
+     * Supply the registered answer to the combined head after propagation. */
     constructor(program: Program) {
         design();
     }
@@ -125,9 +130,11 @@ export class Families {
     /** [lld] All obligations for declarations and all suppliers by original call site. */
     readonly requirements: borrow<Requirements, requirements>;
     /** [lld] The joined body for each definition and each arrow built on a retained side. */
+    readonly fieldReads: borrow<ReadHeads, rules>;
     readonly written: borrow<WrittenDefinitions, rules>;
     readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
+    readonly disposals: Disposals;
     readonly source: borrow<Definitions, rules>;
     /** [lld] Borrow the partition owned by requirements. */
     groups(): borrow<Groups, this> {
@@ -141,6 +148,19 @@ export class Families {
     bindingStorage(body: SelectedBody, ref: BindingRef): TypeId {
         design();
     }
+    /** [lld] Resolve the native constructor of an identity or disposal operand,
+     * or the recursive release implementation of a record. Never take the
+     * projected arguments from this lookup. Index once across supplied rows. */
+    operandHead(index: uint32): TypeId | null {
+        design();
+    }
+
+    /** [lld] Look up the operation of the written record need, joining failure
+     * and executor use independently. Its physical head supplies only a name. */
+    recordOperation(id: NeedId): uint32 {
+        design();
+    }
+
     /** [lld] The written end joins failure and executor needs across applications. Use the mapped physical binding and variation of the slot to decide if Rust must perform work. A closed binding uses its own release plan. */
     bindingEnd(body: SelectedBody, ref: BindingRef): BindingEnd {
         design();
@@ -185,6 +205,28 @@ export class Families {
 
     /** [lld] An application of a nominal constructor parameter uses its associated type and has no extra field slot. Use a field slot only for distinct opaque storage. An atomic word is the associated cell of its declared element. */
     fieldSlot(type: TypeId, field: uint32): uint32 | null {
+        design();
+    }
+    /** [lld] On a class storing a callback record, name one additional read type for each
+     * owner parameter also used as that record's read referent. All matching fields share it.
+     * The two directions map class positions to storage positions and back. */
+    readSlot(owner: TypeId, position: uint32): uint32 | null {
+        design();
+    }
+    readOwner(owner: TypeId, position: uint32): uint32 | null {
+        design();
+    }
+    /** [lld] Honor the declaration's failure proof on each pointer field, including a total
+     * supplier for an open field. A signature that also occurs outside a field must
+     * still support its own selected failures. Index position zero by signature for
+     * failure and positions one onward for scalar input adaptations. */
+    callbackFails(signature: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] The scalar input of a function type held by an open callback field keeps
+     * the reference of that field at every use, including closed indirect calls. */
+    callbackScalar(signature: TypeId, position: uint32): boolean {
         design();
     }
 

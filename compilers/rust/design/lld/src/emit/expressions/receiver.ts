@@ -1,5 +1,6 @@
 import type { Block } from "../../tree/block.js";
 /** [lld]
+ * Supply the arguments of an applied unit struct at construction. It has no field from which Rust could infer a const parameter.
  * Resolve the physical owner and its fields through the binding correspondence.
  * Keep the written binding for order, address, modes and generic obligations.
  * If direct construction does not apply, combine a provisional field or receiver declaration with its first unconditional installation in the same block. Preserve the statement order and keep conditional slots separate.

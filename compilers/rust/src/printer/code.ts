@@ -13,7 +13,6 @@ import {
     ReadAddress,
     TextSlice,
 } from "../tree/choices.js";
-import { pathArguments } from "./types.js";
 import { conditional, logical, optionalPredicate, mapped } from "./condition.js";
 import {
     Absurd,
@@ -76,7 +75,7 @@ import {
 } from "../tree/expression.js";
 import { ArrowForm, type Type } from "../tree/type.js";
 import { instructionCast, MachinePrinter } from "./machine.js";
-import { functionItem, jobCall, jobEnd, jobStart, printType } from "./types.js";
+import { functionItem, jobCall, jobEnd, jobStart, printType, pathArguments } from "./types.js";
 import { adjustmentEnd, adjustmentStart, runtimeExpression } from "./runtime.js";
 import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
@@ -694,6 +693,7 @@ function independent(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: 
     out.text("Box::new(move |invoke| if invoke { ");
     openCall(out, row.effect);
     out.path(row.path);
+    pathArguments(out, tree, row.actuals);
     out.text(capture === null ? "()" : "(environment)");
     closeCall(out, row.effect, null);
     out.text(
@@ -714,7 +714,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         return independent(out, tree, row, capture);
     }
     if (row.form.pointer) {
-        return functionItem(out, row);
+        return functionItem(out, tree, row);
     }
     if (row.form.job) {
         jobStart(out, false, row.form.exclusive);
@@ -723,7 +723,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         } else {
             expression(out, tree, capture.object);
         }
-        return jobEnd(out, row, capture);
+        return jobEnd(out, tree, row, capture);
     }
     if (row.form.once) {
         if (capture !== null) {
@@ -733,12 +733,13 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         }
         out.text("move || ");
         out.path(row.path);
+        pathArguments(out, tree, row.actuals);
         return out.text(capture === null ? "()" : "(&environment) }");
     }
     out.path(row.alias);
     if (capture === null) {
         out.text("::Plain(");
-        functionItem(out, row);
+        functionItem(out, tree, row);
         return out.text(")");
     }
     out.text("::");

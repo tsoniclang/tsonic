@@ -1,5 +1,6 @@
 import type { FieldStorage } from "../tree/choices.js";
 /** [lld]
+ * Allocate one identity trait name for all requested type constants.
  * Keep structural question names indexed by the declared need.
  * Name an associated payload by its full declared pattern, never by a single observed arm.
  * Store the names of the applied constructor traits in native domain order.
@@ -30,6 +31,9 @@ export class StructNames {
     joins: List<string>;
     questions: List<string>;
     constructors: List<string>;
+    typeKey: string;
+    dispose: string;
+    tryDispose: string;
     readForm: string;
     endMarker: string;
     /** [lld] The native associated marker of each consuming operation has its own local trait. */

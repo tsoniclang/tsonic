@@ -55,7 +55,8 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
     const path = page.layout.structs.path(type);
     frame.tree.usage.name(path);
     const marker = page.layout.families.marker(page.program, page.layout.fields, type);
-    const actuals = marker === null ? null : frame.type(page, receiver).actuals;
+    const explicit = marker !== null || (values.count === 0 && page.layout.families.applied(type));
+    const actuals = explicit ? frame.type(page, receiver).actuals : null;
     return frame.expression(
         new ObjectValue(path, values, needsStride(page.program, page.layout.boxes, type), marker, actuals),
     );

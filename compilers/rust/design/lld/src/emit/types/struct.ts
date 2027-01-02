@@ -1,4 +1,6 @@
 /** [lld]
+ * Name a read field after its unique bare parameter or else after its declared field.
+ * Use one type argument per read field, in storage order.
  * Emit the environment once for the arrow that owns the written body. The other applications
  * share that body and cannot construct separate records. A selected storage-only arrow may still
  * have captures, even if it needs no callable wrapper.

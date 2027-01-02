@@ -1,17 +1,19 @@
+import { concat } from "../../platform/format.js";
 import type { TypeEnd } from "../../tree/item.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Cleanup } from "@core/storage/layout";
 import { IdList } from "@base/identity/list";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
-import { kindUnion } from "@types/domains/domains";
+import { kindNominal, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
+import { endLink } from "../../layout/ends.js";
 import type { Families } from "../../layout/definitions.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Run } from "../../tree/run.js";
 import { Type } from "../../tree/type.js";
-import type { Forms } from "./typing.js";
+import { type Forms, argument, parameter, readParameter, ReleaseScope } from "./typing.js";
 import { familyBound } from "./constructors.js";
-import { argument, parameter, endBound, endOfParameter, releaseRoute } from "./generic.js";
+import { endBound, endOfParameter, releaseRoute } from "./generic.js";
 
 export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     const families: borrow<Families> = forms.layout.families;
@@ -19,7 +21,7 @@ export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): 
     const declared = families.arity(forms.program, owner);
     let partial = count !== declared;
     for (let i: uint32 = 0; i < count; i += 1) {
-        if (families.fixedRelease(forms.program, owner, i)) {
+        if (i < declared && families.fixedRelease(forms.program, owner, i)) {
             partial = true;
             break;
         }
@@ -29,10 +31,13 @@ export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): 
     }
     let actuals = new IdList<Type>();
     for (let i: uint32 = 0; i < count; i += 1) {
+        const read = families.readOwner(owner, i);
         const actual =
-            i >= declared || families.fixedRelease(forms.program, owner, i)
-                ? argument(tree, forms, null, null, families.storageArgument(forms.program, owner, i))
-                : parameter(i);
+            read !== null
+                ? readParameter(read)
+                : i >= declared || families.fixedRelease(forms.program, owner, i)
+                  ? argument(tree, forms, null, null, families.storageArgument(forms.program, owner, i))
+                  : parameter(i);
         actuals.append(tree.types.add(actual));
     }
     return tree.types.run(actuals);
@@ -43,11 +48,11 @@ export function applyEnd(tree: mut<Tree>, forms: Forms, owner: TypeId, end: mut<
     end.releaseParameters = bindParameters(tree, forms, owner, links);
     end.releaseArguments = releaseArguments(tree, forms, owner);
     if (end.releaseParameters !== null) {
-        end.predicates = bindFields(tree, forms, owner, links);
+        end.predicates = bindFields(tree, forms, owner);
     }
 }
 
-function bindFields(tree: mut<Tree>, forms: Forms, owner: TypeId, links: PairIndex): Run<Type> | null {
+function bindFields(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     const fields = forms.program.fieldsOf(owner);
     if (fields === null || forms.layout.nativeEnd(owner)) {
         return null;
@@ -61,16 +66,12 @@ function bindFields(tree: mut<Tree>, forms: Forms, owner: TypeId, links: PairInd
         const field = forms.program.field(forms.program.at(fields, i));
         const name = endBound(forms.layout, field.type, true);
         if (name !== null) {
-            let subject = argument(tree, forms, owner, field.declared, field.type);
-            const child = families.groups().type(field.type);
-            const open =
-                links.lookup(child.position, 0) !== null &&
-                forms.layout.releaseExecutor(field.type) === null &&
-                forms.layout.releaseExecutor(owner) === null &&
-                forms.layout.stepGroup(owner) === null;
-            const bound = open ? releaseRoute(forms.layout, name) : name;
+            const scope: ReleaseScope | TypeId = forms.program.types.kind(owner).same(kindNominal)
+                ? new ReleaseScope(owner)
+                : owner;
+            let subject = argument(tree, forms, scope, field.declared, field.type);
             let bounds = new IdList<Type>();
-            bounds.append(tree.types.add(new Type(bound, null, null, null)));
+            bounds.append(tree.types.add(new Type(name, null, null, null)));
             subject.declared = 0;
             subject.bounds = tree.types.run(bounds);
             predicates.append(tree.types.add(subject));
@@ -99,17 +100,32 @@ function bindParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, links: Pai
             const value = families.argument(forms.program, owner, owner, i);
             const name = endBound(forms.layout, value, ordered);
             const open =
-                links.lookup(layout.position, i + 1) !== null &&
+                endLink(links, layout, i, forms.layout.releasing.throws(value)) &&
                 forms.layout.releaseExecutor(value) === null &&
                 forms.layout.releaseExecutor(owner) === null &&
                 !forms.layout.nativeEnd(owner) &&
                 forms.layout.stepGroup(owner) === null;
             slot.requirement = name !== null && open ? releaseRoute(forms.layout, name) : name;
         }
+        if (families.fieldReads.unsized(layout.position, i)) {
+            slot.requirement = "?Sized";
+        } else if (families.fieldReads.projects(layout.position, i)) {
+            const prior = slot.requirement;
+            const bound = concat("crate::tsonic_types::", forms.layout.structs.readForm);
+            slot.requirement = prior === null ? bound : concat(prior, concat(" + ", bound));
+        }
         if (families.projects(owner, i)) {
             slot.requirement = familyBound(forms, families.storageArgument(forms.program, owner, i), slot.requirement);
         }
         slots.append(tree.types.add(slot));
+    }
+    for (let i = count; i < families.width(forms.program, owner); i += 1) {
+        const source = families.readOwner(owner, i);
+        if (source !== null) {
+            let read = readParameter(source);
+            read.requirement = "?Sized";
+            slots.append(tree.types.add(read));
+        }
     }
     return slots.count() === 0 ? null : tree.types.run(slots);
 }

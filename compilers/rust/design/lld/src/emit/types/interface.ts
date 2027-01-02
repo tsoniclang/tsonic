@@ -1,5 +1,13 @@
 import type { OutputModules } from "../../selection/modules.js";
 /** [lld]
+ * Give each static member admitting an executor a distinct associated
+ * context. Its checked implementation determines whether the input is unit,
+ * an executor loan or further projections. Erased interfaces retain one ABI.
+ * A bare read-only trait argument is borrowed uniformly, including when
+ * the implementing body takes a scalar by value. Copy that scalar in the
+ * implementation. Keep the native string slice on both sides.
+ * Bind the class parameters of a uniform implementation also for a fixed parameterized contract.
+ * Carry each member's predicates onto that implementation.
  * Use the implementation equivalence from layout for both collecting methods and emitting one impl. Bind the class slots only on an open receiver.
  * Refer to the conditional field capability of the selected structural question. Both tests and reads use its checked positive arms.
  * Emit the type and operations of each native union projection together.
@@ -29,7 +37,7 @@ import type { DeliveryKey } from "@core/storage/key";
 import type { mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Tree } from "../../tree/tree.js";
-import { type Forms } from "./typing.js";
+import type { Forms } from "./typing.js";
 
 export function trait(
     tree: mut<Tree>,

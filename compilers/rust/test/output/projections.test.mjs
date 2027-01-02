@@ -1,3 +1,4 @@
+import { checkReadParameters } from "../architecture/read-parameters.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { checkClient, emit, emitText } from "./source.mjs";
@@ -123,10 +124,12 @@ test("an indirect call saves a copy of a loaned argument without moving the refe
     `);
     assert.match(
         project.files.map(file => file.text).join("\n"),
-        /struct Listener<T: \?Sized>\s*\{[^}]*handler: fn\(&T\) -> bool/,
+        /struct Listener<T: \?Sized>\s*\{[^}]*handler: fn\(&T\) -> (?:[\w:]+::)?Result<bool/,
     );
+    checkReadParameters(body, [["notify", 0]], { matches: 0, notify: 1, run: 0 });
     assert.match(body, /listener: &Listener<ReadT>/);
     assert.doesNotMatch(body, /let \w+ = \*item;/);
+    assert.doesNotMatch(body, /match \(&listener\.handler\)/);
     checkClient(project, "assert!(library::run());");
 });
 

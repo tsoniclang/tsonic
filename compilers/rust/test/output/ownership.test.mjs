@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { checkClient, emit } from "./source.mjs";
+import { checkReadParameters } from "../architecture/read-parameters.mjs";
 
 function compile(text) {
     const { project, diagnostic } = emit(text);
@@ -275,6 +276,12 @@ export function fallible(task: owned<Task<int32>>): void {
 }`);
         const text = project.files.map(file => file.text).join("\n");
         assert.equal(text.match(/impl TryRelease for Value\b/g)?.length, 1);
+        const heads = [...text.matchAll(/impl<([^\n]+)> (\w+)<T, U> \{([\s\S]*?)\n\}/g)];
+        for (const owner of ["Map", "Order"]) {
+            const lengths = heads.filter(([, , name, body]) => name === owner && body.includes("fn len("));
+            assert.equal(lengths.length, 1, owner);
+            assert.doesNotMatch(lengths[0][1], /Release|EndRoute/, owner);
+        }
         checkClient(project, "assert_eq!(library::read()?, 1);");
     });
 }
@@ -299,7 +306,37 @@ export function fallible(task: owned<Task<int32>>): void {
 }`);
     const text = project.files.map(file => file.text).join("\n");
     assert.equal(text.match(/struct Map<T, U>/g)?.length, 1);
+    assert.match(text, /Order<String, U>: (?:[\w:]+::)?Release,/);
+    assert.doesNotMatch(text, /(?:Order|Rows)<String, U>: (?:[\w:]+::)?(?:Try)?EndRoute,/);
+    assert.equal(text.match(/fn clear\(&mut self\)[^{]*where\s+U: (?:[\w:]+::)?TryEndRoute,/g)?.length, 3);
     checkClient(project, "assert_eq!(library::read(std::time::Instant::now())?, 1);");
+});
+
+test("a caller supplying only native leaves retains the callee's marker on that end alone", () => {
+    const { project } = compile(`
+import { Map } from "common:collections";
+import type { Instant } from "std::time";
+function discard<V>(rows: mut<Map<string, V>>): void { rows.clear(); }
+export function erased(tick: owned<Instant>): uint32 {
+    let plain = new Map<string, Instant>();
+    plain.set("first", move(tick));
+    plain.clear();
+    return plain.len();
+}
+export function close(one: owned<Task<int32>>, two: owned<Task<string>>): void {
+    let ints = new Map<string, Task<int32>>();
+    ints.set("second", move(one));
+    discard<Task<int32>>(ints);
+    let strings = new Map<string, Task<string>>();
+    strings.set("third", move(two));
+    discard<Task<string>>(strings);
+}`);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/fn discard</g)?.length, 1);
+    assert.match(text, /fn discard<T: (?:[\w:]+::)?TryEndRoute>/);
+    assert.doesNotMatch(text, /for<'\w+> [TU]: (?:[\w:]+::)?TryEndRoute/);
+    assert.doesNotMatch(text, /(?:Try)?EndRoute for (?:[\w:]+::)?Map</);
+    checkClient(project, "assert_eq!(library::erased(std::time::Instant::now())?, 0);");
 });
 
 test("a shared mutex forwards the selected cell end through a reference counted owner", () => {
@@ -318,6 +355,11 @@ export function failing(task: owned<Task<int32>>): void {
     assert.equal(text.match(/struct Mutex<T>/g)?.length, 1);
     assert.equal(text.match(/struct Rc<T>/g)?.length, 1);
     assert.match(text, /Self::release\(&mut self\)/);
+    assert.match(text, /impl<T: (?:[\w:]+::)?TryRelease> Rc<T>/);
+    assert.doesNotMatch(text, /(?:Try)?EndRoute for (?:[\w:]+::)?Mutex</);
+    assert.match(text, /\btrait TryEndRoute\b/);
+    assert.equal(text.match(/fn new\(value: T\)[^{]*where\s+T: (?:[\w:]+::)?TryEndRoute,/g)?.length, 2);
+    assert.doesNotMatch(text, /\bEndRoute\b/);
     checkClient(project, "assert_eq!(library::read(Some(std::time::Instant::now()))?, 1);");
 });
 
@@ -340,3 +382,175 @@ export function retire(one: owned<Task<int32>>, two: owned<Task<string>>): void 
     assert.equal(text.match(/struct Mutex<T>/g)?.length, 1);
     checkClient(project, "assert_eq!(library::ordinary()?, 3);");
 });
+
+test("one native body exchanges a boolean, two integer widths and a pointer", () => {
+    const { project, diagnostic } = emit(`
+        import { Word, init, store, load, compareExchange, exchange } from "lang:atomic";
+        import { Copy, Plain, ThreadBound } from "lang:capabilities";
+        import { attr, native } from "lang:attributes";
+        attr(native({ category: "handle", identity: true, runtime: "pointer.Pointer", types: [{ storage: "absent", takes: "any" }] }));
+        declare class Address<T extends Plain> implements Copy, ThreadBound {}
+        function rotate<T extends Copy>(a:T, b:T): origins<T, a | b> {
+            const word: Word<T> = init<T>(a);
+            store<T, 2>(word, b);
+            const next = load<T, 1>(word);
+            compareExchange<T, 3, 1>(word, next, a);
+            return exchange<T, 0>(word, b);
+        }
+        export function bit(a:boolean,b:boolean): boolean { return rotate<boolean>(a,b); }
+        export function small(a:int8,b:int8): int8 { return rotate<int8>(a,b); }
+        export function big(a:uint64,b:uint64): uint64 { return rotate<uint64>(a,b); }
+        export function address(a:Address<int32>,b:Address<int32>): Address<int32> {
+            return rotate<Address<int32>>(a,b);
+        }`);
+    assert.equal(diagnostic, null);
+    const all = project.files.map(file => file.text).join("\n");
+    assert.equal(all.match(/\bfn rotate\w*\s*</g)?.length, 1, all);
+    assert.match(all, /\bfn rotate<T:\s*(?:tsonic_runtime::atomic::)?Scalar>/);
+    assert.match(all, /::compare_exchange\([^;]*AcqRel,\s*(?:[\w:]*::)?Acquire/);
+    assert.match(all, /::store\([^;]*Release/);
+    assert.match(all, /::swap\([^;]*Relaxed/);
+    assert.doesNotMatch(all, /\bFetchAdd\b/);
+    checkClient(
+        project,
+        `
+        assert!(library::bit(true, false));
+        assert_eq!(library::small(-3, 7), -3);
+        assert_eq!(library::big(u64::MAX, 0), u64::MAX);
+        let mut x = 2i32;
+        let mut y = 3i32;
+        let p = core::ptr::NonNull::from(&mut x);
+        let q = core::ptr::NonNull::from(&mut y);
+        assert_eq!(library::address(&p, &q), p);
+    `,
+    );
+});
+
+test("a forwarded atomic addition requires the integer operation alone", () => {
+    const { project, diagnostic } = emit(`
+        import { Word, init, fetchAdd } from "lang:atomic";
+        import { Copy } from "lang:capabilities";
+        function bump<T extends Copy>(word:Word<T>, delta:T): origins<T, word | delta> { return fetchAdd<T,0>(word, delta); }
+        function apply<T extends Copy>(word:Word<T>, delta:T): origins<T, word | delta> { return bump<T>(word, delta); }
+        export function added(a:int32,b:int32):int32 {
+            const word:Word<int32> = init<int32>(a);
+            return apply<int32>(word,b);
+        }`);
+    assert.equal(diagnostic, null);
+    const all = project.files.map(file => file.text).join("\n");
+    for (const name of ["apply", "bump"]) {
+        assert.match(all, new RegExp("fn " + name + "<T: (?:tsonic_runtime::atomic::)?FetchAdd>"));
+    }
+    checkClient(project, "assert_eq!(library::added(5, 6), 5);");
+});
+
+test("a plain callback borrows its only type and a storing class reuses the same referent", () => {
+    const { body, project } = compile(`
+        type Listener<T> = { handler: (item:T) => boolean };
+        function notify<T>(listener:Listener<T>, item:T):boolean {
+            return listener.handler(item);
+        }
+        class Bus<T> {
+            items:origins<T[],items>;
+            listener:origins<Listener<T>,listener>;
+            constructor(items:owned<T[]>, listener:owned<Listener<T>>) {
+                this.items=move(items);
+                this.listener=move(listener);
+            }
+            notify(item:T):boolean { return this.listener.handler(item); }
+        }
+        function matches(item:string):boolean {return item==="read";}
+        function positive(item:int32):boolean {return item>0;}
+        export function run():boolean {
+            const listener:Listener<string>={handler:matches};
+            if (!notify<string>(listener,"read")) return false;
+            const bus=new Bus<string>(["hello"],move(listener));
+            const numbers:Listener<int32>={handler:positive};
+            const ints=new Bus<int32>([0],move(numbers));
+            return bus.notify("read") && !bus.notify("miss") && ints.notify(3) && !ints.notify(0);
+        }
+    `);
+    const code = project.files.map(row => row.text).join("\n");
+    checkReadParameters(code, [["Bus", 0]], {
+        run: 0,
+        notify: 1,
+        "Bus::new": 0,
+        "Bus::notify": 0,
+        matches: 0,
+        positive: 0,
+    });
+    assert.match(body, /fn notify<T: \?Sized>\(listener: &Listener<T>, item: &T\)/, code);
+    assert.match(code, /struct Bus<T, ReadT: \?Sized>\s*\{[^}]*listener: Listener<ReadT>/, code);
+    assert.equal(code.match(/\bstruct Bus\b/g)?.length, 1, code);
+    assert.equal(code.match(/\bstruct Listener\b/g)?.length, 1, code);
+    assert.match(body, /\|&a0\|\s+(?:\w+::)*Ok\((?:\w+::)*positive\(a0\)\)/, body);
+    assert.doesNotMatch(body, /ToOwned<|Clone::clone\(|Box::new\(|\bmove \|/);
+    checkClient(project, "assert!(library::run());");
+});
+
+test("the owner position selects a single read shared by two fields and the method", () => {
+    const { project } = compile(`
+        type Listener<T> = { handler: (item:T) => boolean };
+        class Relay<K,V> {
+            key:origins<K,key>;
+            value:origins<V,value>;
+            before:origins<Listener<V>,before>;
+            after:origins<Listener<V>,after>;
+            constructor(key:owned<K>,value:owned<V>,before:owned<Listener<V>>,after:owned<Listener<V>>) {
+                this.key=move(key);
+                this.value=move(value);
+                this.before=move(before);
+                this.after=move(after);
+            }
+            accepts(item:V):boolean {return this.before.handler(item) && this.after.handler(item);}
+        }
+        function matches(item:string):boolean {return item==="read";}
+        function another(item:string):boolean {return item!=="miss";}
+        export function run():boolean {
+            const a:Listener<string>={handler:matches};
+            const b:Listener<string>={handler:another};
+            const relay=new Relay<string,string>("one","two",move(a),move(b));
+            return relay.accepts("read") && !relay.accepts("miss");
+        }
+    `);
+    const code = project.files.map(row => row.text).join("\n");
+    checkReadParameters(code, [["Relay", 1]]);
+    assert.match(code, /struct Relay<T, U, ReadU: \?Sized>\s*\{/, code);
+    assert.match(code, /before: Listener<ReadU>/, code);
+    assert.match(code, /after: Listener<ReadU>/, code);
+    assert.match(code, /fn accepts\([^)]*item: &ReadU\)/, code);
+    assert.doesNotMatch(code, /ReadT\b|fn accepts</);
+    checkClient(project, "assert!(library::run());");
+});
+
+for (const textFirst of [true, false]) {
+    test(`a shared callback field preserves failure and success, text first = ${textFirst}`, () => {
+        const text = "const words:Listener<string>={handler:matches};";
+        const number = "const numbers:Listener<int32>={handler:positive};";
+        const read = 'notify<string>(words,"read")';
+        const testNumber = "notify<int32>(numbers,item)";
+        const { project } = compile(`
+            type Listener<T>={handler:(item:T)=>boolean};
+            function notify<T>(listener:Listener<T>, item:T):boolean {
+                return listener.handler(item);
+            }
+            function matches(item:string):boolean {return item==="read";}
+            function positive(item:int32):boolean {
+                if (item<0) throw new Error("negative");
+                return item>0;
+            }
+            export function run(item:int32):boolean {
+                ${textFirst ? text + number : number + text}
+                return ${textFirst ? read : testNumber} && ${textFirst ? testNumber : read};
+            }
+        `);
+        const code = project.files.map(file => file.text).join("\n");
+        assert.equal(code.match(/\bstruct Listener\b/g)?.length, 1, code);
+        assert.equal(code.match(/\bfn notify\b/g)?.length, 1, code);
+        assert.match(code, /handler: fn\(&T\) -> (?:[\w:]+::)?Result<bool/, code);
+        checkClient(
+            project,
+            "assert!(library::run(1)?);assert!(!library::run(0)?);assert!(library::run(-1).is_err());",
+        );
+    });
+}

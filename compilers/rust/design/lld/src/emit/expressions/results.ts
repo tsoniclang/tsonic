@@ -2,6 +2,8 @@ import type { Cast, Scalar } from "@core/bodies/expressions";
 import type { Calculation } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
 /** [lld]
+ * A proven total indirect call with a wider result consumes that result once. Do not match it again after discharging the failure.
+ * A selected total indirect convention discharges a potential failed call natively. Keep the completed edge and its cleanup at the event. A joined fallible convention still follows the checked failure path.
  * A joined calculation with a real failed departure uses the checked operation even without a fixed fault kind. Retain the checked exclusion when no failure can arise.
  * Owns: The value of an expression at its published event, and the exits its last operation takes.
  * Keep both arms when the lazy right expression needs the payload bound by its left test.

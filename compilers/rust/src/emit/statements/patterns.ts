@@ -1,3 +1,5 @@
+import type { PublishedExpression } from "@program/targets/control/bodies";
+import { Projection } from "@core/bodies/expressions";
 import { joinedRead } from "../types/joins.js";
 import { DirectField } from "../../tree/choices.js";
 import { kindInterface } from "@types/domains/domains";
@@ -6,7 +8,7 @@ import { armNames } from "@program/targets/selection/suggestions";
 import { referenceHome } from "../frame/bindings.js";
 import { ExpressionRef, type Point } from "@core/bodies/structure";
 import { MoveValue, type Use } from "@program/targets/control/events";
-import { type ArmSource, armPath, armWord, selectArm } from "../values/arm.js";
+import { ArmSource, armPath, armWord, selectArm } from "../values/arm.js";
 import { Forms } from "../types/typing.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { nullable, absence } from "../../layout/union.js";
@@ -17,7 +19,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { BindingRef } from "@core/bodies/structure";
-import { is, type mut, type uint32 } from "@platform/core";
+import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
 import type { Fault } from "@types/domains/operators";
 import { BoundCheck, Proven, TestOnly } from "@program/targets/control/events";
@@ -537,6 +539,21 @@ export function projectedArm(
             return projection;
         }
     }
+    const node: borrow<PublishedExpression> = page.body.expression(use.expression).kind;
+    if (
+        is<Projection<Use>>(node) &&
+        page.program.types.open(owner.type) &&
+        optionalPayload(page.program, owner.type) === null
+    ) {
+        const storage = page.unionStorage(node.base.expression, owner.type);
+        const image = page.armImage(storage, owner.type, arm);
+        const actual = new ArmSource(storage, owner.value, owner.loan, owner.write);
+        return readArm(frame, page, use, actual, image);
+    }
+    return readArm(frame, page, use, owner, arm);
+}
+
+function readArm(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, arm: TypeId): ExpressionId | null {
     const selected = checked(frame, page, use, owner, arm);
     if (selected !== null) {
         return selected;

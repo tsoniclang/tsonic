@@ -1,4 +1,10 @@
 /** [lld]
+ * For a declared call returning a bare parameter by shared reference,
+ * read the whole returned place. Optional payload loans instead preserve
+ * the payload's own address. Use the same decision during delivery.
+ * Deliver an open tagged payload using the shared family layout and
+ * the member image. The same mapping supplies a view of the whole family.
+ * Resolve joined arms before any physical conversion.
  * A narrowed read of a joined local uses the declared owner and its checked arm projection.
  * Use the same associated operations for an injection into a projected union and the later tests of its arms.
  * At a written call use the declared signature for access and the caller's applied result for its arms.
@@ -63,7 +69,9 @@ export function readMember(
     design();
 }
 
-/** [lld] Use matches! on the selected alternatives without taking ownership of a tested payload. */
+/** [lld] Use matches! on the selected alternatives without taking ownership of a tested payload.
+ * Keep the written test. After excluding a coincident-arm join, name a tagged
+ * family's variant using the selected storage and the published arm image. */
 export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
     design();
 }

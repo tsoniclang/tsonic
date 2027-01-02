@@ -6,6 +6,7 @@ import {
     type Adjustment,
 } from "./choices.js";
 /** [lld]
+ * A function item retains its explicit generic arguments through every adapter.
  * A supplied operation may qualify its function by the trait that also determines its payload.
  * A qualified constant refers to the trait applied to the exact determining arguments on the unit receiver.
  * Dispatch names an optional static trait path for an associated function with no implicit receiver. The failure convention is independent of the spelling.
@@ -538,6 +539,7 @@ export class TaskStart implements ImplicitlyCopyable {
 }
 
 export class FunctionValue implements ImplicitlyCopyable {
+    actuals: Run<Type> | null;
     readonly alias: string;
     readonly path: string;
     readonly arity: Arity;

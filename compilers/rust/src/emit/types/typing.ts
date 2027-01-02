@@ -1,13 +1,11 @@
-import { constructorType } from "./constructors.js";
 import type { ModuleKey } from "@source/project";
 import { IdList } from "@base/identity/list";
 import { type Carrier, carrierWord } from "@types/rows/carrier";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
-import type { Layout } from "../../layout/layout.js";
-import { fieldLifetimes } from "../../layout/layout.js";
+import { type Layout, fieldLifetimes } from "../../layout/layout.js";
 import type { Lending, LentNames } from "../../layout/origins.js";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, type borrow, is, type mut, type uint32, Error, move } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
 import { scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
@@ -29,13 +27,42 @@ import {
     kindTask,
     kindUInt32,
     kindUnion,
+    kindNominal,
+    kindRecord,
 } from "@types/domains/domains";
-import { type PassingMode, type TypeId, readPassing } from "@types/rows/type-rows";
+import {
+    type PassingMode,
+    type TypeId,
+    readPassing,
+    BoundEntry,
+    Application,
+    Variable,
+    InterfaceType,
+    ConstructorType,
+    type TypeRow,
+} from "@types/rows/type-rows";
 import { nativeOwner, pointerClass } from "../../layout/class.js";
-import { nullable, tagged, readRecord } from "../../layout/union.js";
+import { nullable, tagged, readRecord, absence } from "../../layout/union.js";
 import { representation } from "../../layout/carrier.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
+import type { InstanceId, InstanceKey } from "@core/storage/key";
+import { executorReference, valueExecutor } from "../../layout/driver.js";
+import { resultPassing } from "../../layout/loan.js";
+import { routineSubject } from "@program/targets/parameters/subject";
+import type { Bounds } from "../../layout/bounds.js";
+import type { Families } from "../../layout/definitions.js";
+import { rowAt, rowCount } from "@platform/list";
+import type { Definitions } from "@program/targets/definitions";
+import type { Run } from "../../tree/run.js";
+import type { Joins } from "../../layout/joins.js";
+
+export class ReleaseScope implements ImplicitlyCopyable {
+    readonly owner: TypeId;
+    constructor(owner: TypeId) {
+        this.owner = owner;
+    }
+}
 
 export class Forms {
     readonly program: borrow<Program, program>;
@@ -142,6 +169,15 @@ function machineType(tree: mut<Tree>, forms: Forms, row: Carrier): Type | null {
     return representation(tree, row, program.types.kind(row.element), element, address);
 }
 
+export function readArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    if (!forms.layout.pointer(id, readPassing)) {
+        return valueType(tree, forms, id);
+    }
+    const loan = contentType(tree, forms, id, readPassing, false);
+    const referent = loan === null ? null : loan.inner;
+    return referent === null ? null : tree.types.at(referent);
+}
+
 function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, spelling: Type): Type | null {
     let args = new IdList<Type>();
     const count = forms.layout.families.width(forms.program, id);
@@ -157,12 +193,11 @@ function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, spelling: Type):
         }
         const stored = forms.layout.families.storageArgument(forms.program, id, i);
         if (forms.layout.pointerView(id, i)) {
-            const loan = contentType(tree, forms, stored, readPassing, false);
-            const referent = loan === null ? null : loan.inner;
+            const referent = readArgument(tree, forms, stored);
             if (referent === null) {
                 return null;
             }
-            args.append(referent);
+            args.append(tree.types.add(referent));
             continue;
         }
         if (forms.program.types.kind(stored).same(kindStaticValue)) {
@@ -349,18 +384,20 @@ export function namesOf(tree: mut<Tree>, lending: Lending, names: LentNames): ui
 
 // An open read field is an address even for an application whose scalar
 // could have been passed by value at a closed, non-generic boundary.
-export function borrowedScalar(forms: Forms, owner: TypeId, position: uint32): boolean {
+export function borrowedRecordField(forms: Forms, owner: TypeId, position: uint32): boolean {
     if (!readRecord(forms.program, forms.layout.families.source, owner)) {
         return false;
     }
     const pattern = forms.layout.families.source.record(owner);
+    return pattern !== null && forms.program.types.open(forms.program.types.argument(pattern.pattern, position));
+}
+
+export function borrowedScalar(forms: Forms, owner: TypeId, position: uint32): boolean {
+    if (!borrowedRecordField(forms, owner, position)) {
+        return false;
+    }
     const child = forms.program.types.argument(owner, position);
-    return (
-        pattern !== null &&
-        forms.program.types.open(forms.program.types.argument(pattern.pattern, position)) &&
-        scalarType(forms.program.types.kind(child)) !== null &&
-        !forms.layout.pointer(child, readPassing)
-    );
+    return scalarType(forms.program.types.kind(child)) !== null && !forms.layout.pointer(child, readPassing);
 }
 
 export function fieldType(tree: mut<Tree>, forms: Forms, owner: TypeId, position: uint32): Type | null {
@@ -450,4 +487,499 @@ export function rustPath(tree: mut<Tree>, path: string): string {
         start = at;
     }
     return result;
+}
+
+function pointerType(
+    tree: mut<Tree>,
+    forms: Forms,
+    scope: InstanceId | TypeId | ReleaseScope | null,
+    open: TypeId,
+    id: TypeId,
+): Type {
+    let args = new IdList<Type>();
+    for (let i: uint32 = 0; i < forms.program.types.parameterCount(id); i += 1) {
+        const closed = forms.program.types.parameterType(id, i);
+        const written = forms.program.types.parameterType(open, i);
+        const storage = contentType(tree, forms, closed, forms.program.types.parameterAccess(id, i), false);
+        if (storage === null) {
+            throw new Error("Missing input of a stored function pointer");
+        }
+        const input = argument(tree, forms, scope, written, closed);
+        const passed = forms.layout.families.callbackScalar(id, i)
+            ? new Type("&", tree.types.add(input), null, null)
+            : wrapped(tree, storage, input);
+        args.append(tree.types.add(passed));
+    }
+    if (valueExecutor(forms.layout.selection, id)) {
+        const executor = executorReference(tree, forms.layout.executorPath());
+        if (executor === null) {
+            throw new Error("Missing executor of a stored function pointer");
+        }
+        args.append(tree.types.add(executor));
+    }
+    const output = forms.program.types.resultType(id);
+    const result = contentType(tree, forms, output, resultPassing(forms.program.types.resultBinding(id).access), false);
+    if (result === null) {
+        throw new Error("Missing result of a stored function pointer");
+    }
+    const writtenResult = forms.program.types.resultType(open);
+    let value = result;
+    if (forms.program.types.open(writtenResult)) {
+        const inner = argument(tree, forms, scope, writtenResult, output);
+        value = wrapped(tree, result, inner);
+    }
+    let pointer = new Type(
+        forms.layout.arrow(forms.program, id).plain ? "fn" : "try-fn",
+        tree.types.add(value),
+        null,
+        null,
+    );
+    pointer.actuals = tree.types.run(args);
+    return pointer;
+}
+
+function marker(tree: mut<Tree>, id: TypeId): Type {
+    const unit = tree.types.add(new Type("()", null, null, null));
+    return new Type("", unit, id.position + 1, null);
+}
+
+export function constructorWitness(tree: mut<Tree>, id: TypeId, captures: IdList<Type>): Type {
+    const key = marker(tree, id);
+    if (captures.count() === 0) {
+        return key;
+    }
+    let tuple = new Type("tuple", null, null, null);
+    let actuals = new IdList<Type>();
+    actuals.append(tree.types.add(key));
+    for (let i: uint32 = 0; i < captures.count(); i += 1) {
+        actuals.append(captures.at(i));
+    }
+    tuple.actuals = tree.types.run(actuals);
+    return tuple;
+}
+
+// Use the very same marker and capture order in a call, a class argument
+// and the corresponding implementation of the type constructor.
+function constructorType(
+    tree: mut<Tree>,
+    forms: Forms,
+    scope: InstanceId | TypeId | ReleaseScope | null,
+    open: TypeId | null,
+    id: TypeId,
+): Type {
+    const head = forms.layout.families.constructors.marker(id);
+    if (head === null) {
+        return marker(tree, id);
+    }
+    const template = forms.program.types.constructorInfo(id).template;
+    const source = open === null ? null : forms.program.types.constructorInfo(open).template;
+    let captures = new IdList<Type>();
+    for (let i: uint32 = 0; i < forms.program.types.argumentCount(template); i += 1) {
+        const actual = forms.program.types.argument(template, i);
+        if (!is<BoundEntry>(forms.program.types.at(actual).shape)) {
+            const written = source === null ? null : forms.program.types.argument(source, i);
+            const type = argument(tree, forms, scope, written, actual);
+            captures.append(tree.types.add(type));
+        }
+    }
+    return constructorWitness(tree, head, captures);
+}
+
+function projection(
+    tree: mut<Tree>,
+    forms: Forms,
+    scope: InstanceId | TypeId | ReleaseScope | null,
+    application: Application,
+    id: TypeId,
+): Type | null {
+    const head = forms.program.types.at(application.head).shape;
+    if (!is<Variable>(head)) {
+        return null;
+    }
+    const slot = is<Id<InstanceKey>>(scope)
+        ? forms.layout.families.binder(forms.program, scope, application.head)
+        : head.position;
+    if (slot === null) {
+        return null;
+    }
+    const actual =
+        scope === null
+            ? forms.layout.families.constructors.field(forms.program, head)
+            : is<Id<InstanceKey>>(scope)
+              ? routineSubject(forms.program, forms.layout.selection, scope).actual(forms.program, slot)
+              : forms.layout.families.storageArgument(
+                    forms.program,
+                    is<ReleaseScope>(scope) ? scope.owner : scope,
+                    slot,
+                );
+    if (actual === null || forms.layout.families.constructors.marker(actual) === null) {
+        return null;
+    }
+    const template = forms.program.types.constructorInfo(actual).template;
+    let items = new IdList<Type>();
+    for (let i: uint32 = 0; i < application.actuals.count; i += 1) {
+        const open = forms.program.types.argument(application.actuals, i);
+        let closed = open;
+        for (let j: uint32 = 0; j < forms.program.types.argumentCount(template); j += 1) {
+            const field = forms.program.types.argument(template, j);
+            const entry = forms.program.types.at(field).shape;
+            if (is<BoundEntry>(entry) && entry.position === i) {
+                closed = forms.program.types.argument(id, j);
+                break;
+            }
+        }
+        const item = argument(tree, forms, scope, open, closed);
+        items.append(tree.types.add(item));
+    }
+    let projected = new Type(concat(parameter(slot).name, "::Of"), null, null, null);
+    projected.actuals = tree.types.run(items);
+    return projected;
+}
+
+export function parameter(index: uint32): Type {
+    const letter = sliceUnits("TUVWXYZABCDEFGHIJKLMNOPQRS", index, index + 1);
+    return new Type(letter === null ? concat("T", decimal(index)) : letter, null, null, null);
+}
+
+export function readParameter(index: uint32): Type {
+    return new Type(concat("Read", parameter(index).name), null, null, null);
+}
+
+export function readType(bounds: Bounds, id: InstanceId, position: uint32): Type | null {
+    const name = parameter(position).name;
+    if (bounds.projectsRead(id, position)) {
+        return new Type(concat(name, "::View"), null, null, null);
+    }
+    return bounds.addsRead(id, position) ? readParameter(position) : null;
+}
+
+function parameterSlot(
+    forms: Forms,
+    scope: InstanceId | TypeId | ReleaseScope | null,
+    shape: Variable,
+    open: TypeId,
+): uint32 | null {
+    if (scope === null) {
+        return shape.position;
+    }
+    if (is<Id<InstanceKey>>(scope)) {
+        return forms.layout.families.binder(forms.program, scope, open);
+    }
+    if (is<ReleaseScope>(scope)) {
+        return forms.layout.families.fixedRelease(forms.program, scope.owner, shape.position) ? null : shape.position;
+    }
+    const record = forms.program.types.kind(scope).same(kindRecord);
+    if (record || forms.program.types.kind(scope).same(kindUnion)) {
+        const source: borrow<Definitions> = forms.layout.families.source;
+        const family = record ? source.record(scope) : source.union(scope);
+        if (family !== null) {
+            for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
+                if (rowAt(family.parameters, i).type.same(open)) {
+                    return i;
+                }
+            }
+        }
+        throw new Error("Missing parameter of Rust family");
+    }
+    if (forms.program.types.kind(scope).same(kindNominal)) {
+        // A field belongs to the declaration. A release routine can have a
+        // narrower choice of binders without changing that declaration.
+        return shape.position;
+    }
+    const contract = forms.program.types.at(scope).shape;
+    if (is<InterfaceType>(contract)) {
+        if (shape.declaration.same(contract.declaration)) {
+            return shape.position;
+        }
+        for (let i: uint32 = 0; i < contract.actuals.count; i += 1) {
+            if (open.same(forms.program.types.argument(contract.actuals, i))) {
+                return i;
+            }
+        }
+    }
+    throw new Error("Missing parameter of Rust contract");
+}
+
+export function argument(
+    tree: mut<Tree>,
+    forms: Forms,
+    scope: InstanceId | TypeId | ReleaseScope | null,
+    open: TypeId | null,
+    id: TypeId,
+): Type {
+    if (open !== null) {
+        if (!forms.program.types.at(open).open && !open.same(id)) {
+            return argument(tree, forms, scope, null, open);
+        }
+        const shape = forms.program.types.at(open).shape;
+        if (is<Variable>(shape) && !shape.asked) {
+            const slot = parameterSlot(forms, scope, shape, open);
+            if (slot !== null) {
+                return parameter(slot);
+            }
+        }
+        if (scope !== null && is<Id<InstanceKey>>(scope) && forms.program.types.kind(open).same(kindUnion)) {
+            const joined = joinedType(tree, forms, scope, open);
+            if (joined !== null) {
+                return joined;
+            }
+        }
+        if (is<ConstructorType>(shape)) {
+            return constructorType(tree, forms, scope, open, id);
+        }
+        if (is<Application>(shape)) {
+            const projected = projection(tree, forms, scope, shape, id);
+            if (projected !== null) {
+                return projected;
+            }
+        }
+        const kind = forms.program.types.kind(open);
+        if (
+            kind.same(kindCallable) &&
+            forms.program.types.open(open) &&
+            forms.layout.arrow(forms.program, id).pointer
+        ) {
+            return pointerType(tree, forms, scope, open, id);
+        }
+        const present = optionalPayload(forms.program, open);
+        const closed = optionalPayload(forms.program, id);
+        if (present !== null && closed !== null) {
+            const child = argument(tree, forms, scope, present, closed);
+            return new Type("Option", tree.types.add(child), null, null);
+        }
+        if (kind.same(kindArray)) {
+            const element = argument(
+                tree,
+                forms,
+                scope,
+                forms.program.types.argument(open, 0),
+                forms.program.types.argument(id, 0),
+            );
+            const term = forms.program.types.extent(open);
+            const number = forms.program.types.at(term).shape;
+            if (is<Variable>(number) && !number.asked) {
+                const slot = parameterSlot(forms, scope, number, term);
+                if (slot !== null) {
+                    return new Type("", tree.types.add(element), parameter(slot).name, null);
+                }
+            }
+            const extent = forms.program.types.size(forms.program.types.extent(id));
+            return new Type("", tree.types.add(element), extent, null);
+        }
+        if (kind.same(kindList) || kind.same(kindSlice)) {
+            const child = argument(
+                tree,
+                forms,
+                scope,
+                forms.program.types.argument(open, 0),
+                forms.program.types.argument(id, 0),
+            );
+            return new Type(kind.same(kindSlice) ? "slice" : "Vec", tree.types.add(child), null, null);
+        }
+        const carrier = forms.program.types.carrier(open);
+        if (carrier !== null && forms.program.types.open(open)) {
+            const closedCarrier = forms.program.types.carrier(id);
+            if (closedCarrier === null || !carrier.kind.same(closedCarrier.kind)) {
+                throw new Error("Rust carrier shape disagrees with its declared type");
+            }
+            const child = argument(tree, forms, scope, carrier.element, closedCarrier.element);
+            if (carrier.kind.same(carrierWord)) {
+                return new Type("tsonic_runtime::atomic::Cell", tree.types.add(child), null, null);
+            }
+            const block = representation(
+                tree,
+                closedCarrier,
+                forms.program.types.kind(closedCarrier.element),
+                child,
+                false,
+            );
+            if (block === null) {
+                throw new Error("Missing Rust block element");
+            }
+            return block;
+        }
+        if (
+            (kind.same(kindUnion) || kind.same(kindRecord) || kind.same(kindNominal)) &&
+            forms.layout.families.applied(id)
+        ) {
+            const actuals = typeArguments(tree, forms, scope, open, id);
+            const value = nominalApplication(tree, forms, id, actuals);
+            return kind.same(kindUnion) && nullable(forms.program, id)
+                ? new Type("Option", tree.types.add(value), null, null)
+                : value;
+        }
+    }
+    const value = forms.program.types.kind(id).same(kindStaticValue)
+        ? nativeArgument(tree, forms, id)
+        : valueType(tree, forms, id);
+    if (value === null) {
+        throw new Error("Missing Rust type argument");
+    }
+    return value;
+}
+
+export function nominalApplication(tree: mut<Tree>, forms: Forms, id: TypeId, actuals: Run<Type>): Type {
+    const choice = forms.program.types.kind(id).same(kindUnion);
+    const path = choice ? forms.layout.structs.unions.path(forms.program, id, false) : forms.layout.structs.path(id);
+    tree.usage.name(path);
+    let value = new Type(path, null, null, null);
+    value.actuals = actuals;
+    value.readFields = readRecord(forms.program, forms.layout.families.source, id);
+    value.lifetimes = choice ? (forms.layout.lifetime(id) ? 1 : 0) : forms.layout.lifetimeCount(id);
+    return value;
+}
+
+function viewArgument(
+    tree: mut<Tree>,
+    forms: Forms,
+    scope: InstanceId | TypeId | ReleaseScope | null,
+    open: TypeId | null,
+    stored: TypeId,
+): Type | null {
+    if (open === null || !forms.program.types.open(open)) {
+        return readArgument(tree, forms, stored);
+    }
+    if (is<Id<InstanceKey>>(scope)) {
+        const slot = forms.layout.families.binder(forms.program, scope, open);
+        if (slot === null) {
+            return null;
+        }
+        const head = forms.layout.families.groups().instance(scope);
+        const owner = forms.program.instance(scope).application.owner;
+        if (owner !== null && forms.layout.families.readSlot(owner, slot) !== null) {
+            return readParameter(slot);
+        }
+        return readType(forms.layout.families.bounds, head, slot);
+    }
+    const shape = forms.program.types.at(open).shape;
+    if (scope !== null && is<Variable>(shape)) {
+        const families: borrow<Families> = forms.layout.families;
+        const owner = is<ReleaseScope>(scope) ? scope.owner : scope;
+        if (families.readSlot(owner, shape.position) !== null) {
+            return readParameter(shape.position);
+        }
+        if (is<ReleaseScope>(scope) && families.fixedRelease(forms.program, owner, shape.position)) {
+            return readArgument(tree, forms, stored);
+        }
+        if (families.fieldReads.projects(families.groups().type(owner).position, shape.position)) {
+            return new Type(concat(parameter(shape.position).name, "::View"), null, null, null);
+        }
+    }
+    return null;
+}
+
+export function typeArguments(
+    tree: mut<Tree>,
+    forms: Forms,
+    scope: InstanceId | TypeId | ReleaseScope | null,
+    open: TypeId | null,
+    id: TypeId,
+): Run<Type> {
+    let args = new IdList<Type>();
+    const count = forms.layout.families.width(forms.program, id);
+    const declared = forms.layout.families.arity(forms.program, id);
+    const reads = readRecord(forms.program, forms.layout.families.source, id);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (reads) {
+            const storage = fieldType(tree, forms, id, i);
+            if (storage === null) {
+                throw new Error("Missing read field storage");
+            }
+            const origin = open === null ? null : forms.program.types.argument(open, i);
+            let field = storage;
+            if (origin !== null && forms.program.types.open(origin)) {
+                const actual = forms.program.types.argument(id, i);
+                const shape = forms.program.types.at(origin).shape;
+                if (!is<Variable>(shape) || parameterSlot(forms, scope, shape, origin) !== null) {
+                    const value = argument(tree, forms, scope, origin, actual);
+                    let reference = new Type("&", tree.types.add(value), null, null);
+                    reference.letter = field.letter;
+                    reference.inside = field.inside;
+                    reference.names = field.names;
+                    reference.permanent = field.permanent;
+                    field = reference;
+                }
+            }
+            args.append(tree.types.add(field));
+            continue;
+        }
+        const source = forms.layout.families.readOwner(id, i) ?? i;
+        const origin =
+            open === null || source >= declared
+                ? null
+                : forms.layout.families.argument(forms.program, id, open, source);
+        const stored = forms.layout.families.storageArgument(forms.program, id, i);
+        const read = forms.layout.pointerView(id, i) ? viewArgument(tree, forms, scope, origin, stored) : null;
+        const actual = read ?? argument(tree, forms, scope, origin, stored);
+        args.append(tree.types.add(actual));
+    }
+    return tree.types.run(args);
+}
+
+export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
+    const source = storage.inner;
+    const child = value.inner;
+    if (storage.name === "Option" && value.name === "Option" && source !== null && child !== null) {
+        const inner = tree.types.at(source);
+        if (inner.name === "&" || inner.name === "&mut") {
+            const address = new Type(inner.name, child, null, null);
+            return new Type("Option", tree.types.add(address), null, null);
+        }
+        const present = tree.types.at(child);
+        if (inner.actuals !== null && present.actuals !== null) {
+            const applied = wrapped(tree, inner, present);
+            return new Type("Option", tree.types.add(applied), null, null);
+        }
+    }
+    if (storage.actuals !== null && value.actuals !== null) {
+        let applied = storage;
+        applied.actuals = value.actuals;
+        applied.application = value.application;
+        return applied;
+    }
+    return storage.name === "&" || storage.name === "&mut"
+        ? new Type(storage.name, tree.types.add(value), null, null)
+        : value;
+}
+
+export function joinArms(forms: Forms, type: TypeId): IdList<TypeRow> {
+    let items = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < forms.program.types.memberCount(type); i += 1) {
+        const item = forms.program.types.member(type, i);
+        if (!absence(forms.program, item)) {
+            items.append(item);
+        }
+    }
+    return move(items);
+}
+
+export function joinContract(tree: mut<Tree>, forms: Forms, row: uint32): Type {
+    const joins: borrow<Joins> = forms.layout.families.joins;
+    const owner = joins.owners.at(row);
+    const members = joinArms(forms, joins.patterns.at(row));
+    let args = new IdList<Type>();
+    for (let i: uint32 = 0; i < members.count(); i += 1) {
+        const arm = members.at(i);
+        const slot = forms.layout.families.binder(forms.program, owner, arm);
+        const ty = slot === null ? valueType(tree, forms, arm) : parameter(slot);
+        if (ty === null) {
+            throw new Error("Missing type of a joined arm");
+        }
+        args.append(tree.types.add(ty));
+    }
+    const name = concat("crate::tsonic_types::", rowAt(forms.layout.structs.joins, row));
+    tree.usage.name(name);
+    let result = new Type(name, null, null, null);
+    result.actuals = tree.types.run(args);
+    return result;
+}
+
+function joinedType(tree: mut<Tree>, forms: Forms, id: InstanceId, pattern: TypeId): Type | null {
+    const index = forms.layout.families.joins.lookup(forms.program, id, pattern);
+    if (index === null) {
+        return null;
+    }
+    const contract = joinContract(tree, forms, index);
+    const payload = new Type("associated-payload", tree.types.add(contract), null, null);
+    return nullable(forms.program, pattern) ? new Type("Option", tree.types.add(payload), null, null) : payload;
 }

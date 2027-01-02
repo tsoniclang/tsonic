@@ -41,6 +41,8 @@ No row authorizes a step by itself. Record each agreement with the corresponding
 
 #### Read and owner types
 
+Level 2 agreement by Ada and Claude, 3 January 2027. Evidence in `test/architecture/read-types.test.mjs`. Register one answer on the combined declaration and source position after propagation. Each individual loan remains native. A method reuses a read parameter already bound by its enclosing type. The position of an extra parameter follows the declared order, including when the first field to use it occurs later.
+
 Choose the form from the declaration and its forwarded requirements. A read alone uses the source parameter directly. Permit unsized referents with `Q: ?Sized`. This accepts `&str` without constructing a `String`. Keep an exact loan of the owner wherever its address or a mutable operation requires that owner.
 
 When the declaration also needs the owner `K`, first try the same native type for both roles. If the declaration determines a coherent view of each owner, a local trait can supply an associated type even on foreign owners. Neither the first application nor the set of observed calls establishes that fact.
@@ -55,7 +57,19 @@ An open domain may require both `String` read as `str` and a type read as itself
     impl Input for String { type View = str; }
     impl<T> Input for T { type View = T; } // E0119
 
-Only when these roles coexist and a native projection cannot cover the declared domain may one additional read parameter serve the owner. This is a level 2 answer under rule 62. Use the standard `Borrow` relation. Put equality and hashing requirements on the actual read type when used. Preserve the source operation, including its failure behavior.
+Only when these roles coexist and a native projection cannot cover the declared domain may one additional read parameter serve the owner. This is a level 2 answer under rule 62. Require the standard `Borrow` relation only in a body that converts an owner to a read. Put equality and hashing requirements on the actual read type when used. Preserve the source operation, including its failure behavior.
+
+A field can need the read type. For example, `Listener<T>` holding only a callback on a read keeps its one parameter. A handler taking `&str` cannot inhabit `Listener<String>` with a `fn(&String)` field (E0308). An unrestricted `Bus<T>` that stores both a list of owners and the listener uses one additional parameter for that position. Every field and method refers to the same parameter, including when the read and owner coincide at an application such as `Bus<i32, i32>`. Forwarding a read directly to the listener needs no conversion.
+
+An open pointer field uses the declared failure contract. The same field accepts a total or a fallible handler. Give the installation its pointer type before binding a local so the input loan is fresh on every call. For a total supplier use a noncapturing adapter returning `Ok`. A scalar supplier can also copy the scalar from its reference there. A proven total call discharges the wider result at the call.
+
+    struct Listener<Q: ?Sized> { handler: fn(&Q) -> Result<bool, Failure> }
+    struct Bus<K, Q: ?Sized> { items: Vec<K>, listener: Listener<Q> }
+    impl<K, Q: ?Sized> Bus<K, Q> {
+        fn notify(&self, item: &Q) -> Result<bool, Failure> { (self.listener.handler)(item) }
+    }
+
+A comparison that reads an owner needs the following bound.
 
     fn read<K, Q: ?Sized>(owner: &K, key: &Q) -> bool
     where K: std::borrow::Borrow<Q>, Q: PartialEq {
@@ -79,7 +93,7 @@ Rust 1.98.1 rejects this with E0117. A local marker in the runtime trait argumen
     impl<T: Route> Route for Vec<T> { type Via = T::Via; }
     fn finish<T: Route>(value: T) -> Result<(), Failure> { value.try_release() }
 
-Apply the same rule to `Release` and to each carrier that delegates to its element. Use the existing runtime walk. A mixed range of local and foreign leaves needs no extra argument. The fallible test with two lists and a nested cell, optional value and array released items in order `4, 3, 2, 1, 6, 5, 8, 7` and retained errors `2` and `8`. An independently varying choice for the same subject and operation would need a new review.
+Apply the same rule to `Release` and to each carrier that delegates to its element. The projection stops at an application with its own implementation. The local implementation resolves its field obligations, so an enclosing caller uses the default marker on that application. Use the existing runtime walk. A mixed range of local and foreign leaves needs no extra argument. The fallible test with two lists and a nested cell, optional value and array released items in order `4, 3, 2, 1, 6, 5, 8, 7` and retained errors `2` and `8`. An independently varying choice for the same subject and operation would need a new review.
 
 #### A computed length
 
@@ -333,7 +347,28 @@ Read `value(type)` for an arrow, `requirement(id)` for a method and
 `body(number)` for an ordinary entry, including a closure. Use the same
 body number for the routine, returns, direct calls, adapters, hook calls,
 program start, exports and manifest. Keep the verified execution and
-close contracts of delayed bodies. A Rust task adapter must start the
+close contracts of delayed bodies. A discarded open result has one
+disposal at its published handoff. Use the declared choice and the
+verified answers. With only ordinary answers, the selected end suffices.
+When the range includes a task, one Rust trait operation consumes the
+result. A task transfers to the driver. An ordinary value ends at the
+handoff and its failure follows the caller's cleanup path. Forward the
+same bound through the callers. When only some applications require a
+driver, pass the context associated with each independent operand by
+value. A plain operand selects `()`. A demanding operand selects a
+shared reference to the executor. Combine independent contexts as a
+product in requirement order. A caller with an executor can supply
+every component. A mixed caller forwards exactly the required components.
+A static trait has one associated context per member whose contract
+admits the executor. The implementation uses the checked body of that
+member, including its own projections. A plain caller constrains just the
+members it uses to the unit context. Calling a plain member imposes no
+constraint on the other members of that trait. A dynamic interface keeps
+its one table convention and its adapters.
+This adds no generic parameter to the written routine. No application has to construct an executor for
+an ordinary end that does not use one.
+
+A Rust task adapter must start the
 task at its checked position and deliver a startup error there.
 For a table returning a Task keep the selected failure convention for its value or requirement and the call-specific Invocation.fails. Where startup is possible the Rust adapter
 returns the Result of `task::started`. This convention does not make a

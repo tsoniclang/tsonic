@@ -102,7 +102,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         constructors.ts         Nominal template identities, hole positions and associated type domains.
         definitions.ts          Rust storage and signature requirements on shared generic groups.
         ends.ts                 Physical destruction and native drop decisions before definition selection.
-        deliveries.ts           The selected native callable representation.
         driver.ts               Selected hidden argument and its Rust type.
         environment.ts          Rust environment declarations, lifetimes and adapter names.
         joins.ts                Open arm patterns that can coincide under substitution.
@@ -151,7 +150,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         start.ts                StartModule for main.rs or lib.rs.
       selection/
         arguments.ts            Native class arguments, release plans and bounds at the use.
-        constructors.ts         Placement for the selected receiver.
         diagnostic.ts           Failed compiler invariants with their original sites.
         exports.ts              One selection from the published assembly and device admission.
         identifiers.ts          Unicode identifier and normalization tables.
@@ -280,6 +278,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       architecture/
         native.test.mjs       exact approvals and remaining handwritten source files
         dependencies.test.mjs resolved Rust and npm graphs and runtime file inventory
+        read-parameters.mjs match each additional read binder to its declaration and source position
         read-types.test.mjs native owner and borrowed read forms, overlap and copy bounds
         safety.test.mjs       precise sites, approved cases, emitted examples and forbidden trees
         approved.tsv          isolated sites and their exact decisions

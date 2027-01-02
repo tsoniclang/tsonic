@@ -48,7 +48,7 @@ export function enterDecision(
 ): void {
     design();
 }
-/** [lld] Read a proven, stable arm through the pattern binding. Otherwise use the selected general arm operation. */
+/** [lld] Resolve a coincident arm in the written union first. For an open tagged family use the same storage and arm image as the test before binding or extracting its payload. Read a proven, stable arm through the pattern binding. Otherwise use the selected general arm operation. */
 export function projectedArm(
     frame: mut<Frame>,
     page: Source,

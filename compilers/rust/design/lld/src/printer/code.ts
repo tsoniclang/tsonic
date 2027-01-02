@@ -1,4 +1,5 @@
 /** [lld]
+ * An independent or consuming closure carries the same explicit item arguments as a direct call.
  * Use the same fully qualified associated path for a function value and its direct call.
  * Print a computed constant by the fully qualified trait path so two independent evaluations can both define VALUE.
  * For a qualified static operation emit its path and all arguments in order. Only ordinary method syntax consumes input zero as the receiver.

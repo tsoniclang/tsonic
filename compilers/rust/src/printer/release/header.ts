@@ -8,6 +8,17 @@ import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import type { Writer } from "../writer.js";
 
+export function projectCarrier(out: mut<Writer>, route: string, carrier: string, array: boolean): void {
+    out.line();
+    out.text("impl<T: ");
+    out.text(route);
+    out.text(array ? ", const N: usize> " : "> ");
+    out.text(route);
+    out.text(" for ");
+    out.text(carrier);
+    out.text(" { type Via = T::Via; }");
+}
+
 export function endCall(out: mut<Writer>, fails: boolean, executor: boolean): void {
     const member = releaseMethod(fails, executor);
     out.path(concat(member.trait, concat("::", member.method)));
