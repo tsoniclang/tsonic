@@ -233,7 +233,8 @@ A conformance that an extension adds cannot decide this: Mojo ignores it while i
     comptime ArmOf[T: Movable]: Movable = Box[T] if conforms_to(T, Boxed) else T
     comptime Maybe[T: Movable]: Movable = T if nullable[T] else Optional[ArmOf[T]]
 
-- A struct is `Boxed` if an application of its declaration contains itself in place. This belongs to the declaration, so all applications of a class have one form as an alternative.
+- The declared fields decide, and never the applications that a program reaches. A class is `Boxed` if its fields lead back to it in place: through its own fields, and through an argument that the class of a field stores in place. `Node` is such a class.
+- A class that stores a parameter in place is `Boxed where conforms_to(T, Boxed)`. So for `class Holder<T> { value: T }`, an alternative `Holder<int32>` lies in place and an alternative `Holder<Node>` is in a block, also where the program has only one of them.
 - The payload of a generic union stores `ArmOf[Self.T]`. `armof(value^)` makes it, `takearm[T](arm^)` gives the value back, and `inarm[T](arm)` is its place.
 - The struct itself writes `Optional[Box[Node]]`. An alias that asks `Node` for its traits would need `Node` to be complete.
 

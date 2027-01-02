@@ -1,9 +1,9 @@
-import { fieldAt, genericClass } from "../../layout/class.js";
-import { shaped } from "../../layout/union.js";
+import { type Bound, boundFamily, boundNumber, boundTrait } from "../../layout/generic/bounds.js";
+import type { ShapeParameter } from "@program/targets/families";
+import { runtimeFamily, runtimeNumber } from "../../runtime/catalog.js";
+import { Scope, ScopeRow } from "./scope.js";
 import {
     intrinsicBool,
-    intrinsicDeinitable,
-    intrinsicImplicitlyCopyable,
     intrinsicInt,
     intrinsicMovable,
     intrinsicOrigin,
@@ -32,7 +32,7 @@ import type { Facts } from "@program/targets/selection/facts";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { ModuleId, ModuleKey } from "@source/project";
-import { kindCallable, kindStaticValue } from "@types/domains/domains";
+import { kindBoolean, kindCallable, kindString } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { concat, decimal } from "../../platform/format.js";
@@ -98,20 +98,13 @@ export class Link {
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
     readonly names: borrow<OutputNames, names>;
-    // Whether the types belong to a struct, whose fields cannot name a wildcard.
-    variables: Run<TypeParameter> | null;
+    // The parameters around what is written, and how many of them belong to the struct around a method.
+    scope: Scope;
+    private structScope: uint32;
     constructorArguments: Run<Type> | null;
-    genericOwner: TypeId | null;
-    // The method whose body is written inside a struct.
-    memberRoutine: InstanceId | null;
-    genericRoutine: InstanceId | null;
-    genericContract: uint32 | null;
+    // Whether the types belong to a struct, whose fields cannot name a wildcard.
     inside: boolean;
     // The error type of the function that is being written, where its caller chooses it. Otherwise null.
-    // Compile-time step and the error that varies with its application.
-    operationBindings: IdList<Binding>;
-    stepBinding: Id<Binding> | null;
-    stepError: Id<Type> | null;
     raises: Id<Type> | null;
     // The first field that leaves a hole in storage that Mojo does not follow.
     hole: SourceSite | null;
@@ -156,7 +149,6 @@ export class Link {
     // The origins of the function that is written.
     private changeInputs: List<ChangeInput>;
     private origins: IdList<TypeParameter>;
-    private choosers: PairIndex;
 
     constructor(program: Program, layout: Layout, names: OutputNames, module: ModuleId | string, test: boolean) {
         this.tree = new Tree();
@@ -168,16 +160,10 @@ export class Link {
         this.program = program;
         this.layout = layout;
         this.hole = null;
-        this.variables = null;
+        this.scope = new Scope();
+        this.structScope = 0;
         this.constructorArguments = null;
-        this.genericOwner = null;
-        this.memberRoutine = null;
-        this.genericRoutine = null;
-        this.genericContract = null;
         this.inside = false;
-        this.operationBindings = new IdList<Binding>();
-        this.stepBinding = null;
-        this.stepError = null;
         this.raises = null;
         this.names = names;
         this.module = is<string>(module) ? null : module;
@@ -209,71 +195,97 @@ export class Link {
         this.libraryBindings = new IdList<Binding>();
         this.changeInputs = createList<ChangeInput>();
         this.origins = new IdList<TypeParameter>();
-        this.choosers = new PairIndex();
         this.nothing = this.tree.types.run(new IdList<Type>());
     }
 
-    parameters(this: mut<Link>, owner: TypeId | null, routine: InstanceId | null): void {
-        this.variables = null;
-        this.genericOwner = owner;
-        this.genericRoutine = routine;
-        this.operationBindings = new IdList<Binding>();
-        this.stepBinding = null;
-        this.stepError = null;
-        if (owner === null && routine === null) {
-            return;
-        }
-        let variables = new IdList<TypeParameter>();
-        if (owner !== null && shaped(this.program, owner)) {
-            const count: uint32 = this.names.families.applied(owner) ? this.names.families.shapeCount(owner) : 0;
-            for (let i: uint32 = 0; i < count; i += 1) {
-                const index = this.names.families.variable(owner, null, i);
-                if (index !== null) {
-                    const name = this.names.families.shapeName(this.program, owner, i);
-                    const powers = this.names.families.floor(this.program, this.layout, owner, i);
-                    const bound = this.bound(powers);
-                    variables.append(this.variable(bound, index, name, null));
-                }
-            }
-        } else if (owner !== null) {
-            const formals = this.names.families.source.formals(owner);
-            for (let i: uint32 = 0; i < this.program.types.argumentCount(owner); i += 1) {
-                const type = this.program.types.argument(owner, i);
-                const index = this.names.families.variable(owner, routine, i);
-                if (index !== null) {
-                    const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
-                    const bound = this.parameterBound(owner, routine, type, i);
-                    variables.append(this.variable(bound, index, name, null));
-                }
-            }
-            const extras: uint32 =
-                routine === null && genericClass(this.program, owner)
-                    ? this.names.families.generics.extraCount(this.program, owner)
-                    : 0;
-            for (let i: uint32 = 0; i < extras; i += 1) {
-                const position = this.names.families.generics.extraField(this.program, owner, i);
-                const name = concat(fieldAt(this.program, owner, position).name, "Storage");
-                const index = variables.count();
-                const powers = this.names.families.extraFloor(this.program, this.layout, owner, i);
-                const bound = this.bound(powers);
-                variables.append(this.variable(bound, index, name, null));
+    // The parameters of a struct: Self.K in its fields and in its methods.
+    enterStruct(this: mut<Link>, type: TypeId): void {
+        this.scope.close(0);
+        const formals = this.layout.generics.named(type);
+        this.enter(formals, true);
+        this.structScope = this.scope.count();
+    }
+
+    // Those of a function or of an arrow in it. One that stands in no struct names the parameters of the class as well. A
+    // method adds its own to the ones of the struct.
+    enterRoutine(this: mut<Link>, number: uint32, method: boolean): void {
+        const root = this.layout.routines.root(number);
+        if (method) {
+            this.scope.close(this.structScope);
+        } else {
+            this.scope.close(0);
+            this.structScope = 0;
+            const owner = this.program.instance(root).application.owner;
+            if (owner !== null) {
+                const around = this.layout.generics.named(owner);
+                this.enter(around, false);
             }
         }
-        if (routine !== null) {
-            const offset: uint32 = owner === null ? 0 : this.program.types.argumentCount(owner);
-            const formals = this.names.families.source.formals(routine);
-            const key = this.program.instance(routine).application;
-            for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
-                const type = this.program.at(key.actuals, i);
-                const index = this.names.families.variable(owner, routine, offset + i);
-                if (index !== null) {
-                    const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
-                    const bound = this.parameterBound(owner, routine, type, offset + i);
-                    variables.append(this.variable(bound, index, name, offset + i));
-                }
-            }
+        const own = this.layout.generics.formals(root);
+        this.enter(own, false);
+    }
+
+    // Outside of every generic definition.
+    leave(this: mut<Link>): void {
+        this.scope.close(0);
+        this.structScope = 0;
+    }
+
+    // The parameters in the head of a struct, or in the head of a method, which adds them to those of its struct.
+    header(this: mut<Link>): Run<TypeParameter> | null {
+        const parameters = this.scope.parameters(this.structScope === this.scope.count() ? 0 : this.structScope);
+        return parameters.count() === 0 ? null : this.tree.typeParameters.run(parameters);
+    }
+
+    private enter(this: mut<Link>, formals: List<ShapeParameter>, member: boolean): void {
+        for (let i: uint32 = 0; i < rowCount(formals); i += 1) {
+            const formal = rowAt(formals, i);
+            const word = formal.name;
+            const name =
+                word === null
+                    ? i === 0
+                        ? "Element"
+                        : concat("Element", decimal(i + 1))
+                    : this.names.spelling.type(word);
+            const constraint = this.bound(formal.type);
+            const binding = this.tree.bindings.add(new Binding(name));
+            const parameter = this.tree.typeParameters.add(new TypeParameter(binding, constraint, null));
+            this.scope.add(new ScopeRow(formal.type, binding, parameter, member));
         }
-        this.variables = this.tree.typeParameters.run(variables);
+    }
+
+    // K: Movable & Rule, and N: Int for a number.
+    private bound(this: mut<Link>, parameter: TypeId): Id<Type> {
+        const domain = this.program.types.staticDomain(parameter);
+        if (domain !== null) {
+            const kind = this.program.types.kind(domain);
+            return this.plain(
+                kind.same(kindString) ? intrinsicStaticString : kind.same(kindBoolean) ? intrinsicBool : intrinsicInt,
+            );
+        }
+        const bounds = this.layout.bounds(this.program, parameter);
+        let result: Id<Type> | null = null;
+        for (let i: uint32 = 0; i < rowCount(bounds); i += 1) {
+            const row = rowAt(bounds, i);
+            const next = this.trait(row);
+            const before = result;
+            result = before === null ? next : this.plain(new TraitPair(before, next));
+        }
+        if (result === null) {
+            throw new Error("A parameter without a trait");
+        }
+        return result;
+    }
+
+    private trait(this: mut<Link>, bound: Bound): Id<Type> {
+        if (bound.form === boundTrait) {
+            const name: string = rowAt(this.names.traitNames, bound.contract);
+            return this.plain(this.common(name));
+        }
+        if (bound.form === boundNumber) {
+            return this.runtimeType(runtimeNumber);
+        }
+        return bound.form === boundFamily ? this.runtimeType(runtimeFamily) : this.plain(intrinsicMovable);
     }
 
     // The origin of a read loan of a parameter: [origin_key: ImmOrigin = ImmStaticOrigin]. A number has none, so the
@@ -372,88 +384,6 @@ export class Link {
         this.changeInputs = createList<ChangeInput>();
         this.origins.truncate(0);
         return this.tree.typeParameters.run(all);
-    }
-
-    parameterName(index: uint32, name: string | null): string {
-        if (name !== null) {
-            return this.names.spelling.type(name);
-        }
-        return index === 0 ? "Element" : concat("Element", decimal(index + 1));
-    }
-
-    private variable(
-        this: mut<Link>,
-        bound: Id<Type>,
-        index: uint32,
-        name: string | null,
-        position: uint32 | null,
-    ): Id<TypeParameter> {
-        const binding = new Binding(this.parameterName(index, name));
-        const id = this.tree.bindings.add(binding);
-        let constraint = bound;
-        const routine = this.genericRoutine;
-        if (routine !== null && position !== null) {
-            for (let i: uint32 = 0; i < rowCount(this.names.traitNames); i += 1) {
-                if (!this.names.families.contracts.required(routine, position, i)) {
-                    continue;
-                }
-                const word: string = rowAt(this.names.traitNames, i);
-                const binding = this.common(word);
-                const bound = this.plain(binding);
-                constraint = this.plain(new TraitPair(constraint, bound));
-            }
-        }
-        return this.tree.typeParameters.add(new TypeParameter(id, constraint, null));
-    }
-
-    private parameterBound(
-        this: mut<Link>,
-        owner: TypeId | null,
-        routine: InstanceId | null,
-        type: TypeId,
-        position: uint32,
-    ): Id<Type> {
-        if (this.program.types.kind(type).same(kindStaticValue)) {
-            const value = this.program.types.staticValue(type);
-            const truth = !is<string>(value) && value.booleanValue() !== null;
-            return this.plain(is<string>(value) ? intrinsicStaticString : truth ? intrinsicBool : intrinsicInt);
-        }
-        if (routine !== null) {
-            if (this.names.families.exposed(routine, position)) {
-                return this.constraint(type);
-            }
-            // A function beside the struct names the class in its first input and asks what the class asks.
-            const asked =
-                owner !== null &&
-                position < this.program.types.argumentCount(owner) &&
-                this.names.families.floor(this.program, this.layout, owner, position) !== 0;
-            const powers: uint32 = asked || this.names.families.ended(routine, position) ? 1 : 0;
-            return this.bound(powers);
-        }
-        const floor: uint32 =
-            owner === null ? 0 : this.names.families.floor(this.program, this.layout, owner, position);
-        return this.bound(floor);
-    }
-
-    // The bound for what Mojo may do with a value: 0 only move it, 1 also end it, 3 also copy it without a word.
-    private bound(this: mut<Link>, powers: uint32): Id<Type> {
-        if (powers === 0) {
-            return this.plain(intrinsicMovable);
-        }
-        const movement = this.plain(powers === 3 ? intrinsicImplicitlyCopyable : intrinsicMovable);
-        const native = this.plain(intrinsicDeinitable);
-        return this.plain(new TraitPair(movement, native));
-    }
-
-    // A value with a planned end only moves. `end` of the runtime ends it.
-    constraint(this: mut<Link>, type: TypeId): Id<Type> {
-        if (this.layout.releasing.requiresPlan(type)) {
-            return this.bound(0);
-        }
-        const capability = this.names.families.constraint(this.program, this.layout, type);
-        const movement = this.plain(capability);
-        const native = this.plain(intrinsicDeinitable);
-        return this.plain(new TraitPair(movement, native));
     }
 
     begin(this: mut<Link>, origin: Origin | null): void {
@@ -574,7 +504,7 @@ export class Link {
     }
 
     instance(this: mut<Link>, target: InstanceId): Id<Binding> {
-        const id = this.names.families.groups.routine(target);
+        const id = new Id<InstanceKey>(this.layout.routines.first(target.position));
         const known = this.instances.at(id.position);
         if (known !== 0) {
             return new Id<Binding>(known - 1);
@@ -587,22 +517,9 @@ export class Link {
         return binding;
     }
 
-    // The function that chooses between the bodies of a routine by the type.
-    chooser(this: mut<Link>, first: InstanceId): Id<Binding> {
-        const known = this.choosers.lookup(first.position, 0);
-        if (known !== null) {
-            return new Id<Binding>(known);
-        }
-        const module = this.program.instance(first).module;
-        const name = this.names.chooser(first);
-        const origin = this.program.instance(first).origin;
-        const binding = this.own(module, name, origin);
-        this.choosers.insert(first.position, 0, binding.position);
-        return binding;
-    }
-
     // The function with the code of an arrow, and the struct of what it has captured.
-    closure(this: mut<Link>, id: ClosureId): Id<Binding> {
+    closure(this: mut<Link>, target: ClosureId): Id<Binding> {
+        const id = this.layout.firstArrow(target);
         const known = this.closures.at(id.position);
         if (known !== 0) {
             return new Id<Binding>(known - 1);
@@ -613,7 +530,8 @@ export class Link {
         return binding;
     }
 
-    environment(this: mut<Link>, id: ClosureId): Id<Binding> {
+    environment(this: mut<Link>, target: ClosureId): Id<Binding> {
+        const id = this.layout.firstArrow(target);
         const known = this.environments.at(id.position);
         if (known !== 0) {
             return new Id<Binding>(known - 1);
@@ -727,7 +645,7 @@ export class Link {
 
     // The struct of a type of the program.
     struct(this: mut<Link>, target: TypeId): Id<Binding> {
-        const type = this.names.families.groups.layout(target);
+        const type = this.layout.generics.first(target);
         const known = this.structs.at(type.position);
         if (known !== 0) {
             return new Id<Binding>(known - 1);

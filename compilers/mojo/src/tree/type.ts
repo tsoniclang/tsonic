@@ -4,6 +4,7 @@ import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Intrinsic, NumberName } from "./intrinsic.js";
+import type { BinaryOperator } from "./operator.js";
 import type { Run } from "./run.js";
 
 // A number as an input of a type, such as the count of an array.
@@ -246,6 +247,18 @@ export class VariableName implements ImplicitlyCopyable {
     }
 }
 
+// N - 1, where a parameter of the function or struct is a number.
+export class OperationName implements ImplicitlyCopyable {
+    readonly operator: BinaryOperator;
+    readonly left: Id<Type>;
+    readonly right: Id<Type>;
+    constructor(operator: BinaryOperator, left: Id<Type>, right: Id<Type>) {
+        this.operator = operator;
+        this.left = left;
+        this.right = right;
+    }
+}
+
 export class ReadReference implements ImplicitlyCopyable {
     readonly origin: Id<Type>;
     readonly target: Id<Type>;
@@ -258,6 +271,7 @@ export class ReadReference implements ImplicitlyCopyable {
 export type TypeName =
     | ReadReference
     | VariableName
+    | OperationName
     | LoanOrigin
     | OriginOf
     | OriginOfPlaces

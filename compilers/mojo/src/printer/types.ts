@@ -10,6 +10,7 @@ import {
     OriginOf,
     OriginOfPlaces,
     ReadReference,
+    OperationName,
     VariableName,
     InteriorOrigin,
     PlaceType,
@@ -128,6 +129,12 @@ export class TypePrinter {
                 this.out.text("Self.");
             }
             this.name(name.binding);
+        } else if (is<OperationName>(name)) {
+            this.operand(name.left);
+            this.out.text(" ");
+            this.out.text(name.operator.text);
+            this.out.text(" ");
+            this.operand(name.right);
         } else if (is<TraitPair>(name)) {
             this.type(name.first);
             this.out.text(" & ");
@@ -181,6 +188,17 @@ export class TypePrinter {
         }
         if (is<ComputedName>(name)) {
             this.out.text("()");
+        }
+    }
+
+    private operand(this: mut<TypePrinter>, id: Id<Type>): void {
+        const inside = is<OperationName>(this.tree.types.at(id).name);
+        if (inside) {
+            this.out.text("(");
+        }
+        this.type(id);
+        if (inside) {
+            this.out.text(")");
         }
     }
 

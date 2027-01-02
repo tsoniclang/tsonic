@@ -170,7 +170,7 @@ export class Layout {
         this.contents = selection.facts.contents;
         this.outside = selection.facts.outside;
         const parameters = new Parameters(program, selection);
-        const boxes = new Boxes(program, places);
+        const boxes = new Boxes(program, generics, fields);
         const bits = new Bits(program, selection, places, boxes, order.types);
         this.boxes = move(boxes);
         const releasing = new Releasing(program, selection);
