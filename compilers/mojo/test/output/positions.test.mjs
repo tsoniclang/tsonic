@@ -821,3 +821,36 @@ export function main(): void {
     const output = await emitInstalled("arrow-types", { "main.ts": source }, undefined, ["lang:all"]);
     await runInstalled(output);
 });
+
+test("a read of a whole tagged union shares the parameter result with a scalar and text", async () => {
+    const source = `
+class Left { n: int32; constructor(n: int32) { this.n = n; } }
+class Right { n: int32; constructor(n: int32) { this.n = n; } }
+type Part = Left | Right;
+function item<T>(items: T[], index: uint32): borrow<T, items> {
+    return items[index];
+}
+class Shelf<T> {
+    items: T[];
+    constructor(items: owned<T[]>) { this.items = move(items); }
+    peek(index: uint32): borrow<T, this> { return item<T>(this.items, index); }
+}
+function check(value: Part): int32 {
+    if (is<Left>(value)) return value.n;
+    return -value.n;
+}
+export function main(): void {
+    const parts = new Shelf<Part>([new Left(31), new Right(12)]);
+    const numbers = new Shelf<int32>([42]);
+    const words = new Shelf<string>(["item"]);
+    if (check(parts.peek(0)) !== 31 || check(parts.peek(1)) !== -12) throw new Error("union");
+    if (numbers.peek(0) !== 42 || words.peek(0) !== "item") throw new Error("scalar or text");
+}
+`;
+    const output = await emitInstalled("whole-return", { "main.ts": source }, undefined, ["lang:all"]);
+    const code = generated(output);
+    assert.equal(code.match(/^ *def peek(?:_\w+)?[\[(]/gm)?.length, 1);
+    assert.equal(code.match(/^ *def item(?:_\w+)?[\[(]/gm)?.length, 1);
+    assert.match(code, /def peek[^\n]* -> ReadOf\[/);
+    await runInstalled(output);
+});

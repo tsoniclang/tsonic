@@ -352,7 +352,7 @@ const fields = new Map([
     ["Subject", words("routine owner offset count actual position alias plain names mark")],
     ["Dependence", words("first at refused none chosen asked")],
     ["Needs", words("mark close hide marked refuses hides")],
-    ["ValueUses", words("given formed collect")],
+    ["ValueUses", words("given formed returned collect")],
     ["FieldExtraction", words("taken ended unknown")],
     ["UnionSuppliers", words("input result binding capture field narrowerSources")],
     ["UnionSupply", words("whole moved copied lent narrower unknown escapes")],

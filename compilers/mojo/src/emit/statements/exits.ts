@@ -44,7 +44,7 @@ import { integer, binary, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { DeferredExit } from "../frame/frame.js";
 import type { Frame, CatchBoundary } from "../frame/frame.js";
-import { type Held, converted, exposed, heldOf, heldRead, heldValue, holding, initialized } from "../frame/held.js";
+import { type Held, converted, exposed, heldOf, resultHeld, heldValue, holding, initialized } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { failing, handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
@@ -370,10 +370,10 @@ export function callResult(
     const body = frame.link.layout.directBody(call.target);
     const whole = wholeResult(frame.link, body, type, mode);
     const declared = declaredAt(frame, node);
-    const held = whole ? heldRead : heldOf(frame.link, declared, type, mode);
+    const held = resultHeld(heldOf(frame.link, declared, type, mode), whole);
     const kind = frame.link.program.types.kind(type);
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);
-    const arrives = returns ? new GivenResult(declared, type, mode, held, whole) : null;
+    const arrives = returns ? new GivenResult(declared, type, mode, held, whole && held.parameter === null) : null;
     // The author of a native function chooses its Mojo result, so only our own functions give `Never`.
     const stops = kind.same(kindNever) && !is<Id<ExternalKey>>(target);
     const event = eventAt(reading.body, point);

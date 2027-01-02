@@ -19,12 +19,20 @@ import {
     kindSequence,
     kindStaticValue,
     kindTask,
-    kindUnion,
     kindVoid,
 } from "@types/domains/domains";
 import { Variable, type PassingMode, type TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldRun, ownStruct, rawPointer, genericClass, openField } from "../../layout/class.js";
-import { NativeOrigins, loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
+import {
+    NativeOrigins,
+    wholeLoan,
+    loanForm,
+    loanMaybe,
+    loanUnion,
+    loanValue,
+    loanView,
+    loanWide,
+} from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
 import { dispatched, onlyArm, shaped, absence } from "../../layout/union.js";
@@ -928,19 +936,7 @@ export function wholeInput(link: Link, type: TypeId, body: uint32, position: uin
     return true;
 }
 export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null): boolean {
-    if (
-        supply === null ||
-        supply.unknown ||
-        supply.lent ||
-        supply.narrower ||
-        !(supply.whole || supply.moved || supply.copied) ||
-        link.inDevice() ||
-        !link.program.types.kind(type).same(kindUnion)
-    ) {
-        return false;
-    }
-    const form = loanForm(link.program, type, false);
-    return (form.same(loanUnion) || form.same(loanWide)) && link.names.structs.at(type).readName !== null;
+    return !link.inDevice() && wholeLoan(link.program, type, supply) && link.names.structs.at(type).readName !== null;
 }
 
 // An interface value comes by its bits, so that a loan of it has the origin that the value carries.

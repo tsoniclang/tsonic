@@ -13,6 +13,8 @@ import {
 import { distinctCalls, genericCases, inferredCalls, writtenResults } from "./readings/generics.mjs";
 import {
     arrowDefinitions,
+    returnedAlternatives,
+    returnedLocal,
     arrowIdentities,
     externalKeeping,
     externalModes,
@@ -237,6 +239,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
         writtenResults(api),
     );
     await context.test("an arrow without a parameter keeps one body around it", () => arrowDefinitions(api));
+    await context.test("returned alternatives exclude their test", () => returnedAlternatives(api));
+    await context.test("a returned local excludes its initializer", () => returnedLocal(api));
     await context.test("what an arrow reads about a parameter separates its owners", () => arrowIdentities(api));
     for (const check of genericCases()) {
         await context.test("written generic applications / " + check.name, () => check(api));

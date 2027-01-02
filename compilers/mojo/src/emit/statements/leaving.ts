@@ -21,7 +21,7 @@ import { readInput, deliveredType } from "../expressions/places.js";
 import type { Block } from "../../tree/block.js";
 import { Evaluate as Discard, If, Jump, Raise, Return, Variable, jumpBreak } from "../../tree/statement.js";
 import { ReturnSlot, type Frame } from "../frame/frame.js";
-import { heldOf, heldRead } from "../frame/held.js";
+import { heldOf, resultHeld } from "../frame/held.js";
 import { finishStep } from "../cleanup/route.js";
 import { InputType, typedInput } from "../values/union.js";
 import { temporary } from "../../tree/binding.js";
@@ -168,7 +168,7 @@ export function writeReturnValue(reading: Reading, frame: mut<Frame>, id: Statem
                           true,
                           observed,
                       );
-                const held = whole ? heldRead : heldOf(frame.link, declared, output.type, output.mode);
+                const held = resultHeld(heldOf(frame.link, declared, output.type, output.mode), whole);
                 value = returned(reading, frame, result, given, held);
             }
         }

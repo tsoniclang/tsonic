@@ -1,3 +1,4 @@
+import type { UnionSupply } from "@program/targets/publication/select";
 import type { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -96,6 +97,22 @@ export function loanForm(program: Program, type: TypeId, change: boolean): LoanF
         return dispatched(program.types.kind(arm)) ? loanValue : loanMaybe;
     }
     return wide(program, type) ? loanWide : loanUnion;
+}
+
+// A loan of an alternative cannot supply the address of the union containing it.
+export function wholeLoan(program: Program, type: TypeId, supply: UnionSupply | null): boolean {
+    if (
+        supply === null ||
+        supply.unknown ||
+        supply.lent ||
+        supply.narrower ||
+        !(supply.whole || supply.moved || supply.copied) ||
+        !program.types.kind(type).same(kindUnion)
+    ) {
+        return false;
+    }
+    const form = loanForm(program, type, false);
+    return form.same(loanUnion) || form.same(loanWide);
 }
 
 // Read inputs keep a library address by reference. Inline cells instead require a pointer, even for two identical loans.

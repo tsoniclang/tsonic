@@ -179,3 +179,8 @@ export function initialized(
         ? new Inferred(name, value, false)
         : new Variable(name, type, value);
 }
+
+// The open body spells a whole read as ReadOf[T, o] even when its representative is a tagged union.
+export function resultHeld(held: Held, whole: boolean): Held {
+    return whole && held.parameter === null ? heldRead : held;
+}

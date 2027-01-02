@@ -1,3 +1,4 @@
+import { ValueUses } from "../../../src/program/targets/parameters/uses.js";
 import {
     BranchChoice,
     Definitions,
@@ -859,4 +860,19 @@ export function captureMutability(selection: Selection): List<boolean> {
         }
     }
     return move(values);
+}
+
+export function returnedSites(selection: Selection, number: uint32): List<uint32> {
+    const body = selection.body(number, new Host());
+    let uses = new ValueUses();
+    uses.collect(body);
+    let sites = createList<uint32>();
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        if (uses.returned.lookup(body.number, i) !== null) {
+            const site = body.expression(body.expressionRef(i)).site;
+            appendRow(sites, site.start);
+            appendRow(sites, site.end);
+        }
+    }
+    return move(sites);
 }

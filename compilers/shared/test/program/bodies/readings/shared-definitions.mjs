@@ -1,6 +1,33 @@
 import assert from "node:assert/strict";
 import { checked } from "../readings.mjs";
 
+function returnedText(api, source) {
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const row = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device))
+        .find(body => body.definition.name === "run");
+    const sites = api.returnedSites(selected, row.number);
+    const result = [];
+    for (let i = 0; i < sites.length; i += 2) {
+        result.push(source.slice(sites[i], sites[i + 1]));
+    }
+    return result.sort();
+}
+
+export function returnedAlternatives(api) {
+    const choice = "export function run(wide: boolean, a: int32, b: int32): int32 { return wide ? a : b; }";
+    assert.deepEqual(returnedText(api, choice), ["a", "b", "wide ? a : b"]);
+    const coalesce = "export function run(a: int32 | null, b: int32): int32 { return a ?? b; }";
+    assert.deepEqual(returnedText(api, coalesce), ["a", "a ?? b", "b"]);
+}
+
+export function returnedLocal(api) {
+    const source = "export function run(a: int32): int32 { const v = a; return v; }";
+    assert.deepEqual(returnedText(api, source), ["v"]);
+}
+
 export function externalModes(api) {
     const source = `
         import { attr, native } from "lang:attributes";

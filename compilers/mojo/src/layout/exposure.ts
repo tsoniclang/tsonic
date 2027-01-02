@@ -28,7 +28,7 @@ import { type TypeId, Variable } from "@types/rows/type-rows";
 import { fieldRun, genericClass } from "./class.js";
 import { type Generics, open } from "./generic.js";
 import type { Layout } from "./layout.js";
-import { loanForm, loanPointer } from "./loan.js";
+import { loanForm, loanPointer, wholeLoan } from "./loan.js";
 import { plainType } from "./shape.js";
 import { onlyArm, scalar } from "./union.js";
 
@@ -36,10 +36,12 @@ import { onlyArm, scalar } from "./union.js";
 class Positions {
     forms: Uint32Vector;
     precise: Uint32Vector;
+    whole: TypeId | null;
 
     constructor(count: uint32) {
         this.forms = zeros(count);
         this.precise = zeros(count);
+        this.whole = null;
     }
 }
 
@@ -79,10 +81,18 @@ export function dependence(
             body.canSuspend || (receiver !== null && parted(body.binding(receiver)) && !is<ConstructorBody>(body.form));
         const result = source.result(id);
         closed = closed || !generics.written(program, layout, result, body.signature.result.type);
-        if (result !== null && (!body.signature.result.mode.owned() || recorded(program, result))) {
-            shown(program, subject, result, body.signature.result.type, positions.forms);
+        const output = body.signature.result;
+        if (
+            result !== null &&
+            output.mode.read() &&
+            subject.position(program, result) !== null &&
+            wholeLoan(program, output.type, layout.selected.unions.result(i))
+        ) {
+            positions.whole = result;
+        } else if (result !== null && (!output.mode.owned() || recorded(program, result))) {
+            shown(program, subject, result, output.type, positions.forms);
         }
-        closed = closed || slots(scope, body, subject, positions.forms) || values(scope, body, id, subject, positions);
+        closed = closed || slots(scope, body, subject, positions) || values(scope, body, id, subject, positions);
         if (!closed) {
             exactExits(scope, subject, body, raised, positions.precise);
         }
@@ -195,8 +205,23 @@ function exactExits(
     }
 }
 
+// A saved result is internal to the expression. A declared alias, receiver or input has its own supply.
+function internal(body: SelectedBody, position: uint32): boolean {
+    const row = rowAt(body.bindings, position);
+    const receiver = body.signature.receiver;
+    if ((!row.temporary && row.declaration !== null) || (receiver !== null && receiver.position === position)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        if (rowAt(body.signature.parameters, i).position === position) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // The inputs and locals of a body. True if one of them has no form with the parameters.
-function slots(scope: Scope, body: SelectedBody, subject: Subject, marks: mut<Uint32Vector>): boolean {
+function slots(scope: Scope, body: SelectedBody, subject: Subject, positions: mut<Positions>): boolean {
     const program: borrow<Program> = scope.program;
     const layout: borrow<Layout> = scope.layout;
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
@@ -208,18 +233,30 @@ function slots(scope: Scope, body: SelectedBody, subject: Subject, marks: mut<Ui
         if (declared === null || (row.mode.owned() && !recorded(program, declared))) {
             continue;
         }
+        const whole = positions.whole;
+        if (
+            whole !== null &&
+            declared.same(whole) &&
+            row.mode.read() &&
+            row.type.same(body.signature.result.type) &&
+            !row.storage.captured &&
+            !row.storage.suspended &&
+            internal(body, i)
+        ) {
+            continue;
+        }
         // A capture and a saved frame keep the closed form.
         if (row.storage.captured || row.storage.suspended) {
-            exposed(program, declared, subject, marks, false);
+            exposed(program, declared, subject, positions.forms, false);
         } else {
-            shown(program, subject, declared, row.type, marks);
+            shown(program, subject, declared, row.type, positions.forms);
         }
     }
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const row = body.binding(rowAt(body.signature.parameters, i));
         // An optional loan as an input has no origin that Mojo finds for a number.
         if (row.declared !== null && !row.mode.owned() && onlyArm(program, row.declared) !== null) {
-            exposed(program, row.declared, subject, marks, false);
+            exposed(program, row.declared, subject, positions.forms, false);
         }
     }
     return false;
@@ -275,6 +312,15 @@ function values(
         const moves =
             gives !== null && (gives === movesValue || (gives === copiesWhole && plainType(program, row.type)));
         if (!recorded(program, declared) && (moves || supplied(layout, body, ref))) {
+            continue;
+        }
+        const whole = positions.whole;
+        if (
+            whole !== null &&
+            declared.same(whole) &&
+            row.type.same(body.signature.result.type) &&
+            uses.returned.lookup(body.number, ref.position) !== null
+        ) {
             continue;
         }
         const use: uint32 = uses.formed.lookup(id.position, ref.position) ?? 0;

@@ -23,6 +23,11 @@ export class ValueUses {
     given: PairIndex;
     /** [lld] By body and expression: 1 if the text depends on the native type, 2 unless the type is a text or a number. */
     formed: PairIndex;
+    /** [lld] By body and expression. The return operand and each reachable operand that can deliver it are marked.
+     * Follow the result of a prefix and both alternatives of conditional, coalescing and short-circuit expressions.
+     * Exclude tests, prefix effects, call inputs and the initializer behind a returned local read.
+     * The fact chooses no native representation. */
+    returned: PairIndex;
     constructor() {
         design();
     }

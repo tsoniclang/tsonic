@@ -1,3 +1,4 @@
+import type { UnionSupply } from "@program/targets/publication/select";
 /** [lld] Seed storage facts from the selected definition bits. Do not reinterpret other demand subjects as definitions. Propagate through the existing place graph. */
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 /** [lld]
@@ -59,4 +60,9 @@ export class Loans {
     keeps(type: TypeId): boolean {
         design();
     }
+}
+
+/** [lld] The selected supply must guarantee a whole tagged union. A narrower, lent or unknown input still requires the union view. */
+export function wholeLoan(program: Program, type: TypeId, supply: UnionSupply | null): boolean {
+    design();
 }
