@@ -1,3 +1,5 @@
+import { PairIndex } from "../../../base/identity/pair-index.js";
+import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import type { TemplateTypes } from "../../../core/bodies/body.js";
 import type { BodyList } from "../../rows/body-list.js";
 import { Id } from "../../../base/identity/id.js";
@@ -6,7 +8,7 @@ import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import { BindingRef, ExpressionRef, StatementRef, type Occurrence, Point } from "../../../core/bodies/structure.js";
 import { Call as Invoke } from "../../../core/bodies/expressions.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
-import { is, Error, type ImplicitlyCopyable, type uint32, type borrow } from "../../../platform/core.js";
+import { is, move, Error, type ImplicitlyCopyable, type uint32, type borrow } from "../../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import {
@@ -22,6 +24,9 @@ import {
 } from "../control/bodies.js";
 import {
     Action,
+    components,
+    sameSite,
+    type StepRef,
     EndOffer,
     EndValue,
     EndRange,
@@ -31,7 +36,6 @@ import {
     type End,
 } from "../control/cleanup.js";
 import {
-    type Component,
     type Outcome,
     type Event,
     type Use,
@@ -45,10 +49,6 @@ import {
     TestOnly,
     type Arrival,
     type Departure,
-    FieldPath,
-    ArmPath,
-    SavedIndex,
-    Deref,
 } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
 import type { Written } from "../publication/written.js";
@@ -359,31 +359,6 @@ function operation(
     return null;
 }
 
-function componentPath(a: EndValue, b: EndValue): boolean {
-    const x: borrow<List<Component>> = a.value.path;
-    const y: borrow<List<Component>> = b.value.path;
-    if (rowCount(x) !== rowCount(y)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(x); i += 1) {
-        const first = rowAt(x, i);
-        const second = rowAt(y, i);
-        if (is<FieldPath>(first)) {
-            if (!is<FieldPath>(second) || first.index !== second.index) {
-                return false;
-            }
-        } else if (
-            is<Deref>(first) !== is<Deref>(second) ||
-            is<ArmPath>(first) !== is<ArmPath>(second) ||
-            is<SavedIndex>(first) !== is<SavedIndex>(second) ||
-            is<FieldPath>(second)
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
-
 function correspondingEnd(written: Written, application: BodyId, a: End, b: End): boolean {
     const left = endBinding(a);
     const right = endBinding(b);
@@ -394,45 +369,140 @@ function correspondingEnd(written: Written, application: BodyId, a: End, b: End)
         }
     } else if (right !== null) {
         return false;
+    } else if (is<EndValue>(a) && is<EndValue>(b)) {
+        const x = a.value.root;
+        const y = b.value.root;
+        if (is<BindingRef>(x) || is<BindingRef>(y) || !x.same(y)) {
+            return false;
+        }
     }
     if (is<EndValue>(a)) {
-        return is<EndValue>(b) && a.storageOnly === b.storageOnly && (!b.mayWait || a.mayWait) && componentPath(a, b);
+        return (
+            is<EndValue>(b) &&
+            a.storageOnly === b.storageOnly &&
+            (!b.mayWait || a.mayWait) &&
+            components(a.value.path, b.value.path)
+        );
     }
     return is<EndRange>(a) ? is<EndRange>(b) : is<EndOffer>(a) ? is<EndOffer>(b) : is<ReleaseStorage>(b);
 }
 
-// A closed region may omit duties. It cannot add, duplicate or reorder a
-// declared end. Match each occurrence once within the same ordered region.
-function region(written: Written, application: BodyId, joined: General, closed: General, declared: uint32): boolean {
-    let next: uint32 = 0;
+// A zero denotes the continuation outside this plan. All other numbers are
+// one more than the step that survives after erasing duties with no work.
+function tail(kept: Uint32Vector, next: StepRef | null): uint32 {
+    if (next === null) {
+        return 0;
+    }
+    if (next.position >= kept.count()) {
+        throw new Error("A cleanup step must follow its successors");
+    }
+    return kept.at(next.position);
+}
+
+function arm(kept: Uint32Vector, yes: StepRef | null, no: StepRef | null, current: uint32): uint32 {
+    const a = tail(kept, yes);
+    const b = tail(kept, no);
+    return a === b ? a : current;
+}
+
+function memberSteps(closed: General, declared: uint32): Uint32Vector {
+    let kept = new Uint32Vector(rowCount(closed.steps));
     for (let i: uint32 = 0; i < rowCount(closed.steps); i += 1) {
         const step = rowAt(closed.steps, i);
-        if (!is<Action>(step) || is<Install>(step.work)) {
-            continue;
+        let position = i + 1;
+        if (!is<Action>(step)) {
+            position = arm(kept, step.yes, step.no, position);
+        } else if (is<Install>(step.work)) {
+            position = tail(kept, step.success);
+        } else {
+            const place = endBinding(step.work);
+            if (place !== null && place.position >= declared) {
+                position = tail(kept, step.success);
+            }
         }
-        const place = endBinding(step.work);
-        if (place !== null && place.position >= declared) {
-            continue;
+        kept.append(position);
+    }
+    return move(kept);
+}
+
+function connection(
+    pairs: PairIndex,
+    open: Uint32Vector,
+    member: Uint32Vector,
+    left: StepRef | null,
+    right: StepRef | null,
+): boolean {
+    return pairs.lookup(tail(open, left), tail(member, right)) !== null;
+}
+
+// Two independent entries can share a tail. Preserve all matches until the
+// predecessor checks its own edges, without enumerating paths through guards.
+function region(
+    written: Written,
+    application: BodyId,
+    joined: General,
+    closed: General,
+    member: Uint32Vector,
+): boolean {
+    let open = new Uint32Vector(rowCount(joined.steps));
+    let pairs = new PairIndex();
+    pairs.insert(0, 0, 0);
+    let matched = zeros(member.count());
+    for (let j: uint32 = 0; j < rowCount(joined.steps); j += 1) {
+        const before = rowAt(joined.steps, j);
+        let retained = j + 1;
+        if (is<Action>(before)) {
+            if (is<Install>(before.work)) {
+                const successor = tail(open, before.success);
+                open.append(successor);
+                continue;
+            }
+        } else {
+            retained = arm(open, before.yes, before.no, retained);
         }
-        let found = false;
-        while (next < rowCount(joined.steps)) {
-            const before = rowAt(joined.steps, next);
-            next += 1;
-            if (
-                !is<Action>(before) ||
-                is<Install>(before.work) ||
-                !correspondingEnd(written, application, before.work, step.work)
+        let hasWork = false;
+        for (let i: uint32 = 0; retained === j + 1 && i < member.count(); i += 1) {
+            if (member.at(i) !== i + 1) {
+                continue;
+            }
+            const step = rowAt(closed.steps, i);
+            if (is<Action>(before)) {
+                if (
+                    !is<Action>(step) ||
+                    is<Install>(before.work) ||
+                    is<Install>(step.work) ||
+                    !sameSite(before.site, step.site) ||
+                    !correspondingEnd(written, application, before.work, step.work)
+                ) {
+                    continue;
+                }
+                hasWork = true;
+                const a: borrow<Departure | null> = before.failure;
+                const b: borrow<Departure | null> = step.failure;
+                if (
+                    (b !== null && (a === null || !continues(written, application, a, b))) ||
+                    !connection(pairs, open, member, before.success, step.success)
+                ) {
+                    continue;
+                }
+            } else if (
+                is<Action>(step) ||
+                !connection(pairs, open, member, before.yes, step.yes) ||
+                !connection(pairs, open, member, before.no, step.no) ||
+                !connection(pairs, open, member, before.join, step.join)
             ) {
                 continue;
             }
-            const failure: borrow<Departure | null> = step.failure;
-            const open: borrow<Departure | null> = before.failure;
-            if (failure === null || (open !== null && continues(written, application, open, failure))) {
-                found = true;
-                break;
-            }
+            pairs.insert(j + 1, i + 1, 1);
+            matched.replace(i, 1);
         }
-        if (!found) {
+        if (is<Action>(before) && !hasWork) {
+            retained = tail(open, before.success);
+        }
+        open.append(retained);
+    }
+    for (let i: uint32 = 0; i < member.count(); i += 1) {
+        if (member.at(i) === i + 1 && matched.at(i) === 0) {
             return false;
         }
     }
@@ -444,9 +514,10 @@ function exits(written: Written, path: uint32, joined: SelectedBody, closed: Sel
     const b = closed.regions();
     for (let i: uint32 = 0; i < rowCount(b); i += 1) {
         const member = rowAt(b, i);
+        const kept = memberSteps(member, count);
         let matched = false;
         for (let j: uint32 = 0; j < rowCount(a); j += 1) {
-            if (region(written, closed.id, rowAt(a, j), member, count)) {
+            if (region(written, closed.id, rowAt(a, j), member, kept)) {
                 matched = true;
                 break;
             }

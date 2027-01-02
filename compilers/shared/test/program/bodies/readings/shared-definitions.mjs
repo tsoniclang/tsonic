@@ -223,7 +223,9 @@ export function arrowDefinitions(api) {
         assert.equal(pair.length, 2, name);
         assert.equal(groups[pair[0].number + 1], groups[pair[1].number + 1], name);
         if (name === "mapped") {
-            for (const row of pair) assert.deepEqual(api.factPaths(assembly, selected, row.number, 3), [0]);
+            for (const row of pair) {
+                assert.deepEqual(api.factPaths(assembly, selected, row.number, 3), [0]);
+            }
         }
     }
 }
@@ -264,7 +266,9 @@ export function arrowIdentities(api) {
             if (name === "called" || name === "above") {
                 assert.deepEqual(api.factPaths(assembly, selected, row.number, 3), [name === "above" ? 0 : 1], name);
             }
-            if (name === "chosen") assert.deepEqual(api.factPaths(assembly, selected, row.number, 2), [1], name);
+            if (name === "chosen") {
+                assert.deepEqual(api.factPaths(assembly, selected, row.number, 2), [1], name);
+            }
         }
     }
 }

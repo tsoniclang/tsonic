@@ -284,7 +284,9 @@ function wholeChoice(api) {
     // As a supplier for the whole union it must still discriminate the tag.
     for (const reverse of [false, true]) {
         const calls = ['pick<string>("one")', "pick<boolean>(true)", "pick<string | boolean>(x)"];
-        if (reverse) calls.reverse();
+        if (reverse) {
+            calls.reverse();
+        }
         const { assembly, selected, rows } = subjectRows(
             api,
             `

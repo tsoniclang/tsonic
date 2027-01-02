@@ -10,7 +10,11 @@
  * `not reached` is allowed only if the closed body of the application has no such site. The reason is the
  * number or the choice that dropped it. Everywhere else a missing entry is a gap.
  * Keep the table as views on the sealed rows. A point maps by its original phase. A binding maps
- * by its declared position. Cleanup work maps by its source place and its order in the region.
+ * by its declared position. Cleanup work maps by its source site, place and selectors. The verifier
+ * publishes tails before their users. Compare tails first, keeping the possible correspondences for
+ * each pair of steps. Follow success, both guard arms and their join. A guard disappears only if
+ * both arms become the same tail. Ignore installations and local temporaries in the end comparison.
+ * A failure retains its own pending mode, arrival and continuation.
  * No copy of the facts of a closed body is needed. Check the signature, declared places, operations
  * and endings in that order. Property numbers are 1 for correspondence, 2 for a mode, 3 for loans,
  * 4 for a target, 5 for failure and continuation, 6 for suspension, 7 for executor, 8 for domain,
