@@ -1,3 +1,5 @@
+import { Literal } from "../tree/literal.js";
+import { numberText } from "./numbers.js";
 import { appendRow } from "@platform/list";
 import type { Run } from "../tree/run.js";
 import {
@@ -208,8 +210,8 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     inputType(out, tree, row.type);
 }
 
-function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32, names: Names): void {
-    if (extent === 0) {
+function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32 | string, names: Names): void {
+    if (!is<string>(extent) && extent === 0) {
         out.path("tsonic_runtime::Empty");
         out.text("<");
         render(out, tree, element, names);
@@ -219,7 +221,7 @@ function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32, 
     out.text("[");
     render(out, tree, element, names);
     out.text("; ");
-    out.text(decimal(extent));
+    out.text(is<string>(extent) ? extent : decimal(extent));
     out.text("]");
 }
 
@@ -276,6 +278,11 @@ function spellType(out: mut<Writer>, tree: Tree, type: Type, bound: boolean, inf
 function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     const inner = type.inner;
     const extent = type.extent;
+    const value = type.constant;
+    if (value !== null) {
+        const text = numberText(new Literal(type, value), false);
+        return out.text(type.name === "i128" || type.name === "u128" ? concat("{ ", concat(text, " }")) : text);
+    }
     if (extent !== null && inner !== null) {
         return arrayType(out, tree, tree.types.at(inner), extent, names);
     }

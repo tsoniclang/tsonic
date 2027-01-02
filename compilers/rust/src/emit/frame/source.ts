@@ -15,7 +15,7 @@ import { Host, type Domain, type SelectedBody, type Signature } from "@program/t
 export function selectedBody(layout: Layout, number: uint32, domain: Domain): borrow<SelectedBody, layout> {
     if (is<Host>(domain)) {
         const id = layout.selection.facts.bodies.identity(number);
-        return layout.families.written.at(id).body;
+        return layout.families.written.body(id);
     }
     return layout.selection.body(number, domain);
 }

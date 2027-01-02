@@ -169,7 +169,11 @@ export function sameFact(program: Program, a: Fact, b: Fact): boolean {
     if (is<Constant>(a)) {
         return is<Constant>(b) && a.identity === b.identity;
     }
-    return (is<Copy>(a) && is<Copy>(b)) || (is<End>(a) && is<End>(b)) || (is<Shape>(a) && is<Shape>(b));
+    return (
+        (is<Copy>(a) && is<Copy>(b) && a.explicit === b.explicit) ||
+        (is<End>(a) && is<End>(b)) ||
+        (is<Shape>(a) && is<Shape>(b))
+    );
 }
 
 // Each declaration has a contiguous interval. Within it, only facts about the same
@@ -279,7 +283,7 @@ class Collect {
         }
         this.add(type, new End(), site);
         if (copies) {
-            this.add(type, new Copy(), site);
+            this.add(type, new Copy(false), site);
         }
     }
 
@@ -346,7 +350,7 @@ class Collect {
                 throw new Error("A checked copy lost its subject");
             }
             this.shape(type, site);
-            this.add(type, new Copy(), site);
+            this.add(type, new Copy(true), site);
             return;
         }
         let subject: TypeId | null = null;
@@ -511,7 +515,7 @@ class Collect {
             const type = open.expressions.at(i);
             this.shape(type, site);
             if (expression.copied) {
-                this.add(type, new Copy(), site);
+                this.add(type, new Copy(false), site);
             }
             if (is<Invoke<Use, Invocation>>(kind)) {
                 this.call(open, i, kind);

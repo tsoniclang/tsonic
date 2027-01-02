@@ -1,5 +1,10 @@
+import type { NumericBits } from "@platform/bits";
 import type { Run } from "./run.js";
 /** [lld]
+ * A closed scalar supplied as a const argument keeps the exact bits for
+ * the ordinary literal printer. A direct usize extent uses decimal syntax.
+ * Keep a const parameter domain separate from trait bounds. An array extent
+ * is either a known size or the declared name of its number parameter.
  * Select the shared method only when the callable has changing captures, the invocation can borrow them and the receiver is shared.
  * A predicate subject carries its static traits and the number of lifetimes quantified locally, including transitive bounds.
  * Owns: Rust value types, interned by closed type per tree.
@@ -55,6 +60,8 @@ export class Type implements ImplicitlyCopyable {
     readFields: boolean;
     actuals: Run<Type> | null;
     requirement: string | null;
+    constDomain: string | null;
+    constant: NumericBits | null;
     /** [lld] How many lifetimes the named type has. 0 without a loan. */
     lifetimes: uint32;
     /** [lld] This occurrence names lifetimes. Interned rows never do. */
@@ -77,11 +84,11 @@ export class Type implements ImplicitlyCopyable {
 
     readonly inner: Id<Type> | null;
 
-    readonly extent: uint32 | null;
+    readonly extent: uint32 | string | null;
 
     readonly second: Id<Type> | null;
 
-    constructor(name: owned<string>, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
+    constructor(name: owned<string>, inner: Id<Type> | null, extent: uint32 | string | null, second: Id<Type> | null) {
         design();
     }
 }

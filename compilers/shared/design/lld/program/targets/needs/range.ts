@@ -1,4 +1,8 @@
 /** [lld]
+ * An explicit clone has one read input, an owned result and a synchronous
+ * call convention. For a guaranteed implicit copy there is no effect.
+ * Otherwise allow failure and executor use even if every selected call is
+ * plain. Bind this contract independently of implicit copies and ends.
  * What the declarations admit for the subject of a need. Neither the calls of the program nor their
  * number enter. Read the bounds of the parameter, and for each bound the implementations in the program
  * and its libraries: used, unused, native and conditional ones.

@@ -1,4 +1,6 @@
 /** [lld]
+ * Keep the original signed integer, character or truth value for a native
+ * const argument. The u32 extent uses an unsuffixed decimal for usize.
  * For a routine module use the selected visible unique alias of a complete application. Keep the underlying nominal path and arguments available to generic substitution and public exposure.
  * Apply a tagged type in the exact binder order of the shared union.
  * Supply the concrete family arguments in both the owning and borrowed forms of a tagged type.

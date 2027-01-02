@@ -452,7 +452,7 @@ function copyInput(
     const keys = requirements.declared().here(own, site);
     for (let i: uint32 = 0; i < keys.count(); i += 1) {
         const need = requirements.need(keys.at(i));
-        if (is<Copy>(need.fact) && need.subject.same(subject)) {
+        if (is<Copy>(need.fact) && need.fact.explicit && need.subject.same(subject)) {
             return true;
         }
     }

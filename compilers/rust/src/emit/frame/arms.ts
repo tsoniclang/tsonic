@@ -14,7 +14,15 @@ import {
     type uint32,
 } from "@platform/core";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "@platform/list";
-import { ArmPath, type Component, Deref, FieldPath, Location, SavedIndex } from "@program/targets/control/events";
+import {
+    ArmPath,
+    type Component,
+    Deref,
+    FieldPath,
+    Location,
+    SavedIndex,
+    SymbolicLiteral,
+} from "@program/targets/control/events";
 import type { Binding } from "../../tree/binding.js";
 import { Address, Element, type Expression, Extract, Field, Load, Payload } from "../../tree/expression.js";
 import { HeldMatch, HeldPart } from "../../tree/statement.js";
@@ -166,7 +174,10 @@ function sameStep(left: ArmStep, right: Component): uint32 {
         if (is<BindingRef>(first)) {
             return is<BindingRef>(second) && first.position === second.position ? below : conflicting;
         }
-        return is<BindingRef>(second) ? conflicting : first.same(second) ? below : apart;
+        if (is<SymbolicLiteral>(first)) {
+            return is<SymbolicLiteral>(second) && first.same(second) ? below : conflicting;
+        }
+        return is<BindingRef | SymbolicLiteral>(second) ? conflicting : first.same(second) ? below : apart;
     }
     if (is<ArmPath>(left) && is<ArmPath>(right)) {
         return left.type.same(right.type) ? below : conflicting;

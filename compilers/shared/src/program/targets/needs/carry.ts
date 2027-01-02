@@ -3,6 +3,7 @@ import type { Demand } from "../../rows/demand.js";
 import { ScalarConstant } from "../../../core/storage/constant.js";
 import { Call as Invoke, Literal } from "../../../core/bodies/expressions.js";
 import type { Child } from "../../../core/bodies/links.js";
+import { roleTransfer } from "../../../core/storage/origin.js";
 import type { Target } from "../../../core/operations/call.js";
 import type { Slot } from "../../../core/storage/slot.js";
 import type { BodyList } from "../../rows/body-list.js";
@@ -57,6 +58,7 @@ import {
     Requirement,
     type Site,
     Choice,
+    Copy,
     FieldSite,
     Need,
     Parameter,
@@ -603,7 +605,12 @@ class Solver {
             if (excluded !== null) {
                 return new Unreachable(id, excluded, term, contract);
             }
-            if (checked.answer !== null || checked.primitive !== null || checked.test !== null) {
+            if (
+                checked.answer !== null ||
+                checked.primitive !== null ||
+                checked.cloneBody !== null ||
+                checked.test !== null
+            ) {
                 return new FromTerm(term, contract);
             }
         }
@@ -932,7 +939,8 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
             const fact: borrow<Fact> = row.fact;
             const shape = program.types.at(row.subject).shape;
             // Tests ask about the declared view, which can be an entire application or union.
-            if (is<Variable>(shape) ? shape.asked : !is<Choice>(fact)) {
+            const clone = is<Copy>(fact) && fact.explicit;
+            if (is<Variable>(shape) ? shape.asked : !is<Choice>(fact) && !clone) {
                 continue;
             }
             const term = solver.terms.substitute(program, row.subject, bindings);
@@ -950,6 +958,7 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
                 let excluded: Site | null = null;
                 let answer: InstanceId | ExternalId | null = null;
                 let primitive: PrimitiveWitness | null = null;
+                let structural: InstanceId | null = null;
                 if (path === null) {
                     const proof: borrow<TemplateTypes | null> = program.instance(root).code.body.rows.template;
                     if (proof === null || rowCount(proof.choices) === 0) {
@@ -964,6 +973,17 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
                         }
                     } else if (uses.excluded(path, site)) {
                         excluded = site;
+                    } else if (clone) {
+                        const target = uses.target(path, site);
+                        if (is<Id<InstanceKey>>(target)) {
+                            if (program.instance(target).origin.role.same(roleTransfer)) {
+                                structural = target;
+                            } else {
+                                answer = target;
+                            }
+                        } else if (target !== null) {
+                            throw new Error("A checked clone has an unrelated target");
+                        }
                     } else if (is<Call>(fact)) {
                         const target = uses.target(path, site);
                         if (target === null || is<Id<InstanceKey> | Id<ExternalKey>>(target)) {
@@ -973,7 +993,9 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
                         }
                     }
                 }
-                solver.supplied.record(new Supplied(term, id, contract, null, excluded, answer, primitive, move(test)));
+                let supply = new Supplied(term, id, contract, null, excluded, answer, primitive, move(test));
+                supply.cloneBody = structural;
+                solver.supplied.record(move(supply));
             }
         }
     }

@@ -6,12 +6,12 @@ import { Element } from "@core/bodies/expressions";
 import { afterValue, checkedValue } from "../expressions/results.js";
 import { proceed } from "../cleanup/entries.js";
 import { kindArray, kindSlice } from "@types/domains/domains";
+import type { SymbolicLiteral } from "@program/targets/control/events";
 import type { ConstantId } from "@core/storage/constant";
 import type { Fault } from "@types/domains/operators";
 import { Address, Builtin, type Expression, Fallible, Method } from "../../tree/expression.js";
 import { Hold, Pair } from "../../tree/statement.js";
-import { constant } from "../values/constant.js";
-import { Forms } from "../types/typing.js";
+import { constantInput } from "../values/constant.js";
 import { discard, indexedPlace, location, readAddress, sharedReference } from "../expressions/places.js";
 import { depart } from "../cleanup/entries.js";
 import { directFinish } from "../cleanup/route.js";
@@ -47,10 +47,9 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
         written(frame, page, event, signalFailed, answers.failed);
         return;
     }
-    const forms = new Forms(page.program, page.layout);
-    const key: borrow<Location | ConstantId> = check.index;
-    const index = is<Location>(key) ? location(frame, page, key) : constant(frame.tree, forms, key);
-    const limit: borrow<Location | ConstantId | MeasuredLength> = check.length;
+    const key: borrow<Location | ConstantId | SymbolicLiteral> = check.index;
+    const index = is<Location>(key) ? location(frame, page, key) : constantInput(frame.tree, page, key);
+    const limit: borrow<Location | ConstantId | SymbolicLiteral | MeasuredLength> = check.length;
     let measured: ExpressionId | null;
     if (is<MeasuredLength>(limit)) {
         let sizes = new IdList<Expression>();
@@ -63,7 +62,7 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
     } else if (is<Location>(limit)) {
         measured = location(frame, page, limit);
     } else {
-        measured = constant(frame.tree, forms, limit);
+        measured = constantInput(frame.tree, page, limit);
     }
     if (index === null || measured === null) {
         throw new Error("Missing Rust bound operand");

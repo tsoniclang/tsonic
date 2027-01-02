@@ -39,7 +39,7 @@ A need is a fact about the source. It says what a definition does with its type 
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `Call`     | calls something with a parameter in it: a member of a bound, a function of the program, a native operation, a function value | `rule.keeps(n)`, `inner<R>(rule)`, `new Allocation<H, T>()`, `step(value)` |
 | `Operate`  | applies an operator or a conversion to a value of a parameter                                                                | `a === b`, `a < b`, `a + b`, `float64(a)`                                  |
-| `Copy`     | copies such a value                                                                                                          | `const b = a;` where the checker selected a copy                           |
+| `Copy` | asks for an implicit copy or an explicit clone, independently | `const b = a;` with a checked copy, or `a.clone()` |
 | `End`      | ends such a value                                                                                                            | the old value in `map.set(key, value)`                                     |
 | `Lend`     | takes, keeps or returns a loan of such a value, for reading or for changing                                                  | `get(key: K): borrow<V \| null>`                                           |
 | `Constant` | uses a value known at compile time that depends on a parameter                                                               | `typeid<T>()`, `N / 2`                                                     |

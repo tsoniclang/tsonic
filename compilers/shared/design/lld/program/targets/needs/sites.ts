@@ -1,4 +1,6 @@
 /** [lld]
+ * A checked explicit clone and a plain implicit copy on the same subject
+ * ask different questions. They retain distinct identities even at one site.
  * The invocation of a checked clone contributes a Copy of its open subject at that site. No particular application supplies a method requirement there.
  * The subject of a conversion is its input when open and otherwise
  * the open destination. Preserve the other term and the direction.

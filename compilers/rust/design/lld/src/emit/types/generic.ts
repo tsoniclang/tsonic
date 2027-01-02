@@ -3,6 +3,10 @@ import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 /** [lld]
+ * A direct unsigned array length is a usize const on the existing binder.
+ * Look up its domain from the owning subject. Reuse the binder for fields,
+ * parameters, results and explicit calls. A known size is a value argument.
+ * A number has no Copy or release bounds and needs no marker field.
  * Project the fields of a structural record through its shared pattern. Preserve block storage and substitute its open element with the same family operation as elsewhere.
  * Build the routine predicates from substituted subjects and trait arguments. Give each loan in an applied predicate a distinct quantified name beyond the surrounding declaration.
  * A whole borrowed result never introduces a Copy bound solely from the bitwise representation of a particular enum.
@@ -58,7 +62,7 @@ export function readParameters(tree: mut<Tree>, forms: Forms, type: TypeId): Run
 }
 
 /** [lld] Make the distinct parameters of a shared nominal definition. */
-export function structParameters(tree: mut<Tree>, count: uint32): Run<Type> | null {
+export function structParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, count: uint32): Run<Type> | null {
     design();
 }
 /** [lld] Keep the actual field wrapper and apply the open arm from the selected enum family. */

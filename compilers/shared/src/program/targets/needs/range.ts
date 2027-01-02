@@ -10,7 +10,7 @@ import { RequirementKey, OverloadKey } from "../../../core/storage/key.js";
 import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
 import type { StaticContract, MemberProof } from "../../rows/program.js";
 import type { Program } from "../../rows/program.js";
-import { type Fact, Call, Choice, type Need, type NeedId } from "./need.js";
+import { type Fact, Call, Choice, Copy, type Need, type NeedId } from "./need.js";
 import { IdList } from "../../../base/identity/list.js";
 import {
     Error,
@@ -35,6 +35,7 @@ import {
     type TypeId,
     type PassingMode,
     ownedPassing,
+    readPassing,
     type TypeRow,
     type TypeRange,
 } from "../../../types/rows/type-rows.js";
@@ -453,6 +454,7 @@ function declaredRange(
     required: RequirementKey | null,
     overload: OverloadKey | null,
     disposal: boolean,
+    copyEffect: uint32 | null,
     call: CallRange,
 ): Range {
     let admitted = new Admitted();
@@ -504,6 +506,15 @@ function declaredRange(
         }
         const method = rowAt(declared.members, member);
         contract = effects.contract(program, method.signature, method.receiver);
+    } else if (copyEffect !== null) {
+        let inputs = createList<PassingMode>();
+        appendRow(inputs, readPassing);
+        contract = new Contract(
+            null,
+            move(inputs),
+            new Loans(false, false),
+            new MemberEffects(copyEffect, effectNever, copyEffect),
+        );
     } else if (disposal) {
         let inputs = createList<PassingMode>();
         appendRow(inputs, ownedPassing);
@@ -599,9 +610,12 @@ export class Ranges {
         const required = is<RequirementKey>(key) ? key : null;
         const bounds = conditions(program, need.subject, required);
         const disposal = is<Choice>(fact) && fact.disposal;
-        let path: uint32 = disposal ? 2 : call.expands ? 1 : 0;
+        const copyEffect =
+            is<Copy>(fact) && fact.explicit ? (program.implicit(need.subject) ? effectNever : effectDiffers) : null;
+        let path: uint32 =
+            copyEffect !== null ? (copyEffect === effectNever ? 3 : 4) : disposal ? 2 : call.expands ? 1 : 0;
         for (let i: uint32 = 0; i < bounds.count(); i += 1) {
-            const next = this.paths.count() + 3;
+            const next = this.paths.count() + 5;
             path = this.paths.insert(path, bounds.at(i).position, next) ?? next;
         }
         const overload = is<OverloadKey>(key) ? key : null;
@@ -614,7 +628,9 @@ export class Ranges {
         // The bounds alone do not describe the winners of a lexical overload.
         const prior = overload === null ? this.ends.insert(path, member, number) : this.byNeed.lookup(id.position, 0);
         if (prior === null) {
-            this.rows.add(declaredRange(program, this.index, move(bounds), required, overload, disposal, call));
+            this.rows.add(
+                declaredRange(program, this.index, move(bounds), required, overload, disposal, copyEffect, call),
+            );
         }
         const chosen = prior ?? number;
         const first = this.byNeed.insert(id.position, 0, chosen);

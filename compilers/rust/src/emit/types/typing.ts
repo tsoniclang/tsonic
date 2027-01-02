@@ -73,10 +73,17 @@ export function armType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null 
 export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     if (forms.program.types.kind(id).same(kindStaticValue)) {
         const value = forms.program.types.staticValue(id);
-        if (is<string>(value) || !value.kind.same(kindUInt32)) {
+        if (is<string>(value)) {
             return null;
         }
-        return new Type(decimal(value.bits.word3), null, null, null);
+        if (value.kind.same(kindUInt32)) {
+            return new Type(decimal(value.bits.word3), null, null, null);
+        }
+        let type = scalarType(value.kind);
+        if (type !== null) {
+            type.constant = value.bits;
+        }
+        return type;
     }
     if (nativeOwner(forms.program, id)) {
         return new Type(forms.layout.structs.path(id), null, null, null);

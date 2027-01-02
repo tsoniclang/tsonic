@@ -156,7 +156,7 @@ export function foreign(
     let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null));
     const owner = external.application.owner;
     if (owner !== null && forms.layout.families.groups().external(id) !== null) {
-        routine.parameters = structParameters(tree, program.types.argumentCount(owner));
+        routine.parameters = structParameters(tree, forms, owner, program.types.argumentCount(owner));
     }
     routine.scoped = scopedBridge(program, id);
     routine.hasExecutor = externalExecutor(program, forms.layout.selection, id);

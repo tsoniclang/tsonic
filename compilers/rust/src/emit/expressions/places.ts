@@ -18,7 +18,7 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Forms } from "../types/typing.js";
 import { ArmSource, common, patternPath, selectArm } from "../values/arm.js";
-import { constant } from "../values/constant.js";
+import { constantInput } from "../values/constant.js";
 import { converts, fieldPlace } from "../values/storage.js";
 import { resultPassing } from "../../layout/loan.js";
 import { fieldPath } from "../../layout/packed.js";
@@ -158,7 +158,7 @@ export function selectPlace(
             result = fieldPlace(frame.tree, forms, result, type, part.index);
         } else if (is<SavedIndex>(part)) {
             const key = part.index;
-            const index = is<BindingRef>(key) ? frame.local(key) : constant(frame.tree, forms, key);
+            const index = is<BindingRef>(key) ? frame.local(key) : constantInput(frame.tree, page, key);
             if (index === null) {
                 throw new Error("Missing Rust array selector");
             }

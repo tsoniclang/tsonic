@@ -64,7 +64,7 @@ import { contentType, Forms, valueType } from "../types/typing.js";
 
 function emptyArray(type: Type): boolean {
     const size = type.extent;
-    return size !== null && size === 0;
+    return size !== null && !is<string>(size) && size === 0;
 }
 
 export function optionalLoan(tree: Tree, type: Type): boolean {

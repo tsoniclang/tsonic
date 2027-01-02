@@ -373,19 +373,30 @@ export class WrittenDefinitions {
         this.table = requirements;
     }
 
-    private view(index: uint32): origins<WrittenDefinition, this> {
+    private published(index: uint32): borrow<SelectedBody, this> {
         const row = rowAt(this.rows, index);
-        const body = this.table.declared().written.body(this.selected, row.number);
-        return new WrittenDefinition(body, row, this.selected, this.table);
+        return this.table.declared().written.body(this.selected, row.number);
     }
 
-    at(id: BodyId): origins<WrittenDefinition, this> {
+    private view(index: uint32): origins<WrittenDefinition, this> {
+        return new WrittenDefinition(this.published(index), rowAt(this.rows, index), this.selected, this.table);
+    }
+
+    private position(id: BodyId): uint32 {
         const index = is<Id<InstanceKey>>(id) ? this.list.instance(id) : this.list.closure(id);
         const row = this.positions.lookup(index, 0);
         if (row === null) {
             throw new Error("No written definition outside the selection");
         }
-        return this.view(row);
+        return row;
+    }
+
+    body(id: BodyId): borrow<SelectedBody, this> {
+        return this.published(this.position(id));
+    }
+
+    at(id: BodyId): origins<WrittenDefinition, this> {
+        return this.view(this.position(id));
     }
 
     arrow(own: InstanceId, path: uint32): origins<WrittenDefinition | null, this> {

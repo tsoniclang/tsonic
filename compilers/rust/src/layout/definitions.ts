@@ -731,7 +731,7 @@ export class Families {
             return null;
         }
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-            if (this.stored(program, type, i)) {
+            if (this.stored(program, type, i) || program.types.staticDomain(program.types.argument(type, i)) !== null) {
                 continue;
             }
             let word = "marker";

@@ -1,3 +1,4 @@
+import type { NumericBits } from "@platform/bits";
 import type { Run } from "./run.js";
 import type { owned, ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
@@ -60,6 +61,8 @@ export class Type implements ImplicitlyCopyable {
     readFields: boolean;
     actuals: Run<Type> | null;
     requirement: string | null;
+    constDomain: string | null;
+    constant: NumericBits | null;
     // How many lifetimes the named type has.
     lifetimes: uint32;
     // This occurrence names lifetimes. Cached value rows never do.
@@ -79,16 +82,18 @@ export class Type implements ImplicitlyCopyable {
 
     readonly inner: Id<Type> | null;
 
-    readonly extent: uint32 | null;
+    readonly extent: uint32 | string | null;
 
     readonly second: Id<Type> | null;
 
-    constructor(name: owned<string>, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
+    constructor(name: owned<string>, inner: Id<Type> | null, extent: uint32 | string | null, second: Id<Type> | null) {
         this.application = null;
         this.readFields = false;
         this.actuals = null;
         this.bounds = null;
         this.requirement = null;
+        this.constDomain = null;
+        this.constant = null;
         this.lifetimes = 0;
         this.address = true;
         this.content = true;

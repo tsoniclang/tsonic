@@ -1429,6 +1429,56 @@ export function coveragePlan(needs: Needs, selected: Selection, number: uint32):
     return coverageBody(needs, selected, number).plan();
 }
 
+// Enforce the distinction between a direct read, a generated structural
+// clone and a selected operator, including when both call forms are present.
+export function explicitCopies(assembly: Assembly, selected: Selection, needs: Needs, number: uint32): uint32 {
+    const program: borrow<Program> = assembly.program;
+    const own = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (own === null) {
+        throw new Error("Expected a declared generic clone");
+    }
+    const requirements = new Requirements(program, selected, needs, null, new TestLanguage());
+    const rows = requirements.supplied();
+    const questions = needs.of(own);
+    let bits: uint32 = 0;
+    for (let i: uint32 = 0; i < questions.count(); i += 1) {
+        const id = questions.at(i);
+        const fact: borrow<Fact> = needs.at(id).fact;
+        if (!is<CopyNeed>(fact) || !fact.explicit) {
+            continue;
+        }
+        const contract: borrow<Contract | null> = requirements.range(id).contract;
+        if (
+            contract === null ||
+            contract.receiver !== null ||
+            rowCount(contract.inputs) !== 1 ||
+            contract.fails !== effectDiffers ||
+            contract.executor !== effectDiffers ||
+            contract.waits !== effectNever
+        ) {
+            throw new Error("Explicit clone lost its declared effects");
+        }
+        for (let j: uint32 = 0; j < rowCount(rows); j += 1) {
+            const row = rowAt(rows, j);
+            if (row.need.same(id) && row.excluded === null && !program.types.open(row.term)) {
+                if (row.answer !== null && row.cloneBody !== null) {
+                    throw new Error("Two clone actions for one subject");
+                }
+                if (row.answer !== null) {
+                    bits = bits | 4;
+                } else if (row.cloneBody !== null) {
+                    bits = bits | 2;
+                } else if (program.implicit(row.term)) {
+                    bits = bits | 1;
+                } else {
+                    throw new Error("Lost explicit clone operator or structural body");
+                }
+            }
+        }
+    }
+    return bits;
+}
+
 export function coverageProperty(assembly: Assembly, selected: Selection, needs: Needs, number: uint32): uint32 {
     const program: borrow<Program> = assembly.program;
     const id = new Id<InstanceKey>(number);

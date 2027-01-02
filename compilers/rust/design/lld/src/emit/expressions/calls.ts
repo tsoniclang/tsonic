@@ -1,4 +1,7 @@
 /** [lld]
+ * Take a declared member contract by reference. Its fail and executor
+ * requirements apply at handoff and invocation. A checked copy has a read
+ * input and an owned result, with no callable signature to inspect.
  * Read WrittenDefinition.form for the NeedId and Site and supply for this call occurrence. A fixed body names its published
  * definition. A native bound uses the declared subject. A parameter uses its supplied position, including a selector.
  * Read a declared member at the invocation point of the enclosing definition and arrow path. Use its

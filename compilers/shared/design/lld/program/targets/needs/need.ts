@@ -97,7 +97,12 @@ export class Operate implements ImplicitlyCopyable {
     }
 }
 
-export class Copy implements ImplicitlyCopyable {}
+export class Copy implements ImplicitlyCopyable {
+    readonly explicit: boolean;
+    constructor(explicit: boolean) {
+        design();
+    }
+}
 
 export class End implements ImplicitlyCopyable {}
 

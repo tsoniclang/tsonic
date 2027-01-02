@@ -151,6 +151,10 @@ export class Supplied {
      * a direct call and for a hook or part supplied by a nested term.
      * Read the actual type from term, never from this representative. */
     answer: InstanceId | ExternalId | null;
+    /** [lld] Only an explicit copy can have a generated structural body. Keep
+     * its exact instance apart from a written operator in answer. A plain
+     * read has neither. Excluded occurrences supply no implementation. */
+    cloneBody: InstanceId | null;
     readonly test: TestAnswer | null;
     constructor(
         term: TypeId,

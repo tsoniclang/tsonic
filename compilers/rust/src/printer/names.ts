@@ -263,7 +263,10 @@ export function typeParameters(tree: Tree, args: Run<Type> | null, initial: stri
     if (args !== null) {
         for (let i: uint32 = 0; i < args.count; i += 1) {
             const param = tree.types.at(tree.types.item(args, i));
-            text = concat(text, concat(text === "" ? "<" : ", ", param.name));
+            const domain = param.constDomain;
+            const name =
+                declares && domain !== null ? concat("const ", concat(param.name, concat(": ", domain))) : param.name;
+            text = concat(text, concat(text === "" ? "<" : ", ", name));
             const requirement = param.requirement;
             if (declares && requirement !== null) {
                 text = concat(text, concat(": ", requirement));

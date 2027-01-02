@@ -1,4 +1,7 @@
 /** [lld] Internal declaration heads, substitution and propagation work.
+ * Index explicit and implicit parts separately. A written method, a
+ * primitive and a generated clone are mutually exclusive. Preserve the
+ * checked answer across duplicate edges and exclude only absent cases.
  * Test growth on the graph of declarations. For a nested open argument,
  * follow direct calls to the declaration and bound calls through the member
  * of each admitted implementation. Mark expansion on a path back to its

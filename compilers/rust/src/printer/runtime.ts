@@ -140,7 +140,7 @@ function lanes(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     }
     const result = row.element;
     const extent = result === null ? null : result.extent;
-    if (extent !== null && extent === 0) {
+    if (extent !== null && !is<string>(extent) && extent === 0) {
         out.path("tsonic_runtime::Empty::new");
         out.text("()");
         return;

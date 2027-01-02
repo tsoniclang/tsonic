@@ -62,7 +62,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
     const borrowed = tree.variants.run(loans);
     let loan = new LoanEnum(layout.structs.unions.name(program, union, true), borrowed);
     const count: uint32 = layout.families.applied(union) ? layout.families.arity(program, union) : 0;
-    const parameters = structParameters(tree, count);
+    const parameters = structParameters(tree, forms, union, count);
     loan.parameters = parameters;
     loan.lifetime = carriesAddress(forms, union);
     tree.items.add(loan);

@@ -1,4 +1,6 @@
 /** [lld]
+ * A saved index can be a local, a checked constant or a symbolic operand.
+ * Use the operand translation without acquiring the underlying place again.
  * At a root held by value omit only the first dereference of its source loan.
  * Owns: Prepared Rust lvalues and observations.
  * A saved mutable reference is a reborrow when the binding is another loan.

@@ -47,7 +47,6 @@ import {
     signalCompleted,
 } from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
-import { type OpenNumber } from "@types/builtins/open-numbers";
 import type { TypeRow } from "@types/rows/type-rows";
 import {
     SymbolicLiteral,
@@ -120,18 +119,9 @@ import { captureName, captureSlot } from "../types/environment.js";
 import { Forms } from "../types/typing.js";
 import { ArmSource, common } from "../values/arm.js";
 import { zeroArray } from "../values/array.js";
-import { constant } from "../values/constant.js";
+import { constantInput } from "../values/constant.js";
 import { scalarName } from "../types/generic.js";
-import {
-    numericRule,
-    writtenNumber,
-    arithmetic,
-    checked,
-    convert,
-    logicalRight,
-    relation,
-    single,
-} from "../values/number.js";
+import { numericRule, arithmetic, checked, convert, logicalRight, relation, single } from "../values/number.js";
 import { converts, fieldPlace } from "../values/storage.js";
 import { convertUnion, deliverUnion, readMember, storedView, test, widen, resultUnion } from "../values/union.js";
 import { wholeArm, coalesceTest, lendArms, lentFallback, sameForm, view } from "../values/view.js";
@@ -205,16 +195,15 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
 function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     const id = use.expression;
     const node: borrow<PublishedExpression> = page.body.expression(id).kind;
-    if (is<SymbolicLiteral>(node) && is<OpenNumber>(node.value)) {
-        const type = scalarName(page, node.value.type);
-        const literal = writtenNumber(frame.tree, node.value, type);
-        return afterValue(frame, page, literal, node.install);
+    if (is<SymbolicLiteral>(node)) {
+        const literal = constantInput(frame.tree, page, node);
+        return literal === null ? null : afterValue(frame, page, literal, node.install);
     }
     if (is<Calculation>(node)) {
         return calculation(frame, page, node);
     }
     if (is<Literal>(node)) {
-        const literal = constant(frame.tree, new Forms(page.program, page.layout), node.constant);
+        const literal = constantInput(frame.tree, page, node.constant);
         return literal === null ? null : afterValue(frame, page, literal, node.install);
     }
     if (is<Read>(node)) {

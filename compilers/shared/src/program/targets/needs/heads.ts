@@ -270,6 +270,7 @@ export class Questions {
     readonly needs: borrow<Needs, needs>;
     private extra: List<Need>;
     private copies: PairIndex;
+    private explicit: PairIndex;
     private ends: PairIndex;
     private answers: List<Answer>;
     ranges: Ranges;
@@ -278,6 +279,7 @@ export class Questions {
         this.needs = needs;
         this.extra = createList<Need>();
         this.copies = new PairIndex();
+        this.explicit = new PairIndex();
         this.ends = new PairIndex();
         let answers = createList<Answer>();
         let ranges = new Ranges(program);
@@ -322,7 +324,9 @@ export class Questions {
         const next = rowCount(this.answers);
         const prior = is<End>(fact)
             ? this.ends.insert(own.position, term.position, next)
-            : this.copies.insert(own.position, term.position, next);
+            : fact.explicit
+              ? this.explicit.insert(own.position, term.position, next)
+              : this.copies.insert(own.position, term.position, next);
         if (prior !== null) {
             return new Id<Need>(prior);
         }
@@ -333,6 +337,9 @@ export class Questions {
                 if (is<End>(fact)) {
                     const last = this.ends.count() - 1;
                     this.ends.replaceAt(last, found.at(i).position);
+                } else if (fact.explicit) {
+                    const last = this.explicit.count() - 1;
+                    this.explicit.replaceAt(last, found.at(i).position);
                 } else {
                     const last = this.copies.count() - 1;
                     this.copies.replaceAt(last, found.at(i).position);
@@ -345,7 +352,7 @@ export class Questions {
         for (let i: uint32 = 0; i < rowCount(origin.sites); i += 1) {
             appendRow(sites, rowAt(origin.sites, i));
         }
-        const operation: Fact = is<End>(fact) ? new End() : new Copy();
+        const operation: Fact = is<End>(fact) ? new End() : new Copy(fact.explicit);
         const need = new Need(own, move(operation), term, move(sites));
         const range = this.ranges.at(program, id, need, new CallRange(false));
         const answer = language.answer(need, range);
@@ -669,7 +676,17 @@ export class Suppliers {
         const b = row.answer;
         const x = old.primitive;
         const y = row.primitive;
-        if ((a !== null && y !== null) || (b !== null && x !== null)) {
+        const firstBody = old.cloneBody;
+        const nextBody = row.cloneBody;
+        if (firstBody !== null && nextBody !== null && !firstBody.same(nextBody)) {
+            throw new Error("Two structural implementations of the same copy");
+        }
+        const structural = firstBody ?? nextBody;
+        if (
+            (structural !== null && (a !== null || b !== null || x !== null || y !== null)) ||
+            (a !== null && y !== null) ||
+            (b !== null && x !== null)
+        ) {
             throw new Error("Two implementation kinds for one term");
         }
         if (
@@ -706,6 +723,7 @@ export class Suppliers {
         const method = a ?? b;
         if ((left === null && right !== null) || (old.excluded !== null && row.excluded === null)) {
             row.form = form;
+            row.cloneBody = structural;
             row.answer = method;
             row.primitive = x ?? y;
             replaceRow(this.rows, prior, move(row));
@@ -713,6 +731,7 @@ export class Suppliers {
         }
         let retained = editRow(this.rows, prior);
         retained.form = form;
+        retained.cloneBody = structural;
         retained.answer = method;
         retained.primitive = x ?? y;
     }

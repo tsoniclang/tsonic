@@ -13,7 +13,7 @@ export function job(tree: mut<Tree>, group: Queue, type: Type, action: EndWork):
     if (is<VisitWork>(action) && inner !== null) {
         const element = tree.types.at(inner);
         const extent = type.extent;
-        if (extent !== null && extent === 0) {
+        if (extent !== null && !is<string>(extent) && extent === 0) {
             return tree.queues.add(new Work(group, type, new NativeWork()));
         }
         if (type.name === "Vec" || type.extent !== null) {

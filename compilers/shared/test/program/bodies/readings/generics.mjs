@@ -101,6 +101,7 @@ function copyOwners(api) {
         import { operators } from "lang:arithmetic";
         import { Clone } from "lang:capabilities";
         class Owner { constructor() {} }
+        class RecordValue implements Clone { n: int32; constructor(n: int32) { this.n = n; } }
         class Rc<T> implements Clone {
             n: int32;
             constructor(n: int32) { this.n = n; }
@@ -112,7 +113,8 @@ function copyOwners(api) {
             const a = new Rc<Owner>(1);
             const b = new Rc<string>(2);
             return current<Owner>(a).n === 2 && current<string>(b).n === 3
-                && duplicate<Rc<Owner>>(a).n === 2 && duplicate<string>("test") === "test";
+                && duplicate<Rc<Owner>>(a).n === 2 && duplicate<string>("test") === "test"
+                && duplicate<RecordValue>(new RecordValue(7)).n === 7;
         }
     `;
     const assembly = checked(api, { library: true, source });
@@ -122,13 +124,14 @@ function copyOwners(api) {
         .map(({ number, device }) => api.readingBody(selected, number, device));
     for (const name of ["current", "duplicate"]) {
         const group = rows.filter(b => b.definition.name === name);
-        assert.equal(group.length, 2);
+        assert.equal(group.length, name === "duplicate" ? 3 : 2);
         const keys = group.map(b => api.originalTypes(assembly, selected, b.number));
         assert.deepEqual(keys[0], keys[1]);
         const [input, result] = keys[0];
         assert.equal(input, result);
         assert.deepEqual(keys[0], [input, result, input]);
         const needs = api.coverageNeeds(assembly, selected);
+        assert.equal(api.explicitCopies(assembly, selected, needs, group[0].number), name === "duplicate" ? 7 : 4);
         for (const { number } of group) {
             assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, name);
         }

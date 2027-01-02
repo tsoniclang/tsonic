@@ -1,5 +1,9 @@
 import type { Run } from "../tree/run.js";
 /** [lld]
+ * Render closed scalar arguments with ordinary literal spelling.
+ * Rust requires braces around a constructed wide integer in this position.
+ * Render a named array length without resolving a closed application.
+ * The fixed empty representation only applies to the known literal zero.
  * Write the shared and changing invocation methods according to the collected calls. A storage-only case still has its release arm.
  * Prefer an available application path when printing a closed routine type. Record the actual use on the draft. A generic substitution removes the closed spelling.
  * An invoked enum with zero constructors matches its value with zero arms. Dereference a borrowed receiver and use wildcard input patterns.

@@ -1,3 +1,4 @@
+import type { Requirements } from "@program/targets/needs/carry";
 import type { Families } from "../../layout/definitions.js";
 import { DirectField } from "../../tree/choices.js";
 import { type PublishedExpression, Declared } from "@program/targets/control/bodies";
@@ -265,7 +266,7 @@ function callNeed(page: Source, site: Site): NeedId {
     const written = families.written.at(page.body.id);
     const own = written.own;
     if (own !== null) {
-        const requirements = families.requirements;
+        const requirements: borrow<Requirements> = families.requirements;
         const uses = requirements.declared().here(own, site);
         for (let i: uint32 = 0; i < uses.count(); i += 1) {
             const id = uses.at(i);
@@ -300,12 +301,12 @@ export function handoff(
     const destination: borrow<SharedTarget> = call.target.target;
     const signature: borrow<CallSignature | TypeId> = call.target.signature;
     const body = directGroup(page, destination);
-    const member =
-        is<Declared>(destination) && is<RequirementKey | OverloadKey>(destination.key)
-            ? memberContract(page, call)
-            : null;
+    const copy =
+        is<Declared>(destination) && !is<RequirementKey | OverloadKey>(destination.key) && destination.key.made();
+    const declaredMember = is<Declared>(destination) && is<RequirementKey | OverloadKey>(destination.key);
     const lends = is<Id<TypeRow>>(signature)
-        ? (is<Callable>(destination) || is<Declared>(destination)) &&
+        ? !copy &&
+          (is<Callable>(destination) || is<Declared>(destination)) &&
           page.program.types.resultBinding(signature).count() !== 0
         : !signature.content.owned();
     for (let i: uint32 = 0; i < values.count(); i += 1) {
@@ -333,14 +334,15 @@ export function handoff(
                 const type = page.body.expression(use.expression).type;
                 wanted = type;
                 let mode = use.mode;
-                if (member !== null) {
+                if (declaredMember) {
+                    const member: borrow<Contract> = memberContract(page, call);
                     const self = member.receiver;
                     if (i === 0 && self !== null) {
                         mode = self;
                     } else {
                         mode = rowAt(member.inputs, self === null ? i : i - 1);
                     }
-                } else if (i >= offset && i - offset < page.program.types.parameterCount(signature)) {
+                } else if (!copy && i >= offset && i - offset < page.program.types.parameterCount(signature)) {
                     mode = page.program.types.parameterAccess(signature, i - offset);
                 }
                 address = page.layout.pointer(type, mode);
@@ -619,8 +621,9 @@ function application(
     if (is<Declared>(givenTarget)) {
         const key = givenTarget.key;
         if (is<RequirementKey | OverloadKey>(key)) {
-            const contract = memberContract(page, call);
-            const method = requirementName(page.program.name(key.member));
+            const contract: borrow<Contract> = memberContract(page, call);
+            const declaration = is<RequirementKey>(key) ? key.member : key.member;
+            const method = requirementName(page.program.name(declaration));
             const args = frame.tree.expressions.run(values);
             return frame.expression(
                 new Dispatch(method, args, contract.fails === effectNever ? null : invocation.fails),
@@ -631,7 +634,8 @@ function application(
         const site = new Site(written.path, call.invoke);
         const answer = written.form(callNeed(page, site), site, families.requirements);
         if (is<Fixed>(answer) && is<Id<InstanceKey>>(answer.term)) {
-            return directInvocation(frame, page, call, answer.term, frame.tree.expressions.run(values));
+            const args = frame.tree.expressions.run(values);
+            return directInvocation(frame, page, call, answer.term, args);
         }
         throw new Error("Declared Rust function has no written group");
     }
@@ -699,11 +703,13 @@ function application(
         );
     } else if (is<Id<InstanceKey>>(destination)) {
         result = directInvocation(frame, page, call, destination, args);
+    } else if (is<Id<ClosureKey>>(destination)) {
+        result = frame.expression(new Builtin(page.layout.routines.closure(destination), args, fails));
+    } else if (is<Id<ExternalKey>>(destination)) {
+        const external = page.layout.families.groups().external(destination) ?? destination;
+        result = frame.expression(new Builtin(concat("crate::", externalName(external)), args, fails));
     } else {
-        const path = is<Id<ClosureKey>>(destination)
-            ? page.layout.routines.closure(destination)
-            : concat("crate::", externalName(page.layout.families.groups().external(destination) ?? destination));
-        result = frame.expression(new Builtin(path, args, fails));
+        throw new Error("Missing Rust invocation target");
     }
     return result;
 }

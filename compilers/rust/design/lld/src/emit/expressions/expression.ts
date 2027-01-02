@@ -1,4 +1,6 @@
 /** [lld]
+ * A symbolic operand has its own installation point. Lower it exactly once
+ * with the other constant operands before advancing past that point.
  * A written calculation observes the left operand and then, when present,
  * the right operand once. Obtain both Rust types from the enclosing head.
  * Use the rule giving the declaration predicate. Carry a possible failure

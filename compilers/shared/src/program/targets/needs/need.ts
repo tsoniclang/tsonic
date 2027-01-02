@@ -120,7 +120,12 @@ export class Operate implements ImplicitlyCopyable {
     }
 }
 
-export class Copy implements ImplicitlyCopyable {}
+export class Copy implements ImplicitlyCopyable {
+    readonly explicit: boolean;
+    constructor(explicit: boolean) {
+        this.explicit = explicit;
+    }
+}
 
 export class End implements ImplicitlyCopyable {}
 

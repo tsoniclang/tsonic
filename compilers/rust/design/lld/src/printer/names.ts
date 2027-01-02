@@ -1,6 +1,7 @@
 import type { Type } from "../tree/type.js";
 import type { Run } from "../tree/run.js";
 /** [lld]
+ * Print const and the domain on parameter declarations only. Uses keep the name.
  * Record an authored item separately from locals and writes. Origins participate in measured source positions even inside a nested pattern.
  * Measure all keys of one match arm together. A new line starts at its alternative bar.
  * Share the unclosed lifetime prefix of type and implementation declarations with the spelling of complete lifetime lists.

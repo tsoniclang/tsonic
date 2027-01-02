@@ -318,7 +318,7 @@ class Suppliers {
             return true;
         }
         const count: uint32 = families.applied(type) ? families.arity(forms.program, type) : 0;
-        const parameters = row === null ? structParameters(tree, count) : row.parameters;
+        const parameters = row === null ? structParameters(tree, forms, type, count) : row.parameters;
         const name = row === null ? forms.layout.structs.unions.name(forms.program, type, false) : row.name;
         const lifetimes: uint32 = row === null ? (forms.layout.lifetime(type) ? 1 : 0) : row.form.lifetimes;
         const application = !plain && parameters !== null ? valueType(tree, forms, type) : null;
@@ -422,13 +422,16 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
     if (reads !== null) {
         row.parameters = reads;
     } else if (forms.families.applied(type)) {
-        const parameters = structParameters(tree, forms.families.width(program, type));
+        const parameters = structParameters(tree, typesOf, type, forms.families.width(program, type));
         row.parameters = parameters;
         const marker = forms.families.marker(program, forms.fields, type);
         if (marker !== null && parameters !== null) {
             let absent = new IdList<Type>();
             for (let i: uint32 = 0; i < parameters.count; i += 1) {
-                if (!forms.families.stored(program, type, i)) {
+                if (
+                    !forms.families.stored(program, type, i) &&
+                    tree.types.at(tree.types.item(parameters, i)).constDomain === null
+                ) {
                     absent.append(tree.types.item(parameters, i));
                 }
             }

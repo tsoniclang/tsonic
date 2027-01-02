@@ -1,4 +1,4 @@
-import { effectNever } from "@program/targets/needs/range";
+import { effectNever, type Contract } from "@program/targets/needs/range";
 import { Witness } from "../../layout/bounds.js";
 import { contractType, predicateArgument, structParameters, wrapped } from "./generic.js";
 import { rowAt, rowCount } from "@platform/list";
@@ -68,7 +68,7 @@ function method(
     let plain: boolean;
     let receives: boolean;
     if (is<Witness>(key)) {
-        const contract = forms.layout.families.requirements.range(key.need).contract;
+        const contract: borrow<Contract | null> = forms.layout.families.requirements.range(key.need).contract;
         if (contract === null) {
             return null;
         }
@@ -287,7 +287,7 @@ function staticTrait(tree: mut<Tree>, forms: Forms, first: uint32, instance: uin
     const run = tree.methods.run(methods);
     if (instance === null) {
         let declaration = new Trait(name, null, run, null);
-        declaration.parameters = structParameters(tree, head.actuals.count);
+        declaration.parameters = structParameters(tree, forms, row.requirement.contract, head.actuals.count);
         tree.items.add(declaration);
         return true;
     }

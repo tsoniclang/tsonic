@@ -1,5 +1,7 @@
 import type { BindingRef } from "@core/bodies/structure";
 /** [lld]
+ * Borrow the body directly from WrittenDefinitions. A short-lived view of a
+ * requirement head cannot supply the lifetime of a whole visitor.
  * Owns one immutable definition body and its projected cleanup. Use the same stamp for the entire visit.
  * Select the published host or nested arrow from the definition, keeping closed storage evidence at the corresponding site.
  * Admission checks every actual separately. There is no fallback to a closed member when a joined body is required.

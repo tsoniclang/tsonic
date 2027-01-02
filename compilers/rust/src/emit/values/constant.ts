@@ -1,3 +1,8 @@
+import type { Source } from "../frame/source.js";
+import { SymbolicLiteral } from "@program/targets/control/events";
+import { type OpenNumber } from "@types/builtins/open-numbers";
+import { writtenNumber } from "./number.js";
+import { parameter, scalarName } from "../types/generic.js";
 import { constantWord, publicWord } from "../../selection/names.js";
 import { unitLength } from "@platform/strings";
 import type { OutputModules } from "../../selection/modules.js";
@@ -7,12 +12,13 @@ import { internal } from "../../selection/diagnostic.js";
 import { concat, decimal } from "../../platform/format.js";
 import type { Program } from "@program/rows/program";
 import { IdList } from "@base/identity/list";
-import type { ModuleConstantKey } from "@core/storage/key";
+import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import { StaticValue } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
 import {
+    Cast,
     Global,
     type Expression,
     Filled,
@@ -34,10 +40,11 @@ import {
     type Constant,
     type ConstantId,
     ScalarConstant,
+    StaticConstant,
     TextConstant,
 } from "@core/storage/constant";
 import { type owned, is, type borrow, type mut, type uint32 } from "@platform/core";
-import { kindArray, kindChar, kindBoolean, kindList, kindUnion } from "@types/domains/domains";
+import { kindArray, kindUInt32, kindChar, kindBoolean, kindList, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { pack } from "./arm.js";
 import { nullable } from "../../layout/union.js";
@@ -47,6 +54,29 @@ import { scalarType } from "../../layout/shape.js";
 
 import { smallLiteral, Literal } from "../../tree/literal.js";
 import type { Tree } from "../../tree/tree.js";
+
+export function constantInput(tree: mut<Tree>, page: Source, id: ConstantId | SymbolicLiteral): Id<Expression> | null {
+    if (!is<SymbolicLiteral>(id)) {
+        return constant(tree, new Forms(page.program, page.layout), id);
+    }
+    const value = id.value;
+    if (is<OpenNumber>(value)) {
+        return writtenNumber(tree, value, scalarName(page, value.type));
+    }
+    if (is<StaticConstant>(value)) {
+        const body = page.body.id;
+        const root = is<Id<InstanceKey>>(body) ? body : page.program.closure(body).owner;
+        const slot = page.layout.families.binder(page.program, root, value.term);
+        if (slot !== null) {
+            const name = parameter(slot).name;
+            const read = tree.expressions.add(new Global(name, false));
+            return page.program.types.kind(value.type).same(kindUInt32)
+                ? tree.expressions.add(new Cast(read, "u32"))
+                : read;
+        }
+    }
+    return null;
+}
 
 export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
     let init = new Initialization();

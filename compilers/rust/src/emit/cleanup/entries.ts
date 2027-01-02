@@ -52,8 +52,7 @@ import { separate } from "../expressions/separate.js";
 import { eventAt, outcomesAt, returningReceiver, written } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { Forms } from "../types/typing.js";
-import { constant } from "../values/constant.js";
+import { constantInput } from "../values/constant.js";
 import type { Block } from "../../tree/block.js";
 import {
     Hold,
@@ -192,7 +191,7 @@ export function install(frame: mut<Frame>, page: Source, work: InstallValue, pre
               ? null
               : is<BindingRef>(source)
                 ? frame.local(source)
-                : constant(frame.tree, new Forms(page.program, page.layout), source);
+                : constantInput(frame.tree, page, source);
     if (value === null) {
         throw new Error("Missing Rust installation source");
     }

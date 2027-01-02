@@ -8,6 +8,8 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { EndPlan } from "./ends.js";
 /** [lld]
+ * A Rust const parameter has its own identity without a field.
+ * Only unused type parameters require PhantomData.
  * Owns the native answer and supply operations for shared rule 62. Shared alone carries requirements and groups bodies.
  * Answer each checked need against its declared range. Include library and native declarations. Bind by source declaration,
  * parameter position and enclosing arrow. Do not consult the number of applications or rank a witness to find the contract.
@@ -68,7 +70,7 @@ export class NativeForms implements Language {
         design();
     }
     /** [lld] Check the whole declared range, including every admissible member signature. */
-    answer(need: Need, range: Range): Answer {
+    answer(_need: Need, _range: Range): Answer {
         design();
     }
     /** [lld] A requirement on storage belongs to the declaring type.

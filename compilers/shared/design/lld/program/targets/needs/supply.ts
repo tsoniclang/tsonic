@@ -129,6 +129,10 @@ export class WrittenDefinitions {
     constructor(program: Program, selected: Selection, requirements: Requirements) {
         design();
     }
+    /** [lld] Borrow the same published body directly when a visitor retains it beyond the lifetime of a head view. */
+    body(id: BodyId): borrow<SelectedBody, this> {
+        design();
+    }
     at(id: BodyId): origins<WrittenDefinition, this> {
         design();
     }

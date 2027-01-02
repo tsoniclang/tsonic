@@ -1,4 +1,5 @@
 /** [lld]
+ * Replay a symbolic index with the enclosing routine's own static binders.
  * Owns: The recursion of departures and ends: an entry, its steps, their failures and the installation.
  * Get the primary word of each synthetic role from shared.
  * At direct finish let the native stack perform the certified ends after the result. All other entries retain their original evaluation and transfers.

@@ -315,6 +315,7 @@ export class Supplied {
     form: uint32 | null;
     readonly excluded: Site | null;
     answer: InstanceId | ExternalId | null;
+    cloneBody: InstanceId | null;
     readonly test: TestAnswer | null;
     constructor(
         term: TypeId,
@@ -333,6 +334,7 @@ export class Supplied {
         this.excluded = excluded;
         this.answer = answer;
         this.primitive = primitive;
+        this.cloneBody = null;
         if (answer !== null && primitive !== null) {
             throw new Error("A method and a primitive cannot supply one use");
         }

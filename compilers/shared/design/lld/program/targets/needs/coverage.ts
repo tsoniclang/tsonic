@@ -1,4 +1,6 @@
 /** [lld]
+ * The evidence for a checked clone must be an explicit copy of its subject.
+ * An implicit copy elsewhere in the same expression cannot discharge it.
  * When a result binding needs projection, check both ends of the same callable:
  * the declaration's provider paths and the exact binding of this application from
  * header specialization. A subtree or common path may expand to zero or many paths.

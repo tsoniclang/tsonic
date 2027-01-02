@@ -1,4 +1,8 @@
 /** [lld]
+ * Project an explicit clone through the same source occurrence as a call,
+ * including composite subjects. Record a written operator in answer or a
+ * generated structural implementation in cloneBody. A direct read has
+ * neither. Preserve exclusions for sites with no selected execution.
  * Ask the target for each need and carry the requirements to the callers.
  * When a definition gains a requirement, revisit its callers.
  * At the declaration, a native or additional operation on a composed subject is constructed

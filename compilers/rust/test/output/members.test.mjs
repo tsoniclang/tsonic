@@ -113,6 +113,27 @@ test("generic moves preserve binder identity through forwarding and distinct clo
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 
+test("a source number keeps its const position through a call and an array read", () => {
+    const { project, diagnostic } = emit(`
+        import { comptime } from "lang:comptime";
+        function width<N extends comptime<uint32>>(): uint32 { return N; }
+        function via<M extends comptime<uint32>>(): uint32 { return width<M>(); }
+        function first<N extends comptime<uint32>>(items: int32[N]): int32 { return items[0]; }
+        export function run(): boolean {
+            const two: int32[2] = [4, 8];
+            const three: int32[3] = [5, 6, 7];
+            return via<2>() === 2 && via<3>() === 3 && first<2>(two) === 4 && first<3>(three) === 5;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.map(file => file.text).join("\n");
+    for (const name of ["width", "via", "first"]) {
+        assert.equal(body.match(new RegExp(`fn ${name}\\w*<const \\w+: usize>`, "g"))?.length, 1, name);
+    }
+    assert.match(body, /\[i32; [A-Z]\]/);
+    runClient(project, "fn main(){assert!(library::run());}");
+});
+
 test("generic reads forward addresses and keep a string slice separate", () => {
     const { project, diagnostic } = emit(`
         function score<T>(x: T, n: int32): int32 { return n; }
