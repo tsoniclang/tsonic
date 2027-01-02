@@ -334,8 +334,9 @@ Used at once the loan takes 177 ms, as a plain `ref` 189 ms. Free to inline it t
 - The answer for a type is a constant. Shared gives the types that answer yes. `HasClone` tests each of them with `typeof(T) == typeof(…)` and answers no for the rest.
 - `is<string>(x)` is `typeof(T) == typeof(string)`, and its side reads the value as `(string)(object)x`.
 - Only a union whose alternatives answer differently tests its tag: `x.Tag is 1U`. Shared says which alternatives answer yes.
-- A declared union has one struct with one tag for each alternative, whatever `T` is. A test reads the tag if no alternative outside of the test can become one type with a tested one. Otherwise a function of the output answers, and its input is the tag.
-- `T | Bad` with `T = Bad` is the type `Bad`. The struct of the declaration keeps both alternatives, and its constructor for `T` takes the alternative `Bad` if `typeof(T) == typeof(Bad)`. A caller with a plain `Bad` makes the struct from it, and takes the `Bad` out of a result.
+- A declared union has one struct with one tag for each alternative, whatever `T` is. A test reads the tag if every value of a tested alternative has one of the tested tags. `is<Bad>(x)` for `T | Bad` reads it, because a `T` that is a `Bad` is stored as `Bad`. `is<T>(x)` does not, and a function of the output answers it from the tag. Two alternatives that both name a parameter and can be one type also go to that function.
+- `T | Bad` with `T = Bad` is the type `Bad`. The struct of the declaration keeps both alternatives, and its constructor for `T` takes the alternative `Bad` if `typeof(T) == typeof(Bad)`. That constructor is a named function, `Opt<T>.FromT(value)`, and no conversion: for `T = Bad` C# would find two conversions from `Bad` and refuse both (CS0457). A caller with a plain `Bad` makes the struct from it, and takes the `Bad` out of a result.
+- A read input that gets such a struct with an alternative that names a parameter stays a `UnionLoan`. The closed form of the input could have other alternatives, and then the tags of the two structs differ.
 - A member that only one side uses is asked inside that side. No type without the member reaches it.
 - A test on two parameters, such as `has<Same>(pair)` for a `Pair<A, B>`, asks the type `Pair<A, B>`.
 

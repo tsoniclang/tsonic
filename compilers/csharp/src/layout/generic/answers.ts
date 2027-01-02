@@ -104,8 +104,8 @@ export class CSharpLanguage implements Language {
     }
 }
 
-// Whether the tag of the union answers: the test names some of its alternatives, and no other one can be one type with
-// them.
+// Whether the tag of the union answers: the test names some of its alternatives. A value of another one that the argument
+// makes the same type must have the tag of the one that is named: for T = Bad, T | Bad holds a Bad as Bad.
 export function readsTag(program: Program, needs: Needs, subject: TypeId, choice: Choice): boolean {
     const types: borrow<Types> = program.types;
     if (choice.disposal || !types.kind(subject).same(kindUnion)) {
@@ -120,7 +120,7 @@ export function readsTag(program: Program, needs: Needs, subject: TypeId, choice
         const arm = types.member(subject, i);
         if (wanted(question, arm)) {
             found += 1;
-        } else if (meets(types, question, arm)) {
+        } else if (strays(types, question, subject, arm)) {
             return false;
         }
     }
@@ -136,14 +136,21 @@ function wanted(question: Question, arm: TypeId): boolean {
     return false;
 }
 
-// Whether an argument can make this alternative one type with an alternative that the test names.
-function meets(types: Types, question: Question, arm: TypeId): boolean {
-    for (let i: uint32 = 0; i < question.alternatives.count(); i += 1) {
-        if (!distinct(types, question.alternatives.at(i), arm)) {
+// Whether a value of a named alternative can have the tag of this other one.
+function strays(types: Types, question: Question, union: TypeId, other: TypeId): boolean {
+    for (let i: uint32 = 0; i < types.memberCount(union); i += 1) {
+        const arm = types.member(union, i);
+        if (wanted(question, arm) && !distinct(types, arm, other) && !becomes(types, other, arm)) {
             return true;
         }
     }
     return false;
+}
+
+// A value of T becomes the alternative Bad when the argument makes them one type. Between T and U the declaration of the
+// union decides, which a caller with swapped arguments does not see here.
+export function becomes(types: Types, from: TypeId, to: TypeId): boolean {
+    return types.open(from) && !types.open(to);
 }
 
 // One<T> and Bad: yes. T and Bad, One<T> and One<uint8[]>: no.

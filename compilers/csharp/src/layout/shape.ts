@@ -528,7 +528,7 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
     result.called = shapes.selected.facts.needsExecutorRelease(type);
     result.union = program.types.kind(type).same(kindUnion);
     // Shared has the answer for every type that a value has. A class that the program only names has no value.
-    result.moveOnly = program.rows.hasEvidence(type) && !program.copies(type);
+    result.moveOnly = program.hasEvidence(type) && !program.copies(type);
     let seen = new Set<uint32>();
     let todo: TypeId[] = [type];
     for (let at: uint32 = 0; at < todo.len(); at += 1) {

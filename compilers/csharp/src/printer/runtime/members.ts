@@ -226,13 +226,16 @@ export function discard(symbols: mut<Symbols>, row: Discarded): string[] {
         lines.push("    }");
         return move(lines);
     }
+    const outer = symbols.executor.caller;
     symbols.executor.caller = "caller";
     const task = `${symbols.support("ITask")}<T>`;
-    const failed = `${symbols.qualified(report)}(${symbols.executor.given(report, "caller", "error, true")})`;
+    const fault = `${symbols.support("ErrorValue")}.Hold(error)`;
+    const failed = `${symbols.qualified(report)}(${symbols.executor.given(report, "caller", `${fault}, true`)})`;
     lines.push(`        if (default(T) is ${task})`);
     lines.push("        {");
     lines.push(`            try { ((${task})default(T)!).Background(ref value, ${symbols.admission()}); }`);
     lines.push(`            catch (${symbols.support("Fault")} error) { ${failed}; }`);
+    symbols.executor.caller = outer;
     lines.push("            return;");
     lines.push("        }");
     lines.push("        " + end);

@@ -7,7 +7,7 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { Shapes } from "../../layout/size.js";
 import { openArm } from "../../layout/application.js";
-import { distinct } from "../../layout/generic/answers.js";
+import { becomes, distinct } from "../../layout/generic/answers.js";
 import { constraints } from "../../layout/generic/bounds.js";
 import type { GenericForm } from "../../layout/generic/classes.js";
 import { Head } from "../../layout/generic/heads.js";
@@ -127,7 +127,7 @@ function merged(program: Program, arms: TypeId[]): Map<uint32, uint32[]> {
             if (i === j || distinct(program.types, arms[i], arms[j])) {
                 continue;
             }
-            if (!program.types.open(arms[j])) {
+            if (becomes(program.types, arms[i], arms[j])) {
                 closed.push(j);
             } else if (j > i) {
                 later.push(j);

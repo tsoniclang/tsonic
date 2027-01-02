@@ -3,17 +3,17 @@
 // The function of the member names every other type:
 //     if (typeof(T) == typeof(int)) return Numbers.Hash((int)(object)value!);
 // Shared lists the closed types, so nothing here looks at a body.
-import { Id } from "@base/identity/id";
 import { type ExternalId, type InstanceId, RequirementKey } from "@core/storage/key";
 import type { DeclarationId } from "@names/declarations/declaration";
 import { type List, rowAt, rowCount } from "@platform/list";
-import type { Implementation, Program } from "@program/rows/program";
+import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
 import type { Supplied, TestAnswer } from "@program/targets/needs/answers";
 import { Call, Constant, type Fact, Native, type NeedId, type Subject } from "@program/targets/needs/need";
+import type { Provider } from "@program/targets/needs/range";
 import type { PrimitiveWitness } from "@types/domains/operators";
 import { kindNominal } from "@types/domains/domains";
-import { ClassType, InterfaceType, TypeId, type TypeRow } from "@types/rows/type-rows";
+import { TypeId } from "@types/rows/type-rows";
 import { typeOwner } from "../application.js";
 import { openStruct } from "../class.js";
 import type { Asked } from "./heads.js";
@@ -97,7 +97,7 @@ export class AnswerRows {
                 continue;
             }
             if (is<Call>(fact) && is<RequirementKey>(fact.open) && openStruct(program, row.term)) {
-                this.own(program, source, row, member);
+                this.own(program, source, asked, row, member);
             } else if (row.form === null) {
                 this.add(answerClosed, row, member);
             }
@@ -105,12 +105,20 @@ export class AnswerRows {
     }
 
     // A struct with parameters answers as its class declares it, whatever application is called.
-    private own(this: mut<AnswerRows>, program: Program, source: Definitions, row: Supplied, member: uint32): void {
+    private own(
+        this: mut<AnswerRows>,
+        program: Program,
+        source: Definitions,
+        asked: Asked,
+        row: Supplied,
+        member: uint32,
+    ): void {
         const owner = typeOwner(program, source, row.term);
         let item = new AnswerRow(answerOwn, row, member, owner);
         if (owner !== null) {
-            item.contract = declaredContract(program, owner, row);
-            item.self = declaredSelf(program, owner);
+            const declared = declaredProvider(program, asked, row, owner);
+            item.contract = declared.contract;
+            item.self = declared.receiver;
         }
         const contract = item.contract;
         const at = owner === null ? `${row.term.position}` : `class ${owner.position}`;
@@ -157,74 +165,37 @@ function keyOf(kind: uint32, term: TypeId, member: uint32 | null, contract: Subj
     return `${kind} ${term.position} ${question}`;
 }
 
-// Rule<K, uint32> for `class Wrap<K, R> implements Rule<K, uint32>`.
-function declaredContract(program: Program, owner: DeclarationId, row: Supplied): TypeId {
+// What the class itself declares: Wrap<K, R> as Rule<K, uint32>. A class can declare Rule<int32> and Rule<string>, and what
+// each of them fixes tells them apart.
+function declaredProvider(program: Program, asked: Asked, row: Supplied, owner: DeclarationId): Provider {
     const contract = row.contract;
-    const asked = is<TypeId>(contract) ? contract : null;
-    const rows: borrow<List<Implementation>> = program.rows.implementations;
-    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-        const item = rowAt(rows, i);
+    const wanted = is<TypeId>(contract) ? contract : null;
+    const fact: borrow<Fact> = asked.requirements.need(row.need).fact;
+    const key = is<Call>(fact) ? fact.open : null;
+    if (!is<RequirementKey>(key)) {
+        throw new Error("A class answers only a member of an interface");
+    }
+    const providers = asked.requirements.providers(key.contract, 0);
+    for (let i: uint32 = 0; i < rowCount(providers); i += 1) {
+        const item = rowAt(providers, i);
         if (
-            (asked === null || answers(program, item, asked)) &&
             program.types.kind(item.receiver).same(kindNominal) &&
-            program.types.nominalOwner(item.receiver).same(owner)
+            program.types.nominalOwner(item.receiver).same(owner) &&
+            item.contract !== null &&
+            (wanted === null || answers(program, item.contract, wanted))
         ) {
-            const type = contractType(program, item);
-            if (type !== null) {
-                return type;
-            }
+            return item;
         }
     }
     throw new Error("A class that answers without the contract that it declares");
 }
 
-// A class can declare Rule<int32> and Rule<string>. What each of them fixes tells them apart.
-function answers(program: Program, item: Implementation, asked: TypeId): boolean {
-    if (!item.contract.same(program.types.nominalOwner(asked))) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < item.actuals.count; i += 1) {
-        const own = program.types.argument(item.actuals, i);
+function answers(program: Program, declared: TypeId, asked: TypeId): boolean {
+    for (let i: uint32 = 0; i < program.types.argumentCount(declared); i += 1) {
+        const own = program.types.argument(declared, i);
         if (!program.types.open(own) && !own.same(program.types.argument(asked, i))) {
             return false;
         }
     }
     return true;
-}
-
-function contractType(program: Program, item: Implementation): TypeId | null {
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
-        const shape = program.types.at(type).shape;
-        if (!is<InterfaceType>(shape) || !shape.declaration.same(item.contract)) {
-            continue;
-        }
-        let same = shape.actuals.count === item.actuals.count;
-        for (let j: uint32 = 0; same && j < item.actuals.count; j += 1) {
-            same = program.types.argument(shape.actuals, j).same(program.types.argument(item.actuals, j));
-        }
-        if (same) {
-            return type;
-        }
-    }
-    return null;
-}
-
-function declaredSelf(program: Program, owner: DeclarationId): TypeId {
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
-        const shape = program.types.at(type).shape;
-        if (!is<ClassType>(shape) || !shape.declaration.same(owner)) {
-            continue;
-        }
-        let own = true;
-        for (let j: uint32 = 0; own && j < shape.actuals.count; j += 1) {
-            const formal = program.types.parameterAt(owner, j);
-            own = formal !== null && program.types.argument(shape.actuals, j).same(formal);
-        }
-        if (own) {
-            return type;
-        }
-    }
-    throw new Error("A class without the type of its receiver");
 }

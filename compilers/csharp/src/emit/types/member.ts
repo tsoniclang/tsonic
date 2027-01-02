@@ -6,11 +6,11 @@ import { WrappingOperator } from "@names/declarations/core";
 import type { DeclarationId } from "@names/declarations/declaration";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { List, rowAt, rowCount } from "@platform/list";
-import { Implementation, type Program, type StaticContract, type StaticMember } from "@program/rows/program";
+import type { Program, StaticContract, StaticMember } from "@program/rows/program";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import { Requirements } from "@program/targets/needs/carry";
 import { Choice, Constant, Fact, type Need, Operate } from "@program/targets/needs/need";
-import { type Contract, effectNever } from "@program/targets/needs/range";
+import { type Contract, effectNever, type Provider } from "@program/targets/needs/range";
 import { NumericOperator } from "@syntax/tokens/operators";
 import { kindUnion } from "@types/domains/domains";
 import { Relation } from "@types/domains/operators";
@@ -51,7 +51,7 @@ export function boundMember(layout: Layout, member: MemberRow): BoundMember | nu
     if (contract === null || declaration === null) {
         return null;
     }
-    const rows: borrow<StaticContract | null> = program.rows.contract(contract);
+    const rows: borrow<StaticContract | null> = program.contract(contract);
     if (rows === null) {
         throw new Error("A bound without its interface");
     }
@@ -65,13 +65,13 @@ export function boundMember(layout: Layout, member: MemberRow): BoundMember | nu
 }
 
 function answering(layout: Layout, contract: DeclarationId, position: uint32): uint32[] {
-    const implementations: borrow<List<Implementation>> = layout.shapes.program.rows.implementations;
+    const requirements: borrow<Requirements> = layout.shapes.table.generics.asked.requirements;
+    const providers = requirements.providers(contract, position);
     let result: uint32[] = [];
     let seen = new Set<uint32>();
-    for (let i: uint32 = 0; i < rowCount(implementations); i += 1) {
-        const row = rowAt(implementations, i);
-        const proof = row.contract.same(contract) ? rowAt(row.methods, position) : null;
-        const number = proof === null ? null : layout.shapes.table.routines.find(proof.method);
+    for (let i: uint32 = 0; i < rowCount(providers); i += 1) {
+        const method = rowAt(providers, i).method;
+        const number = method === null ? null : layout.shapes.table.routines.find(method);
         if (number !== null && seen.insert(number)) {
             result.push(number);
         }
