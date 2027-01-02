@@ -100,7 +100,9 @@ export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | nul
     design();
 }
 /** [lld] Use the copy bound already selected in the written head. No target pass
- * may infer a second bound while emitting an expression. A bitwise copy needs no expression. */
+ * may infer a second bound while emitting an expression. A bitwise copy needs no expression.
+ * Classify open aggregate copies from the declaration and retained parameter bounds.
+ * The closed bitwise table has no entry for an open use. */
 export function copyUse(page: Source, use: Use, value: Id<Expression>): Cloned | null {
     design();
 }

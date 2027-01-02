@@ -1,4 +1,5 @@
 /** [lld]
+ * Keep Clone available under its own field bounds even when Copy is conditional. Phantom fields require no operation.
  * Use the selected release arguments in the ordinary type printer between the trait and signature. Retain the declaration arguments for a universal receiver.
  * Keep source origins independent of field spelling. The field table includes generated captures.
  * Use _identity for empty reference classes and _ts0_stride for a conditional identity marker. Their contents are never read.

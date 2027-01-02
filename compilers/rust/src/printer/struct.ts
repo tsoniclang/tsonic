@@ -230,8 +230,9 @@ function markedCopies(out: mut<Writer>, tree: Tree, row: Struct): void {
         copyHeader(out, tree, row, "Copy", "Copy");
         out.text("}");
     }
-    copyHeader(out, tree, row, "Clone", bits ? "Copy" : "Clone");
-    if (bits) {
+    const markerOnly = row.parameters !== null && row.phantoms !== null && row.phantoms.count === row.parameters.count;
+    copyHeader(out, tree, row, "Clone", "Clone");
+    if (bits && markerOnly) {
         method(out, "fn clone(&self) -> Self {", "*self");
     } else {
         out.depth += 1;

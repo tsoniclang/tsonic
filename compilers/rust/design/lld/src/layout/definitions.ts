@@ -8,6 +8,8 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { EndPlan } from "./ends.js";
 /** [lld]
+ * Keep copy requirements on the routine or the conditional implementation that uses them.
+ * Index a declared class by its source identity to read the written fields independently of any caller.
  * A native word shape requires its element bound on the enclosing declaration. Forward an atomic operation through the corresponding open subject.
  * Compare layout duties through the published binding map of the written definition. Discarded branches have no application binding.
  * A Rust const parameter has its own identity without a field.
@@ -182,6 +184,9 @@ export class Families {
     }
     /** [lld] A fresh field name only for applied layouts with missing parameters. */
     marker(program: Program, fields: FieldNames, type: TypeId): string | null {
+        design();
+    }
+    declaredCopy(id: InstanceId, type: TypeId): boolean {
         design();
     }
     bitwise(type: TypeId): boolean {

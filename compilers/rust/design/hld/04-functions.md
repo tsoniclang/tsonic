@@ -117,6 +117,17 @@ For atomic words the native associated type and its operation bounds
 in [Machine operations](10-machine.md) suffice. Use the declared element
 alone, including when the word is a field of another generic class.
 
+Keep conditional copy requirements on the copy implementation. A routine that merely writes a type
+or borrows it can carry the field requirement without demanding a clone from its caller.
+Use the shared fieldOnly distinction for this purpose. A real copy through an argument, method or
+forwarded call still needs the corresponding operation. Keep the bounds needed by the representation
+itself, including those on destruction. A generic Clone implementation needs only Clone on its fields,
+even when some applications independently satisfy Copy.
+
+For a copied open value, use the written bound. A direct read of an open aggregate requires proof
+from its declared fields and the bounds of this routine. A field of a provider with no such proof
+uses its native clone. Never obtain this proof by indexing closed layout flags with an open type.
+
 Compute boxes and bitwise copies before naming. Use the shared class representative for every application, including exported, packed and recursive classes. Only structural records and unions take Rust layout keys. A record with the same open fields shares one layout across end operations. Choose the release implementation and the step for a recursive queue independently of that layout. Bind stored loans in declaration order. For a generic record whose fields are all read loans, declare one storage parameter per field. Name it after a unique direct source parameter or otherwise the field. Apply the actual read types, including their individual lifetimes, at each use. Such fields own no ends. For other aggregates keep the source parameters in order, including coincident actuals. A type function used only for its identity needs only a type witness. Use the associated type of the existing binder for a dependent field, such as the storage word of an atomic owner. An extra type argument for a field requires its own rule. A native wrapper or a different end never gives a class a second declaration.
 
 Emit the verified body of each definition, including the published body of each arrow. Read its ordered requirements, site answers and call supplies together. Use closed effects and actuals for a direct closed call. Preserve concrete entry points. Check the admitted link at every use and share a generic bridge only where the native path, overload, safety, conversions, failures and substitutions agree.

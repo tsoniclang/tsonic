@@ -945,7 +945,7 @@ test("one native body exchanges a boolean, two integer widths and a pointer", ()
         let mut y = 3i32;
         let p = core::ptr::NonNull::from(&mut x);
         let q = core::ptr::NonNull::from(&mut y);
-        assert_eq!(library::address(p, q), p);
+        assert_eq!(library::address(&p, &q), p);
     `,
     );
 });
@@ -966,4 +966,72 @@ test("a forwarded atomic addition requires the integer operation alone", () => {
         assert.match(all, new RegExp("fn " + name + "<T: (?:tsonic_runtime::atomic::)?FetchAdd>"));
     }
     checkClient(project, "assert_eq!(library::added(5, 6), 5);");
+});
+
+test("an open ticket copy keeps exactly the retain performed by Arc.clone", () => {
+    const { project, diagnostic } = emit(`
+        import { Arc, Weak } from "common:arc";
+        function duplicate<T>(x: Arc<T>): Arc<T> { return x.clone(); }
+        function observe(): Weak<int32> {
+            const original = new Arc<int32>(42);
+            const copy = duplicate<int32>(original);
+            const weak = copy.downgrade();
+            if (!original.ptrEq(copy)) throw new Error("lost identity");
+            return move(weak);
+        }
+        export function released(): boolean {
+            const weak = observe();
+            return weak.upgrade() === null;
+        }`);
+    assert.equal(diagnostic, null);
+    const arc = project.files.find(file => file.path.endsWith("/arc.rs")).text;
+    assert.equal(arc.match(/\.strong\.retain\(/g)?.length, 1, arc);
+    assert.match(arc, /claim: Clone::clone\(/);
+    checkClient(project, "assert!(library::released().unwrap());");
+});
+
+test("forwarded declared loans keep their address and optional loans keep their payload", () => {
+    const { project, diagnostic } = emit(`
+        class Row { id:int32; constructor(id:int32) { this.id=id; } }
+        function at<T>(x:T):borrow<T,x> { return x; }
+        function forward<T>(x:T):borrow<T,x> { return at<T>(x); }
+        function choose<T>(x:T,ok:boolean):borrow<T | null,x> {
+            if (ok) return forward<T>(x);
+            return null;
+        }
+        function query<T>(x:T,ok:boolean):borrow<T | null,x> { return choose<T>(x,ok); }
+        export function inspect(ok:boolean):int32 {
+            const row = new Row(42);
+            const value=query<Row>(row,ok);
+            if (value===null) return 0;
+            return value.id;
+        }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.doesNotMatch(body, /&(?:at|forward|choose)\(/);
+    assert.match(body, /Option<&(?:'\w+ )?T>/);
+    checkClient(project, "assert_eq!(library::inspect(true),42); assert_eq!(library::inspect(false),0);");
+});
+
+test("naming a conditional copy is free while a forwarded copy carries its bound", () => {
+    const { project, diagnostic } = emit(`
+        import { Copy } from "lang:capabilities";
+        class Envelope<T extends Copy> implements Copy {
+            slot:T;
+            constructor(value:T) { this.slot=value; }
+        }
+        function inspect<T extends Copy>(value:Envelope<T>):boolean { return true; }
+        function duplicate<V extends Copy>(value:V): V { return value; }
+        function relay<T extends Copy>(value:Envelope<T>): Envelope<T> {
+            return duplicate<Envelope<T>>(value);
+        }
+        export function testIt():int32 {
+            const x = new Envelope<int32>(7);
+            return inspect<int32>(x) ? relay<int32>(x).slot : 0;
+        }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /fn inspect<T>\(/);
+    assert.match(body, /fn relay<T: Clone>\(/);
+    checkClient(project, "assert_eq!(library::test_it(),7);");
 });

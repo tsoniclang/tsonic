@@ -2,6 +2,7 @@ import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Operate, NeedId } from "@program/targets/needs/need";
 import type { Requirements } from "@program/targets/needs/carry";
 /** [lld]
+ * A fieldOnly copy belongs to the conditional implementation. Demand a routine bound only for an actual use.
  * Derive Scalar from native word shapes and operations, and FetchAdd only from integer addition. Use the projected element of each requirement, including forwarded uses.
  * Obtain scalar membership from the declared range. A possible string rules out a Rust Copy bound.
  * Owns Rust predicates for requirements and the concrete implementations supplied on closed edges.

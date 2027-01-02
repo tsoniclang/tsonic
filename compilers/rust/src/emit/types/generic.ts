@@ -723,6 +723,12 @@ export function copyUse(page: Source, use: Use, value: Id<Expression>): Cloned |
         }
     }
     const type = page.body.expression(use.expression).type;
+    if (page.program.types.open(type)) {
+        if (is<Id<InstanceKey>>(key) && page.layout.families.declaredCopy(key, type)) {
+            return null;
+        }
+        return new Cloned(value, "");
+    }
     if (page.layout.bitwise(type)) {
         return null;
     }

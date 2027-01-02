@@ -583,7 +583,7 @@ function copyDemand(view: Choices): PairIndex {
         for (let j: uint32 = 0; j < definition.requirements.count(); j += 1) {
             const row = view.requirements.at(definition.requirements.at(j));
             const fact: borrow<Fact> = view.requirements.need(row.need).fact;
-            if (is<Copy>(fact) || is<Operate>(fact)) {
+            if ((is<Copy>(fact) && !row.fieldOnly) || is<Operate>(fact)) {
                 demand(view, required, id, row.subject);
             }
         }

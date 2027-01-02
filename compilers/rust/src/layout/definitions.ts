@@ -50,7 +50,7 @@ import {
     kindNominal,
     kindUnion,
 } from "@types/domains/domains";
-import { StaticCalculation, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { ClassType, StaticCalculation, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
 // Every admitted answer uses the original binders.
 export class NativeForms implements Language {
@@ -71,6 +71,9 @@ export class NativeForms implements Language {
     }
 
     onClass(need: Need): boolean {
+        if (is<Copy>(need.fact)) {
+            return false;
+        }
         for (let i: uint32 = 0; i < rowCount(need.sites); i += 1) {
             if (is<FieldSite>(rowAt(need.sites, i).at)) {
                 return true;
@@ -254,12 +257,14 @@ class NativeFields {
     private readonly positions: PairIndex;
     private readonly types: PairIndex;
     private readonly widths: Uint32Vector;
+    private readonly declarations: PairIndex;
 
     constructor(program: Program, source: Definitions, types: IdList<TypeRow>, selection: Selection) {
         let positions = new PairIndex();
         let declared = new PairIndex();
         let storage = new PairIndex();
         let widths = zeros(program.types.count());
+        let declarations = new PairIndex();
         for (let i: uint32 = 0; i < types.count(); i += 1) {
             const type = types.at(i);
             if (readRecord(program, source, type)) {
@@ -273,6 +278,10 @@ class NativeFields {
             const layout = program.classLayout(type);
             if (layout === null || !program.types.kind(type).same(kindNominal)) {
                 continue;
+            }
+            const shape = program.types.at(type).shape;
+            if (is<ClassType>(shape) && layout.form.external === null) {
+                declarations.insert(shape.declaration.position, 0, type.position);
             }
             let width = arity(program, source, type);
             if (width === 0) {
@@ -296,10 +305,16 @@ class NativeFields {
         this.positions = move(positions);
         this.types = move(storage);
         this.widths = move(widths);
+        this.declarations = move(declarations);
     }
 
     width(type: TypeId): uint32 {
         return this.widths.at(type.position);
+    }
+
+    declaration(shape: ClassType): TypeId | null {
+        const row = this.declarations.lookup(shape.declaration.position, 0);
+        return row === null ? null : new Id<TypeRow>(row);
     }
 
     slot(type: TypeId, field: uint32): uint32 | null {
@@ -792,6 +807,56 @@ export class Families {
             return word;
         }
         return null;
+    }
+
+    // Only a field as written can prove this read. Neither the first
+    // application nor a missing row in the closed copy table is a proof.
+    declaredCopy(id: InstanceId, type: TypeId): boolean {
+        const program: borrow<Program> = this.program;
+        if (!program.types.open(type)) {
+            return this.ends.bitwise(type);
+        }
+        const shape = program.types.at(type).shape;
+        if (is<Variable>(shape)) {
+            const slot = this.binder(program, id, type);
+            if (slot === null) {
+                return false;
+            }
+            const head = this.groups().instance(id);
+            const bound = this.bounds.copyBound(head, slot);
+            return (bound !== null && bound === "Copy") || this.bounds.wordBound(head, slot) !== null;
+        }
+        const payload = optionalPayload(program, type);
+        if (payload !== null || program.types.kind(type).same(kindArray)) {
+            return this.declaredCopy(id, payload ?? program.types.argument(type, 0));
+        }
+        if (!is<ClassType>(shape)) {
+            return false;
+        }
+        const owner = this.nativeFields.declaration(shape);
+        if (owner === null) {
+            return false;
+        }
+        const fields = this.source.fields(shape.declaration);
+        for (let i: uint32 = 0; i < rowCount(fields); i += 1) {
+            const field = rowAt(fields, i);
+            if (field.content.read()) {
+                continue;
+            }
+            if (!field.content.owned()) {
+                return false;
+            }
+            const written = field.type;
+            const position = classSubject(program, owner).position(program, written);
+            if (position !== null) {
+                if (!this.declaredCopy(id, program.types.argument(type, position))) {
+                    return false;
+                }
+            } else if (program.types.open(written) || !this.ends.bitwise(written)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     bitwise(type: TypeId): boolean {
