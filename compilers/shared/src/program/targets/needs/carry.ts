@@ -1,7 +1,17 @@
+import type { IdList } from "../../../base/identity/list.js";
+import type { DeclarationId } from "../../../names/declarations/declaration.js";
+import type { BodyId, InstanceId } from "../../../core/storage/key.js";
+import type { Program } from "../../rows/program.js";
+import type { ExternalForms } from "../external-forms.js";
+import type { SiteCheck } from "../control/events.js";
+import type { Selection } from "../publication/select.js";
+import type { Groups } from "./groups.js";
+import type { Needs } from "./sites.js";
 import { Arena } from "../../../base/identity/arena.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import {
+    Error,
     type ImplicitlyCopyable,
     type borrow,
     is,
@@ -14,6 +24,8 @@ import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import {
     type Answer,
+    type Requirement,
+    type Site,
     type Copy,
     type End,
     type Need,
@@ -117,3 +129,36 @@ export class Built {
     }
 }
 export type Supplier = FromCaller | FromTerm | Built;
+
+export class Requirements {
+    constructor(
+        program: Program,
+        selected: Selection,
+        needs: Needs,
+        links: owned<ExternalForms | null>,
+        language: Language,
+    ) {
+        throw new Error("Unfinished carry checkpoint");
+    }
+    at(id: RequirementId): borrow<Requirement, this> {
+        throw new Error("Unfinished carry checkpoint");
+    }
+    groups(): borrow<Groups, this> {
+        throw new Error("Unfinished carry checkpoint");
+    }
+    terms(): borrow<Terms, this> {
+        throw new Error("Unfinished carry checkpoint");
+    }
+    answer(need: NeedId): Answer {
+        throw new Error("Unfinished carry checkpoint");
+    }
+    of(own: DeclarationId): IdList<Requirement> {
+        throw new Error("Unfinished carry checkpoint");
+    }
+    supply(written: BodyId | TypeId, need: NeedId, site: Site): borrow<List<Supplier>, this> {
+        throw new Error("Unfinished carry checkpoint");
+    }
+    check(written: BodyId, need: NeedId, site: Site, application: InstanceId | null): SiteCheck | null {
+        throw new Error("Unfinished carry checkpoint");
+    }
+}

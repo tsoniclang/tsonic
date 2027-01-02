@@ -1,5 +1,16 @@
+import type { Effects } from "../../../verify/effects/effects.js";
+import type { Program } from "../../rows/program.js";
+import type { Need, NeedId } from "./need.js";
 import type { IdList } from "../../../base/identity/list.js";
-import { type ImplicitlyCopyable, move, type owned, type uint32 } from "../../../platform/core.js";
+import {
+    Error,
+    type borrow,
+    type mut,
+    type ImplicitlyCopyable,
+    move,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { PassingMode, TypeRow } from "../../../types/rows/type-rows.js";
 
@@ -78,5 +89,14 @@ export class Range {
         this.contract = move(contract);
         this.bodies = call.bodies;
         this.expands = call.expands;
+    }
+}
+
+export class Ranges {
+    constructor(program: Program, effects: Effects) {
+        throw new Error("Unfinished range checkpoint");
+    }
+    at(this: mut<Ranges>, program: Program, id: NeedId, need: Need, call: CallRange): borrow<Range, this> {
+        throw new Error("Unfinished range checkpoint");
     }
 }

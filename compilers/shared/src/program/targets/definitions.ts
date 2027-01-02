@@ -886,8 +886,8 @@ export class Definitions {
     readonly groups: Representatives;
     private readonly names: UnionNames;
 
-    constructor(program: Program, selected: Selection, links: owned<ExternalForms | null>) {
-        const scope = new DefinitionScope(program, selected, move(links));
+    constructor(program: Program, selected: Selection) {
+        const scope = new DefinitionScope(program, selected, null);
         this.groups = solve(scope, null, null, null, null);
         this.names = new UnionNames(program, selected);
         this.scope = move(scope);
