@@ -56,6 +56,11 @@ export function generic(program: Program, source: Definitions, type: TypeId): bo
     return shape !== null && rowCount(shape.parameters) !== 0;
 }
 
+// Whether the program stores values of the type. One that is only named has no fields.
+export function laidOut(program: Program, type: TypeId): boolean {
+    return !program.types.open(type) && (program.types.kind(type).same(kindUnion) || program.fieldsOf(type) !== null);
+}
+
 // The declaration whose parameters a type applies: its class, or the alias of a record or union. Null for a type without
 // one, such as { key: K, value: V } in a function.
 export function typeOwner(program: Program, source: Definitions, type: TypeId): DeclarationId | null {

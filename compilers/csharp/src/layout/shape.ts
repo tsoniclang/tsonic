@@ -30,9 +30,9 @@ import { ClassType, RecordType, type TypeId, type TypeRow } from "@types/rows/ty
 import { Literal } from "../tree/expression.js";
 import { distinct, identifierKey } from "../tree/item.js";
 import { Type } from "../tree/type.js";
-import { argumentsOf, shapeOf, typed } from "./application.js";
+import { argumentsOf, laidOut, shapeOf, typed, typeOwner } from "./application.js";
 import { blockKind, nativeBlock, wide } from "./backing.js";
-import { fieldAt, fieldRun, identity, inlineCount, ownStruct, platformOwner } from "./class.js";
+import { applied, fieldAt, fieldRun, identity, inlineCount, openStruct, ownStruct, platformOwner } from "./class.js";
 import { type GenericForm, Generics } from "./generic/classes.js";
 import { productName, qualifiedProduct, reservedProduct } from "./generic/naming.js";
 import { policyClass, policyClosed, policyExcluded, policyOptional, type PolicyStruct } from "./generic/policies.js";
@@ -127,13 +127,16 @@ export function prepareShapes(
     // One struct stands for all applications, so its name has none of the arguments.
     for (let i: uint32 = 0; i < table.generics.count(); i += 1) {
         const first = table.generics.at(i).type;
+        if (!laidOut(program, first)) {
+            continue;
+        }
         const stem = productName(title(formStem(program, selected, table.definitions, first), styleNames), used);
         table.generics.name(i, stem);
     }
     const shapes = new Shapes(program, table, selected, owners, declarations);
     let products: TypeId[] = [];
     let anonymous: TypeId[] = [];
-    let applied: TypeId[] = [];
+    let applications: TypeId[] = [];
     const aliases = unionHomes(program, selected);
     let stems = new Set<string>();
     let repeated = new Set<string>();
@@ -152,7 +155,7 @@ export function prepareShapes(
             continue;
         }
         if (table.generics.number(type) !== null) {
-            applied.push(type);
+            applications.push(type);
             continue;
         }
         if (!aliases.containsKey(type.position) && selected.facts.names.home(type) === null) {
@@ -165,7 +168,7 @@ export function prepareShapes(
         }
         products.push(type);
     }
-    for (const type of applied) {
+    for (const type of applications) {
         aggregates.push(calculate(shapes, type, ""));
         indices.replace(type.position, aggregates.len());
     }
@@ -191,7 +194,7 @@ export function prepareShapes(
         indices.replace(type.position, aggregates.len());
         products.push(type);
     }
-    for (const type of applied) {
+    for (const type of applications) {
         products.push(type);
     }
     joinFlags(program, selected, table, indices, aggregates);
@@ -284,7 +287,7 @@ function interiorParameters(shapes: Shapes): Set<uint32> {
     let result = new Set<uint32>();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
-        if (program.types.open(type)) {
+        if (program.types.open(type) || onlyNamed(shapes, type)) {
             continue;
         }
         for (const use of argumentsOf(program, table.definitions, type)) {
@@ -328,7 +331,41 @@ function interiorParameters(shapes: Shapes): Set<uint32> {
 }
 
 function interiorValue(shapes: Shapes, type: TypeId): boolean {
-    return typed(shapes.program, type) && !shapes.program.types.open(type) && closedItem(shapes, type).interior;
+    const program: borrow<Program> = shapes.program;
+    return (
+        typed(program, type) &&
+        !program.types.open(type) &&
+        !onlyNamed(shapes, type) &&
+        closedItem(shapes, type).interior
+    );
+}
+
+// Id<Row> can name a class Row of which the program has no value. It has no layout then, and no body supplies what the
+// class requires of its arguments.
+function onlyNamed(shapes: Shapes, type: TypeId): boolean {
+    const program: borrow<Program> = shapes.program;
+    if (openStruct(program, type) && program.classLayout(type) === null) {
+        return true;
+    }
+    const own = typeOwner(program, shapes.table.definitions, type);
+    if (own !== null) {
+        const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
+        if (rowCount(requirements.type(null, type)) < requirements.of(own).count()) {
+            return true;
+        }
+    }
+    const union = program.types.kind(type).same(kindUnion);
+    const count = union
+        ? program.types.memberCount(type)
+        : applied(program, type)
+          ? program.types.argumentCount(type)
+          : 0;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (onlyNamed(shapes, union ? program.types.member(type, i) : program.types.argument(type, i))) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // What one application needs, the struct has for all of them. It can be copied if one application can.

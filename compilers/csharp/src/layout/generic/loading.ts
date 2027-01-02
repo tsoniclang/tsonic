@@ -22,7 +22,7 @@ import {
     kindWord,
 } from "@types/domains/domains";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { argumentsOf, formKey, generic, openArm, openField } from "../application.js";
+import { argumentsOf, formKey, generic, laidOut, openArm, openField } from "../application.js";
 import { applied, clrHandle, fieldAt, fieldRun, identity, ownStruct } from "../class.js";
 
 export class Limits {
@@ -437,6 +437,7 @@ class Storage {
             if (
                 program.types.open(type) ||
                 !generic(program, definitions, type) ||
+                !laidOut(program, type) ||
                 !seen.insert(formKey(program, definitions, type))
             ) {
                 continue;

@@ -36,6 +36,7 @@ import { bindingType, Type } from "../tree/type.js";
 import { backedElement, nativeBlock, structOwner, wide } from "./backing.js";
 import { carrierType, Element } from "./carrier.js";
 import {
+    applied,
     clrHandle,
     inlineCount,
     inlineWidth,
@@ -160,10 +161,10 @@ function placed(spelling: Type, written: Written): Type {
 function parameterType(shapes: Shapes, parameter: NativeParameter): Type {
     let type = new Type(parameter.name);
     type.variable = true;
-    type.called = true;
+    type.called = !parameter.plain;
     type.itemRelease = parameter.policy;
     // Nothing ends or copies the values of a parameter without a policy.
-    type.retained = !parameter.policy.isEmpty();
+    type.retained = !parameter.policy.isEmpty() && !parameter.plain;
     type.interior = shapes.table.interiors.contains(parameter.term.position);
     return type;
 }
@@ -244,10 +245,36 @@ function callableType(shapes: Shapes, scopes: mut<Scopes>, written: Written): Ty
     return result;
 }
 
+// Whether a value of the type can hold a loan. A bare U holds none here: map(items, f) has the same function type as the
+// functions for numbers and texts that it gets.
+function mayHoldLoan(shapes: Shapes, type: TypeId): boolean {
+    const program: borrow<Program> = shapes.program;
+    if (!program.types.open(type)) {
+        return shapes.selected.facts.contents.containsLoan(type);
+    }
+    const form: borrow<GenericForm | null> = shapes.table.generics.form(type);
+    if (form !== null && !program.types.open(form.type)) {
+        return shapes.selected.facts.contents.containsLoan(form.type);
+    }
+    const union = program.types.kind(type).same(kindUnion);
+    const count = union
+        ? program.types.memberCount(type)
+        : applied(program, type)
+          ? program.types.argumentCount(type)
+          : 0;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (mayHoldLoan(shapes, union ? program.types.member(type, i) : program.types.argument(type, i))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function callableForm(shapes: Shapes, scopes: mut<Scopes>, written: Written): CallableForm {
     const program: borrow<Program> = shapes.program;
     const type = written.type;
     const origins = program.types.resultBinding(type);
+    const keeps = origins.access.value() && mayHoldLoan(shapes, program.types.resultType(type));
     let inputs: CallableInput[] = [];
     let forms: string[] = [];
     for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
@@ -258,7 +285,7 @@ export function callableForm(shapes: Shapes, scopes: mut<Scopes>, written: Writt
         const form =
             access.owned() || item.writableView
                 ? "value"
-                : origins.access.value() && origins.namesInput(false, i) && !item.view
+                : keeps && origins.namesInput(false, i) && !item.view
                   ? "loan"
                   : access.mutable()
                     ? "ref"

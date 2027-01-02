@@ -4,7 +4,7 @@ import { rowAt, rowCount } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Requirements } from "@program/targets/needs/carry";
 import { Call, type ExitSite, type Fact, type NeedId, Site } from "@program/targets/needs/need";
-import { type HeadParameter, headType } from "../../layout/generic/heads.js";
+import { type HeadParameter, headInput, headType } from "../../layout/generic/heads.js";
 import { Members } from "../../layout/generic/members.js";
 import { CallOrigin, type Scopes } from "../../layout/scopes.js";
 import type { Shapes, ShapeTable } from "../../layout/size.js";
@@ -73,6 +73,19 @@ export function memberText(shapes: Shapes, scopes: mut<Scopes>, body: SelectedBo
         return null;
     }
     return `default(${row.name}).${members.at(member).name}`;
+}
+
+// default(N).Value, or the input n of a function whose calls of itself compute ever new numbers.
+export function numberText(shapes: Shapes, scopes: mut<Scopes>, body: SelectedBody, asked: Question): string {
+    const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
+    if (requirements.direct(asked.need) === null) {
+        return `default(${operationPolicy(shapes, scopes, new CallOrigin(body.id, asked.need, asked.site))}).Value`;
+    }
+    const row = answerOf(shapes, scopes, asked.need);
+    if (row === null) {
+        throw new Error("A number without its parameter");
+    }
+    return row.form === headInput ? row.name : `default(${row.name}).Value`;
 }
 
 // Where shared notes the needs of an expression that is neither a call nor an operation with a point of its own.

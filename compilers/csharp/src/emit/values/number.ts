@@ -5,7 +5,7 @@ import { domainBFloat16, domainFloat16, domainInt128, domainUInt128 } from "@nam
 import type { Program } from "@program/rows/program";
 import { type Calculation, PublishedExpression } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
-import { Choice, Operate } from "@program/targets/needs/need";
+import { Choice, Constant, Operate } from "@program/targets/needs/need";
 import {
     NumericOperator,
     opAdd,
@@ -60,7 +60,7 @@ import { NumericMethod } from "../../tree/operator.js";
 import type { Type } from "../../tree/type.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { memberText, pointOf, questionAt } from "../types/question.js";
+import { memberText, numberText, pointOf, questionAt } from "../types/question.js";
 
 export function comparison(frame: mut<Frame>, source: Source, id: ExpressionRef, left: uint32, right: uint32): uint32 {
     const node: borrow<PublishedExpression> = source.body.expression(id).kind;
@@ -154,6 +154,17 @@ export function choice(frame: mut<Frame>, source: Source, id: ExpressionRef, val
         throw new Error("A test of a parameter without its requirement");
     }
     return frame.add(new Syntax([`${member}(`, ")"], [value]));
+}
+
+// A number that is a parameter, or is computed from one: default(N).Value. Null for any other literal.
+export function parameterNumber(frame: mut<Frame>, source: Source, id: ExpressionRef): uint32 | null {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const asked = questionAt(shapes, source.body, pointOf(source.body, id), fact => is<Constant>(fact));
+    if (asked === null) {
+        return null;
+    }
+    const text = numberText(shapes, frame.scopes, source.body, asked);
+    return frame.add(new Syntax([text], []));
 }
 
 // An operation on a type parameter: default(TAdd).Add(left, right), or the operator if .NET has an interface for it.

@@ -61,6 +61,7 @@ import {
     stableHome,
 } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
+import { givenMode, givesOwned } from "../types/signature.js";
 import { expressionType, hasEnd, localType } from "../types/declared.js";
 import { adapt, Conversion, optionalForm } from "../values/optional.js";
 import { armOf, partLoan, projection } from "../values/place.js";
@@ -187,12 +188,10 @@ function selectedSave(source: Source, frame: Frame, use: Use, value: uint32): Bi
             rowCount(place.path) === 0 &&
             is<Call<Use, Invocation>>(node)
         ) {
-            const signature = node.target.signature;
             const owner = source.body.binding(place.root);
             const type = frame.routine.expressionTypes[value];
             if (
-                is<CallSignature>(signature) &&
-                signature.content.owned() &&
+                givesOwned(source.program, node.target) &&
                 owner.mode.owned() &&
                 owner.type.position === expression.type.position &&
                 ((type.storage() && !type.plainCollection()) ||
@@ -428,16 +427,17 @@ export function addressable(frame: Frame, source: Source, use: Use, value: uint3
     }
     const node: borrow<PublishedExpression> = source.body.expression(use.expression).kind;
     if (is<Call<Use, Invocation>>(node)) {
-        const signature = node.target.signature;
+        const mode = givenMode(source.program, node.target);
+        if (mode === null || mode.owned()) {
+            return false;
+        }
         const native = frame.routine.expressionTypes[value];
         if (native.lentOptional || native.variable) {
-            return is<CallSignature>(signature) && !signature.content.owned();
+            return true;
         }
-        return (
-            is<CallSignature>(signature) &&
-            !signature.content.owned() &&
-            !carried(source.program, signature.result, signature.content.read())
-        );
+        const signature = node.target.signature;
+        const result = is<CallSignature>(signature) ? signature.result : source.body.expression(use.expression).type;
+        return !carried(source.program, result, mode.read());
     }
     const emitted: borrow<Expression> = frame.routine.expressions[value];
     if (is<NativeConditional>(emitted)) {
@@ -586,9 +586,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     if (is<Call<Use, Invocation>>(kind)) {
         const target: borrow<Target> = kind.target.target;
         referred = is<MachineTarget>(target) && lentPart(target) !== null;
-        const signature = kind.target.signature;
-        temporary =
-            made || (source.body.place(use) === null && is<CallSignature>(signature) && signature.content.owned());
+        temporary = made || (source.body.place(use) === null && givesOwned(source.program, kind.target));
     }
     // A local that holds its value through a location already has the answer.
     const saved = use.save;
@@ -697,8 +695,7 @@ export function projected(frame: Frame, value: uint32): boolean {
 // A call whose result belongs to the caller.
 export function ownedCall(source: Source, use: Use): boolean {
     const node: borrow<PublishedExpression> = source.body.expression(use.expression).kind;
-    const signature = is<Call<Use, Invocation>>(node) ? node.target.signature : null;
-    return signature !== null && is<CallSignature>(signature) && signature.content.owned();
+    return is<Call<Use, Invocation>>(node) && givesOwned(source.program, node.target);
 }
 
 // A place, or the call that returns a reference to one.

@@ -82,8 +82,11 @@ export class HeadParameter {
     readonly member: uint32 | null;
     // What a call supplies for it. A native requirement of a type is a bound on that type.
     requirements: RequirementId[];
-    // For a type that copies and ends its own values: StoredItems<T>.
-    stored: string;
+    // The policy that C# knows without a parameter: StoredItems<T> for structs with an end of their own, PlainItems<T>
+    // for values without one. Empty if nothing copies or ends the values.
+    known: string;
+    // Whether a copy of the plain value is all that there is to do.
+    plain: boolean;
 
     constructor(form: uint32, name: string, source: uint32 | null, place: Served) {
         this.form = form;
@@ -92,7 +95,8 @@ export class HeadParameter {
         this.subject = place.subject;
         this.member = place.member;
         this.requirements = [];
-        this.stored = "";
+        this.known = "";
+        this.plain = false;
     }
 }
 
@@ -102,11 +106,13 @@ export class NativeParameter implements ImplicitlyCopyable {
     // Empty if nothing copies or ends a value of it.
     readonly policy: string;
     readonly term: TypeId;
+    readonly plain: boolean;
 
-    constructor(name: string, policy: string, term: TypeId) {
+    constructor(name: string, policy: string, term: TypeId, plain: boolean) {
         this.name = name;
         this.policy = policy;
         this.term = term;
+        this.plain = plain;
     }
 }
 
@@ -145,7 +151,9 @@ export class Head {
         for (const row of this.rows) {
             if ((row.form === headType || row.form === headField) && sameSubject(row.subject, term)) {
                 const policy = this.serving(term, headStorage);
-                return new NativeParameter(row.name, policy === null ? row.stored : policy.name, term);
+                return policy === null
+                    ? new NativeParameter(row.name, row.known, term, row.plain)
+                    : new NativeParameter(row.name, policy.name, term, false);
             }
         }
         return null;
@@ -363,10 +371,14 @@ class Writing {
         this.done = new Set<uint32>();
     }
 
-    // Whether the values are structs with an end of their own. Numbers have none.
-    private copies(need: NeedId): boolean {
+    // C# copies and ends the values of this parameter without an extra one.
+    private know(need: NeedId, row: mut<HeadParameter>): void {
         const requirements: borrow<Requirements> = this.asked.requirements;
-        return is<Copy | End>(requirements.need(need).fact) && ownStructs(this.program, requirements.range(need));
+        if (!is<Copy | End>(requirements.need(need).fact)) {
+            return;
+        }
+        row.plain = !ownStructs(this.program, requirements.range(need));
+        row.known = `global::Tsonic.Runtime.${row.plain ? "PlainItems" : "StoredItems"}<${row.name}>`;
     }
 
     // Gives every requirement of this form a parameter, and only those of one term if there is one.
@@ -393,16 +405,17 @@ class Writing {
             const served = new Served(row.subject, form === headMember ? this.asked.members.number(row.need) : null);
             let at = place(rows, served, form);
             if (at === null) {
+                // C# writes a bound for a parameter only. A composed type has its own form there, such as Function<T, U>.
                 if (form === headType) {
-                    throw new Error("A native requirement of a type that is no parameter");
+                    continue;
                 }
                 const name = names.made(this.nameOf(rows, row, form));
                 rows.push(new HeadParameter(form, name, positionOf(this.program, row.subject), served));
                 at = rows.len() - 1;
             }
             rows[at].requirements.push(id);
-            if (form === headType && this.copies(row.need)) {
-                rows[at].stored = `global::Tsonic.Runtime.StoredItems<${rows[at].name}>`;
+            if (form === headType) {
+                this.know(row.need, rows[at]);
             }
         }
     }

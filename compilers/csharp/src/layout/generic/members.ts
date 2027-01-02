@@ -72,6 +72,10 @@ export class Members {
 
     // Null for a need that no member answers, such as copy and end.
     number(need: NeedId): uint32 | null {
+        // Shared adds needs for the parts of a type. They are copies and ends.
+        if (need.position >= this.index.count()) {
+            return null;
+        }
         const at = this.index.at(need.position);
         return at === 0 ? null : at - 1;
     }

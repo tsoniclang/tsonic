@@ -4,6 +4,8 @@ import { IdList } from "@base/identity/list";
 import type { Call as Calling } from "@core/bodies/expressions";
 import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import { type ExternalKey, InstanceKey, RequirementKey } from "@core/storage/key";
+import { CallSignature } from "@core/storage/signature";
+import { MachineTarget } from "@core/operations/machine";
 import type { DeclarationId } from "@names/declarations/declaration";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -15,7 +17,7 @@ import type { Requirements } from "@program/targets/needs/carry";
 import { Call, type Requirement } from "@program/targets/needs/need";
 import { optionalPayload } from "@program/types/type-contents";
 import { Types } from "@types/formation/formation";
-import { type TypeId, TypeRange } from "@types/rows/type-rows";
+import { PassingMode, type TypeId, TypeRange } from "@types/rows/type-rows";
 import { typeOwner } from "../../layout/application.js";
 import { entered, typeArguments } from "../../layout/generic/arguments.js";
 import { constraints } from "../../layout/generic/bounds.js";
@@ -31,6 +33,21 @@ import type { Type } from "../../tree/type.js";
 import type { Source } from "../frame/source.js";
 import { expressionType, itemSlot } from "./declared.js";
 import { memberText, type Question, questionAt } from "./question.js";
+
+// How a call gives its result: a value, or a loan. Null for an operation of the language, such as new Error.
+export function givenMode(program: Program, invocation: Invocation): PassingMode | null {
+    const signature = invocation.signature;
+    if (is<CallSignature>(signature)) {
+        return signature.content;
+    }
+    return is<MachineTarget>(invocation.target) ? null : new PassingMode(program.types.resultBinding(signature).access);
+}
+
+// Whether the result of a call belongs to the caller.
+export function givesOwned(program: Program, invocation: Invocation): boolean {
+    const mode = givenMode(program, invocation);
+    return mode !== null && mode.owned();
+}
 
 // The form of the class around a function. Null for a function outside of a generic class.
 function around(shapes: Shapes, number: uint32): borrow<GenericForm | null, shapes> {

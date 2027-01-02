@@ -97,11 +97,13 @@ export function invoke(
     // Its result must survive the invocation cleanup in its own representation.
     const target: borrow<Target> = call.target.target;
     const wanted = frame.type;
-    const formal = source.program.types.kind(output.type).same(kindNever)
-        ? null
-        : outputSlot(source, frame.scopes, id, call, output);
+    const formal =
+        output === null || source.program.types.kind(output.type).same(kindNever)
+            ? null
+            : outputSlot(source, frame.scopes, id, call, output);
     const narrow =
         formal !== null &&
+        output !== null &&
         output.content.owned() &&
         tagged(source.program, destination) &&
         (formal.optional !== wanted.optional || !sameStruct(source.program, output.type, destination))
@@ -226,6 +228,9 @@ function writeInvocation(
         );
     }
     const given = outputOf(source, invocation, source.body.expression(id).type);
+    if (given === null) {
+        throw new Error("A call without a declared result");
+    }
     let direct = is<Id<InstanceKey> | Id<ClosureKey> | Declared>(target);
     let reference = "";
     if (is<Id<ExternalKey>>(target)) {

@@ -33,6 +33,8 @@ import {
     calledOf,
     calledOn,
     formalSlot,
+    givenMode,
+    givesOwned,
     keptReceiver,
     memberSlot,
     operationSlot,
@@ -158,14 +160,17 @@ export class Output implements ImplicitlyCopyable {
     }
 }
 
-export function outputOf(source: Source, invocation: Invocation, destination: TypeId): Output {
+// Null for an operation of the language, which writes its own result.
+export function outputOf(source: Source, invocation: Invocation, destination: TypeId): Output | null {
     const signature = invocation.signature;
     if (is<CallSignature>(signature)) {
         return new Output(namedBy(source, signature.result, destination), signature.content, signature.result);
     }
-    const types: borrow<Types> = source.program.types;
-    const declared = types.resultType(signature);
-    const content = new PassingMode(types.resultBinding(signature).access);
+    const content = givenMode(source.program, invocation);
+    if (content === null) {
+        return null;
+    }
+    const declared = source.program.types.resultType(signature);
     return new Output(namedBy(source, declared, destination), content, declared);
 }
 
@@ -307,7 +312,7 @@ export function made(source: Source, use: Use): boolean {
         return false;
     }
     if (is<Call<Use, Invocation>>(kind)) {
-        return outputOf(source, kind.target, source.body.expression(use.expression).type).content.owned();
+        return givesOwned(source.program, kind.target);
     }
     return is<Construct<Use>>(kind);
 }

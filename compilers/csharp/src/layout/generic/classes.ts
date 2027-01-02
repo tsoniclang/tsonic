@@ -12,7 +12,7 @@ import type { Requirements } from "@program/targets/needs/carry";
 import { type Requirement, RequirementId } from "@program/targets/needs/need";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Type } from "../../tree/type.js";
-import { formKey, generic, openArm, shapeOf, typeOwner } from "../application.js";
+import { formKey, generic, laidOut, openArm, shapeOf, typeOwner } from "../application.js";
 import { Asked, type Head, headNumber, Heads, HeadSources } from "./heads.js";
 import type { Limits } from "./loading.js";
 import { Members } from "./members.js";
@@ -76,7 +76,7 @@ export class Generics {
             if (old === null) {
                 this.forms.push(new GenericForm(typeOwner(program, source, type), type));
                 known.set(key, form);
-            } else if (program.types.open(this.forms[form - 1].type) && !program.types.open(type)) {
+            } else if (!laidOut(program, this.forms[form - 1].type) && laidOut(program, type)) {
                 this.forms[form - 1].type = type;
             }
             this.index.replace(i, form);

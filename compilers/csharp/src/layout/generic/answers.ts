@@ -29,7 +29,7 @@ import { NumericOperator } from "@syntax/tokens/operators";
 import { floating, type Kind, kindApplication, kindArray, kindChar, numeric } from "@types/domains/domains";
 import { Relation } from "@types/domains/operators";
 import { carrierWord } from "@types/rows/carrier";
-import type { TypeId } from "@types/rows/type-rows";
+import { type TypeId, Variable } from "@types/rows/type-rows";
 import { inlineValue, openStruct, scalarName } from "../class.js";
 import type { Operations } from "./operation.js";
 import { contained, formInput, suppliesOf } from "./supplies.js";
@@ -67,7 +67,11 @@ export class CSharpLanguage implements Language {
             return this.by(operates(this.program, fact, range), this.unable);
         }
         if (is<Copy | End>(fact)) {
-            return this.by(every(this.program, range, scalar), this.unable);
+            // `T extends Copy` has a copy without a call, and no end.
+            const shape = this.program.types.at(need.subject).shape;
+            const plain =
+                (is<Variable>(shape) && this.program.implicit(need.subject)) || every(this.program, range, scalar);
+            return this.by(plain, this.unable);
         }
         if (is<Lend>(fact)) {
             return new Native();

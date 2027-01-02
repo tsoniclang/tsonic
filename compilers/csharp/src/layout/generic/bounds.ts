@@ -115,7 +115,7 @@ function nativeBound(shapes: Shapes, scopes: mut<Scopes>, own: string, requireme
     if (is<Operate>(fact)) {
         return operatorBound(program, own, fact);
     }
-    return ownStructs(program, range) ? `${runtime}StoredValue<${own}>` : "";
+    return is<Copy | End>(fact) && ownStructs(program, range) ? `${runtime}StoredValue<${own}>` : "";
 }
 
 // .NET has an interface for each operator of numbers.

@@ -12,6 +12,7 @@ import {
     type Need,
     type NeedId,
     Operate,
+    Lend,
     Shape,
 } from "@program/targets/needs/need";
 import { optionalPayload } from "@program/types/type-contents";
@@ -32,6 +33,10 @@ export const formInput: uint32 = 4;
 
 export function suppliesOf(program: Program, id: NeedId, need: Need, term: TypeId): Supply {
     const fact: borrow<Fact> = need.fact;
+    // A loan has the form of its type: ref, in or Loan<T>.
+    if (is<Lend>(fact)) {
+        return new Supply(formRuntime, createList<Part>());
+    }
     if (is<Constant>(fact)) {
         return fact.identity ? whole(id) : numbers(program, id, term);
     }
@@ -40,11 +45,12 @@ export function suppliesOf(program: Program, id: NeedId, need: Need, term: TypeI
         if (kind.same(kindArray) || kind.same(kindApplication) || atomicWord(program, term)) {
             return whole(id);
         }
-        return runtime(new Part(id, 0, true));
+        return runtime(new Part(new End(), 0, true));
     }
+    // One policy copies and ends the values of T, so a copy requires no more than an end.
     if (is<Copy | End>(fact)) {
         return contained(program, term)
-            ? runtime(new Part(fact, 0, true))
+            ? runtime(new Part(new End(), 0, true))
             : new Supply(formRuntime, createList<Part>());
     }
     // `T | null` is compared through the comparison of T.

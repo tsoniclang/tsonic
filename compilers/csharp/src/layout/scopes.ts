@@ -416,7 +416,7 @@ export class Scopes {
             return null;
         }
         if (is<SelfType>(program.types.at(written.type).shape)) {
-            return new NativeParameter(root.self, "", written.type);
+            return new NativeParameter(root.self, "", written.type, false);
         }
         for (const row of root.native) {
             if (row.term.same(written.type)) {
