@@ -236,6 +236,7 @@ export class ProgramRows {
     overloadSites: PairIndex;
     overloads: List<List<OverloadProof>>;
     hooks: PairIndex;
+    hookProofs: List<MemberProof>;
     cloneMethods: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;
@@ -311,6 +312,7 @@ export class ProgramRows {
         this.overloadSites = new PairIndex();
         this.overloads = createList<List<OverloadProof>>();
         this.hooks = new PairIndex();
+        this.hookProofs = createList<MemberProof>();
         this.cloneMethods = new PairIndex();
         this.enclosing = new PairIndex();
         this.receiverAliases = new PairIndex();
@@ -596,6 +598,11 @@ export class ProgramRows {
         if (previous !== null && previous !== answer) {
             throw new Error("Inconsistent declaration effect");
         }
+    }
+
+    hook(owner: DeclarationId): MemberProof | null {
+        const index = this.hooks.lookup(owner.position, 0);
+        return index === null ? null : rowAt(this.hookProofs, index);
     }
 
     failure(method: DeclarationId): boolean | null {

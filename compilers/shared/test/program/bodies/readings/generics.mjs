@@ -176,6 +176,7 @@ export function genericCases() {
         wholeChoice,
         permutedTests,
         declaredProviders,
+        testSubjectForms,
         sharedQuestions,
         discardedCalls,
         absenceQuestion,
@@ -195,6 +196,7 @@ export function genericCases() {
         publishedLiterals,
         boundRecursion,
         foldedPhases,
+        declaredEndEffects,
         endConstruction,
         nativeConstruction,
         appliedConversion,
@@ -751,6 +753,24 @@ function permutedTests(api) {
             assert.deepEqual(api.memberTable(assembly, selected, null), [2, 0, 1, 0]);
         }
     }
+}
+
+function testSubjectForms(api) {
+    const { assembly, selected } = subjectRows(
+        api,
+        `
+        class Good {}
+        class Bad {}
+        function plain<T>(value: T): boolean { return is<Good>(value); }
+        function other<T>(value: T): boolean { return is<Good>(value); }
+        function tagged<T>(value: T | Bad): boolean { return is<Good>(value); }
+        export function run(): boolean {
+            return plain<Good>(new Good()) && other<Good>(new Good()) && tagged<Good>(new Good());
+        }
+    `,
+        "plain",
+    );
+    assert.deepEqual(api.memberTable(assembly, selected, null), [1, 0, 1, 0, 1, 0, 1, 0]);
 }
 
 function sharedQuestions(api) {
@@ -1323,6 +1343,32 @@ function nativeConstruction(api) {
     );
     assert.equal(rows.length, 1);
     assert.equal(api.nativeConstruction(assembly, selected, rows[0].number), true);
+}
+
+function declaredEndEffects(api) {
+    // Call all four declarations with the same plain type. Only the written bound
+    // can prove that every admitted element ends plainly.
+    for (const [bound, expected] of [
+        ["", [2, 2]],
+        [" extends int32 | int64", [0, 0]],
+    ]) {
+        for (const [type, argument] of [
+            ["T[]", "[1]"],
+            ["Box<T> | null", "new Box<int32>(1)"],
+        ]) {
+            const { assembly, selected, rows } = subjectRows(
+                api,
+                `
+                class Box<U> { item: U; constructor(item: owned<U>) { this.item = move(item); } }
+                function finish<T${bound}>(items: owned<${type}>): void {}
+                export function run(): void { finish<int32>(${argument}); }
+            `,
+                "finish",
+            );
+            assert.equal(rows.length, 1);
+            assert.deepEqual(api.declaredEndEffects(assembly, selected, rows[0].number), expected, bound + " " + type);
+        }
+    }
 }
 
 function endConstruction(api) {

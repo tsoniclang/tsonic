@@ -498,7 +498,12 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
             }
             const hook = headers.dropHook(id);
             if (hook !== null) {
-                rows.hooks.insert(id.position, 0, hook.position);
+                const method = headers.at(hook);
+                if (!is<CallableHeader>(method)) {
+                    throw new Error("A drop hook requires a callable declaration");
+                }
+                rows.hooks.insert(id.position, 0, rowCount(rows.hookProofs));
+                appendRow(rows.hookProofs, memberProof(headers, hook, method));
             }
         }
         if (parameters !== null) {

@@ -226,6 +226,7 @@ export class ProgramRows {
     overloadSites: PairIndex;
     overloads: List<List<OverloadProof>>;
     hooks: PairIndex;
+    hookProofs: List<MemberProof>;
     cloneMethods: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;
@@ -384,6 +385,10 @@ export class ProgramRows {
         design();
     }
 
+    /** [lld] A hook belongs to the class declaration independently of which instances are selected. */
+    hook(owner: DeclarationId): MemberProof | null {
+        design();
+    }
     failure(method: DeclarationId): boolean | null {
         design();
     }

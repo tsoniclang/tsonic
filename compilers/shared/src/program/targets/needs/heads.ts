@@ -482,8 +482,8 @@ export function implementation(program: Program, term: TypeId, need: Need): Prov
     }
     const fact: borrow<Fact> = need.fact;
     if (is<End>(fact)) {
-        const method = program.rows.hooks.lookup(name.position, 0);
-        return method === null ? null : new Provider(term, null, new Id<Declaration>(method));
+        const proof = program.rows.hook(name);
+        return proof === null ? null : new Provider(term, null, proof.method);
     }
     if (!is<Call>(fact)) {
         return null;

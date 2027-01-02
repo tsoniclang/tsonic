@@ -85,6 +85,8 @@ For a call of a member the range also has the contract of all its implementation
 - From the declarations: the mode of the receiver and of each input, and whether the result borrows from the receiver or an input keeps it. Every implementation has to agree with the declared signature, so these are the same for all.
 - From what the checker proved about each implementation as it is declared, before any application: failure, waiting and the executor. Each is `never`, `always` or `differs`. Whether a call uses an implementation has no influence, so one more call never changes the contract. An effect that depends on a type argument `differs`. The exact effects of each application stay with its calls.
 
+An `End` has one owned input, no result loan and no wait. Its failure and executor requirements belong to the declared subject at its owner. A parameter with no proof excluding an effect says `differs` even if every selected argument is a number. An end proved free of the effect says `never`. Include every admitted alternative even when it is unused. An aggregate joins the ends of its owned parts and its own hook. Substitute a class's declared arguments in its fields. A loan does not end its referent. Recursion or a missing proof cannot by itself establish absence of an effect.
+
 The range names declarations of the source and no ability of a target.
 
 ## Answers

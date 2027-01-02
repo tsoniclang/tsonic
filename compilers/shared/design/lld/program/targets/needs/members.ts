@@ -1,7 +1,8 @@
 /** [lld]
  * Number questions in first need order. A target asks for the native declarations
  * it uses. Neither target spelling nor the occurrence count participates in identity.
- * Index a member of a bound by its declaration, a choice by its question,
+ * Index a member of a bound by its declaration, a test by its question and whether
+ * it takes a union tag or a value, disposal separately,
  * and an overload by its source site and its whole open signature. Retain the
  * operation, wrapping policy, conversion direction and operand roles. Equality
  * and its negation use the same comparison. Type identity is one question.

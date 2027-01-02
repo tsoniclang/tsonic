@@ -19,7 +19,7 @@ import {
     relationGreater,
     relationGreaterEqual,
 } from "../../../types/domains/operators.js";
-import { ClassType, InterfaceType, type TypeId, type TypeRow } from "../../../types/rows/type-rows.js";
+import { ClassType, InterfaceType, type TypeId, type TypeRow, UnionType } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Requirements } from "./carry.js";
 import { Call, Choice, Constant, type Fact, type Need, type NeedId, Operate } from "./need.js";
@@ -103,9 +103,11 @@ class Questions {
                 return this.overloads.insert(key.site.position, key.signature.position, next) ?? next;
             }
         } else if (is<Choice>(fact)) {
-            return fact.disposal
-                ? (this.keys.insert(1, 0, next) ?? next)
-                : (this.keys.insert(2, fact.test, next) ?? next);
+            if (fact.disposal) {
+                return this.keys.insert(1, 0, next) ?? next;
+            }
+            const form: uint32 = is<UnionType>(program.types.at(need.subject).shape) ? 4 : 2;
+            return this.keys.insert(form, fact.test, next) ?? next;
         } else if (is<Constant>(fact) && fact.identity) {
             return this.keys.insert(3, 0, next) ?? next;
         } else if (is<Operate>(fact)) {

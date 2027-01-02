@@ -1,3 +1,4 @@
+import { kindArray, kindList, kindSlice } from "../../../types/domains/domains.js";
 import { scalarCount, scalarKind, ScalarSet } from "../../../types/builtins/open-numbers.js";
 import type { Needs, Question } from "./sites.js";
 import { NumericOperation, StringJoin, type PrimitiveWitness } from "../../../types/domains/operators.js";
@@ -11,7 +12,7 @@ import { RequirementKey, OverloadKey } from "../../../core/storage/key.js";
 import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
 import type { StaticContract, MemberProof, OverloadProof } from "../../rows/program.js";
 import type { Program } from "../../rows/program.js";
-import { type Fact, Call, Choice, Copy, type Need, type NeedId } from "./need.js";
+import { type Fact, Call, Choice, Copy, End, type Need, type NeedId } from "./need.js";
 import { IdList } from "../../../base/identity/list.js";
 import {
     Error,
@@ -23,9 +24,17 @@ import {
     type owned,
     type uint32,
 } from "../../../platform/core.js";
-import { type List, createList, rowAt, rowCount, appendRow } from "../../../platform/list.js";
+import { type List, createList, rowAt, rowCount, appendRow, popRow } from "../../../platform/list.js";
 import {
     BaseSet,
+    Primitive,
+    ClassType,
+    RecordType,
+    UnionType,
+    LibraryType,
+    Either,
+    StaticValue,
+    StaticCalculation,
     Capability,
     Variable,
     SelfType,
@@ -533,13 +542,210 @@ function operators(
     }
 }
 
+// An effect is ruled out by a proof about the declaration, never by a sample of uses.
+class EndRisk implements ImplicitlyCopyable {
+    readonly fails: boolean;
+    readonly executor: boolean;
+
+    constructor(fails: boolean, executor: boolean) {
+        this.fails = fails;
+        this.executor = executor;
+    }
+
+    join(other: EndRisk): EndRisk {
+        return new EndRisk(this.fails || other.fails, this.executor || other.executor);
+    }
+
+    restrict(other: EndRisk): EndRisk {
+        return new EndRisk(this.fails && other.fails, this.executor && other.executor);
+    }
+
+    effects(): MemberEffects {
+        const failure: uint32 = this.fails ? effectDiffers : effectNever;
+        const caller: uint32 = this.executor ? effectDiffers : effectNever;
+        return new MemberEffects(failure, effectNever, caller);
+    }
+}
+
+const plainEnd = new EndRisk(false, false);
+const unknownEnd = new EndRisk(true, true);
+
+class EndScope {
+    readonly owner: DeclarationId;
+    readonly inputs: List<EndRisk>;
+    constructor(owner: DeclarationId, inputs: owned<List<EndRisk>>) {
+        this.owner = owner;
+        this.inputs = move(inputs);
+    }
+
+    same(owner: DeclarationId, inputs: List<EndRisk>): boolean {
+        if (!owner.same(this.owner) || rowCount(inputs) !== rowCount(this.inputs)) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
+            const a = rowAt(inputs, i);
+            const b = rowAt(this.inputs, i);
+            if (a.fails !== b.fails || a.executor !== b.executor) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+class EndProof {
+    private readonly program: borrow<Program, program>;
+    private readonly index: borrow<Implementations, index>;
+    private scopes: List<EndScope>;
+    private parameters: IdList<TypeRow>;
+
+    constructor(program: Program, index: Implementations) {
+        this.program = program;
+        this.index = index;
+        this.scopes = createList<EndScope>();
+        this.parameters = new IdList<TypeRow>();
+    }
+
+    private parameter(this: mut<EndProof>, type: TypeId, slot: Variable): EndRisk {
+        for (let i = rowCount(this.scopes); i > 0; i -= 1) {
+            const scope = rowAt(this.scopes, i - 1);
+            if (scope.owner.same(slot.declaration) && slot.position < rowCount(scope.inputs)) {
+                return rowAt(scope.inputs, slot.position);
+            }
+        }
+        if (this.program.implicit(type)) {
+            return plainEnd;
+        }
+        for (let i: uint32 = 0; i < this.parameters.count(); i += 1) {
+            if (type.same(this.parameters.at(i))) {
+                return unknownEnd;
+            }
+        }
+        this.parameters.append(type);
+        const bounds = conditions(this.program, type, null);
+        let answer = unknownEnd;
+        for (let i: uint32 = 0; i < bounds.count(); i += 1) {
+            answer = answer.restrict(this.of(bounds.at(i)));
+        }
+        this.parameters.pop();
+        return answer;
+    }
+
+    private alternatives(this: mut<EndProof>, terms: TypeRange): EndRisk {
+        let answer = plainEnd;
+        for (let i: uint32 = 0; i < terms.count; i += 1) {
+            const term = this.program.types.argument(terms, i);
+            answer = answer.join(this.of(term));
+        }
+        return terms.count === 0 ? unknownEnd : answer;
+    }
+
+    private providers(this: mut<EndProof>, role: InterfaceType): EndRisk {
+        let answer = plainEnd;
+        let found = false;
+        for (let i: uint32 = 0; i < this.index.count(role.declaration); i += 1) {
+            const at = this.index.at(role.declaration, i);
+            const item = rowAt(this.program.rows.implementations, at);
+            if (match(this.program, item.actuals, role.actuals) !== 0) {
+                const receiver = item.receiver;
+                found = true;
+                answer = answer.join(this.of(receiver));
+            }
+        }
+        return found ? answer : unknownEnd;
+    }
+
+    private nominal(this: mut<EndProof>, shape: ClassType): EndRisk {
+        const owner = shape.declaration;
+        const fields = this.program.rows.fieldOwners.lookup(owner.position, 0);
+        if (fields === null) {
+            return unknownEnd;
+        }
+        let inputs = createList<EndRisk>();
+        for (let i: uint32 = 0; i < shape.actuals.count; i += 1) {
+            const type = this.program.types.argument(shape.actuals, i);
+            appendRow(inputs, this.of(type));
+        }
+        for (let i: uint32 = 0; i < rowCount(this.scopes); i += 1) {
+            if (rowAt(this.scopes, i).same(owner, inputs)) {
+                return plainEnd;
+            }
+        }
+        appendRow(this.scopes, new EndScope(owner, move(inputs)));
+        const hook = this.program.rows.hook(owner);
+        let answer =
+            hook === null
+                ? plainEnd
+                : new EndRisk(this.program.rows.failure(hook.method) ?? true, hook.executor ?? true);
+        const count = rowCount(rowAt(this.program.rows.fieldDeclarations, fields));
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const field = rowAt(rowAt(this.program.rows.fieldDeclarations, fields), i);
+            if (field.content.owned()) {
+                const type = field.type;
+                answer = answer.join(this.of(type));
+            }
+        }
+        popRow(this.scopes);
+        return answer;
+    }
+
+    of(this: mut<EndProof>, type: TypeId): EndRisk {
+        const shape = this.program.types.at(type).shape;
+        if (is<Variable>(shape)) {
+            return this.parameter(type, shape);
+        }
+        if (is<Primitive | StaticValue | StaticCalculation>(shape)) {
+            return plainEnd;
+        }
+        if (is<ClassType>(shape)) {
+            return this.nominal(shape);
+        }
+        if (is<RecordType>(shape)) {
+            let answer = plainEnd;
+            const count = shape.fields.count;
+            for (let i: uint32 = 0; i < count; i += 1) {
+                if (this.program.types.fieldAccess(type, i).owned()) {
+                    const part = this.program.types.argument(type, i);
+                    answer = answer.join(this.of(part));
+                }
+            }
+            return answer;
+        }
+        if (is<UnionType>(shape)) {
+            return this.alternatives(shape.alternatives);
+        }
+        if (is<BaseSet>(shape)) {
+            return this.alternatives(shape.members);
+        }
+        if (is<Equal>(shape)) {
+            return this.of(shape.expected);
+        }
+        if (is<Either>(shape)) {
+            return this.alternatives(shape.terms);
+        }
+        const role = interfaceOf(this.program, type);
+        if (role !== null) {
+            return this.providers(role);
+        }
+        if (!is<LibraryType>(shape)) {
+            return unknownEnd;
+        }
+        const kind = this.program.types.kind(type);
+        if (kind.same(kindList) || kind.same(kindArray)) {
+            const element = this.program.types.argument(type, 0);
+            return this.of(element);
+        }
+        return kind.same(kindSlice) ? plainEnd : unknownEnd;
+    }
+}
+
 function declaredRange(
     program: Program,
     index: Implementations,
     bounds: owned<IdList<TypeRow>>,
     required: RequirementKey | null,
     overload: OverloadKey | null,
-    disposal: boolean,
+    release: MemberEffects | null,
     question: Question | null,
     copyEffect: uint32 | null,
     call: CallRange,
@@ -604,15 +810,10 @@ function declaredRange(
             new Loans(false, false),
             new MemberEffects(copyEffect, effectNever, copyEffect),
         );
-    } else if (disposal) {
+    } else if (release !== null) {
         let inputs = createList<PassingMode>();
         appendRow(inputs, ownedPassing);
-        contract = new Contract(
-            null,
-            move(inputs),
-            new Loans(false, false),
-            new MemberEffects(effectDiffers, effectNever, effectDiffers),
-        );
+        contract = new Contract(null, move(inputs), new Loans(false, false), release);
     } else if (overload !== null) {
         const proof = program.rows.overloadSites.lookup(overload.site.position, overload.signature.position);
         if (proof === null) {
@@ -670,6 +871,7 @@ export class Ranges {
     private readonly index: Implementations;
     private paths: PairIndex;
     private members: PairIndex;
+    private ordinary: PairIndex;
     private ends: PairIndex;
     private byNeed: PairIndex;
     private rows: Arena<Range>;
@@ -678,6 +880,7 @@ export class Ranges {
         this.index = new Implementations(program);
         this.paths = new PairIndex();
         this.members = new PairIndex();
+        this.ordinary = new PairIndex();
         this.ends = new PairIndex();
         this.byNeed = new PairIndex();
         this.rows = new Arena<Range>();
@@ -752,10 +955,11 @@ export class Ranges {
         }
         const number = this.rows.count();
         // The bounds alone do not describe the winners of a lexical overload.
-        const prior =
-            overload === null && !is<Choice>(fact)
-                ? this.ends.insert(path, member, number)
-                : this.byNeed.lookup(id.position, 0);
+        const prior = is<End>(fact)
+            ? this.ends.insert(need.own.position, need.subject.position, number)
+            : overload === null && !is<Choice>(fact)
+              ? this.ordinary.insert(path, member, number)
+              : this.byNeed.lookup(id.position, 0);
         if (prior === null) {
             if (is<Choice>(fact) && !fact.disposal) {
                 this.rows.add(
@@ -765,13 +969,20 @@ export class Ranges {
                         move(bounds),
                         null,
                         null,
-                        false,
+                        null,
                         needs.test(fact.test),
                         null,
                         call,
                     ),
                 );
             } else {
+                let release: MemberEffects | null = null;
+                if (is<End>(fact)) {
+                    let proof = new EndProof(program, this.index);
+                    release = proof.of(need.subject).effects();
+                } else if (disposal) {
+                    release = unknownEnd.effects();
+                }
                 this.rows.add(
                     declaredRange(
                         program,
@@ -779,7 +990,7 @@ export class Ranges {
                         move(bounds),
                         required,
                         overload,
-                        disposal,
+                        release,
                         null,
                         copyEffect,
                         call,

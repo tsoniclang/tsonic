@@ -1,4 +1,6 @@
 /** [lld]
+ * Index each class hook by its declaration and publish the same method and executor proof
+ * used for a declared interface implementation. A missing executor proof remains unknown.
  * Publish the first declaration of the checked clone family once per class, alongside the drop hook. Use the same family as copyKey, even if no open body asks for a clone. Do not request an instance.
  * For each checked lexical winner retain the entire scalar substitution,
  * the applied owner, type arguments, signature and declaration proof.

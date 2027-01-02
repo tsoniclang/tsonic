@@ -1129,6 +1129,40 @@ export function wordHeads(assembly: Assembly, selected: Selection, number: uint3
     return cellHeads(program, selected, needs, new CellLanguage(program), number);
 }
 
+export function declaredEndEffects(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const requirements = new Requirements(program, selected, needs, null, new TestLanguage());
+    const owner = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (owner === null) {
+        throw new Error("Missing generic owner");
+    }
+    const ids = needs.of(owner);
+    let values = createList<uint32>();
+    for (let i: uint32 = 0; i < ids.count(); i += 1) {
+        const key = ids.at(i);
+        const fact: borrow<Fact> = needs.at(key).fact;
+        if (!is<EndNeed>(fact)) {
+            continue;
+        }
+        const contract: borrow<Contract | null> = requirements.range(key).contract;
+        if (
+            contract === null ||
+            contract.waits !== effectNever ||
+            contract.receiver !== null ||
+            contract.lendsReceiver ||
+            contract.keepsReceiver ||
+            rowCount(contract.inputs) !== 1 ||
+            !rowAt(contract.inputs, 0).owned()
+        ) {
+            throw new Error("An end consumes one input without lending or waiting");
+        }
+        appendRow(values, contract.fails);
+        appendRow(values, contract.executor);
+    }
+    return move(values);
+}
+
 class TestLanguage implements Language {
     private readonly names: Rules;
     constructor() {

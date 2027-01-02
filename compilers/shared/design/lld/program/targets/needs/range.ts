@@ -6,6 +6,15 @@
  * A question about named alternatives includes them even for an unbounded
  * subject. Decide a closed comparison only when all needed terms are known.
  * Unknown tests, exclusions and negative tests remain distinct.
+ * An End has one owned input, no loans or suspension. Index the question by the declared
+ * subject including binder identity, independently of Copy, disposal, type tests and calls.
+ * Classify failure and executor use independently. An unproved effect is possible. A finite
+ * bound excludes an effect only when every admitted type excludes it. A conjunction can
+ * use the guarantee of either bound. Read implementations from the declaration index.
+ * In records skip loans. In a class bind the argument effects to their declaration slots
+ * before visiting the owned fields. Join those fields and the class hook. Re-entering the
+ * same class with the same argument effects contributes no new part. The first visit still
+ * accounts for every sibling. No closed application or layout sample supplies this answer.
  * An explicit clone has one read input, an owned result and a synchronous
  * call convention. For a guaranteed implicit copy there is no effect.
  * Otherwise allow failure and executor use even if every selected call is
