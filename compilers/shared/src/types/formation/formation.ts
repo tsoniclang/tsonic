@@ -113,6 +113,7 @@ export class Types {
     private entries: PairIndex;
     private constructors: PairIndex;
     private applications: PairIndex;
+    private openings: PairIndex;
     private bitPatterns: BitIndex;
     private constants: PairIndex;
     equations: Equations;
@@ -157,6 +158,7 @@ export class Types {
         this.entries = new PairIndex();
         this.constructors = new PairIndex();
         this.applications = new PairIndex();
+        this.openings = new PairIndex();
         this.bitPatterns = new BitIndex();
         this.constants = new PairIndex();
         this.equations = new Equations();
@@ -563,6 +565,16 @@ export class Types {
         return this.rows.add(new TypeRow(new Application(head, range), true, range.patterned, null));
     }
 
+    recordOpening(this: mut<Types>, head: TypeId, inputs: TypeRange, result: TypeId): void {
+        if (inputs.open || this.open(head) || this.open(result)) {
+            return;
+        }
+        const prior = this.openings.insert(head.position, inputs.domain, result.position);
+        if (prior !== null && prior !== result.position) {
+            throw new Error("Conflicting results for a closed type constructor");
+        }
+    }
+
     private knownSequence(items: TypeList): uint32 | null {
         let path: uint32 = 0;
         for (let i: uint32 = 0; i < items.count(); i += 1) {
@@ -617,7 +629,9 @@ export class Types {
         }
         let known: uint32 | null = null;
         if (is<Application>(shape) && head !== null) {
-            known = this.applications.lookup(head.position, domain);
+            known = is<ConstructorType>(this.at(head).shape)
+                ? this.openings.lookup(head.position, domain)
+                : this.applications.lookup(head.position, domain);
         } else if (is<Signature>(shape) && head !== null && items.count() === shape.inputs.count) {
             const inputs = this.sequences.knownInputs(domain, shape);
             const pair = this.results.lookup(head.position, shape.binding.position);

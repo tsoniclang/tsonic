@@ -681,6 +681,34 @@ export function applicationInputs(assembly: Assembly, selected: Selection, numbe
     return count;
 }
 
+export function constructorImage(assembly: Assembly, selected: Selection, number: uint32): boolean {
+    const program: borrow<Program> = assembly.program;
+    const id = new Id<InstanceKey>(number);
+    const owner = program.sourceOwner(id);
+    if (owner === null) {
+        return false;
+    }
+    const needs = new Needs(program, selected);
+    const requirements = new Requirements(program, selected, needs, null, new ShapeLanguage());
+    const head = requirements.of(owner);
+    const supplied = requirements.instance(id);
+    const input = program.input(program.at(program.instance(id).signature.inputs, 0));
+    const fields = program.fieldsOf(input.type);
+    if (fields === null) {
+        return false;
+    }
+    const field = program.field(program.at(fields, 0));
+    for (let i: uint32 = 0; i < head.count(); i += 1) {
+        const row = requirements.at(head.at(i));
+        const term = requirements.terms().term(row.subject);
+        if (is<Application>(program.types.at(term).shape)) {
+            const value = rowAt(supplied, i);
+            return is<FromTerm>(value) && value.term.same(field.type);
+        }
+    }
+    return false;
+}
+
 export function nestedImage(assembly: Assembly, selected: Selection, number: uint32): boolean {
     const program: borrow<Program> = assembly.program;
     const id = new Id<InstanceKey>(number);

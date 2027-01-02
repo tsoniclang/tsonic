@@ -203,6 +203,7 @@ export function genericCases() {
         contractScopes,
         memberProofs,
         applicationInputs,
+        constructorImages,
     ];
 }
 
@@ -1043,6 +1044,35 @@ function applicationInputs(api) {
     const selected = api.textSelection(assembly, "run");
     const body = api.textBody(selected, "both", null);
     assert.equal(api.applicationInputs(assembly, selected, body.number), 2);
+}
+
+function constructorImages(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        import { typefn } from "lang:comptime";
+        import { typeid } from "lang:ast";
+        class One<T> { value:T; constructor(value:owned<T>) { this.value = move(value); } }
+        type Ints<T> = One<int32>;
+        class Queue<F extends typefn<1>> {
+            entries: origins<F<int32>, entries>;
+            constructor(entries:owned<F<int32>>) { this.entries = move(entries); }
+        }
+        function same<A,B>(): boolean { return typeid<A>() === typeid<B>(); }
+        function mark<F extends typefn<1>>(q:Queue<F>): boolean {
+            return same<Queue<F>, Queue<One>>();
+        }
+        export function run(): boolean {
+            const a = new Queue<One>(new One<int32>(1));
+            const b = new Queue<Ints>(new One<int32>(2));
+            return mark<One>(a) && !mark<Ints>(b);
+        }`,
+        "mark",
+    );
+    assert.equal(rows.length, 2);
+    for (const row of rows) {
+        assert.equal(api.constructorImage(assembly, selected, row.number), true);
+    }
 }
 
 function contractShapes(api) {

@@ -376,10 +376,6 @@ export class ProgramRows {
         design();
     }
 
-    generic(id: InstanceId): DeclarationId | null {
-        design();
-    }
-
     sourceOwner(id: InstanceId): DeclarationId | null {
         design();
     }
@@ -608,6 +604,13 @@ export class Program {
      * form through it, and never reads the rows behind it.
      */
     generic(id: InstanceId): DeclarationId | null {
+        design();
+    }
+
+    /** [lld] Return the source declaration of an instance by its definition node.
+     * Include methods without parameters of their own, even on a generic class.
+     * Return null if the program has no corresponding source declaration. */
+    sourceOwner(id: InstanceId): DeclarationId | null {
         design();
     }
 

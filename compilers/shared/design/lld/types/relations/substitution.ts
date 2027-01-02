@@ -213,7 +213,9 @@ export class Substitutions {
         design();
     }
 
-    // Open a concrete constructor directly using the same work list as an indirect application.
+    /** [lld] Direct and indirect constructor applications use the same work list.
+     * Register the result of a successful opening with Types on either path,
+     * including a cached result. Crossing a binder to lift a term is not an opening. */
     apply(
         this: mut<Substitutions>,
         types: mut<Types>,

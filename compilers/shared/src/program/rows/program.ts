@@ -584,14 +584,6 @@ export class ProgramRows {
         this.genericOwners.insert(site.position, 0, owner.position);
     }
 
-    generic(id: InstanceId): DeclarationId | null {
-        const instance = this.instances.at(id);
-        if (instance.application.actuals.count === 0) {
-            return null;
-        }
-        return this.sourceOwner(id);
-    }
-
     sourceOwner(id: InstanceId): DeclarationId | null {
         const instance = this.instances.at(id);
         const owner = this.genericOwners.lookup(instance.origin.node.position, 0);
@@ -896,7 +888,10 @@ export class Program {
 
     // The declaration whose own parameters this function has. Null without any.
     generic(id: InstanceId): DeclarationId | null {
-        return this.rows.generic(id);
+        return this.instance(id).application.actuals.count === 0 ? null : this.sourceOwner(id);
+    }
+    sourceOwner(id: InstanceId): DeclarationId | null {
+        return this.rows.sourceOwner(id);
     }
     cloneMethod(owner: DeclarationId): DeclarationId | null {
         const method = this.rows.cloneMethods.lookup(owner.position, 0);

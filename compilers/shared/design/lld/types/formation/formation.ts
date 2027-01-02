@@ -235,9 +235,17 @@ export class Types {
         design();
     }
 
+    /** [lld] Register a successful constructor opening by the exact constructor
+     * and the ordered argument domain. Record only closed applications with a
+     * closed result. The same application must have the same result in all scopes. */
+    recordOpening(this: mut<Types>, head: TypeId, inputs: TypeRange, result: TypeId): void {
+        design();
+    }
+
     /** [lld] Look up an existing application of the same constructor with
      * these substituted children. For an abstract application substitute
-     * the head as well. For a signature, head is the substituted result.
+     * the head as well. For a concrete constructor use its recorded opening.
+     * Return null for an absent opening. For a signature, head is the substituted result.
      * Keep its parameter modes, result binding and value contract in
      * the identity. A bare callable cannot answer a qualified one.
      * Use normal union order. Never add a type or evaluate

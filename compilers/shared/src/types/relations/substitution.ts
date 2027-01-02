@@ -912,10 +912,15 @@ export class Substitutions {
         site: Span,
     ): TypeId | null {
         const source = this.open(types, constructor, actuals, reports, site);
-        if (is<Visit>(source)) {
-            return this.perform(types, source, reports, site);
+        if (!is<Visit>(source)) {
+            return source;
         }
-        return source;
+        const result = this.perform(types, source, reports, site);
+        const inputs = source.context.action;
+        if (result !== null && is<TypeRange>(inputs)) {
+            types.recordOpening(constructor, inputs, result);
+        }
+        return result;
     }
 
     // Complete an interface default relative to the subject of a bound.
@@ -995,6 +1000,11 @@ export class Substitutions {
                 }
             } else if (is<Resume>(step)) {
                 const result = mapped(this.cache, step.source.context.scope, step.source.type);
+                const inputs = step.source.context.action;
+                if (is<TypeRange>(inputs)) {
+                    const head = mapped(this.cache, step.target.context.scope, types.applicationHead(step.target.type));
+                    types.recordOpening(head, inputs, result);
+                }
                 this.cache.insert(step.target.context.scope, step.target.type.position, result.position);
             } else if (is<Rebuild>(step)) {
                 if (is<Application>(types.at(step.target.type).shape)) {
