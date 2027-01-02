@@ -76,6 +76,12 @@ test("a suspended executor and a string map keep the exit at the call that hashe
         }
     `;
     const output = await emitInstalled("hash-exit", { "main.ts": source }, undefined, ["lang:all"]);
+    const rows = generated(output, "tsonic_program/tsonic/common/collections/rows");
+    assert.match(rows, /^def last\w*\[.*step: def\(var Row\[/m);
+    assert.doesNotMatch(
+        rows,
+        /^def (?:last|rest|clear|close)\w*.*Rows\[UInt64, (?:Frame|Subscription|Resume|Action)\]/m,
+    );
     await runInstalled(output);
 });
 

@@ -145,6 +145,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           word.ts                Atomic instruction and runtime selection
         releases/             the release plan and its edges
           ending.ts              Native release declarations for selected types
+          input.ts               bind and pass the selected release function and its error type
           pending.ts              one group of typed stacks and their release order
           step.ts               the steps of a release of any depth
           stepped.ts            the step that is written now, and the end of a part in it
@@ -219,6 +220,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         raising.ts             Linked native raising conventions
         release.ts             Mojo end representation and provider ownership
         shape.ts              the type of Mojo for a closed type
+        step-input.ts          typed release inputs of generic routines and their callers
         step.ts                Choose iterative release helpers within selected type groups only
         union.ts              tag, size and arms of a union
         view.ts                Retain native backing for demanded external views
@@ -541,11 +543,11 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/suspension` | `resume.ts` |
 | `src/emit/frame` | `arguments.ts`, `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `origins.ts`, `returning.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `invoke.ts` |
-| `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
+| `src/emit/releases` | `ending.ts`, `input.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
 | `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `carried.ts`, `chooser.ts`, `contracts.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `parameters.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `captures.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `unions.ts`, `view.ts` |
-| `src/layout` | `class.ts`, `constant.ts`, `contracts.ts`, `definitions.ts`, `generic.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
+| `src/layout` | `class.ts`, `constant.ts`, `contracts.ts`, `definitions.ts`, `generic.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step-input.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |

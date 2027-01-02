@@ -1,3 +1,4 @@
+/** [lld] Use the declared step parameter for the corresponding end. Generic hooks receive their closed step argument. */
 /** [lld] When one planned parameter supplies the only end of the owner, project the associated Error of that parameter in the conformance and the consuming method. */
 /** [lld]
  * Owns: Native release declarations for selected types.
@@ -20,10 +21,6 @@ import { Binding } from "../../tree/binding.js";
 import { StructForm } from "../../tree/item.js";
 import type { CopyForm } from "../../tree/item.js";
 import type { Statement } from "../../tree/statement.js";
-
-export function stepRelease(number: uint32): string {
-    design();
-}
 
 export function planned(link: Link, type: TypeId): boolean {
     design();

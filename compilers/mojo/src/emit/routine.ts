@@ -502,7 +502,8 @@ export function sourceRoutine(
     ) {
         output = ownedResult(link, body, inputs, output);
     }
-    const error = body.signature.fails && is<Host>(body.domain) ? link.runtimeType(runtimeFailure) : null;
+    const error =
+        body.signature.fails && is<Host>(body.domain) ? (link.stepError ?? link.runtimeType(runtimeFailure)) : null;
     const outcome = new Outcome(output, error);
     if (!is<Id<InstanceKey>>(key) || link.program.attributes.count() === 0) {
         return new Routine(inputs, outcome, code, false, null);

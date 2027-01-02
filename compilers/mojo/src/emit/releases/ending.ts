@@ -39,7 +39,8 @@ import { releaseName } from "../../layout/view.js";
 import { fieldRun, ownStruct, genericClass, openField } from "../../layout/class.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched } from "../../layout/union.js";
-import { concat, decimal } from "../../platform/format.js";
+import { stepBinding, stepRelease } from "./input.js";
+import { calledRoutine } from "../types/chooser.js";
 import {
     runtimeEndvalue,
     runtimeFailure,
@@ -66,11 +67,6 @@ import { Assign, Evaluate, Handler, If, Inferred, Protect, Raise, Variable } fro
 import type { Statement } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 import { conventionEnd, type Type, TypeParameter } from "../../tree/type.js";
-
-// The name of the function that releases a value by steps.
-export function stepRelease(number: uint32): string {
-    return concat("release_", decimal(number));
-}
 
 // Whether a value of the type has a function `release` without inputs, as the containers of the runtime call it.
 export function planned(link: Link, type: TypeId): boolean {
@@ -274,6 +270,11 @@ export function declaredEnding(
     value: ExpressionId,
     loop: ExpressionId | null,
 ): Statement {
+    const step = stepBinding(link, source, type);
+    if (step !== null) {
+        const callee = reference(link.tree, step);
+        return new Evaluate(invoke1(link.tree, callee, value), true);
+    }
     if (!boundEnd(link, source, type)) {
         return ending(link, type, value, loop);
     }
@@ -470,9 +471,13 @@ export function hooked(
         const receiverMethod = member(link.tree, value, method);
         return invoke(link.tree, receiverMethod, inputs);
     }
+    inputs.append(value);
+    if (link.names.families.stepInputs.at(hook) !== null && link.names.families.routine(hook)) {
+        const supplied = calledRoutine(link, hook, null, inputs);
+        return invoke(link.tree, supplied, inputs);
+    }
     const binding = link.instance(hook);
     const callee = reference(link.tree, binding);
-    inputs.append(value);
     return invoke(link.tree, callee, inputs);
 }
 

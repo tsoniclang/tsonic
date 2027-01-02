@@ -1,3 +1,4 @@
+import { passStep } from "../releases/input.js";
 import { suppliedPosition } from "./parameters.js";
 import { type Layout } from "../../layout/layout.js";
 import type { Id } from "@base/identity/id";
@@ -185,6 +186,7 @@ export function calledRoutine(
             const type = declaredType(link, open, actual);
             argumentsList.append(callType(link, target, offset + i, type, values));
         }
+        passStep(link, target, source, argumentsList);
         const run = link.tree.types.run(argumentsList);
         return link.tree.addExpression(new Specialize(binding, run));
     }

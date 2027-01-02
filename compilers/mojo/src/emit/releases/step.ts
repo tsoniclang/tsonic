@@ -71,7 +71,8 @@ import {
     typeValue,
     shown,
 } from "../frame/expression.js";
-import { containerRelease, ending, hooked, released, releaseProducer, stepRelease } from "./ending.js";
+import { containerRelease, ending, hooked, released, releaseProducer } from "./ending.js";
+import { stepRelease } from "./input.js";
 import { hidden } from "../adapters/hidden.js";
 import type { Link } from "../frame/link.js";
 import { still } from "../slots/moved.js";

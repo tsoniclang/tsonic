@@ -1,3 +1,4 @@
+import { StepInputs } from "./step-input.js";
 import { Changes } from "./changes.js";
 import { IdList } from "@base/identity/list";
 import { Contracts, available } from "./contracts.js";
@@ -225,11 +226,13 @@ class Payloads {
 
 // Keys use the same selected forms and source identities for every record and routine.
 class Forms {
+    readonly inputs: borrow<StepInputs, inputs>;
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
     readonly source: borrow<Definitions, source>;
 
-    constructor(program: Program, layout: Layout, source: Definitions) {
+    constructor(program: Program, layout: Layout, source: Definitions, inputs: StepInputs) {
+        this.inputs = inputs;
         this.program = program;
         this.layout = layout;
         this.source = source;
@@ -321,7 +324,12 @@ function routineKey(
         }
         key = paths.step(key, copying(program, layout, actual) ? 1 : 2);
     }
-    if (!exposures.none(program, id)) {
+    const input = forms.inputs.at(id);
+    key = paths.step(key, input === null ? 0 : input.declared.position + 1);
+    if (input !== null) {
+        const raises = layout.releasing.throws(input.type);
+        key = paths.step(key, body.signature.fails === raises ? 1 : raises ? 2 : 3);
+    } else if (!exposures.none(program, id)) {
         key = paths.step(key, body.signature.fails ? 1 : 2);
     }
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
@@ -386,15 +394,17 @@ function routineBits(program: Program, layout: Layout, routines: Uint32Vector): 
     return move(bodies);
 }
 
-// The member with the fewest bits comes first.
-function ranks(bits: Uint32Vector): Uint32Vector {
+// The member with the fewest bits comes first. With equal ends prefer the one with failure exits.
+function ranks(layout: Layout, bits: Uint32Vector): Uint32Vector {
     let result = zeros(bits.count());
     for (let i: uint32 = 0; i < bits.count(); i += 1) {
         let count: uint32 = 0;
         for (let rest = bits.at(i); rest !== 0; rest = rest / 2) {
             count += rest % 2;
         }
-        result.replace(i, count);
+        const fails = layout.demand.body(i) && layout.selected.body(i, new Host()).signature.fails;
+        const order = count * 2;
+        result.replace(i, fails ? order : order + 1);
     }
     return move(result);
 }
@@ -423,6 +433,7 @@ function separateCopies(paths: mut<Paths>, bits: Uint32Vector, firsts: Uint32Vec
 // a caller has no exit for the failure.
 function separateFailures(
     layout: Layout,
+    inputs: StepInputs,
     groups: Representatives,
     paths: mut<Paths>,
     keys: mut<Uint32Vector>,
@@ -443,7 +454,11 @@ function separateFailures(
         for (let j: uint32 = 0; j < body.expressionCount() && !fails; j += 1) {
             const row = body.expression(body.expressionRef(j));
             const target = row.reachable ? instanceTarget(row.kind) : null;
-            if (target === null || layout.selected.body(target.position, new Host()).signature.fails) {
+            if (
+                target === null ||
+                inputs.at(target) !== null ||
+                layout.selected.body(target.position, new Host()).signature.fails
+            ) {
                 continue;
             }
             const callee = groups.routine(target);
@@ -466,6 +481,26 @@ function firstRoutines(groups: Representatives, count: uint32): Uint32Vector {
     let result = zeros(count);
     for (let i: uint32 = 0; i < count; i += 1) {
         result.replace(i, groups.routine(new Id<InstanceKey>(i)).position);
+    }
+    return move(result);
+}
+
+// Only a group using both signatures needs the error parameter on the step.
+function varyingErrors(layout: Layout, groups: Representatives, inputs: StepInputs, count: uint32): Uint32Vector {
+    let result = zeros(count);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const id = new Id<InstanceKey>(i);
+        if (inputs.at(id) === null) {
+            continue;
+        }
+        const first = groups.routine(id);
+        if (
+            !first.same(id) &&
+            layout.selected.body(i, new Host()).signature.fails !==
+                layout.selected.body(first.position, new Host()).signature.fails
+        ) {
+            result.replace(first.position, 1);
+        }
     }
     return move(result);
 }
@@ -606,6 +641,7 @@ export class FamilySelection {
 }
 
 export class Families {
+    readonly stepInputs: StepInputs;
     readonly contracts: Contracts;
     private readonly payloads: origins<Payloads, program>;
     private readonly layoutsOpen: PairIndex;
@@ -623,6 +659,7 @@ export class Families {
     // By representative type: one if an application of it has a planned end.
     private readonly planned: Uint32Vector;
     private readonly exposures: Dependence;
+    private readonly varyingErrors: Uint32Vector;
     private readonly bounds: Bounds;
 
     constructor(program: Program, layout: Layout, selected: FamilySelection) {
@@ -636,7 +673,8 @@ export class Families {
         let layouts = zeros(types);
         let routines = zeros(bodies);
         let paths = new Paths();
-        const forms = new Forms(program, layout, source);
+        const inputs = new StepInputs(program, layout);
+        const forms = new Forms(program, layout, source, inputs);
         // A record inside a record follows the struct of the inner one, so repeat until no record loses its parameters.
         let moved = true;
         while (moved) {
@@ -658,7 +696,7 @@ export class Families {
                 moved = (record && key === 0 && generics.close(type)) || moved;
             }
         }
-        const exposures = dependence(program, layout, generics, source, paths.exact);
+        const exposures = dependence(program, layout, generics, inputs, paths.exact);
         for (let i: uint32 = 0; i < bodies; i += 1) {
             const id = new Id<InstanceKey>(i);
             let key: uint32 = 0;
@@ -677,20 +715,14 @@ export class Families {
         for (let i: uint32 = 0; i < types; i += 1) {
             first.replace(i, selected.defined.at(i) !== 0 && layout.releasing.requiresPlan(new Id<TypeRow>(i)) ? 0 : 1);
         }
-        // Among the applications with the same ends, one that fails has the exits that the others lack.
-        let ranking = ranks(bits);
-        for (let i: uint32 = 0; i < bodies; i += 1) {
-            const fails = layout.demand.body(i) && layout.selected.body(i, new Host()).signature.fails;
-            const order = ranking.at(i) * 2;
-            ranking.replace(i, fails ? order : order + 1);
-        }
+        const ranking = ranks(layout, bits);
         let groups = source.refine(layouts, routines, first, ranking);
         let positions = openRoutines(program, layout, exposures, groups, routines);
         let contracts = new Contracts(program, layout, source, groups, positions);
         while (
             contracts.refine(groups, routines) ||
             separateCopies(paths, bits, firstRoutines(groups, bodies), routines) ||
-            separateFailures(layout, groups, paths, routines)
+            separateFailures(layout, inputs, groups, paths, routines)
         ) {
             groups = source.refine(layouts, routines, first, ranking);
             positions = openRoutines(program, layout, exposures, groups, routines);
@@ -711,6 +743,7 @@ export class Families {
                 // Which selects each constructor overload, including the executor signature.
                 (!whole &&
                     (routines.at(i) <= bodies || !is<ConstructorBody>(layout.selected.body(i, new Host()).form))) ||
+                inputs.at(id) !== null ||
                 !routineSubject(program, layout.selected, id).plain(program) ||
                 !exposures.none(program, id)
             ) {
@@ -729,6 +762,8 @@ export class Families {
         const opened = openBodies(program, layout, positions);
         bounds.settle(program, layout, new BoundInputs(source, generics, groups, inside, opened));
         this.bounds = move(bounds);
+        this.varyingErrors = varyingErrors(layout, groups, inputs, bodies);
+        this.stepInputs = move(inputs);
         this.exposures = move(exposures);
         this.members = move(inside);
         this.changes = new Changes(program, layout, source);
@@ -988,6 +1023,9 @@ export class Families {
     }
 
     // Whether the function is written with parameters.
+    stepError(id: InstanceId): boolean {
+        return this.varyingErrors.at(this.groups.routine(id).position) !== 0;
+    }
     routine(id: InstanceId): boolean {
         return openBody(this.opened, this.groups, id);
     }

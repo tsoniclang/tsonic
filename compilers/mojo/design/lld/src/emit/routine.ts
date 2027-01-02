@@ -1,3 +1,4 @@
+/** [lld] A generic routine whose failure follows its step uses the error parameter of the step as its own. */
 /** [lld] Resolve the retained read of an owned result before emitting the body. The result binding is shared with the declaration and any choice or record which directly supplies it. */
 /** [lld] An owned result carried unchanged from one owned input uses that input type, including each of its distinct origin parameters. */
 /** [lld] An owned result storing a read uses the result binding, including inside an optional. A pointer supplies its pointee origin, a record lending a stored field supplies its own read parameter. Never substitute the lifetime of the handle. */

@@ -1,10 +1,10 @@
+import type { StepInputs } from "./step-input.js";
 import { PairIndex } from "@base/identity/pair-index";
-import { EndValue, EndOffer, EndRange } from "@program/targets/control/cleanup";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Call, type ExpressionKind } from "@core/bodies/expressions";
 import { type ExpressionRef } from "@core/bodies/structure";
-import { MachineTarget, projection, Storage, storageEnd } from "@core/operations/machine";
+import { MachineTarget, projection } from "@core/operations/machine";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -24,7 +24,7 @@ import { routineSubject, type Subject } from "@program/targets/parameters/subjec
 import { copiesWhole, movesValue, typedEquality, typedText, ValueUses } from "@program/targets/parameters/uses";
 import { kindRecord, kindStaticValue, kindString, kindUnion } from "@types/domains/domains";
 import { type TypeId, Variable } from "@types/rows/type-rows";
-import { fieldRun, genericClass, declaredPlace } from "./class.js";
+import { fieldRun, genericClass } from "./class.js";
 import { type Generics, open } from "./generic.js";
 import type { Layout } from "./layout.js";
 import { loanForm, loanPointer } from "./loan.js";
@@ -47,11 +47,12 @@ export function dependence(
     program: Program,
     layout: Layout,
     generics: Generics,
-    source: Definitions,
+    inputs: StepInputs,
     exact: mut<PairIndex>,
 ): Dependence {
+    const source: borrow<Definitions> = layout.source;
     const scope = new Scope(program, layout, generics, source);
-    const raised = callExits(scope);
+    const raised = callExits(scope, inputs);
     let needs = new Needs(program.instances());
     let precise = new Needs(program.instances());
     let pinned = false;
@@ -82,7 +83,6 @@ export function dependence(
         }
         closed = closed || slots(scope, body, subject, positions.forms) || values(scope, body, id, subject, positions);
         if (!closed) {
-            endings(scope, subject, body, positions.precise);
             exactExits(scope, subject, body, raised, positions.precise);
         }
         if (closed) {
@@ -93,7 +93,7 @@ export function dependence(
             precise.hide(id.position);
         }
         for (let j: uint32 = 0; j < subject.count; j += 1) {
-            if (positions.precise.at(j) !== 0) {
+            if (inputs.exact(id, j) || positions.precise.at(j) !== 0) {
                 precise.mark(i, j);
                 pinned = true;
                 needs.mark(i, j);
@@ -136,7 +136,7 @@ class Scope {
 }
 
 // A failure elsewhere in the body says nothing about the exits of this call.
-function callExits(scope: Scope): PairIndex {
+function callExits(scope: Scope, inputs: StepInputs): PairIndex {
     let raised = new PairIndex();
     for (let i: uint32 = 0; i < scope.program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
@@ -148,12 +148,8 @@ function callExits(scope: Scope): PairIndex {
         for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
             const row = body.expression(body.expressionRef(j));
             const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
-            if (
-                row.reachable &&
-                is<Call<Use, Invocation>>(kind) &&
-                kind.target.fails &&
-                instanceTarget(kind) !== null
-            ) {
+            const target = row.reachable ? instanceTarget(kind) : null;
+            if (target !== null && is<Call<Use, Invocation>>(kind) && kind.target.fails && inputs.at(target) === null) {
                 raised.insert(first, j, 1);
             }
         }
@@ -196,61 +192,6 @@ function exactExits(
             subject.mark(scope.program, scope.program.types.argument(key.actuals, j), marks);
         }
     }
-}
-
-// Only a selected end needs the type of its value. Passing that value on is still generic.
-function endings(scope: Scope, subject: Subject, body: SelectedBody, marks: mut<Uint32Vector>): void {
-    const ends = body.endingUses();
-    for (let i: uint32 = 0; i < rowCount(ends); i += 1) {
-        const end = rowAt(ends, i);
-        if (is<EndValue>(end)) {
-            if (scope.layout.typedEnd(end.type)) {
-                const declared = declaredPlace(scope.program, scope.source, body, end.value);
-                stepArguments(scope.program, subject, declared, marks);
-            }
-        } else if (is<EndRange>(end)) {
-            if (scope.layout.typedEnd(end.element)) {
-                stepArguments(scope.program, subject, body.binding(end.source).declared, marks);
-            }
-        } else {
-            const binding = body.binding(is<EndOffer>(end) ? end.value : end.binding);
-            if (scope.layout.typedEnd(binding.type)) {
-                stepArguments(scope.program, subject, binding.declared, marks);
-            }
-        }
-    }
-}
-
-// A concrete step takes its entire input type even if some arguments name an indirect payload.
-function stepArguments(program: Program, subject: Subject, declared: TypeId | null, marks: mut<Uint32Vector>): void {
-    if (declared !== null) {
-        exposed(program, declared, subject, marks, true);
-    }
-}
-
-// A storage end consumes the element at the call, outside the exit plan.
-function storageEndPositions(
-    scope: Scope,
-    subject: Subject,
-    call: Call<Use, Invocation>,
-    marks: mut<Uint32Vector>,
-): void {
-    const id = subject.routine;
-    const target: borrow<Target> = call.target.target;
-    if (id === null || !is<MachineTarget>(target)) {
-        return;
-    }
-    const operation = target.operation;
-    if (!is<Storage>(operation) || !operation.action.same(storageEnd)) {
-        return;
-    }
-    const carrier = scope.program.types.carrier(target.type);
-    if (carrier === null || !scope.layout.typedEnd(carrier.element)) {
-        return;
-    }
-    const source = scope.source.expression(id, rowAt(call.inputs, 0).expression);
-    const open = source === null ? null : scope.program.types.carrier(source);
-    stepArguments(scope.program, subject, open === null ? source : open.element, marks);
 }
 
 // The inputs and locals of a body. True if one of them has no form with the parameters.
@@ -301,10 +242,6 @@ function values(
         const row = body.expression(ref);
         if (row.reachable) {
             required(scope, subject, body, ref, positions.forms);
-            const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
-            if (is<Call<Use, Invocation>>(kind)) {
-                storageEndPositions(scope, subject, kind, positions.precise);
-            }
         }
         const declared = row.reachable ? source.expression(id, ref) : null;
         if (declared === null || !program.types.at(declared).open) {

@@ -108,6 +108,9 @@ export class Link {
     genericContract: uint32 | null;
     inside: boolean;
     // The error type of the function that is being written, where its caller chooses it. Otherwise null.
+    // Compile-time step and the error that varies with its application.
+    stepBinding: Id<Binding> | null;
+    stepError: Id<Type> | null;
     raises: Id<Type> | null;
     // The first field that leaves a hole in storage that Mojo does not follow.
     hole: SourceSite | null;
@@ -171,6 +174,8 @@ export class Link {
         this.genericRoutine = null;
         this.genericContract = null;
         this.inside = false;
+        this.stepBinding = null;
+        this.stepError = null;
         this.raises = null;
         this.names = names;
         this.module = is<string>(module) ? null : module;
@@ -210,6 +215,8 @@ export class Link {
         this.variables = null;
         this.genericOwner = owner;
         this.genericRoutine = routine;
+        this.stepBinding = null;
+        this.stepError = null;
         if (owner === null && routine === null) {
             return;
         }

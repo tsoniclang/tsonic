@@ -1,3 +1,4 @@
+/** [lld] Pass the release function and its error type where the selected generic routine requires them. */
 /** [lld] Only an applied method owner supplies a list of class arguments. An ordinary method on a non-application keeps its plain member. */
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";

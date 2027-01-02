@@ -62,6 +62,16 @@ export function changeOrigin(name: string): OriginName {
 
 export const originChange = new OriginName("origin_m", "MutOrigin");
 
+/** [lld] The formal name and type of a named compile-time argument, including an inferred parameter supplied explicitly. */
+export class NamedArgument implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly value: Id<Type>;
+
+    constructor(name: string, value: Id<Type>) {
+        design();
+    }
+}
+
 export class ComputedName implements ImplicitlyCopyable {
     readonly callee: Id<Binding>;
 
@@ -217,6 +227,7 @@ export type TypeName =
     | TruthName
     | TextName
     | OriginName
+    | NamedArgument
     | ComputedName
     | Id<Binding>;
 

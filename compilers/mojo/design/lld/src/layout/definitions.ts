@@ -1,5 +1,6 @@
+import type { StepInputs } from "./step-input.js";
 import type { Changes } from "./changes.js";
-/** [lld] The native definitions of generic classes, records, unions and routines. A parameter in the input of a typed end contributes the identity of its actual type to the routine key. Matching passing and copying forms do not make two concrete steps interchangeable. The same key preserves arguments required by the failure exit of an individual call. A required executor is an input of the selected routine and participates in its key. A class has one struct. Records, unions and optional values are structural and keep a comparison of their payloads. An ordinary routine stands in the struct if its text is the same for all applications, otherwise beside it. Constructors use their selector within the struct. A selected overload with no dependence on the native forms of its parameters keeps the parameters of the class even when another overload needs a different implicit input. When an application with no failure would call a raising representative, account for every selected caller, including closures. A closure has no group of its own. Split the callee if the caller has no failure exit. */
+/** [lld] The native definitions of generic classes, records, unions and routines. Use the declaration of a passed step in the routine key. Combine raising and total applications when their exits follow that step and select the raising body. A parameter in an end that still requires a concrete type contributes its actual identity. Matching passing and copying forms do not make two concrete steps interchangeable. The same key preserves arguments required by the failure exit of an individual call. A required executor is an input of the selected routine and participates in its key. A class has one struct. Records, unions and optional values are structural and keep a comparison of their payloads. An ordinary routine stands in the struct if its text is the same for all applications, otherwise beside it. Constructors use their selector within the struct. A selected overload with no dependence on the native forms of its parameters keeps the parameters of the class even when another overload needs a different implicit input. When an application with no failure would call a raising representative, account for every selected caller, including closures. A closure has no group of its own. Split the callee if the caller has no failure exit. */
 import type { IdList } from "@base/identity/list";
 import type { InstanceKey } from "@core/storage/key";
 import type { borrow } from "@platform/core";
@@ -27,6 +28,7 @@ export class FamilySelection {
 }
 
 export class Families {
+    readonly stepInputs: StepInputs;
     readonly contracts: Contracts;
     readonly source: borrow<Definitions, layout>;
     readonly groups: Representatives;
@@ -141,6 +143,11 @@ export class Families {
     }
 
     constraint(program: Program, layout: Layout, type: TypeId): Intrinsic {
+        design();
+    }
+
+    /** [lld] True for a group whose applications pass both Never and Failure as the error of the same step. */
+    stepError(id: InstanceId): boolean {
         design();
     }
 
