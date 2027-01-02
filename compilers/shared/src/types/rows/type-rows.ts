@@ -580,6 +580,23 @@ export class Contracts {
         return this.entries.count() !== 0;
     }
 
+    private combined(row: TypeRow, type: TypeId, sends: boolean, shares: boolean, once: boolean): ValueContract {
+        const previous = row.contract;
+        const base = previous === null ? type : previous.base;
+        return new ValueContract(
+            base,
+            sends || (previous !== null && previous.sends),
+            shares || (previous !== null && previous.shares),
+            once || (previous !== null && previous.once),
+        );
+    }
+
+    existing(row: TypeRow, type: TypeId, contract: ValueContract): TypeId | null {
+        const identity = this.combined(row, type, contract.sends, contract.shares, contract.once);
+        const known = this.entries.lookup(identity.base.position, identity.key());
+        return known === null ? null : new Id<TypeRow>(known);
+    }
+
     qualify(
         this: mut<Contracts>,
         rows: mut<Arena<TypeRow>>,
@@ -588,14 +605,8 @@ export class Contracts {
         shares: boolean,
         once: boolean,
     ): TypeId {
-        const previous = rows.at(type).contract;
-        const base = previous === null ? type : previous.base;
-        const contract = new ValueContract(
-            base,
-            sends || (previous !== null && previous.sends),
-            shares || (previous !== null && previous.shares),
-            once || (previous !== null && previous.once),
-        );
+        const contract = this.combined(rows.at(type), type, sends, shares, once);
+        const base = contract.base;
         if (contract.key() === 0) {
             return base;
         }

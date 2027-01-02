@@ -577,7 +577,11 @@ class Collect {
                 );
                 continue;
             }
-            if (!is<Test>(test) || !this.program.types.open(test.view)) {
+            if (!is<Test>(test)) {
+                continue;
+            }
+            const subject = test.predicate === null ? proof.place(test.place).type : test.view;
+            if (!this.program.types.open(subject)) {
                 continue;
             }
             // A nominal list and a condition are different questions even
@@ -607,7 +611,7 @@ class Collect {
                 predicate === null &&
                 test.arms.count === 1 &&
                 this.program.types.kind(proof.rows.pool.at(test.arms, 0)).same(kindAbsence);
-            this.add(test.view, new Choice(point, prior ?? next, false, absence), new Site(path, point));
+            this.add(subject, new Choice(point, prior ?? next, false, absence), new Site(path, point));
         }
         this.exits(body, path);
     }

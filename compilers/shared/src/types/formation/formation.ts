@@ -598,6 +598,15 @@ export class Types {
     }
 
     existing(type: TypeId, head: TypeId | null, items: TypeList): TypeId | null {
+        const base = this.existingBase(type, head, items);
+        const contract = this.at(type).contract;
+        if (base === null || contract === null) {
+            return base;
+        }
+        return this.qualified.existing(this.at(base), base, contract);
+    }
+
+    private existingBase(type: TypeId, head: TypeId | null, items: TypeList): TypeId | null {
         const shape = this.at(type).shape;
         if (is<UnionType>(shape)) {
             return this.knownUnion(items);

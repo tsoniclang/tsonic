@@ -1002,6 +1002,24 @@ export function disposalPlan(assembly: Assembly, selected: Selection, number: ui
 
 // Each reached answer contributes one code. Zero and one are constant,
 // two or more carry the size of the selected set, plus one.
+export function testStorageWidths(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const owner = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (owner === null) {
+        throw new Error("Missing owner for a test of alternatives");
+    }
+    let widths = createList<uint32>();
+    const ids = needs.of(owner);
+    for (let i: uint32 = 0; i < ids.count(); i += 1) {
+        const need = needs.at(ids.at(i));
+        if (is<ChoiceNeed>(need.fact)) {
+            appendRow(widths, program.types.memberCount(need.subject));
+        }
+    }
+    return move(widths);
+}
+
 export function supplierTests(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const program: borrow<Program> = assembly.program;
     const needs = new Needs(program, selected);

@@ -238,7 +238,8 @@ export class Types {
     /** [lld] Look up an existing application of the same constructor with
      * these substituted children. For an abstract application substitute
      * the head as well. For a signature, head is the substituted result.
-     * Keep its parameter modes and result binding in the identity.
+     * Keep its parameter modes, result binding and value contract in
+     * the identity. A bare callable cannot answer a qualified one.
      * Use normal union order. Never add a type or evaluate
      * a function when the matching type is absent. */
     existing(type: TypeId, head: TypeId | null, items: TypeList): TypeId | null {

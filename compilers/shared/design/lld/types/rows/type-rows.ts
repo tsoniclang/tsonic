@@ -484,6 +484,13 @@ export class Contracts {
         design();
     }
 
+    /** [lld] Look up a formed value with the requested Send, Share and
+     * once guarantees. Combine them with any existing guarantees on the
+     * value using the same identity as formation. Do not intern on a miss. */
+    existing(row: TypeRow, type: TypeId, contract: ValueContract): TypeId | null {
+        design();
+    }
+
     qualify(
         this: mut<Contracts>,
         rows: mut<Arena<TypeRow>>,

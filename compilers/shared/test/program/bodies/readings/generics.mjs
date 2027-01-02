@@ -511,6 +511,28 @@ function storageJoinOrder(api) {
 }
 
 function wholeChoice(api) {
+    {
+        const { assembly, selected, rows } = subjectRows(
+            api,
+            `
+            class One<T> { value:T; constructor(v:owned<T>) { this.value = move(v); } }
+            class Bad {}
+            class Worse {}
+            type Large<T> = One<T> | One<uint8[]> | Bad | Worse;
+            function narrow<T>(x:Large<T>):int32 {
+                if (is<Worse>(x)) return 1;
+                if (is<One<uint8[]>>(x)) return 2;
+                return 3;
+            }
+            export function run():int32 { return narrow<int32>(new Bad()) + narrow<string>(new Worse()); }
+        `,
+            "narrow",
+        );
+        assert.equal(rows.length, 2);
+        assert.deepEqual(api.testStorageWidths(assembly, selected, rows[0].number), [4, 4]);
+        assert.deepEqual(api.supplierTests(assembly, selected, rows[0].number), [2, 2, 2, 2]);
+    }
+
     // The second test on the union is locally true after the first return.
     // As a supplier for the whole union it must still discriminate the tag.
     for (const reverse of [false, true]) {
@@ -576,6 +598,25 @@ function arithmeticProof(api) {
 }
 
 function voidCallbackField(api) {
+    // A worker carries both the consuming and Send contracts. Neither
+    // can disappear when substituting the same bare function signature.
+    {
+        const { assembly, selected, rows } = subjectRows(
+            api,
+            `
+            import { Send } from "lang:capabilities";
+            import { once } from "lang:ownership";
+            type Job<T> = once<() => T> & Send;
+            function failWorker():int32 { throw new Error("worker line"); }
+            function take<T extends Send>(work:owned<Job<T>>):T { return work(); }
+            export function run():int32 { return take<int32>(failWorker); }
+        `,
+            "take",
+        );
+        assert.equal(rows.length, 1);
+        assert.equal(api.writtenRequirements(assembly, selected, rows[0].number)[0], rows[0].number);
+    }
+
     // Substitution through a structural field must find the callable with
     // the very same passing modes. A closed signature needs no new head.
     for (const parameter of ["T", "owned<T>"]) {
