@@ -15,7 +15,8 @@ import { type borrow, Error, is, move, type mut, type origins, type owned, type 
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { ConstructorBody, Host } from "@program/targets/control/bodies";
-import { Definitions, ExternalForms, type Representatives } from "@program/targets/definitions";
+import { Definitions, type Representatives } from "@program/targets/definitions";
+import { ExternalForms } from "@program/targets/external-forms";
 import type { SharedShape } from "@program/targets/families";
 import { ClassType, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";

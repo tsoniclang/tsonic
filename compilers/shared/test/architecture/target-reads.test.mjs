@@ -814,12 +814,12 @@ test("the binding exposes list requirements independently of lasting backing", (
           const storage=b.storage;
           const needs=storage.list;
           if(needs===null)return storage.requiresBacking;
-          return [needs.lengthChange,needs.capacity,needs.readInput,needs.removal,needs.readProjection,
+          return [needs.group,needs.lengthChange,needs.capacity,needs.readInput,needs.removal,needs.readProjection,
             needs.changeProjection,contents.hasExplicitHook(b.type),contents.hasRestrictedField(b.type)];
       }
     `;
     check(reader);
-    assert.throws(() => check(reader.replace("needs.readInput", "needs.group")), /StorageNeeds.group/);
+    assert.throws(() => check(reader.replace("needs.readInput", "needs.bits")), /StorageNeeds.bits/);
     assert.throws(() => check(reader.replace("storage.requiresBacking", "storage.requiresBacking=false")), /write/);
     check(reader.replace("contents.hasExplicitHook(b.type)", "contents.owned()"));
     assert.throws(

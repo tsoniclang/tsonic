@@ -5,6 +5,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type BindingRef, ExpressionRef, StatementRef, Point } from "../../core/bodies/structure.js";
 import {
+    type BodyId,
     type ExternalId,
     type InstanceId,
     InstanceKey,
@@ -41,6 +42,7 @@ import type { OperationRow } from "../../core/operations/operation.js";
 import type { Demand } from "../rows/demand.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { Body, TemplateTypes } from "../../core/bodies/body.js";
+import type { BodyList } from "../rows/body-list.js";
 import type { Program, StaticContract } from "../rows/program.js";
 import { Call, Compare, type ExpressionKind } from "../../core/bodies/expressions.js";
 import type { End } from "./control/cleanup.js";
@@ -55,6 +57,7 @@ import {
     type SelectedBody,
     type Storage,
 } from "./control/bodies.js";
+import { type ExternalForms, selectedLinks } from "./external-forms.js";
 import { familyLoans, RequirementFailures } from "./family-loans.js";
 import { Written } from "./publication/written.js";
 import type { Selection } from "./publication/select.js";
@@ -113,103 +116,6 @@ export type Split = BranchChoice | UnrepresentableParameter | DomainChoice | Exi
 function parameterOf(program: Program, declaration: DeclarationId, position: uint32): TypeId | null {
     const type = program.types.parameterAt(declaration, position);
     return type === null || program.parameterName(type) === null ? null : type;
-}
-
-// Closed evidence is retained even when the writer proves the same native
-// link. The declaration fixes parameter obligations and safety conditions.
-function sameExternal(program: Program, id: ExternalId, first: ExternalId): boolean {
-    const left = program.external(id);
-    const right = program.external(first);
-    const pattern = left.pattern;
-    const other = right.pattern;
-    if (
-        pattern === null ||
-        other === null ||
-        !pattern.same(other) ||
-        !left.origin.node.same(right.origin.node) ||
-        left.overload !== right.overload ||
-        left.rules.id !== right.rules.id ||
-        left.rules.unsafe !== right.rules.unsafe
-    ) {
-        return false;
-    }
-    const a = left.signature;
-    const b = right.signature;
-    if (
-        a.receiver !== b.receiver ||
-        a.inputs.count !== b.inputs.count ||
-        !a.content.same(b.content) ||
-        !a.origins.same(b.origins)
-    ) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < a.inputs.count; i += 1) {
-        const input = program.input(program.at(a.inputs, i));
-        if (!input.content.same(program.input(program.at(b.inputs, i)).content)) {
-            return false;
-        }
-    }
-    const x = left.rules.effects;
-    const y = right.rules.effects;
-    const end = x.ends;
-    const otherEnd = y.ends;
-    return (
-        x.mayFail === y.mayFail &&
-        x.executionMayFail === y.executionMayFail &&
-        x.closeMayFail === y.closeMayFail &&
-        (end === null ? otherEnd === null : otherEnd !== null && end === otherEnd) &&
-        x.independent === y.independent &&
-        x.needsExecutor === y.needsExecutor &&
-        x.statedWork === y.statedWork &&
-        x.fixed === y.fixed &&
-        x.noResultCalls === y.noResultCalls &&
-        (left.deviceBody === null) === (right.deviceBody === null)
-    );
-}
-
-export class ExternalForms {
-    private readonly entries: PairIndex;
-
-    constructor(program: Program, proposed: PairIndex) {
-        let entries = new PairIndex();
-        for (let i: uint32 = 0; i < proposed.count(); i += 1) {
-            const id = new Id<ExternalKey>(proposed.leftAt(i));
-            const first = new Id<ExternalKey>(proposed.valueAt(i));
-            const root = proposed.lookup(first.position, 0);
-            if (proposed.rightAt(i) !== 0 || root === null || root !== first.position) {
-                throw new Error("Missing native operation representative");
-            }
-            if (sameExternal(program, id, first)) {
-                entries.insert(id.position, 0, first.position);
-            }
-        }
-        this.entries = move(entries);
-    }
-
-    representative(id: ExternalId): ExternalId | null {
-        const first = this.entries.lookup(id.position, 0);
-        return first === null ? null : new Id<ExternalKey>(first);
-    }
-}
-
-// A native form can have both calling conventions. Choose one representative
-// for each, irrespective of which application the target encountered first.
-function selectedLinks(program: Program, selected: Selection, links: ExternalForms | null): PairIndex {
-    let result = new PairIndex();
-    if (links === null) {
-        return move(result);
-    }
-    let heads = new PairIndex();
-    for (let i: uint32 = 0; i < program.externals(); i += 1) {
-        const id = new Id<ExternalKey>(i);
-        const first = links.representative(id);
-        if (first !== null) {
-            const mode: uint32 = selected.facts.needsExecutorExternal(id) ? 1 : 0;
-            const prior = heads.insert(first.position, mode, i);
-            result.insert(i, 0, prior ?? i);
-        }
-    }
-    return move(result);
 }
 
 class DefinitionScope {
@@ -556,7 +462,50 @@ function choices(scope: DefinitionScope, body: SelectedBody, id: InstanceId, pat
     path.add(0, null);
 }
 
-function suppliers(scope: DefinitionScope, path: mut<Decisions>, call: Invocation, reason: BranchChoice): void {
+// An arrow is one function for all bodies of one group, so its place in the source names it with the group of its owner.
+function invoked(
+    scope: DefinitionScope,
+    path: mut<Decisions>,
+    known: Partition,
+    body: uint32,
+    reason: BranchChoice,
+): void {
+    const identity = scope.selected.facts.bodies.identity(body);
+    if (!is<Id<ClosureKey>>(identity)) {
+        path.add(body, reason);
+        return;
+    }
+    const arrow = scope.program.closure(identity);
+    path.add(scope.program.instances() + arrow.origin.node.position, reason);
+    path.add(known.groups.at(arrow.owner.position), reason);
+}
+
+function reached(
+    scope: DefinitionScope,
+    path: mut<Decisions>,
+    known: Partition,
+    target: BodyId | ExternalId | null,
+    reason: BranchChoice,
+): void {
+    if (target === null) {
+        path.add(0, reason);
+    } else if (is<ExternalId>(target)) {
+        path.add(1, reason);
+        path.add(target.position, reason);
+    } else {
+        path.add(2, reason);
+        const bodies: borrow<BodyList> = scope.selected.facts.bodies;
+        invoked(scope, path, known, is<Id<ClosureKey>>(target) ? bodies.closure(target) : target.position, reason);
+    }
+}
+
+function suppliers(
+    scope: DefinitionScope,
+    path: mut<Decisions>,
+    call: Invocation,
+    known: Partition,
+    reason: BranchChoice,
+): void {
     const target: borrow<Target> = call.target;
     for (let i: uint32 = 0; i < rowCount(call.suppliers); i += 1) {
         const set = rowAt(call.suppliers, i);
@@ -573,7 +522,7 @@ function suppliers(scope: DefinitionScope, path: mut<Decisions>, call: Invocatio
         path.add(rowCount(set), reason);
         for (let j: uint32 = 0; j < rowCount(set); j += 1) {
             const item = rowAt(set, j);
-            path.add(item.invocation, reason);
+            invoked(scope, path, known, item.invocation, reason);
             path.add(item.callExecutor ? 1 : 0, reason);
             path.add(item.endExecutor ? 1 : 0, reason);
             path.add(item.ownerExecutor ? 1 : 0, reason);
@@ -616,7 +565,7 @@ function calls(
         } else {
             path.add(0, new DomainChoice());
         }
-        suppliers(scope, path, call.target, reason);
+        suppliers(scope, path, call.target, prior, reason);
         if (is<Id<InstanceKey>>(target)) {
             const source = rowAt(open.calls, i);
             if (!is<RequirementKey>(source)) {
@@ -637,9 +586,18 @@ function calls(
             const shared = scope.external(target);
             path.add(shared === null ? target.position : shared.position, reason);
         } else if (is<Id<ClosureKey>>(target)) {
+            invoked(scope, path, prior, scope.selected.facts.bodies.closure(target), reason);
+        } else if (is<Callable>(target)) {
+            // The type of the function value selects how it is called, and the sets above say what it can be.
+            const callee: borrow<Use | null> = call.callee;
+            path.add(callee === null ? body.number : body.expression(callee.expression).type.position, reason);
+            path.add(target.exclusive ? 1 : 0, reason);
+            reached(scope, path, prior, target.known, reason);
+        } else if (is<DispatchSlot>(target)) {
             path.add(target.position, reason);
-        } else if (is<Callable>(target) || is<DispatchSlot>(target)) {
-            path.add(body.number, reason);
+            for (let j: uint32 = 0; j < rowCount(target.suppliers); j += 1) {
+                reached(scope, path, prior, rowAt(target.suppliers, j), reason);
+            }
         }
     }
     path.add(0, null);

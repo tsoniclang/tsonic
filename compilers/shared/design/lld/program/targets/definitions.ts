@@ -23,9 +23,10 @@
  * Restrict binders to parameters published with the declaration. A type constructor's
  * private hole variables do not extend its arity. A change of representative rebinds
  * the reason's occurrence and phase to the chosen body.
- * A writer may prove one external link at multiple applications. Require the same declaration, open signature, overload, origins, receiver and modes. A different failure, suspension or execution contract cannot share that operation. Keep each closed application for verification.
+ * A writer may prove one external link at multiple applications. Require the same declaration, open signature, overload, origins, receiver and modes. See external-forms.ts. Keep each closed application for verification.
  * Keep each non-empty supplier set, its input position and all executor needs in the choice.
  * An empty or unknown set contributes no decision to the group.
+ * Compare an arrow by its place in the source and by the group of the body that contains it, never by its number.
  * Before using an attested native operation compare its selected executor demand with that of the
  * representative. Use the same answer at a call decision and when writing the native bridge.
  * Partition every attested operation by selected executor demand. Use one representative
@@ -47,6 +48,7 @@ import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BindingRef, ExpressionRef, Point } from "../../core/bodies/structure.js";
 import type { ExternalId, InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
 import type { borrow, origins, owned, ImplicitlyCopyable, uint32 } from "../../platform/core.js";
+import type { ExternalForms } from "./external-forms.js";
 import type { Program, StaticContract } from "../rows/program.js";
 import type { Written } from "./publication/written.js";
 import type { Selection } from "./publication/select.js";
@@ -99,16 +101,6 @@ export class TargetLimit implements ImplicitlyCopyable {
 }
 
 export type Split = BranchChoice | UnrepresentableParameter | DomainChoice | ExitChoice | TargetLimit;
-
-/** [lld] Record the target proof for one application only after checking its shared operation contract against the proposed representative. */
-export class ExternalForms {
-    constructor(program: Program, proposed: PairIndex) {
-        design();
-    }
-    representative(id: ExternalId): ExternalId | null {
-        design();
-    }
-}
 
 class DefinitionScope {
     readonly program: borrow<Program, program>;

@@ -1,10 +1,10 @@
 import {
     BranchChoice,
     Definitions,
-    ExternalForms,
     type Representatives,
     TargetLimit,
 } from "../../../src/program/targets/definitions.js";
+import { ExternalForms } from "../../../src/program/targets/external-forms.js";
 import { PairIndex } from "../../../src/base/identity/pair-index.js";
 import { mutablePassing, type PassingMode } from "../../../src/types/rows/type-rows.js";
 import type { External } from "../../../src/program/rows/boundary.js";
@@ -419,12 +419,16 @@ export function changeMode(): PassingMode {
     return mutablePassing;
 }
 
-export function externalHeads(assembly: Assembly, selected: Selection): List<uint32> {
+export function externalHeads(assembly: Assembly, selected: Selection, settled: boolean): List<uint32> {
     let pairs = new PairIndex();
     for (let i: uint32 = 0; i < assembly.program.externals(); i += 1) {
         pairs.insert(i, 0, 0);
     }
-    const definitions = new Definitions(assembly.program, selected, new ExternalForms(assembly.program, pairs));
+    let forms = new ExternalForms(assembly.program, pairs);
+    for (let i: uint32 = 0; settled && i < assembly.program.externals(); i += 1) {
+        forms.settle(new Id<ExternalKey>(i));
+    }
+    const definitions = new Definitions(assembly.program, selected, move(forms));
     let heads = createList<uint32>();
     for (let i: uint32 = 0; i < assembly.program.externals(); i += 1) {
         const head = definitions.external(new Id<ExternalKey>(i));
