@@ -10,7 +10,7 @@ import type { IdList } from "../../../base/identity/list.js";
 import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Effects } from "../../../verify/effects/effects.js";
-import type { PassingMode, TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import type { PassingMode, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Need, NeedId } from "./need.js";
 
