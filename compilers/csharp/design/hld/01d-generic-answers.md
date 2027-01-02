@@ -256,9 +256,15 @@ One thing overrides this: a list that cannot lie in its owner, because it would 
 
     while (i < N)                  while (i < TRows.Length)
 
+A function with the type of the list does the same, so it has as many arguments as its source:
+
+    function last<T, N extends comptime<uint32>>(rows: T[N]): borrow<T> { return rows[N - 1]; }
+
+    static ref readonly T Last<T, TFixed>(in TFixed rows) where TFixed : struct, IRows<TFixed, T>      // TFixed.Length - 1U
+
 A list that is too large for its owner is `LongList<T, Length1000>`, a `ListBlock<T>` whose type has the length too. `Length1000` is a struct like `Number4`.
 
-A call that only computes with the number passes it as a type: `half<N>()` is `Half<Length<TRows, T>>()`. Whether a class keeps the name `N` follows from the declarations alone. It keeps `N` if `N` is an argument of a generic type, as in `Box<N>`, if its `typeid` is asked, or if it goes on to a parameter of which one of these is true. `layout/generic/lengths.ts` finds these in one pass over the types and calls of the program, followed by a fixed point over the calls.
+A call that only computes with the number passes it as a type: `half<N>()` is `Half<Length<TRows, T>>()`. Whether a class or a function keeps the name `N` follows from the declarations alone. It keeps `N` if `N` is an argument of a generic type, as in `Box<N>`, if its `typeid` is asked, or if it goes on to a parameter of which one of these is true. `layout/generic/lengths.ts` finds these in one pass over the types and calls of the program, followed by a fixed point over the calls.
 
 **Several such fields.** Each storage that C# cannot name is an argument: `Pair<T, U, TA, TB>` for `a: T[N]` and `b: U[N]`. Two fields `T[N]` share one argument, and `T[N]` and `U[N]` have two, also where every caller has `U = T`. One argument for both lists would be a struct that holds them, and then no C# text names the type of one field. A result `owned<T[N]>`, a local that takes the field, and the argument of `draw<T, N>(this.a)` need that name. The constructor and every call give both lists the same length, and a body that computes with `N` reads it from the first one.
 
@@ -290,7 +296,7 @@ For `T = U = Bad` the union `T | U | Bad` is the type `Bad`, which is no union. 
 - A read has no place of type `LostOrTorn` in the flat struct. It makes the view from the alternative that is there, in an object that the collector frees: one allocation for a read of such a part, and none for every other alternative. The view owns nothing and nothing ends it.
 - A `UnionLoan` is asked by type, and its object is a `Lost` or a `Torn`. The struct `LostOrTorn` implements `IAlternatives<LostOrTorn>`, through which `x.Holds<E>()` asks for each of its alternatives and `x.As<E>()` makes the same view. A parameter that is lent as such a union gives its alternatives: `UnionLoan.Any(place)`.
 - `T = string | null` is `Maybe<string>`, which answers in the same way, with absence as one of its alternatives.
-- A change through the part, `change<E>(x)` after `is<E>(x)`, has no place to write to, as in every target. Shared refuses the application.
+- A change through the part, `change<E>(x)` after `is<E>(x)`, has no place to write to, as in every target. Shared refuses it in the body, for every application (`ACCESS02`): `T | E` and `E` are not stored in the same way.
 
 `layout/generic/parts.ts` finds these pairs from the applications of the program: the flat union and the argument that is a part of it. A part that the struct of a family cannot name, because its alternatives have the parameters of that family, stops the compiler with an internal error.
 

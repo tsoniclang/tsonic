@@ -16,14 +16,10 @@ export class Trait {
     readonly contract: DeclarationId;
     // The entries of the member table that are its methods.
     members: List<uint32>;
-    // One class answers for several arguments, `Keep<int32>` and `Keep<string>`. A struct has one value for each member
-    // type of a trait, so the parameters of the interface then stand on the method.
-    several: boolean;
 
     constructor(contract: DeclarationId) {
         this.contract = contract;
         this.members = createList<uint32>();
-        this.several = false;
     }
 }
 
@@ -31,7 +27,7 @@ export class Contracts {
     private traits: List<Trait>;
     // By declaration of an interface: its trait.
     private numbers: PairIndex;
-    // By trait and declaration of a class: the first contract that it answers.
+    // By trait and declaration of a class: one if the class answers it.
     private answers: PairIndex;
 
     constructor(program: Program, members: Members) {
@@ -58,16 +54,11 @@ export class Contracts {
     private implement(this: mut<Contracts>, program: Program, number: uint32, providers: List<Provider>): void {
         for (let i: uint32 = 0; i < rowCount(providers); i += 1) {
             const provider = rowAt(providers, i);
-            const contract = provider.contract;
-            if (contract === null || !program.types.kind(provider.receiver).same(kindNominal)) {
+            if (provider.contract === null || !program.types.kind(provider.receiver).same(kindNominal)) {
                 continue;
             }
             const owner = program.types.nominalOwner(provider.receiver).position;
-            const first = this.answers.insert(number, owner, contract.position);
-            if (first !== null && first !== contract.position) {
-                const row = editRow(this.traits, number);
-                row.several = true;
-            }
+            this.answers.insert(number, owner, 1);
         }
     }
 

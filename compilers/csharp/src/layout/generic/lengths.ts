@@ -1,4 +1,4 @@
-// A class that stores T[N] has the type of the list as its parameter, and that type knows the number:
+// A class or a function with the type of a list T[N] as its parameter has the number in that type:
 //     struct Grid<T, TRows>      while (i < TRows.Length)      Half<Length<TRows, T>>()
 // It keeps N itself only where N is an argument of a type, as in Box<N>, or where its identity is asked. A function that
 // gets N and only computes with it does not need the N of the caller. The declarations alone decide this.
@@ -93,11 +93,12 @@ export class Lengths {
         return this.counted.contains(key(own, position));
     }
 
-    // The field T[N] that gives the number N of a class. Null if the class keeps N.
-    storage(own: DeclarationId, position: uint32): TypeId | null {
-        return this.named.contains(key(own, position)) ? null : this.field(own, position);
+    // Whether the declaration keeps its number N by name.
+    keeps(own: DeclarationId, position: uint32): boolean {
+        return this.named.contains(key(own, position));
     }
 
+    // The field T[N] of a class. The class gets the number with the type of this list.
     private field(own: DeclarationId, position: uint32): TypeId | null {
         const fields = this.source.fields(own);
         for (let i: uint32 = 0; i < rowCount(fields); i += 1) {

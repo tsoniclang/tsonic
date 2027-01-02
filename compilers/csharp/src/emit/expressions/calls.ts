@@ -120,9 +120,10 @@ export function invoke(
         formal !== null &&
         output !== null &&
         output.content.owned() &&
-        (tagged(source.program, destination)
-            ? formal.optional !== wanted.optional || !sameStruct(source.program, output.type, destination)
-            : formal.union && !wanted.union)
+        ((formal.only && !wanted.only) ||
+            (tagged(source.program, destination)
+                ? formal.optional !== wanted.optional || !sameStruct(source.program, output.type, destination)
+                : formal.union && !wanted.union))
             ? output.type
             : null;
     const home = frame.resultHome;

@@ -32,6 +32,7 @@ import {
 } from "@program/targets/needs/need";
 import { kindArray, kindRecord, kindUnion } from "@types/domains/domains";
 import { ConstructorInput, ValueInput } from "@types/formation/bounds";
+import type { Types } from "@types/formation/formation";
 import { Application, ClassType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { distinct } from "../../tree/item.js";
 import { generic, shapeOf, typeOwner } from "../application.js";
@@ -284,9 +285,7 @@ export class Heads {
         }
         let names = new Names(from.style, move(taken));
         let head = declared(from, own, names);
-        if (type) {
-            lengths(from, own, head.rows);
-        }
+        lengths(from, own, head.rows);
         // A method can copy or end a value with the parameters of its class and with its own.
         for (let i: uint32 = 0; type && i < head.rows.len(); i += 1) {
             head.rows[i].stored = holdsValues(from, head.rows[i]);
@@ -345,13 +344,13 @@ function declared(from: HeadSources, own: DeclarationId, names: mut<Names>): Hea
     return new Head(move(rows));
 }
 
-// The type of a field T[N] of the class gives its number.
+// The type of a list T[N] that the declaration has as a parameter gives its number.
 function lengths(from: HeadSources, own: DeclarationId, rows: mut<HeadParameter[]>): void {
     for (let i: uint32 = 0; i < rows.len(); i += 1) {
         const position = rows[i].form === headNumber ? positionOf(from.program, rows[i].subject) : null;
-        const list = position === null ? null : from.lengths.storage(own, position);
-        const at = list === null ? null : place(rows, list, headField);
-        if (list === null || at === null) {
+        const at = position === null || from.lengths.keeps(own, position) ? null : listOf(from, rows, rows[i].subject);
+        const list = at === null ? null : rows[at].subject;
+        if (at === null || !is<TypeId>(list)) {
             continue;
         }
         let row = new HeadParameter(headLength, rows[i].name, null, rows[i].subject);
@@ -362,6 +361,19 @@ function lengths(from: HeadSources, own: DeclarationId, rows: mut<HeadParameter[
         row.element = from.program.types.argument(list, 0);
         rows[i] = move(row);
     }
+}
+
+function listOf(from: HeadSources, rows: HeadParameter[], number: Subject): uint32 | null {
+    const types: borrow<Types> = from.program.types;
+    for (let i: uint32 = 0; i < rows.len(); i += 1) {
+        const subject = rows[i].subject;
+        if (rows[i].form === headField && is<TypeId>(subject) && types.kind(subject).same(kindArray)) {
+            if (sameSubject(types.extent(subject), number)) {
+                return i;
+            }
+        }
+    }
+    return null;
 }
 
 class Writing {

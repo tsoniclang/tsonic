@@ -11,7 +11,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Call` of a declared function | one body | native: the arguments and the requirements go on |
 | `Call` of a declared function | several bodies | native: [one function for all types](#an-operation-that-every-type-answers) |
 | `Call` of a native operation | | native: the operation, or one function for all types if the operations differ |
-| `Call` of a function value | | native: [the trait of its form](#a-function-value) |
+| `Call` of a function value | | native: [the trait of its form](#a-type-whose-struct-belongs-to-one-closed-type) |
 | `Operate`: `===` | | native: `sameany` |
 | `Operate`: arithmetic, order | only numbers | native: [the trait `Number`](#numbers) |
 | `Operate`: conversion, checked arithmetic | only numbers | native: one function for all types |
@@ -22,6 +22,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Constant` | a number or a flag, also in a term such as `N / 2` or `N - 1` | native: a value parameter |
 | `Constant` | `typeid<T>()` | native: one function for all types |
 | `Shape` | `T \| null`, `T[N]`, a class with arguments | native |
+| `Shape` | a function type, an interface value, a union without a family | native: [an alias that chooses the struct](#a-type-whose-struct-belongs-to-one-closed-type) |
 | `Shape` | `F<T>` | native: [a trait with a generic member type](#a-type-function) |
 | `Shape`, `Lend` | `T` stands for a union with a view | native: [the trait `Lent`](#a-parameter-that-stands-for-a-union) |
 | `Choice` | | native: [one function for the test and one for the value behind it](#a-test-of-a-type-parameter) |
@@ -41,12 +42,21 @@ The range decides and not the program. An interface that a number of any library
         rule.raise_()
         return rule.keeps(n)
 
-**A class that answers an interface for several arguments.** A Mojo struct has one value for each member type of a trait, so `Keep<int32>` and `Keep<string>` cannot be two conformances (`twice`). The parameters of such an interface stand on the method, and the struct chooses among the answers that its class declares:
+**An interface with parameters.** The parameters of the interface stand on the method of its trait, whatever the classes are. A Mojo struct has one value for each member type of a trait, so `Keep<int32>` and `Keep<string>` of one class could not be two conformances with member types (`twice`). The struct has the method of the trait beside the one of its class, under the same name, and chooses among the answers that its class declares:
 
-    trait Keep:
-        def keep[T: Movable](self, item: ReadOf[T, _]) -> Int32: ...
+    interface Rule<K, V> { keep(item: K): V; }
+    class Wrap<T> implements Rule<T, int32> { keep(item: T): int32 { … } }
 
-The trait has this form if any class in the range declares several answers. Otherwise a parameter that the class fixes is a member type of the trait.
+    trait Rule:
+        def keep[K: Movable, V: Movable, o: ImmOrigin = ImmStaticOrigin](self, item: ReadOf[K, o]) -> V: ...
+
+    struct Wrap[T: Movable & Deinitable](Movable, Rule):
+        def keep[o: ImmOrigin = ImmStaticOrigin](self, item: ReadOf[Self.T, o]) -> Int32: ...
+        def keep[K: Movable, V: Movable, o: ImmOrigin = ImmStaticOrigin](self, item: ReadOf[K, o]) -> V:
+            comptime assert K == Self.T and V == Int32, "Wrap answers Rule<T, int32>"
+            return rebind_var[V](self.keep[o](rebind[ReadOf[Self.T, o]](item)))
+
+A class with several answers has one branch for each of them. Mojo decides all of it while it compiles. A closed caller finds the method of the class, because that one has no parameters to choose. A body with parameters names them: `rule.keep[Self.K, Self.V](key)`. Evidence: `trait_parameters`.
 
 ## An operation that every type answers
 
@@ -99,18 +109,32 @@ The runtime declares this once. Where the parameter has no such bound, as the `K
 
 The parameter is that of the source, so nothing is added. The bounds are those that the declaration of `F` and its uses require. An atomic word and another type chosen by a type are member types in the same way. Evidence: `family`. The direct form `F: def[T: …] thin -> Movable` is refused (`family_param`).
 
-## A function value
+## A type whose struct belongs to one closed type
 
-A function value is a struct with the number of its function and its captures. The fields differ between two function types: one has no captures, another has a loan with an origin. An input of such a type names only the trait, and Mojo takes the struct from the argument:
+Mojo writes one struct for each closed function type, for each closed interface value, for each synchronous sequence and for each union whose alternatives do not decide the parameters. `(item: int32) => string` can be a number, and `(item: string) => int32` a number with an object for its captures. A body with parameters names such a type by an alias that chooses the struct:
 
     function map<T, U extends Copy>(items: T[], f: (item: T) => U): U[] { … out.push(f(item)); … }
+    class Jobs<T, U> { readonly f: (item: T) => U; }
 
-    trait Calls_1:
-        def call[E: Raised, T: Movable, U: Movable](self, item: ReadOf[T, _]) raises E -> U: ...
+    trait Calls_1(Movable):
+        def callany[E: Raised, T: Movable, U: Movable, o: ImmOrigin = ImmStaticOrigin](self, item: ReadOf[T, o]) raises E -> U: ...
 
-    def map[T: Movable, U: Movable](items: List[T], f: Some[Calls_1]) -> List[U]:
+    comptime ItemToResult[T: Movable, U: Movable, o: ImmOrigin]: Calls_1 = Int32ToString if T == Int32 and U == String else StringToInt32[o]
 
-There is one trait for each form of inputs: their number, their modes and whether the executor is one of them. Each struct of a function type implements it with its own closed types and checks them with `comptime assert`. A caller hands `f` on as it is. A pointer to a function needs no struct, but Mojo refuses it where a recursive function makes a closure around a call of itself ([P31](../measurements.md)). Evidence: `calls_some`, with a struct without captures, one with a loan, one that can fail, and a second function that hands `f` on.
+    def map[E: Raised, T: Movable, U: Movable, o: ImmOrigin](items: List[T], f: ItemToResult[T, U, o]) raises E -> List[U]:
+        … out.append(f.callany[E, T, U](lendany(items[i])))
+
+    struct Jobs[T: Movable, U: Movable, origin_r: ImmOrigin](Movable, not Deinitable):
+        var f: ItemToResult[Self.T, Self.U, Self.origin_r]
+
+- The alias has one branch for each closed type that an application gives, in the order of the types, and the last one has no test. Its parameters are those of the term, then the origins that any of the structs has. Two terms that differ only in the names of their parameters have one alias.
+- Mojo folds the alias before it checks a call or the fields of a struct. A closed caller hands on its struct, and the same body works with a number and with a loan. An input, a field, a binding and a result have this one form.
+- **Calls.** The bound of the alias is the trait of the form of inputs: their number, their modes and whether the executor is one of them. Every struct of a function type that such an alias can choose implements `callany`. It checks its own types with `comptime assert` and calls its ordinary `call`. A call of a closed function value is unchanged.
+- **Interface values.** The bound is the trait of the interface, as for a [member that own classes answer](#a-member-that-own-classes-answer).
+- **Unions.** A test and the value behind it go through [the functions for a test](#a-test-of-a-type-parameter), and a loan is `ReadOf`.
+- An end goes through `end`, as for any type that the application gives.
+
+Nothing is passed beside the parameters of the source, and no function stands twice. Evidence: `function_alias`, with a function without captures, one with a loan that can fail, and one in a field of a class. An input that names only the trait (`calls_some`) would work for a function alone and not for a field.
 
 ## A change beside a read-only loan
 
