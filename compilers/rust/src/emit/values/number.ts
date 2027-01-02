@@ -1,13 +1,19 @@
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Error, type mut } from "@platform/core";
-import { smallLiteral } from "../../tree/literal.js";
+import { NumericBits } from "@platform/bits";
+import { type OpenForm, type OpenNumber } from "@types/builtins/open-numbers";
+import { WrappingOperator } from "@names/declarations/core";
+import type { TypeRow } from "@types/rows/type-rows";
+import { Error, is, move, type owned, type mut } from "@platform/core";
+import { Type } from "../../tree/type.js";
+import { smallLiteral, Literal } from "../../tree/literal.js";
 import { numericType } from "../../layout/shape.js";
 import { concat, decimal } from "../../platform/format.js";
 import { Binary, Builtin, Cast, Method, Minus, Negated, type Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import { modeWrapping, type NumericOperation, type NumericConversion } from "@types/domains/operators";
 import {
+    opComplement,
     opPower,
     opShiftLeft,
     opShiftRight,
@@ -24,11 +30,19 @@ import {
     opRemainder,
 } from "@syntax/tokens/operators";
 import { signedInteger, widthOf } from "@types/domains/numbers";
-import { domainBFloat16, domainFloat16, type NumericDomain } from "@names/declarations/standard";
-import { floating } from "@types/domains/domains";
+import {
+    domainBFloat16,
+    domainFloat16,
+    domainFloat32,
+    domainFloat64,
+    domainUInt128,
+    type NumericDomain,
+} from "@names/declarations/standard";
+import { floating, kindUInt128 } from "@types/domains/domains";
 import {
     type Relation,
     relationEqual,
+    relationNotEqual,
     relationGreater,
     relationGreaterEqual,
     relationLess,
@@ -266,4 +280,134 @@ export function logicalRight(
     const bits = tree.expressions.add(new Cast(left, concat("u", width)));
     const shifted = tree.expressions.add(new Binary(bits, rustWrappingShr, right));
     return tree.expressions.add(new Cast(shifted, concat("i", width)));
+}
+
+export class NumericRule {
+    readonly bound: string | null;
+    readonly binary: BinaryOperator | null;
+    readonly method: string | null;
+    readonly checked: boolean;
+
+    constructor(
+        bound: owned<string | null>,
+        binary: BinaryOperator | null,
+        method: owned<string | null>,
+        checked: boolean,
+    ) {
+        this.bound = move(bound);
+        this.binary = binary;
+        this.method = move(method);
+        this.checked = checked;
+    }
+}
+
+function nativeBinary(name: string, left: string, op: BinaryOperator): NumericRule {
+    const bound = concat("std::ops::", concat(name, concat("<Output = ", concat(left, ">"))));
+    return new NumericRule(bound, op, null, false);
+}
+
+function numericMethod(name: string, method: string, checked: boolean): NumericRule {
+    const path = concat("tsonic_runtime::number::", name);
+    const call = concat(path, concat("::", method));
+    return new NumericRule(path, null, call, checked);
+}
+
+export function numericRule(form: OpenForm, left: string, right: string | null): NumericRule {
+    if (is<Id<TypeRow>>(form)) {
+        if (right === null) {
+            throw new Error("A conversion requires its destination");
+        }
+        const bound = concat("tsonic_runtime::number::Convert<", concat(right, ">"));
+        const method = concat("tsonic_runtime::number::Convert::<", concat(right, ">::into_number"));
+        return new NumericRule(bound, null, method, true);
+    }
+    if (is<Relation>(form)) {
+        const compare = relation(form);
+        const equality = form.same(relationEqual) || form.same(relationNotEqual);
+        return new NumericRule(equality ? "PartialEq" : "PartialOrd", compare, null, false);
+    }
+    if (is<WrappingOperator>(form)) {
+        const op = form.operator;
+        if (op.same(opAdd)) {
+            return numericMethod("Modular", "add", false);
+        }
+        if (op.same(opSubtract)) {
+            return numericMethod("Modular", "subtract", false);
+        }
+        if (op.same(opMultiply)) {
+            return numericMethod("Modular", "multiply", false);
+        }
+        if (op.same(opPower)) {
+            return numericMethod("Modular", "power", false);
+        }
+        if (op.same(opNegate)) {
+            return numericMethod("Modular", "negative", false);
+        }
+        throw new Error("Unknown wrapping operation");
+    }
+    if (form.same(opPositive)) {
+        return new NumericRule(null, null, null, false);
+    }
+    if (form.same(opComplement)) {
+        return new NumericRule(concat("std::ops::Not<Output = ", concat(left, ">")), null, null, false);
+    }
+    if (form.same(opNegate)) {
+        return numericMethod("Negative", "negative", false);
+    }
+    if (form.same(opPower)) {
+        if (right === null) {
+            throw new Error("Missing exponent type");
+        }
+        return new NumericRule(
+            concat("tsonic_runtime::number::Power<", concat(right, ">")),
+            null,
+            "tsonic_runtime::number::Power::power",
+            false,
+        );
+    }
+    if (form.same(opAdd)) {
+        return nativeBinary("Add", left, rustPlus);
+    }
+    if (form.same(opSubtract)) {
+        return nativeBinary("Sub", left, rustMinus);
+    }
+    if (form.same(opMultiply)) {
+        return nativeBinary("Mul", left, rustTimes);
+    }
+    if (form.same(opBitAnd)) {
+        return nativeBinary("BitAnd", left, rustAnd);
+    }
+    if (form.same(opBitOr)) {
+        return nativeBinary("BitOr", left, rustOr);
+    }
+    if (form.same(opBitXor)) {
+        return nativeBinary("BitXor", left, rustXor);
+    }
+    if (form.same(opDivide) || form.same(opRemainder)) {
+        return numericMethod("Quotient", form.same(opDivide) ? "divide" : "remainder", true);
+    }
+    if (form.same(opShiftLeft) || form.same(opShiftRight) || form.same(opShiftRightUnsigned)) {
+        const method = form.same(opShiftLeft) ? "left" : form.same(opShiftRight) ? "right" : "unsigned_right";
+        return numericMethod("Shift", method, true);
+    }
+    throw new Error("Missing native Rust numeric operation");
+}
+
+export function writtenNumber(tree: mut<Tree>, number: OpenNumber, destination: string): Id<Expression> {
+    let inputs = new IdList<Expression>();
+    const whole = number.value(domainUInt128);
+    const integer = whole.kind.same(kindUInt128) ? whole.bits : new NumericBits(0, 0, 0, 0);
+    inputs.append(tree.expressions.add(new Literal(new Type("u128", null, null, null), integer)));
+    const half = new Type("u16", null, null, null);
+    inputs.append(tree.expressions.add(new Literal(half, number.value(domainFloat16).bits)));
+    inputs.append(tree.expressions.add(new Literal(half, number.value(domainBFloat16).bits)));
+    inputs.append(
+        tree.expressions.add(new Literal(new Type("u32", null, null, null), number.value(domainFloat32).bits)),
+    );
+    inputs.append(
+        tree.expressions.add(new Literal(new Type("u64", null, null, null), number.value(domainFloat64).bits)),
+    );
+    const path = concat("<", concat(destination, " as tsonic_runtime::number::Literal>::literal"));
+    const run = tree.expressions.run(inputs);
+    return tree.expressions.add(new Builtin(path, run, false));
 }

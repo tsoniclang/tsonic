@@ -125,6 +125,13 @@ export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
 }
 
 /** [lld] Construct the parameter by declaration position. */
+/** [lld] Resolve the scalar in the enclosing routine or its arrow. Only
+ * numeric operations can use this spelling. Require the projected binder
+ * or an exact primitive. No fallback to a reached member's actual type. */
+export function scalarName(page: Source, type: TypeId): string {
+    design();
+}
+
 export function parameter(index: uint32): Type {
     design();
 }

@@ -7,6 +7,9 @@
  * Retain the verified order of receiver, arguments, staging, transfers, suspension and cleanup. A static supply performs
  * no new evaluation of a source operand. A call in a retained but unreached branch has complete symbolic supplies.
  * A FromCaller names a parameter, a FromTerm supplies the concrete argument, and Built composes its ordered parts.
+ * Read both a requirement and a lexical overload as member invocations.
+ * Their declared range controls argument modes, the executor and failure.
+ * Use the published member name. Never treat them as direct functions.
  * Never choose a callee by comparing actual types or counting uses.
  */
 /** [lld]

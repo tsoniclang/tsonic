@@ -17,7 +17,7 @@ import type { Selection } from "@program/targets/publication/select";
 import type { Definitions } from "@program/targets/definitions";
 import type { Groups } from "@program/targets/needs/groups";
 import type { Requirements } from "@program/targets/needs/carry";
-import { Call, Copy, Operate, End, type NeedId, type Subject, type Fact } from "@program/targets/needs/need";
+import { Call, Copy, Constant, Operate, End, type NeedId, type Subject, type Fact } from "@program/targets/needs/need";
 import { routineSubject } from "@program/targets/parameters/subject";
 import { InterfaceType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
@@ -60,6 +60,20 @@ export class NativeRequirements {
         this.written = written;
         this.types = types;
         this.source = source;
+    }
+}
+
+export class ScalarBound implements ImplicitlyCopyable {
+    readonly routine: InstanceId;
+    readonly left: Term;
+    readonly right: Term | null;
+    readonly operation: Operate | null;
+
+    constructor(routine: InstanceId, left: Term, right: Term | null, operation: Operate | null) {
+        this.routine = routine;
+        this.left = left;
+        this.right = right;
+        this.operation = operation;
     }
 }
 
@@ -264,6 +278,7 @@ function collect(
     witnesses: mut<List<Witness>>,
     terms: mut<List<Term>>,
     clauses: mut<List<Bound>>,
+    scalars: mut<List<ScalarBound>>,
 ): void {
     let names = new PairIndex();
     const supplied = view.requirements.supplied();
@@ -293,6 +308,31 @@ function collect(
             const requirement = view.requirements.at(definition.requirements.at(j));
             const fact: borrow<Fact> = view.requirements.need(requirement.need).fact;
             const contract = requirement.contract;
+            if (is<Operate>(fact)) {
+                const subject = view.project(terms, id, requirement.subject);
+                const other = contract === null ? null : view.project(terms, id, contract);
+                if (subject.varies || (other !== null && other.varies)) {
+                    if (fact.destinationFirst) {
+                        if (other === null) {
+                            throw new Error("Conversion missing its input");
+                        }
+                        appendRow(scalars, new ScalarBound(id, other, subject, fact));
+                    } else {
+                        appendRow(scalars, new ScalarBound(id, subject, other, fact));
+                    }
+                }
+                continue;
+            }
+            if (is<Constant>(fact) && !fact.identity) {
+                const type = view.requirements.terms().term(requirement.subject);
+                if (scalarChoices(view.program.types, type) !== null) {
+                    const subject = view.project(terms, id, requirement.subject);
+                    if (subject.varies) {
+                        appendRow(scalars, new ScalarBound(id, subject, null, null));
+                    }
+                }
+                continue;
+            }
             if (!is<Call>(fact) || !is<RequirementKey>(fact.open) || contract === null) {
                 continue;
             }
@@ -573,6 +613,7 @@ export class Bounds {
     private readonly policies: PairIndex;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
+    readonly scalars: List<ScalarBound>;
     private readonly groups: Uint32Vector;
     private readonly implementations: Uint32Vector;
     private readonly copies: PairIndex;
@@ -590,7 +631,9 @@ export class Bounds {
         let witnesses = createList<Witness>();
         let terms = createList<Term>();
         let direct = createList<Bound>();
-        collect(view, witnesses, terms, direct);
+        let scalars = createList<ScalarBound>();
+        collect(view, witnesses, terms, direct, scalars);
+        this.scalars = move(scalars);
         const copies = copyDemand(view);
         let modes = new PairIndex();
         const text = ScalarSet.member(kindString);

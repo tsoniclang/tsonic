@@ -38,6 +38,7 @@ import type { ClosureKey } from "@core/storage/key";
 import { Error, is, type borrow, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import {
+    Calculation,
     type PublishedExpression,
     ConstructorBody,
     Host,
@@ -46,7 +47,18 @@ import {
     signalCompleted,
 } from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
-import { CopyValue, Immediate, Impossible, Lend, Path, Deferred, MoveValue } from "@program/targets/control/events";
+import { type OpenNumber } from "@types/builtins/open-numbers";
+import type { TypeRow } from "@types/rows/type-rows";
+import {
+    SymbolicLiteral,
+    CopyValue,
+    Immediate,
+    Impossible,
+    Lend,
+    Path,
+    Deferred,
+    MoveValue,
+} from "@program/targets/control/events";
 import type { Outcome, Suspension, Use } from "@program/targets/control/events";
 import type { Facts } from "@program/targets/selection/facts";
 import { optionalPayload } from "@program/types/type-contents";
@@ -109,7 +121,17 @@ import { Forms } from "../types/typing.js";
 import { ArmSource, common } from "../values/arm.js";
 import { zeroArray } from "../values/array.js";
 import { constant } from "../values/constant.js";
-import { arithmetic, checked, convert, logicalRight, relation, single } from "../values/number.js";
+import { scalarName } from "../types/generic.js";
+import {
+    numericRule,
+    writtenNumber,
+    arithmetic,
+    checked,
+    convert,
+    logicalRight,
+    relation,
+    single,
+} from "../values/number.js";
 import { converts, fieldPlace } from "../values/storage.js";
 import { convertUnion, deliverUnion, readMember, storedView, test, widen, resultUnion } from "../values/union.js";
 import { wholeArm, coalesceTest, lendArms, lentFallback, sameForm, view } from "../values/view.js";
@@ -124,6 +146,8 @@ import {
     Address,
     FunctionValue as Arrow,
     Binary,
+    Builtin,
+    Method,
     Captured,
     Cloned,
     Excluded,
@@ -181,6 +205,14 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
 function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     const id = use.expression;
     const node: borrow<PublishedExpression> = page.body.expression(id).kind;
+    if (is<SymbolicLiteral>(node) && is<OpenNumber>(node.value)) {
+        const type = scalarName(page, node.value.type);
+        const literal = writtenNumber(frame.tree, node.value, type);
+        return afterValue(frame, page, literal, node.install);
+    }
+    if (is<Calculation>(node)) {
+        return calculation(frame, page, node);
+    }
     if (is<Literal>(node)) {
         const literal = constant(frame.tree, new Forms(page.program, page.layout), node.constant);
         return literal === null ? null : afterValue(frame, page, literal, node.install);
@@ -337,6 +369,43 @@ function writeCast(frame: mut<Frame>, page: Source, use: Use, node: Cast<Use>): 
         return view(frame, page, node, value);
     }
     return widen(frame, page, node, value, use);
+}
+
+function calculation(frame: mut<Frame>, page: Source, node: Calculation): ExpressionId | null {
+    const left = operand(frame, page, node.left);
+    const input: borrow<Use | null> = node.right;
+    const right = input === null ? null : operand(frame, page, input);
+    const form = node.operation.form;
+    const other = is<Id<TypeRow>>(form) ? form : input === null ? null : page.body.expression(input.expression).type;
+    const name = other === null ? null : scalarName(page, other);
+    const rule = numericRule(form, scalarName(page, node.operation.type), name);
+    const binary = rule.binary;
+    if (binary !== null) {
+        if (right === null) {
+            throw new Error("Binary calculation lost its right operand");
+        }
+        return frame.expression(new Binary(left, binary, right));
+    }
+    const method = rule.method;
+    if (method === null) {
+        return rule.bound === null ? left : frame.expression(new Negated(left));
+    }
+    let inputs = new IdList<Expression>();
+    inputs.append(left);
+    if (right !== null) {
+        inputs.append(right);
+    }
+    const run = frame.tree.expressions.run(inputs);
+    const event = eventAt(page.body, node.compute);
+    const fails = event.reachable && event.check !== null;
+    if (fails && !rule.checked) {
+        throw new Error("A fallible calculation selected a total operation");
+    }
+    const value = frame.expression(new Builtin(method, run, fails));
+    if (fails) {
+        return checkedValue(frame, page, node.compute, value, false);
+    }
+    return rule.checked ? frame.expression(new Method(value, "unwrap")) : value;
 }
 
 function writeScalar(frame: mut<Frame>, page: Source, node: Scalar<Use>): ExpressionId | null {

@@ -4,7 +4,7 @@ import { type PublishedExpression, Declared } from "@program/targets/control/bod
 import { Call as CallNeed, type NeedId, Site } from "@program/targets/needs/need";
 import { Fixed } from "@program/targets/needs/supply";
 import { effectNever, type Contract } from "@program/targets/needs/range";
-import { RequirementKey } from "@core/storage/key";
+import { OverloadKey, RequirementKey } from "@core/storage/key";
 import type { Tree } from "../../tree/tree.js";
 import { callTypes, ownerTypes } from "../types/generic.js";
 import { Id } from "@base/identity/id";
@@ -183,7 +183,7 @@ function directGroup(page: Source, target: SharedTarget): Id<InstanceKey> | null
     }
     if (is<Declared>(target)) {
         const key = target.key;
-        if (!is<RequirementKey>(key) && !key.made()) {
+        if (!is<RequirementKey | OverloadKey>(key) && !key.made()) {
             return page.layout.families.requirements.functionBody(key.declaration());
         }
     }
@@ -300,7 +300,10 @@ export function handoff(
     const destination: borrow<SharedTarget> = call.target.target;
     const signature: borrow<CallSignature | TypeId> = call.target.signature;
     const body = directGroup(page, destination);
-    const member = is<Declared>(destination) && is<RequirementKey>(destination.key) ? memberContract(page, call) : null;
+    const member =
+        is<Declared>(destination) && is<RequirementKey | OverloadKey>(destination.key)
+            ? memberContract(page, call)
+            : null;
     const lends = is<Id<TypeRow>>(signature)
         ? (is<Callable>(destination) || is<Declared>(destination)) &&
           page.program.types.resultBinding(signature).count() !== 0
@@ -413,7 +416,7 @@ function finishInputs(
     const destination: borrow<SharedTarget> = call.target.target;
     const needsCaller = is<Id<ExternalKey>>(destination)
         ? externalExecutor(page.program, page.layout.selection, destination)
-        : is<Declared>(destination) && is<RequirementKey>(destination.key)
+        : is<Declared>(destination) && is<RequirementKey | OverloadKey>(destination.key)
           ? memberContract(page, call).executor !== effectNever
           : call.target.requiresExecutor;
     if (needsCaller) {
@@ -582,7 +585,7 @@ function directInvocation(
     args: Run<Expression>,
 ): ExpressionId {
     const target: borrow<SharedTarget> = call.target.target;
-    const open = is<Declared>(target) && !is<RequirementKey>(target.key) ? target.key : null;
+    const open = is<Declared>(target) && !is<RequirementKey | OverloadKey>(target.key) ? target.key : null;
     const own = page.body.id;
     if (is<Id<InstanceKey>>(own) && own.position === destination.position) {
         frame.recurse();
@@ -615,7 +618,7 @@ function application(
     const givenTarget: borrow<SharedTarget> = invocation.target;
     if (is<Declared>(givenTarget)) {
         const key = givenTarget.key;
-        if (is<RequirementKey>(key)) {
+        if (is<RequirementKey | OverloadKey>(key)) {
             const contract = memberContract(page, call);
             const method = requirementName(page.program.name(key.member));
             const args = frame.tree.expressions.run(values);

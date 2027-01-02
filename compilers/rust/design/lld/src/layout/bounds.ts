@@ -1,5 +1,5 @@
 import type { WrittenDefinitions } from "@program/targets/needs/supply";
-import type { NeedId } from "@program/targets/needs/need";
+import type { Operate, NeedId } from "@program/targets/needs/need";
 import type { Requirements } from "@program/targets/needs/carry";
 /** [lld]
  * Owns Rust predicates for requirements and the concrete implementations supplied on closed edges.
@@ -63,6 +63,22 @@ export class NativeRequirements {
     }
 }
 
+/** [lld] The scalar subject and second term after substitution into the caller.
+ * A conversion always reads the first term and produces the second, even
+ * when its need belongs to the destination. A literal has no operation.
+ * Keep fixed operands as well as varying ones. Only a varying predicate
+ * belongs on the Rust declaration. */
+export class ScalarBound implements ImplicitlyCopyable {
+    readonly routine: InstanceId;
+    readonly left: Term;
+    readonly right: Term | null;
+    readonly operation: Operate | null;
+
+    constructor(routine: InstanceId, left: Term, right: Term | null, operation: Operate | null) {
+        design();
+    }
+}
+
 export class Bound implements ImplicitlyCopyable {
     readonly routine: InstanceId;
     readonly subject: Term;
@@ -103,6 +119,7 @@ export class Bounds {
     readonly links: PairIndex;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
+    readonly scalars: List<ScalarBound>;
     constructor(
         program: Program,
         ends: EndPlan,

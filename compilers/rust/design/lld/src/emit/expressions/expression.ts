@@ -1,4 +1,9 @@
 /** [lld]
+ * A written calculation observes the left operand and then, when present,
+ * the right operand once. Obtain both Rust types from the enclosing head.
+ * Use the rule giving the declaration predicate. Carry a possible failure
+ * through the selected compute event, retaining its checked cleanup path.
+ * Pass the original encoded literal to its declared domain before installation.
  * A plain scalar field can use the adjacent owned call that produced its base. Preserve storage when the field lends or the base has a separate end.
  * Use the field spelling of the selected capture for each initializer.
  * Project through a small value parameter directly when it already denotes the local value.

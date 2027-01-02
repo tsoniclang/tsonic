@@ -1,5 +1,7 @@
 import { DirectField } from "../../tree/choices.js";
-import type { Term } from "../../layout/bounds.js";
+import { numericRule } from "../values/number.js";
+import { scalarType } from "../../layout/shape.js";
+import type { Bounds, Term } from "../../layout/bounds.js";
 import type { Families } from "../../layout/definitions.js";
 import type { Layout } from "../../layout/layout.js";
 import { RustNames, typeWord } from "../../selection/names.js";
@@ -158,6 +160,59 @@ function predicateTrait(tree: mut<Tree>, forms: Forms, index: uint32, loans: mut
     return trait;
 }
 
+export function scalarName(page: Source, type: TypeId): string {
+    const owner = page.body.id;
+    const routine = is<Id<InstanceKey>>(owner) ? owner : page.program.closure(owner).owner;
+    const slot = page.layout.families.binder(page.program, routine, type);
+    if (slot !== null) {
+        return parameter(slot).name;
+    }
+    const scalar = scalarType(page.program.types.kind(type));
+    if (scalar === null) {
+        throw new Error("The written operation has no numeric binder");
+    }
+    return scalar.name;
+}
+
+function scalarPredicates(tree: mut<Tree>, forms: Forms, id: InstanceId, rows: mut<IdList<Type>>): void {
+    const bounds: borrow<Bounds> = forms.layout.families.bounds;
+    const start = rows.count();
+    for (let i: uint32 = 0; i < rowCount(bounds.scalars); i += 1) {
+        const item = rowAt(bounds.scalars, i);
+        if (!item.routine.same(id)) {
+            continue;
+        }
+        let subject = predicateArgument(tree, forms, item.left);
+        const other = item.right;
+        const right = other === null ? null : predicateArgument(tree, forms, other).name;
+        const op = item.operation;
+        const name =
+            op === null ? "tsonic_runtime::number::Literal" : numericRule(op.operation, subject.name, right).bound;
+        if (name === null) {
+            continue;
+        }
+        let seen = false;
+        for (let j = start; j < rows.count(); j += 1) {
+            const prior = tree.types.at(rows.at(j));
+            const predicates = prior.bounds;
+            if (
+                prior.name === subject.name &&
+                predicates !== null &&
+                tree.types.at(tree.types.item(predicates, 0)).name === name
+            ) {
+                seen = true;
+                break;
+            }
+        }
+        if (!seen) {
+            let names = new IdList<Type>();
+            names.append(tree.types.add(new Type(name, null, null, null)));
+            subject.bounds = tree.types.run(names);
+            rows.append(tree.types.add(subject));
+        }
+    }
+}
+
 function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32): Run<Type> | null {
     let rows = new IdList<Type>();
     const forms = new Forms(page.program, page.layout);
@@ -189,6 +244,7 @@ function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32
         subject.declared = loans.next - start;
         rows.append(tree.types.add(subject));
     }
+    scalarPredicates(tree, forms, id, rows);
     return rows.count() === 0 ? null : tree.types.run(rows);
 }
 
