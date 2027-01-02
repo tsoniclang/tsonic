@@ -3,14 +3,14 @@ import { armSlot, fieldSlot, itemSlot, writtenOf } from "../types/declared.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { Id } from "@base/identity/id";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { elementOf } from "./array.js";
+import { elementOf, ElementUse } from "./array.js";
 import { FieldPath, SavedIndex, ArmPath } from "@program/targets/control/events";
 import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import { armType } from "../../layout/typing.js";
 import { discard, loaded, ordinaryLoan } from "../frame/frame.js";
-import { absence, armTag } from "../../layout/union.js";
+import { absence, storedTag } from "../../layout/union.js";
 import {
     type Expression,
     Literal,
@@ -47,7 +47,7 @@ export function projection(
         return fieldOf(frame, base, field);
     }
     if (is<SharedField>(part)) {
-        return sharedField(frame, source, base, part);
+        return sharedField(frame, source, base, part, owner);
     }
     if (is<ArmPath>(part)) {
         return armOf(frame, source, base, part.type);
@@ -68,8 +68,7 @@ export function projection(
             throw new Error("Expected an integral saved index");
         }
         const index = frame.add(move(item));
-        frame.type = itemSlot(source.layout.shapes, frame.scopes, frame.routine.expressionTypes[base], part.type);
-        return elementOf(frame, base, index, false, true);
+        return elementOf(frame, source, base, new ElementUse(index, part.type, false, true));
     }
     if (frame.routine.expressionTypes[base].address) {
         let value = frame.routine.expressionTypes[base];
@@ -119,20 +118,26 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     if (owner.optional) {
         return frame.add(placeStep(["", ".Value"], [receiver]));
     }
-    if (owner.keyword === "global::Tsonic.Runtime.UnionLoan") {
+    if (owner.unionLoan) {
         const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
         const method = type.scalar ? "Read" : "As";
         let projection = placeStep(["", "." + method], [receiver]);
         projection.typeArgument = spelling;
         return frame.add(move(projection));
     }
-    const tag = armTag(source.program, arm);
+    const tag = storedTag(source.layout.shapes, owner, arm, arm);
     return frame.add(placeStep(["", `.Data.${source.layout.shapes.table.payloads[tag]}`], [receiver]));
 }
 
-export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32, part: SharedField): uint32 {
+export function sharedField(
+    frame: mut<Frame>,
+    source: Source,
+    receiver: uint32,
+    part: SharedField,
+    owner: TypeId,
+): uint32 {
     const native = frame.routine.expressionTypes[receiver];
-    const tagged = native.union || native.keyword === "global::Tsonic.Runtime.UnionLoan";
+    const tagged = native.union || native.unionLoan;
     const target = armType(source.layout.shapes, part.type);
     let value: uint32 | null = null;
     let base = receiver;
@@ -151,8 +156,8 @@ export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32,
             continue;
         }
         const arm = member.type;
-        const owner = armType(source.layout.shapes, arm);
-        if (!tagged && owner.keyword !== native.keyword) {
+        const closed = armType(source.layout.shapes, arm);
+        if (!tagged && closed.keyword !== native.keyword) {
             continue;
         }
         const item = tagged ? armOf(frame, source, base, arm) : base;
@@ -162,7 +167,7 @@ export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32,
         if (value === null) {
             value = current;
         } else {
-            const tag = armTag(source.program, arm);
+            const tag = storedTag(source.layout.shapes, native, owner, arm);
             let test = new ArmTest(new Child(base));
             test.tags.push(tag);
             const condition = frame.add(move(test));
@@ -263,7 +268,7 @@ function originOf(frame: mut<Frame>, value: uint32): Origin | null {
             if (type.address && type.refReturn.isEmpty()) {
                 return new Origin(ordinaryLoan(frame, base), true, at, index);
             }
-            if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
+            if (type.unionLoan) {
                 const arm = frame.routine.expressionTypes[at];
                 if (arm.scalar) {
                     return null;

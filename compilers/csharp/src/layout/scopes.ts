@@ -30,19 +30,17 @@ export class Written implements ImplicitlyCopyable {
     }
 }
 
-// A parameter with its native name, the policy of its values and what it asks of that policy: V, VItems and EqualItems<V>.
+// A parameter with its native name and the policy of its values: V and VItems.
 export class NativeParameter implements ImplicitlyCopyable {
     readonly name: string;
     readonly policy: string;
-    readonly bounds: string;
     // Its declaration, and its position there.
     readonly declaration: uint32;
     readonly position: uint32;
 
-    constructor(name: string, policy: string, bounds: string, declaration: uint32, position: uint32) {
+    constructor(name: string, policy: string, declaration: uint32, position: uint32) {
         this.name = name;
         this.policy = policy;
-        this.bounds = bounds;
         this.declaration = declaration;
         this.position = position;
     }
@@ -107,6 +105,11 @@ export class Scopes {
         for (let i: uint32 = 0; i < rowCount(pattern.parameters); i += 1) {
             variables.push(rowAt(pattern.parameters, i).type);
         }
+        this.root = new Root(null, move(variables), move(names));
+    }
+
+    // The signature of a policy member. The names are those of parameters or of the types that stand for them.
+    openVariables(this: mut<Scopes>, variables: owned<TypeId[]>, names: owned<NativeParameter[]>): void {
         this.root = new Root(null, move(variables), move(names));
     }
 

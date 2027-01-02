@@ -1,15 +1,18 @@
-import type { Type } from "../../tree/type.js";
-import type { MeasuredLength } from "@program/targets/control/events";
-import type { Target } from "@program/targets/control/bodies";
-import type { Invoke } from "../../tree/expression.js";
+import { save } from "./places.js";
+import { mode } from "../frame/bindings.js";
+import { Invoke } from "../../tree/expression.js";
+import { type Target } from "@program/targets/control/bodies";
+import { MeasuredLength } from "@program/targets/control/events";
+import { Type } from "../../tree/type.js";
 import { design } from "../../design.js";
 import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Call, type Coalesce, type Start } from "@core/bodies/expressions";
 import { type Use, type Event, Suspension } from "@program/targets/control/events";
-import { type Invocation } from "@program/targets/control/bodies";
+import { type Invocation, type SelectedBody } from "@program/targets/control/bodies";
+import { type ElementUse } from "../values/array.js";
 import { Syntax } from "../../tree/expression.js";
-import { type ExpressionRef, type Point } from "@core/bodies/structure";
+import { BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
 
 /** [lld] Use the prepared callee, receiver and inputs. Apply the shared transfer point once after all children succeed. Select each formal callback from its suppliers and distinct call and end executor needs. For Call.bounds use the already evaluated list and position of the insertion. Read the bound policy and the selected measurement. Check the inclusive end position before transfer and leave all preparations with the caller on failure. Omit the comparison for proven or disabled test-only checks. */
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: mut<uint32[]>): void {
@@ -50,6 +53,28 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     design();
 }
 
+export function inputOf(body: SelectedBody, listed: boolean, index: uint32): BindingRef {
+    design();
+}
+
+export function madeForPlace(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Call<Use, Invocation>,
+    index: uint32,
+): boolean {
+    design();
+}
+
+export function changingPlace(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    design();
+}
+
+export function settleEarlier(frame: mut<Frame>, values: mut<uint32[]>): void {
+    design();
+}
+
 /** [lld] Read the selected target number for a direct method or direct-only closure. An indirect call uses its callable convention and has no single formal body. */
 export function argumentBody(source: Source, node: Call<Use, Invocation>): uint32 | null {
     design();
@@ -66,7 +91,7 @@ export function checkedElement(
     source: Source,
     event: Event,
     receiver: uint32,
-    index: uint32,
+    use: ElementUse,
 ): uint32 | null {
     design();
 }

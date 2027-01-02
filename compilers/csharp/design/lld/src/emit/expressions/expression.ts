@@ -1,4 +1,11 @@
-import type { Point } from "@core/bodies/structure";
+import { view } from "../values/view.js";
+import { conversion } from "../values/number.js";
+import { storedInput } from "../../layout/loan.js";
+import { invoke } from "./calls.js";
+import { handoff } from "./calls.js";
+import { protectedValue } from "./calls.js";
+import { finishObservation } from "./calls.js";
+import { type Point } from "@core/bodies/structure";
 import { design } from "../../design.js";
 import { type Frame, StoredResult } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -190,7 +197,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
 }
 
 /** [lld] Supply the descriptor for a union that can be lent as a payload. Read the original once with its stored place, preserving all selector and completion events. An exact whole union already uses ordinary reference handling. */
-export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
+export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use, wanted: Type): uint32 {
     design();
 }
 

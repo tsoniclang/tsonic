@@ -9,6 +9,7 @@ import { aggregateType, slotType } from "../../layout/typing.js";
 import { armTag } from "../../layout/union.js";
 import type { Definitions } from "@program/targets/definitions";
 import { openArm } from "../../layout/application.js";
+import { formConstraints } from "../../layout/generic/bounds.js";
 import { type GenericForm } from "../../layout/generic/classes.js";
 import { Scopes, Written } from "../../layout/scopes.js";
 import { Struct } from "../../tree/item.js";
@@ -27,7 +28,7 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
         openForm(layout.shapes, form, scopes);
         result.stem = form.stem;
         result.parameters = form.list();
-        result.constraints = form.constraints();
+        result.constraints = formConstraints(layout.shapes, form);
     }
     const definitions: borrow<Definitions> = layout.shapes.table.definitions;
     const facts: borrow<Facts> = layout.shapes.selected.facts;
@@ -36,7 +37,7 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
     let eligible = !result.type.separate && !result.type.retained && !facts.hasDuty(type);
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const arm = program.types.member(type, i);
-        const armIndex = armTag(program, arm);
+        const armIndex = armTag(program, layout.shapes.table.generics, type, arm);
         if (armIndex === 0) {
             continue;
         }

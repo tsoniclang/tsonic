@@ -1,5 +1,6 @@
 import { externalExecutor } from "../../selection/runtime/executor.js";
 import type { PassingMode } from "@types/rows/type-rows";
+import { itemSlot } from "../types/declared.js";
 import { chosenCall, operationSlot, requiredCall, Passed, calledOn } from "../types/signature.js";
 import type { Representatives } from "@program/targets/definitions";
 import { dispatchKey } from "../../layout/view.js";
@@ -30,6 +31,7 @@ import {
 } from "@program/targets/control/events";
 import {
     type Invocation,
+    type SelectedBody,
     signalFailed,
     Forward,
     Submissions,
@@ -42,7 +44,7 @@ import {
 } from "@program/targets/control/bodies";
 import { eventAt, nativeAt, emitGroup, decisionAt } from "../frame/events.js";
 import type { Fault } from "@types/domains/operators";
-import { indexCast, extentOf } from "../values/array.js";
+import { indexCast, extentOf, type ElementUse } from "../values/array.js";
 import { completeAt, enterCleanup, failAt, completedAt } from "../cleanup/entries.js";
 import { MachineTarget } from "@core/operations/machine";
 import { emitMachine } from "./machine.js";
@@ -52,6 +54,8 @@ import {
     DefaultValue,
     Syntax,
     Reference,
+    Literal,
+    FieldAccess,
     type Expression,
     BoundFailure,
     CheckedElement,
@@ -195,7 +199,8 @@ function writeInvocation(
             code.policy = required.method;
         }
     } else if (is<Id<ClosureKey>>(target)) {
-        code.method = source.layout.shapes.selected.facts.bodies.closure(target);
+        const arrow = source.layout.shapes.selected.facts.bodies.closure(target);
+        code.method = source.layout.shapes.table.routines.first(arrow);
     } else if (is<DispatchSlot>(target)) {
         const receiver: borrow<Use | null> = call.receiver;
         if (receiver === null) {
@@ -268,7 +273,7 @@ function writeInvocation(
 
 // How a local names a result that is a loan. The type can already say it.
 function lentResult(content: PassingMode, type: Type): string {
-    if (content.owned() || type.view || type.address || type.keyword === "global::Tsonic.Runtime.UnionLoan") {
+    if (content.owned() || type.view || type.address || type.unionLoan) {
         return "";
     }
     if (content.mutable() || type.interior) {
@@ -449,7 +454,7 @@ function bindCallable(
         const known = is<Callable>(target) ? target.known : null;
         if (is<Id<ClosureKey>>(known)) {
             const selected: borrow<Selection> = source.layout.shapes.selected;
-            code.method = selected.facts.bodies.closure(known);
+            code.method = source.layout.shapes.table.routines.first(selected.facts.bodies.closure(known));
             if (rowCount(source.layout.shapes.body(code.method).signature.captures) !== 0) {
                 code.callee = new Child(argument);
             }
@@ -500,7 +505,7 @@ function narrowedRead(frame: mut<Frame>, source: Source, use: Use, value: uint32
     }
     const subject = input.slot;
     const owner = frame.routine.expressionTypes[base];
-    const descriptor = owner.keyword === "global::Tsonic.Runtime.UnionLoan";
+    const descriptor = owner.unionLoan;
     if ((!descriptor && !owner.union) || frame.type.indirect || frame.type.interior || frame.type.address) {
         return value;
     }
@@ -594,6 +599,66 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     return observedValue;
 }
 
+// The input of the body that an argument fills. A listed receiver is the first argument.
+export function inputOf(body: SelectedBody, listed: boolean, index: uint32): BindingRef {
+    const receiver = body.signature.receiver;
+    return listed && index === 0 && receiver !== null
+        ? receiver
+        : rowAt(body.signature.parameters, listed ? index - 1 : index);
+}
+
+// A value made for the call and lent to a parameter that another application changes inside: see(new Plain(3)). C# passes
+// it with ref, which takes a variable only. Shared asks for no home, since this application only reads the value.
+export function madeForPlace(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Call<Use, Invocation>,
+    index: uint32,
+): boolean {
+    const use = rowAt(node.inputs, index);
+    const target: borrow<Target> = node.target.target;
+    if (!is<Id<InstanceKey>>(target) || !made(source, use)) {
+        return false;
+    }
+    const signature = node.target.signature;
+    const listed = is<CallSignature>(signature) && signature.receiver && node.receiver === null;
+    const body = source.layout.shapes.body(source.layout.shapes.selected.facts.bodies.instance(target));
+    const input = inputOf(body, listed, index);
+    const passed = new Passed(body.binding(input).type, input, null);
+    return body.binding(input).mode.read() && formalSlot(source, frame.scopes, id, target, passed).interior;
+}
+
+function made(source: Source, use: Use): boolean {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    if (!use.mode.read() || use.save !== null) {
+        return false;
+    }
+    if (is<Call<Use, Invocation>>(kind)) {
+        const signature = kind.target.signature;
+        return is<CallSignature>(signature) && signature.content.owned();
+    }
+    return is<Construct<Use>>(kind);
+}
+
+// The variable for such a value.
+export function changingPlace(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    const place = made(source, use) ? frame.hold(value, "", source.body.expression(use.expression).names) : value;
+    frame.routine.expressionTypes[place].interior = true;
+    return place;
+}
+
+// The arguments before it are evaluated before it. A place keeps its name.
+export function settleEarlier(frame: mut<Frame>, values: mut<uint32[]>): void {
+    for (let i: uint32 = 0; i < values.len(); i += 1) {
+        const row: borrow<Expression> = frame.routine.expressions[values[i]];
+        const reached = is<Reference | Literal | FieldAccess>(row) || (is<Syntax>(row) && row.projection);
+        if (!reached) {
+            values[i] = frame.keep(values[i]);
+        }
+    }
+}
+
 export function argumentBody(source: Source, node: Call<Use, Invocation>): uint32 | null {
     const target: borrow<Target> = node.target.target;
     const callee: borrow<Use | null> = node.callee;
@@ -668,8 +733,9 @@ export function checkedElement(
     source: Source,
     event: Event,
     receiver: uint32,
-    index: uint32,
+    use: ElementUse,
 ): uint32 | null {
+    const index = use.index;
     const type = frame.routine.expressionTypes[receiver];
     const check: borrow<Fault | BoundCheck | null> = event.check;
     if (
@@ -702,7 +768,11 @@ export function checkedElement(
         guardBound(frame, index, length, false, fault);
         return null;
     }
-    return frame.value(new CheckedElement(receiver, index), mark(source, source.body.site(event.point)));
+    const outer = frame.type;
+    frame.type = itemSlot(source.layout.shapes, frame.scopes, type, use.element);
+    const result = frame.value(new CheckedElement(receiver, index), mark(source, source.body.site(event.point)));
+    frame.type = outer;
+    return result;
 }
 
 export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {

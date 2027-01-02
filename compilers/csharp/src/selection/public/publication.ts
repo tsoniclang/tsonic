@@ -44,7 +44,7 @@ function errorValue(shapes: Shapes, id: TypeId, arm: TypeId): Transport {
     const payload = errorType();
     const optional = !id.same(arm);
     const type = optional ? armType(shapes, id) : payload;
-    const index: uint32 = optional ? armTag(shapes.program, arm) : 0;
+    const index: uint32 = optional ? armTag(shapes.program, shapes.table.generics, id, arm) : 0;
     let error = new Transport(type, payload, index, "global::System.Exception" + (optional ? "?" : ""));
     error.conversion = "PublicError";
     return error;
@@ -94,7 +94,7 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
         return value;
     }
     if (!arm.same(id)) {
-        return new Transport(armType(shapes, id), scalar, armTag(program, arm), name + "?");
+        return new Transport(armType(shapes, id), scalar, armTag(program, shapes.table.generics, id, arm), name + "?");
     }
     return new Transport(scalar, scalar, 0, name);
 }
@@ -494,7 +494,7 @@ class Forms {
             if (field.exportOnly) {
                 shape.slot.exportOnly = true;
             }
-            shape.tags.push(armTag(program, arm));
+            shape.tags.push(armTag(program, shapes.table.generics, id, arm));
             shape.fields.push(field);
         }
         shape.unionPattern = shape.unionPattern && shape.fields.len() > 1;

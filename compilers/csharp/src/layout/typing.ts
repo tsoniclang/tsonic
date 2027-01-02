@@ -22,9 +22,9 @@ import {
     produces,
     steps,
 } from "@types/domains/domains";
-import { type Carrier, carrierBlock } from "@types/rows/carrier";
+import { type Carrier, carrierBlock, carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
 import type { TypeId } from "@types/rows/type-rows";
-import { Type } from "../tree/type.js";
+import { Type, bindingType } from "../tree/type.js";
 import { argumentsOf } from "./application.js";
 import { carrierType, Element } from "./carrier.js";
 import {
@@ -49,7 +49,7 @@ const owner: string = "global::Tsonic.Runtime.Owner";
 
 export function plainType(kind: Kind): Type | null {
     if (kind.same(kindInterface) || kind.same(kindCallable)) {
-        let binding = new Type("global::Tsonic.Runtime.Binding");
+        let binding = bindingType();
         binding.retained = true;
         return binding;
     }
@@ -174,7 +174,7 @@ function spelled(shapes: Shapes, scopes: Scopes | null, written: Written): Type 
 // An imported delegate without a closed construction can still own a target.
 export function plainBinding(shapes: Shapes, type: TypeId): Type | null {
     let value = plainType(shapes.program.types.storageKind(type));
-    if (value !== null && value.keyword === "global::Tsonic.Runtime.Binding") {
+    if (value !== null && value.binding) {
         value.retained = nativeBlock(shapes, type);
     }
     return value;
@@ -201,12 +201,16 @@ function optionalType(shapes: Shapes, scopes: Scopes | null, written: Written, a
     }
     let result = new Type(`global::Tsonic.Runtime.Maybe<${name}>`);
     result.optional = true;
+    result.optionalBinding = inside.binding;
     result.nestedOptional = inside.optional || inside.union;
     result.called = inside.called || shapes.selected.facts.needsExecutorRelease(payload.type);
     result.retained = inside.storage();
     result.moveOnly = !inside.copyMethod();
     result.interior = inside.interior;
-    result.itemRelease = `MaybeItems<${name}, ${itemPolicy(shapes, inside)}>`;
+    // No body ends or copies the values of a parameter without a policy, with or without null.
+    if (!inside.variable || !inside.itemRelease.isEmpty()) {
+        result.itemRelease = `MaybeItems<${name}, ${itemPolicy(shapes, inside)}>`;
+    }
     result.policy = inside.policy;
     result.viewItem = name;
     result.include(inside);
@@ -361,6 +365,9 @@ function carrierWritten(shapes: Shapes, scopes: Scopes | null, row: Carrier, wri
     );
     let value = new Type(carrierType(row, inside));
     value.moveOnly = true;
+    value.memoryBlock = row.kind.same(carrierBlock);
+    value.cellPlace = row.kind.same(carrierUnsafeCell);
+    value.atomicWord = row.kind.same(carrierWord);
     value.interior = !carrierBlock.same(row.kind);
     value.viewItem = name;
     value.include(item);
@@ -423,6 +430,9 @@ export function itemPolicy(shapes: Shapes, item: Type): string {
     if (item.variable && item.itemRelease.isEmpty()) {
         throw new Error("A parameter without a policy in a container");
     }
+    if (!item.appliedPolicy.isEmpty()) {
+        return item.appliedPolicy;
+    }
     const closed = item.closed;
     if (!item.variable && closed !== null && shapes.table.generics.policies.extra(closed).len() !== 0) {
         return `CompilerServices.Items${shapes.table.endNames[closed]}`;
@@ -465,30 +475,54 @@ function taskWritten(shapes: Shapes, scopes: Scopes | null, written: Written): T
     if (!produces(kind)) {
         return null;
     }
-    return workType(shapes, scopes, part(program, written, 0), steps(kind) ? "Cursor" : "Job");
+    const inner = part(program, written, 0);
+    return steps(kind)
+        ? sequenceWork(shapes, scopes, inner)
+        : workType(shapes, scopes, inner, new WorkForm("Job", "Execution"));
+}
+
+// The owner of a task and the class that runs it. An owner without one runs elsewhere.
+export class WorkForm {
+    readonly owner: string;
+    readonly runner: string;
+
+    constructor(owner: string, runner: string) {
+        this.owner = owner;
+        this.runner = runner;
+    }
+}
+
+function workItem(shapes: Shapes, scopes: Scopes | null, inner: Written): Type {
+    const kind = shapes.program.types.kind(inner.type);
+    return kind.same(kindVoid) || kind.same(kindNever)
+        ? new Type("global::Tsonic.Runtime.Unit")
+        : itemType(shapes, scopes, inner);
 }
 
 // LLD 5a. Use exactly the task payload policy for the dedicated owner.
-export function workType(shapes: Shapes, scopes: Scopes | null, inner: Written, name: string): Type {
-    const kind = shapes.program.types.kind(inner.type);
-    const item =
-        kind.same(kindVoid) || kind.same(kindNever)
-            ? new Type("global::Tsonic.Runtime.Unit")
-            : itemType(shapes, scopes, inner);
-    const release = itemPolicy(shapes, item);
+export function workType(shapes: Shapes, scopes: Scopes | null, inner: Written, form: WorkForm): Type {
+    const item = workItem(shapes, scopes, inner);
+    const args = `${slotName(item)}, ${itemPolicy(shapes, item)}`;
+    let result = new Type(`${form.owner}<${args}>`);
+    result.runner = form.runner.isEmpty() ? "" : `${form.runner}<${args}>`;
+    return producing(shapes, result, item, inner.type);
+}
+
+function sequenceWork(shapes: Shapes, scopes: Scopes | null, inner: Written): Type {
+    const item = workItem(shapes, scopes, inner);
     const payload = slotName(item);
-    const args = `${payload}, ${release}`;
-    const generator = name === "Cursor";
-    let result = new Type(generator ? `Cursor<${payload}>` : `${name}<${args}>`);
-    if (generator) {
-        result.runner = `Producer<${args}>`;
-        result.item = payload;
-        result.itemPolicy = release;
-    } else if (name === "Job") {
-        result.runner = `Execution<${args}>`;
-    }
+    const release = itemPolicy(shapes, item);
+    let result = new Type(`Cursor<${payload}>`);
+    result.runner = `Producer<${payload}, ${release}>`;
+    result.item = payload;
+    result.itemPolicy = release;
+    return producing(shapes, result, item, inner.type);
+}
+
+function producing(shapes: Shapes, type: Type, item: Type, inner: TypeId): Type {
+    let result = type;
     result.policy = item.policy;
-    result.elementEnd = callerEnd(shapes, item, inner.type);
+    result.elementEnd = callerEnd(shapes, item, inner);
     result.retained = true;
     result.moveOnly = true;
     result.include(item);
@@ -570,6 +604,11 @@ function aggregateWritten(shapes: Shapes, scopes: Scopes | null, written: Writte
     result.product = shapes.table.generics.product(shapes.program, written.type);
     if (result.storage()) {
         result.itemRelease = `${result.indirect ? "OwnedItems" : "StoredItems"}<${form.stem}${args}>`;
+    }
+    const number = shapes.table.generics.number(written.type);
+    const policy = number === null ? null : shapes.table.formNames.get(number);
+    if (policy !== null) {
+        result.appliedPolicy = `CompilerServices.Items${policy}${args}`;
     }
     return result;
 }

@@ -314,6 +314,8 @@ export class Widening {
     readonly source: Operand;
     readonly destination: Type | null;
     tags: uint32[];
+    /** [lld] The numbers of the same alternatives in the destination. They differ from tags if one of the two unions has two applications of a class. */
+    targets: uint32[];
     constructor(source: owned<Operand>, destination: Type | null) {
         design();
     }

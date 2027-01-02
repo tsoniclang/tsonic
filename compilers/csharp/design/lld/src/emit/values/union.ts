@@ -1,3 +1,4 @@
+import { tagged } from "../../layout/union.js";
 import { design } from "../../design.js";
 import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -41,7 +42,11 @@ export function deliverValue(
 /** [lld] Deliver the selected arm to a typed read descriptor, preserving a supplied backing or forwarding a descriptor. A saved union is a whole physical union even when the actual started as a single arm. Read its tag from storage. Use a static arm tag only with a payload location. Use an existing address for identity. For an unaddressed read of a sum pass the evaluated value to UnionLoan.Snapshot. For a single payload use Loan.Snapshot with its static tag. This includes an unchanged foreach element where the CLR forbids a writable reference. */
 /** [lld] An absent source or a constructed zero arm has no payload address, including when a read save widened the source. Emit the absent descriptor without making the saved reference a cell. */
 /** [lld] Introduce UnionLoan.From only at a whole-union conversion. The underlying retained reference is still a typed location. */
-export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: uint32): uint32 {
+/** [lld]
+ * Lends the value as a union loan with the numbers of the wanted loan. A loan that exists already keeps its place; only
+ * an alternative with another number in the wanted union takes that number (UnionLoan.Renumber).
+ */
+export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: uint32, wanted: Type): uint32 {
     design();
 }
 

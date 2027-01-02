@@ -1,3 +1,4 @@
+import type { Variable } from "./routine.js";
 import type { Type } from "./type.js";
 
 // One input of a chosen function, as its interface and each policy write it.
@@ -11,6 +12,32 @@ export class ChoiceInput {
     }
 }
 
+// The signature of a member whose interface has parameters: interface TakeItems<R, K, V, VItems> where VItems : struct, …
+export class MemberSignature {
+    // The own type.
+    readonly own: string;
+    // What stands after it: K, V, VItems in the interface, and the types for them in a policy.
+    readonly parameters: string[];
+    readonly constraints: string;
+    // By input after the receiver. Null if it is a closed type, which the function that answers supplies.
+    readonly inputs: (Variable | null)[];
+    readonly result: Type | null;
+
+    constructor(
+        own: string,
+        parameters: owned<string[]>,
+        constraints: string,
+        inputs: owned<(Variable | null)[]>,
+        result: owned<Type | null>,
+    ) {
+        this.own = own;
+        this.parameters = move(parameters);
+        this.constraints = constraints;
+        this.inputs = move(inputs);
+        this.result = move(result);
+    }
+}
+
 // interface HashItems<T> { static abstract uint Hash(in T key); }
 export class Choice {
     readonly name: string;
@@ -20,6 +47,8 @@ export class Choice {
     sample: uint32 | null;
     // How it takes the value: `ref ` or `in `.
     receiver: string;
+    // Null if the interface has only the own type.
+    signature: MemberSignature | null;
 
     constructor(name: string, result: Type, inputs: owned<ChoiceInput[]>) {
         this.name = name;
@@ -27,6 +56,7 @@ export class Choice {
         this.inputs = move(inputs);
         this.sample = null;
         this.receiver = "";
+        this.signature = null;
     }
 }
 
@@ -34,10 +64,12 @@ export class Choice {
 export class ChoiceTarget {
     readonly choice: uint32;
     readonly method: uint32 | null;
+    readonly signature: MemberSignature | null;
 
-    constructor(choice: uint32, method: uint32 | null) {
+    constructor(choice: uint32, method: uint32 | null, signature: owned<MemberSignature | null>) {
         this.choice = choice;
         this.method = method;
+        this.signature = move(signature);
     }
 }
 
@@ -51,6 +83,9 @@ export class ItemPolicy {
     // The end of a value can need the executor.
     called: boolean;
     targets: ChoiceTarget[];
+    // The policy of a generic class has the parameters of the class, `<Q, QItems>`, and their constraints.
+    parameters: string[];
+    constraints: string;
 
     constructor(name: string, type: Type, storage: string) {
         this.name = name;
@@ -59,6 +94,8 @@ export class ItemPolicy {
         this.equal = false;
         this.called = false;
         this.targets = [];
+        this.parameters = [];
+        this.constraints = "";
     }
 }
 

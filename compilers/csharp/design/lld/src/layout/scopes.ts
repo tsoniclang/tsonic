@@ -28,11 +28,10 @@ export class Written implements ImplicitlyCopyable {
 export class NativeParameter implements ImplicitlyCopyable {
     readonly name: string;
     readonly policy: string;
-    readonly bounds: string;
     readonly declaration: uint32;
     readonly position: uint32;
 
-    constructor(name: string, policy: string, bounds: string, declaration: uint32, position: uint32) {
+    constructor(name: string, policy: string, declaration: uint32, position: uint32) {
         design();
     }
 }
@@ -47,6 +46,10 @@ export class Scopes {
     }
 
     openShape(this: mut<Scopes>, pattern: SharedShape, names: owned<NativeParameter[]>): void {
+        design();
+    }
+
+    openVariables(this: mut<Scopes>, variables: owned<TypeId[]>, names: owned<NativeParameter[]>): void {
         design();
     }
 

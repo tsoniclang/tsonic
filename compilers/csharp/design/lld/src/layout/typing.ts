@@ -6,6 +6,8 @@ import { Type } from "../tree/type.js";
 import { type Scopes, Written } from "./scopes.js";
 import { type Shapes } from "./size.js";
 
+const owner: string = "global::Tsonic.Runtime.Owner";
+
 export function plainType(kind: Kind): Type | null {
     design();
 }
@@ -70,16 +72,20 @@ export function elementEnd(shapes: Shapes, item: Type): string {
     design();
 }
 
-/** [lld] The type and the policy of an element whose end needs the caller, or an empty text. The fact comes from the closed type too, because a class without parameters has no form that states it. */
-function callerEnd(shapes: Shapes, item: Type, type: TypeId): string {
-    design();
-}
-
 export function taskType(shapes: Shapes, type: TypeId): Type | null {
     design();
 }
 
-export function workType(shapes: Shapes, scopes: Scopes | null, inner: Written, name: string): Type {
+export class WorkForm {
+    readonly owner: string;
+    readonly runner: string;
+
+    constructor(owner: string, runner: string) {
+        design();
+    }
+}
+
+export function workType(shapes: Shapes, scopes: Scopes | null, inner: Written, form: WorkForm): Type {
     design();
 }
 
@@ -101,5 +107,10 @@ export function hookName(shapes: Shapes, type: TypeId): string {
 
 /** [lld] The type arguments of an application or a call, then the policies, then the extra types. */
 export function argumentTypes(shapes: Shapes, scopes: Scopes | null, written: Written): string[] {
+    design();
+}
+
+/** [lld] The type and the policy of an element whose end needs the caller, or an empty text. The fact comes from the closed type too, because a class without parameters has no form that states it. */
+function callerEnd(shapes: Shapes, item: Type, type: TypeId): string {
     design();
 }

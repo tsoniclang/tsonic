@@ -276,7 +276,12 @@ function resultOf(program: Program, layout: mut<Layout>, row: External): Transpo
     if (owner === null || value === null) {
         return null;
     }
-    return new Transport(type, value, part.same(id) ? 0 : armTag(program, part), owner.signature);
+    return new Transport(
+        type,
+        value,
+        part.same(id) ? 0 : armTag(program, layout.shapes.table.generics, id, part),
+        owner.signature,
+    );
 }
 
 // A method that is not readonly changes the struct in its place.

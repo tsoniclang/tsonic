@@ -228,6 +228,8 @@ function openLists(program: Program, selected: Selection, routines: Routines): S
 export class ShapeTable {
     loanCells: Set<uint32>;
     endNames: Map<uint32, string>;
+    // By generic declaration: the name of its one policy, if it has one.
+    formNames: Map<uint32, string>;
     generics: Generics;
     // The parameters that stand for a value with an atomic word or an interior cell in one of the applications, by
     // declaration and position. Such a value is read through `ref`.
@@ -250,6 +252,7 @@ export class ShapeTable {
     constructor(program: Program, selected: Selection, style: boolean) {
         this.loanCells = new Set<uint32>();
         this.endNames = new Map<uint32, string>();
+        this.formNames = new Map<uint32, string>();
         let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
         const operations = new Operations(program);

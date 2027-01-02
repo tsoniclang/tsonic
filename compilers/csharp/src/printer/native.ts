@@ -92,10 +92,7 @@ export function converted(symbols: Symbols, input: Transport, name: string): str
         return input.conversion + name;
     }
     const read = input.scalar.scalar ? "Read" : "As";
-    const arm =
-        input.type.keyword === "global::Tsonic.Runtime.UnionLoan"
-            ? `${name}.${read}<${keyword}>()`
-            : presentPart(symbols, input, name);
+    const arm = input.type.unionLoan ? `${name}.${read}<${keyword}>()` : presentPart(symbols, input, name);
     if (input.scalar.block) {
         return `(${absentTest(input.type, name)} ? null : ${symbols.support(input.conversion)}.Export(${arm}))`;
     }
@@ -202,7 +199,7 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
 // Do all potentially failing argument conversions before releasing a
 // provider handle. From that point the callee owns it, even on failure.
 function transfer(input: Transport): boolean {
-    return input.scalar.foreign() && input.mode === "" && input.type.keyword !== "global::Tsonic.Runtime.UnionLoan";
+    return input.scalar.foreign() && input.mode === "" && !input.type.unionLoan;
 }
 
 function argument(symbols: Symbols, row: Adapter, input: Transport, name: string): string {

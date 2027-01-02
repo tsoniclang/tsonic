@@ -110,11 +110,18 @@ export function itemSlot(shapes: Shapes, scopes: Scopes, container: Type, elemen
     const program: borrow<Program> = shapes.program;
     const owner = container.closed;
     const declared = container.declared;
-    if (owner === null || declared === null) {
+    const open = declared === null ? null : new Id<TypeRow>(declared);
+    if (owner === null || open === null || !program.types.open(open)) {
         return itemType(shapes, scopes, new Written(null, element, container.scope));
     }
-    const open = new Id<TypeRow>(declared);
-    const carrier = program.types.carrier(open);
-    const part = carrier === null ? program.types.argument(open, 0) : carrier.element;
-    return itemType(shapes, scopes, new Written(part, element, container.scope));
+    // The list of a slot `T[] | null`, or the list that an application gives to a parameter.
+    const written = new Written(open, new Id<TypeRow>(owner), container.scope);
+    const list = scopes.resolved(program, shapes.table.definitions, payloadOf(program, written) ?? written);
+    const source = list.declared;
+    if (source === null || !program.types.open(source)) {
+        return itemType(shapes, scopes, new Written(null, element, list.scope));
+    }
+    const carrier = program.types.carrier(source);
+    const part = carrier === null ? program.types.argument(source, 0) : carrier.element;
+    return itemType(shapes, scopes, new Written(part, element, list.scope));
 }

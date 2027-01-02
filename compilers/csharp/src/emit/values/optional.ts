@@ -7,7 +7,7 @@ import type { Program } from "@program/rows/program";
 import { optionalPayload } from "@program/types/type-contents";
 import type { TypeId } from "@types/rows/type-rows";
 import { optionalLoan } from "../../layout/loan.js";
-import { absence, armTag, tagged } from "../../layout/union.js";
+import { absence, tagged } from "../../layout/union.js";
 import {
     Aggregate,
     Child,
@@ -139,7 +139,7 @@ export function deliverOptional(
     frame.type.address = false;
     frame.type.refReturn = "";
     let result: uint32 | null = null;
-    if (actual.keyword === "global::Tsonic.Runtime.UnionLoan") {
+    if (actual.unionLoan) {
         result = fromLoan(frame, program, to, value, wanted);
     } else if (absence(program, from)) {
         const item: borrow<Expression> = frame.routine.expressions[value];
@@ -153,7 +153,7 @@ export function deliverOptional(
         } else {
             const part = optionalPayload(program, to);
             let aggregate = new Aggregate(wanted);
-            aggregate.armIndex = armTag(program, part ?? from);
+            aggregate.armIndex = (part ?? from).position + 1;
             aggregate.items.push(new Child(value));
             result = frame.add(move(aggregate));
         }

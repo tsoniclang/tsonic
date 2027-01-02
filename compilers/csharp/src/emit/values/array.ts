@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type Construct, AppendRange, Initializer } from "@core/bodies/expressions";
@@ -16,7 +17,9 @@ import {
 } from "../../tree/expression.js";
 import { kindArray, kindList } from "@types/domains/domains";
 import { Type } from "../../tree/type.js";
+import type { TypeId } from "@types/rows/type-rows";
 import { spanType } from "../frame/bindings.js";
+import { itemSlot } from "../types/declared.js";
 
 export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, values: uint32[]): uint32 {
     const type = frame.type;
@@ -96,29 +99,48 @@ export function indexCast(frame: Frame, index: uint32): string {
     return frame.routine.expressionTypes[index].keyword === "uint" ? "" : "(uint)";
 }
 
-export function elementOf(
-    frame: mut<Frame>,
-    collection: uint32,
-    index: uint32,
-    take: boolean,
-    writable: boolean,
-): uint32 {
+// The stored value of an element. Its type is the one that the container holds, such as Maybe<int>.
+export function elementOf(frame: mut<Frame>, source: Source, collection: uint32, use: ElementUse): uint32 {
+    const outer = frame.type;
+    frame.type = itemSlot(source.layout.shapes, frame.scopes, frame.routine.expressionTypes[collection], use.element);
+    const result = frame.add(elementAt(frame, collection, use));
+    frame.type = outer;
+    return result;
+}
+
+// Which element is read and how: with its type, moved out of its container, or as a place that can change.
+export class ElementUse implements ImplicitlyCopyable {
+    readonly index: uint32;
+    readonly element: TypeId;
+    readonly take: boolean;
+    readonly writable: boolean;
+
+    constructor(index: uint32, element: TypeId, take: boolean, writable: boolean) {
+        this.index = index;
+        this.element = element;
+        this.take = take;
+        this.writable = writable;
+    }
+}
+
+function elementAt(frame: Frame, collection: uint32, use: ElementUse): Syntax {
+    const index = use.index;
     const type = frame.routine.expressionTypes[collection];
     if (type.listForm === "list") {
-        return frame.add(new Syntax(["", "[(int)", "]"], [collection, index]));
+        return new Syntax(["", "[(int)", "]"], [collection, index]);
     }
     if (type.listForm === "array") {
-        return frame.add(placeStep(["", "[(int)", "]"], [collection, index]));
+        return placeStep(["", "[(int)", "]"], [collection, index]);
     }
     const cast = indexCast(frame, index);
-    if (take && type.block) {
-        return frame.add(new Syntax(["", ".TakeAt(" + cast, ")"], [collection, index]));
+    if (use.take && type.block) {
+        return new Syntax(["", ".TakeAt(" + cast, ")"], [collection, index]);
     }
     if (!type.inlineStorage.isEmpty()) {
-        const member = writable || type.writableView ? ".Part()" : ".ReadPart()";
-        return frame.add(placeStep(["", member + "[(int)", "]"], [collection, index]));
+        const member = use.writable || type.writableView ? ".Part()" : ".ReadPart()";
+        return placeStep(["", member + "[(int)", "]"], [collection, index]);
     }
-    return frame.add(placeStep(["", ".Element(" + cast, ")"], [collection, index]));
+    return placeStep(["", ".Element(" + cast, ")"], [collection, index]);
 }
 
 export function beginAggregate(frame: mut<Frame>, source: Source, node: Construct<Use>): uint32 {

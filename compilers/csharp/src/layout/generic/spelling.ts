@@ -57,6 +57,10 @@ export function spellable(program: Program, source: Definitions, limits: Limits,
             if (written && !spellable(program, source, limits, argument.actual)) {
                 return false;
             }
+            const inner = argument.actual.declared;
+            if (inner !== null && limits.asking.refuses(program, argument.declaration, argument.position, inner)) {
+                return false;
+            }
         }
         return !extended(program, source, limits, written.type);
     }

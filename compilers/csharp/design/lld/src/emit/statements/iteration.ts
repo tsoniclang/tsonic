@@ -3,6 +3,7 @@ import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type Traversal, type Loop } from "@core/bodies/statements";
 import { type Use, type Suspension, type ItemDelivery, type Event } from "@program/targets/control/events";
+import { BindingRef } from "@core/bodies/structure";
 
 /** [lld] Use the selected elements, scalars, cursor call or producer request once. Await only the named waiting request. Protect the request at its own event. Keep the bool of a native advance distinct from the item. Reuse the out slot reserved at routine entry for a conditionally occupied item. Declare only the other out slots at the request, in scope after a protected call. An async cursor protects the await once. The expression that starts the advance has its own boundaries. The cursor advance supplies the test, distinct from the request. Its null observation is evaluated once. Keep the out argument as the same slot reference as its declaration until final name selection. */
 export function request(
@@ -70,17 +71,25 @@ export function cursorItem(
 }
 
 /** [lld] Append remaining elements starting at first, moving each exactly once into the existing receiver. The same ordered loop handles a fixed rest and a skipped suffix. The destructuring writer also calls this directly to collect the remaining elements into the skipped owner when a rest value is discarded. Use a declaration and references to one unsigned counter slot in the loop header. */
-export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+export function appendTail(frame: mut<Frame>, source: Source, base: uint32, home: BindingRef, first: uint32): void {
     design();
 }
 
 /** [lld] Transfer a rest pattern from its first remaining position into independent list storage. */
-export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+export function collectTail(frame: mut<Frame>, source: Source, base: uint32, rest: BindingRef, first: uint32): void {
     design();
 }
 
 /** [lld] Place the condition prefix and negative break at the actual loop test point. */
 export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop: uint32): void {
+    design();
+}
+
+/** [lld]
+ * True if C# admits the statement in the head of a for loop: a declaration, an expression or an assignment without a
+ * comment. A first value that needs its own if statement stands before a while loop instead.
+ */
+export function headerPart(frame: Frame, position: uint32): boolean {
     design();
 }
 

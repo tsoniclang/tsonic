@@ -9,9 +9,11 @@ import { Id } from "@base/identity/id";
 import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import { type InstanceKey, type ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
+import { rowAt, rowCount } from "@platform/list";
 import { Host, type SelectedBody, type Invocation } from "@program/targets/control/bodies";
 import { type Subject, routineSubject } from "@program/targets/parameters/subject";
-import { constraints, type GenericForm } from "../../layout/generic/classes.js";
+import { constraints, formConstraints } from "../../layout/generic/bounds.js";
+import type { GenericForm } from "../../layout/generic/classes.js";
 import { type NativeParameter, type Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes, ShapeTable } from "../../layout/size.js";
 import { argumentTypes, itemPolicy, itemType, slotName, slotType, armType } from "../../layout/typing.js";
@@ -43,7 +45,7 @@ export function openParameters(shapes: Shapes, body: SelectedBody, scopes: mut<S
         for (const name of form.list()) {
             row.ownerParameters.push(name);
         }
-        row.ownerConstraints = form.constraints();
+        row.ownerConstraints = formConstraints(shapes, form);
     }
     let own: NativeParameter[] = [];
     for (let i = subject.offset; i < subject.count; i += 1) {
@@ -59,7 +61,7 @@ export function openParameters(shapes: Shapes, body: SelectedBody, scopes: mut<S
             row.ownParameters.push(name.policy);
         }
     }
-    row.ownConstraints = constraints(own);
+    row.ownConstraints = constraints(shapes, names, own);
     scopes.open(subject, move(names));
 }
 
@@ -195,6 +197,27 @@ export function requiredCall(
     );
 }
 
+// The type of an input or of the result as the bound of the caller names it: Facts<K, V> for R extends Rule<K, V>.
+function namedSlot(source: Source, id: ExpressionRef, passed: Passed, answer: SelectedBody): TypeId | null {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const table: borrow<ShapeTable> = shapes.table;
+    const caller = openBody(shapes, source.body);
+    const key = caller === null ? null : table.routines.requirement(shapes.program, table.definitions, caller, id);
+    if (key === null || table.routines.openCall(table.routines.member(shapes.program, key)) === null) {
+        return null;
+    }
+    const input = passed.formal;
+    if (input === null) {
+        return shapes.program.types.resultType(key.signature);
+    }
+    for (let i: uint32 = 0; i < rowCount(answer.signature.parameters); i += 1) {
+        if (rowAt(answer.signature.parameters, i).position === input.position) {
+            return shapes.program.types.parameterType(key.signature, i);
+        }
+    }
+    return null;
+}
+
 // The type of an input or of the result, as the called function declares it: Maybe<uint> for the `V | null` of a Map.
 export function formalSlot(
     source: Source,
@@ -214,7 +237,9 @@ export function formalSlot(
         const answer = shapes.selected.body(target.position, new Host());
         const receiver = answer.signature.receiver;
         const own = receiver !== null && answer.binding(receiver).type.same(closed);
-        return own ? required.type : slotType(shapes, scopes, new Written(null, closed, 0));
+        return own
+            ? required.type
+            : slotType(shapes, scopes, new Written(namedSlot(source, id, passed, answer), closed, 0));
     }
     if (!table.routines.open(target.position)) {
         const choice = chosenCall(shapes, scopes, body, id, target);
@@ -316,10 +341,7 @@ export function application(shapes: Shapes, scopes: Scopes, target: Id<InstanceK
 }
 
 // What an operation stores into a container has the form of its elements. Null if the receiver is no container.
-export function elementSlot(source: Source, scopes: Scopes, receiver: Use | null, type: TypeId): Type | null {
-    if (receiver === null) {
-        return null;
-    }
+export function elementSlot(source: Source, scopes: Scopes, receiver: Use, type: TypeId): Type | null {
     const shapes: borrow<Shapes> = source.layout.shapes;
     const owner = expressionType(shapes, scopes, source.body, receiver.expression);
     if (owner.viewItem.isEmpty() || owner.optional) {

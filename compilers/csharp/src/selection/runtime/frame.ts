@@ -60,7 +60,7 @@ export function selectFrame(
         body,
         parameter,
         carrier,
-        armTag(program, flag),
+        armTag(program, layout.shapes.table.generics, answer, flag),
         new RootRights(rights, stop, cancel.position, wake, program.types.argument(result, wake).position),
     );
     const report = driver.report;

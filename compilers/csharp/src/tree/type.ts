@@ -2,6 +2,15 @@ import type { ImplicitlyCopyable } from "@platform/core";
 
 export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
+    // A loan of a union with the place of its value, UnionLoan.
+    unionLoan: boolean;
+    // A function or interface value, Binding, and a value of that type or null.
+    binding: boolean;
+    optionalBinding: boolean;
+    // The runtime types that hold a place of their own: Block<T>, Interior<T> and the word of an atomic value.
+    memoryBlock: boolean;
+    cellPlace: boolean;
+    atomicWord: boolean;
     storageSuffix: string;
     nullable(): boolean {
         return this.keyword.endsWith("?");
@@ -62,6 +71,8 @@ export class Type implements ImplicitlyCopyable {
     // A parameter of the declaration that is written. Its values are taken, copied and ended through its policy.
     variable: boolean;
     itemRelease: string;
+    // For an application of a class that answers for an interface: the one policy of the class with the same arguments.
+    appliedPolicy: string;
     // Maybe<T>.
     optional: boolean;
     // A read loan of `T | null`: a reference to the T that can be absent. The keyword is that of the T.
@@ -102,11 +113,7 @@ export class Type implements ImplicitlyCopyable {
     // A CLR readonly receiver would copy a nested Word or Interior.
     interior: boolean;
     copyMethod(): boolean {
-        return (
-            this.borrowed ||
-            this.address ||
-            (!this.moveOnly && !this.indirect && !this.block && this.keyword !== "global::Tsonic.Runtime.Binding")
-        );
+        return this.borrowed || this.address || (!this.moveOnly && !this.indirect && !this.block && !this.binding);
     }
     storage(): boolean {
         if (this.address || this.borrowed || !this.listForm.isEmpty()) {
@@ -136,8 +143,7 @@ export class Type implements ImplicitlyCopyable {
         this.nestedBlock = this.nestedBlock || part.nestedBlock || part.block || part.view;
         this.nestedTask = this.nestedTask || part.nestedTask || part.runner !== "";
         this.nestedSequence = this.nestedSequence || part.nestedSequence || part.item !== "";
-        this.nestedBinding =
-            this.nestedBinding || part.nestedBinding || part.keyword === "global::Tsonic.Runtime.Binding";
+        this.nestedBinding = this.nestedBinding || part.nestedBinding || part.binding;
         this.smallElement = this.smallElement || part.smallElement || part.small();
     }
 
@@ -159,6 +165,12 @@ export class Type implements ImplicitlyCopyable {
 
     constructor(keyword: string) {
         this.keyword = keyword;
+        this.unionLoan = false;
+        this.binding = false;
+        this.optionalBinding = false;
+        this.memoryBlock = false;
+        this.cellPlace = false;
+        this.atomicWord = false;
         this.called = false;
         this.elementEnd = "";
         this.storageSuffix = "";
@@ -169,6 +181,7 @@ export class Type implements ImplicitlyCopyable {
         this.product = null;
         this.variable = false;
         this.itemRelease = "";
+        this.appliedPolicy = "";
         this.argument = false;
         this.optional = false;
         this.lentOptional = false;
@@ -204,4 +217,16 @@ export class Type implements ImplicitlyCopyable {
         this.address = false;
         this.refReturn = "";
     }
+}
+
+export function unionLoanType(): Type {
+    let type = new Type("global::Tsonic.Runtime.UnionLoan");
+    type.unionLoan = true;
+    return type;
+}
+
+export function bindingType(): Type {
+    let type = new Type("global::Tsonic.Runtime.Binding");
+    type.binding = true;
+    return type;
 }

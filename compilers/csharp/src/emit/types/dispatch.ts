@@ -105,8 +105,10 @@ function alternatives(layout: Layout, choices: Alternatives, row: mut<Dispatch>,
         }
     }
     if (choices.functions.containsKey(targetType)) {
-        for (const target of choices.functions[targetType]) {
-            if (layout.locals.containsKey(target)) {
+        let seen = new Set<uint32>();
+        for (const supplier of choices.functions[targetType]) {
+            const target = layout.shapes.table.routines.first(supplier);
+            if (!seen.insert(target) || layout.locals.containsKey(target)) {
                 continue;
             }
             if (rowCount(layout.shapes.body(target).signature.captures) !== 0) {

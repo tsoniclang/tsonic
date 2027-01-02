@@ -112,7 +112,7 @@ function entries(program: Program, choices: Alternatives, layout: mut<Layout>, m
     }
     for (const family of choices.functions) {
         for (const supplier of family.value) {
-            arm(layout, dispatchKey(family.key, null), supplier);
+            arm(layout, dispatchKey(family.key, null), layout.shapes.table.routines.first(supplier));
         }
     }
     for (const family of choices.deliveries) {

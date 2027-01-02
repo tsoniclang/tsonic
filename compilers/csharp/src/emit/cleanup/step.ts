@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import { blockKind, nativeBlock, wide } from "../../layout/backing.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
@@ -38,9 +39,21 @@ export class EndStack {
     }
 }
 
+// An alternative of a union that has an end.
+class EndedArm implements ImplicitlyCopyable {
+    readonly union: TypeId;
+    readonly type: TypeId;
+
+    constructor(union: TypeId, type: TypeId) {
+        this.union = union;
+        this.type = type;
+    }
+}
+
 // The branch for a tagged arm does not materialize any inactive field.
-function arm(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
-    const armIndex = armTag(steps.program, type);
+function arm(steps: EndStack, part: EndedArm, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
+    const type = part.type;
+    const armIndex = armTag(steps.program, steps.shapes.table.generics, part.union, type);
     let active = new ArmTest(location(place));
     active.tags.push(armIndex);
     const yes = routine.child();
@@ -293,7 +306,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
                 child.fields.push(fieldMember(type.position, part.position));
                 stepRelease(steps, part.type, child, routine, group);
             } else if (is<ArmPart>(part)) {
-                arm(steps, part.type, place, routine, group);
+                arm(steps, new EndedArm(type, part.type), place, routine, group);
             }
             // A wrapper with any observable last-owner duty ended above.
             // A plain Shared or Mutex has no countdown or payload action.
@@ -321,7 +334,7 @@ function physicalParts(steps: EndStack, type: TypeId, place: Reference, routine:
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
             const child = program.types.member(type, i);
             if (!is<Cleanup>(program.cleanup(child)) && releasing.has(child)) {
-                arm(steps, child, place, routine, group);
+                arm(steps, new EndedArm(type, child), place, routine, group);
             }
         }
     } else if (ownStruct(program, type)) {

@@ -3,6 +3,12 @@ import type { ImplicitlyCopyable } from "@platform/core";
 
 export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
+    unionLoan: boolean;
+    binding: boolean;
+    optionalBinding: boolean;
+    memoryBlock: boolean;
+    cellPlace: boolean;
+    atomicWord: boolean;
     /** [lld] Selected once for every application of the same record declaration. */
     storageSuffix: string;
     /** [lld] True for the CLR nullable representation selected by layout, independent of local aliases. */
@@ -35,6 +41,7 @@ export class Type implements ImplicitlyCopyable {
     argument: boolean;
     variable: boolean;
     itemRelease: string;
+    appliedPolicy: string;
     optional: boolean;
     lentOptional: boolean;
     nestedOptional: boolean;
@@ -103,4 +110,12 @@ export class Type implements ImplicitlyCopyable {
     constructor(keyword: string) {
         design();
     }
+}
+
+export function unionLoanType(): Type {
+    design();
+}
+
+export function bindingType(): Type {
+    design();
 }

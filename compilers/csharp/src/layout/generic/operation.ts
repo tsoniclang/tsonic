@@ -5,7 +5,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import { ExternalForms } from "@program/targets/definitions";
+import { ExternalForms } from "@program/targets/external-forms";
 import { storedHandle, storedSlot } from "../class.js";
 
 export class Operations {
@@ -36,7 +36,13 @@ export class Operations {
                 proposed.insert(i, 0, first - 1);
             }
         }
-        return new ExternalForms(program, proposed);
+        let forms = new ExternalForms(program, proposed);
+        for (let i: uint32 = 0; i < this.firsts.count(); i += 1) {
+            if (this.firsts.at(i) !== 0) {
+                forms.settle(new Id<ExternalKey>(i));
+            }
+        }
+        return move(forms);
     }
 
     first(id: Id<ExternalKey>): uint32 | null {

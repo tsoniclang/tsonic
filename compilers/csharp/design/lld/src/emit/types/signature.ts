@@ -100,7 +100,7 @@ export function application(shapes: Shapes, scopes: Scopes, target: Id<InstanceK
     design();
 }
 
-export function elementSlot(source: Source, scopes: Scopes, receiver: Use | null, type: TypeId): Type | null {
+export function elementSlot(source: Source, scopes: Scopes, receiver: Use, type: TypeId): Type | null {
     design();
 }
 

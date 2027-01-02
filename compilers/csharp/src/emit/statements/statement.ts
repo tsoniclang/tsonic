@@ -107,6 +107,7 @@ import {
     exhaust,
     closeAfter,
     headerLocal,
+    headerPart,
     nextOfCursor,
     nextOfProducer,
     scalarStep,
@@ -308,8 +309,8 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
         }
         let value: uint32 | null = null;
         if (initial !== null) {
-            if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
-                value = writeUnionLoan(frame, source, initial);
+            if (type.unionLoan) {
+                value = writeUnionLoan(frame, source, initial, type);
             } else {
                 frame.initializing = new Initializing(initial.expression, home);
                 value = writeInto(frame, source, initial, binding.type, type);
@@ -400,8 +401,10 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     let target = previous === null && condition === null ? reached : keptPlace(frame, source, node.place, reached);
     if (previous !== null) {
         const slot = frame.homes.local(previous.saved);
-        const view = frame.routine.variables[slot].type.keyword === "global::Tsonic.Runtime.UnionLoan";
-        const saved = view ? unionRead(frame, source, node.place, target) : oldValue(frame, source, node.place, target);
+        const home = frame.routine.variables[slot].type;
+        const saved = home.unionLoan
+            ? unionRead(frame, source, node.place, target, home)
+            : oldValue(frame, source, node.place, target);
         frame.emit(new NativeDeclare(slot, saved, false));
         completeAt(frame, source, previous.old);
     }
@@ -426,8 +429,8 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     frame.growing = growing(source, id, node);
     const value = native.address
         ? writeStoredLoan(frame, source, node.value)
-        : native.keyword === "global::Tsonic.Runtime.UnionLoan"
-          ? writeUnionLoan(frame, source, node.value)
+        : native.unionLoan
+          ? writeUnionLoan(frame, source, node.value, native)
           : writeInto(frame, source, node.value, source.body.expression(node.place.expression).type, native);
     frame.growing = outer;
     frame.routine.leave();
@@ -608,7 +611,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     ) {
         const first = frame.routine.blocks[parent].nodes[before];
         const last = frame.routine.blocks[body].nodes[at];
-        if (!frame.routine.statementNotes.containsKey(first) && !frame.routine.statementNotes.containsKey(last)) {
+        if (headerPart(frame, first) && headerPart(frame, last)) {
             frame.routine.blocks[parent].nodes.pop();
             frame.routine.blocks[body].nodes.pop();
             frame.routine.blocks[body].advance = "";
@@ -660,9 +663,9 @@ export function writeTraversal(
         frame.routine.leave();
         frame.emit(new While(next, body, false));
     } else if (each) {
-        if (frame.routine.variables[item].type.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        if (frame.routine.variables[item].type.unionLoan) {
             frame.routine.variables[item].type = armType(source.layout.shapes, element.type);
-        } else if (frame.routine.variables[item].type.lentOptional) {
+        } else if (frame.routine.variables[item].type.lentOptional || frame.routine.variables[item].type.nullable()) {
             // The loop lends the element as the list stores it.
             const stored = writtenOf(frame.routine.variables[item].type, element.type);
             frame.routine.variables[item].type = itemType(source.layout.shapes, frame.scopes, stored);
@@ -776,8 +779,8 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
             } else {
                 evaluated = writeUse(frame, source, value);
             }
-        } else if (frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan") {
-            evaluated = writeUnionLoan(frame, source, value);
+        } else if (frame.routine.result.unionLoan) {
+            evaluated = writeUnionLoan(frame, source, value, frame.routine.result);
         } else if (frame.routine.result.address && frame.routine.result.refReturn.isEmpty()) {
             evaluated = writeStoredLoan(frame, source, value);
         } else {

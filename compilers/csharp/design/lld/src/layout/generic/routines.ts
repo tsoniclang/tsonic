@@ -9,6 +9,8 @@ import type { Program } from "@program/rows/program";
 import { type SelectedBody } from "@program/targets/control/bodies";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { Selection } from "@program/targets/publication/select";
+import type { AppliedPolicies } from "./applied.js";
+import type { OpenCall } from "./contracts.js";
 import { Written } from "../scopes.js";
 import { StoredForms } from "./stored.js";
 
@@ -39,7 +41,19 @@ export class Routines {
         design();
     }
 
+    openCall(member: uint32): borrow<OpenCall | null, this> {
+        design();
+    }
+
     sample(member: uint32): Id<InstanceKey> | null {
+        design();
+    }
+
+    policies(): borrow<AppliedPolicies, this> {
+        design();
+    }
+
+    answering(member: uint32): uint32 {
         design();
     }
 

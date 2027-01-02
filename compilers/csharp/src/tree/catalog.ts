@@ -93,15 +93,9 @@ export class Runtime {
     }
 
     type(this: mut<Runtime>, type: Type): void {
-        if (type.keyword.startsWith("global::Tsonic.Runtime.Block<")) {
-            this.blocks = true;
-        }
-        if (type.keyword.startsWith("global::Tsonic.Runtime.Interior<")) {
-            this.interiors = true;
-        }
-        if (type.keyword.startsWith("global::Tsonic.Runtime.Word<")) {
-            this.words = true;
-        }
+        this.blocks = this.blocks || type.memoryBlock;
+        this.interiors = this.interiors || type.cellPlace;
+        this.words = this.words || type.atomicWord;
         if (type.optional || type.lentOptional || type.keyword.contains("global::Tsonic.Runtime.Maybe<")) {
             this.policies = true;
         }
@@ -125,10 +119,10 @@ export class Runtime {
         if (type.item !== "" || type.nestedSequence) {
             this.sequences = true;
         }
-        if (type.keyword === "global::Tsonic.Runtime.Binding" || type.nestedBinding) {
+        if (type.binding || type.nestedBinding) {
             this.bindings = true;
         }
-        if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        if (type.unionLoan) {
             this.addresses = true;
         }
         if (type.address && type.refReturn.isEmpty()) {

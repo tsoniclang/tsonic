@@ -13,14 +13,17 @@ import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type
 import { argumentsOf, formKey, generic, openArm, openField } from "../application.js";
 import { applied, fieldAt, fieldRun, ownStruct } from "../class.js";
 import { Written } from "../scopes.js";
+import type { Asking } from "./asking.js";
 
 export class Limits {
     // The declarations whose cleanup has a body for each application.
     hooks: Set<uint32>;
     // The parameters without a place in C#.
     private readonly omitted: PairIndex;
+    // The parameters that take no type with a parameter in it.
+    asking: Asking;
 
-    constructor(program: Program, definitions: Definitions) {
+    constructor(program: Program, definitions: Definitions, asking: owned<Asking>) {
         this.hooks = new Set<uint32>();
         const storage = new Storage(program, definitions);
         let omitted = new PairIndex();
@@ -38,6 +41,7 @@ export class Limits {
         }
         storage.complete(program, definitions, omitted);
         this.omitted = move(omitted);
+        this.asking = move(asking);
     }
 
     omits(declaration: uint32, position: uint32): boolean {

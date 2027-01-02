@@ -27,7 +27,13 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
 }
 
 /** [lld] One projection for expressions and saved paths. Use SharedField.members to select each physical field by its declared position on the appropriate union arm. Preserve the field address of a physical union for writes. A loan descriptor already carries the payload address, so keep that descriptor by value, including through a read-only receiver. Evaluate the receiver once. */
-export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32, part: SharedField): uint32 {
+export function sharedField(
+    frame: mut<Frame>,
+    source: Source,
+    receiver: uint32,
+    part: SharedField,
+    owner: TypeId,
+): uint32 {
     design();
 }
 

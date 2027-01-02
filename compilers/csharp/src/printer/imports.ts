@@ -47,12 +47,13 @@ export function importInitializer(file: mut<Imports>, modules: SourceFiles, valu
     }
 }
 
-// Only type spellings enter here, including CLR array and generic arguments.
+// The type at the start of a spelling: Cell in Cell<int>[], Transfer in Transfer.Take(ref x).
 export function runtimeHead(part: string): string {
     let name = "";
     for (const character of part) {
         const code = character.code;
-        if (code === 60 || code === 62 || code === 44 || code === 91 || code === 63) {
+        const digit = code >= 48 && code <= 57;
+        if (!digit && code !== 95 && !(code >= 65 && code <= 90) && !(code >= 97 && code <= 122)) {
             break;
         }
         name += fromCode(code) ?? "";

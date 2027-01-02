@@ -6,6 +6,7 @@ import { openField } from "../../layout/application.js";
 import { siteOf } from "@program/targets/refusal";
 import { comments } from "../comments.js";
 import { type TypeId } from "@types/rows/type-rows";
+import { formConstraints } from "../../layout/generic/bounds.js";
 import { type GenericForm } from "../../layout/generic/classes.js";
 import { Scopes, Written } from "../../layout/scopes.js";
 import { storedField } from "./declared.js";
@@ -65,7 +66,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             declaration.home = formHome(program, layout.shapes, id);
             declaration.stem = form.stem;
             declaration.parameters = form.list();
-            declaration.constraints = form.constraints();
+            declaration.constraints = formConstraints(layout.shapes, form);
         }
         if (payload.separate) {
             names.insert("Fields");

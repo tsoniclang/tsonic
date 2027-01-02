@@ -612,11 +612,13 @@ function convert(symbols: Symbols, source: string, data: Widening | OptionalElem
     const type = is<Widening>(data) ? data.destination : data.type;
     const local = symbols.patternLocal;
     let arms: string[] = [];
-    for (const armIndex of data.tags) {
+    const targets: borrow<uint32[]> = is<Widening>(data) ? data.targets : data.tags;
+    for (let i: uint32 = 0; i < data.tags.len(); i += 1) {
+        const armIndex = data.tags[i];
         const absent = armIndex === 0;
         const item = absent ? "(byte)0" : nullable ? local : `${local}.Data.${symbols.arm(armIndex)}`;
         const pattern = nullable ? (absent ? "null" : "{} " + local) : `{ Tag: ${symbols.tag(armIndex)} } ${local}`;
-        const value = type === null ? item : tagged(symbols, type, armIndex, item);
+        const value = type === null ? item : tagged(symbols, type, targets[i], item);
         arms.push(pattern + " => " + value);
     }
     if (!nullable || arms.len() < 2) {
@@ -936,8 +938,12 @@ function negation(symbols: Symbols, row: Routine, input: Operand, grouped: boole
         if (is<ArmTest>(test)) {
             return armCondition(symbols, row, test, true, grouped);
         }
+        if (is<Negated>(test)) {
+            return operand(symbols, row, test.value);
+        }
         if (is<Syntax>(test)) {
-            return "!(" + directCode(symbols, row, input.index) + ")";
+            const code = directCode(symbols, row, input.index);
+            return test.parts[test.parts.len() - 1] === ".HasValue" ? "!" + code : "!(" + code + ")";
         }
     }
     return "!" + operand(symbols, row, input);

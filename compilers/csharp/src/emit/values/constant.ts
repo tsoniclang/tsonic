@@ -28,7 +28,7 @@ import { armTag, tagged } from "../../layout/union.js";
 import { scalarLiteral } from "../../layout/shape.js";
 import { TextLiteral, Aggregate, localLiteral, type Operand } from "../../tree/expression.js";
 import { Data, type Tree } from "../../tree/tree.js";
-import { Type } from "../../tree/type.js";
+import { Type, bindingType } from "../../tree/type.js";
 
 export function constants(program: Program, selected: Selection, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
     for (let i: uint32 = 0; i < rowCount(selected.facts.demand); i += 1) {
@@ -158,11 +158,7 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
     const row = program.value(id);
     if (is<CallableConstant>(row)) {
         const target = row.target;
-        return localLiteral(
-            new Type("global::Tsonic.Runtime.Binding"),
-            is<Id<InstanceKey>>(target) ? 0 : 1,
-            target.position,
-        );
+        return localLiteral(bindingType(), is<Id<InstanceKey>>(target) ? 0 : 1, target.position);
     }
     if (is<TextConstant>(row)) {
         return new TextLiteral(row.value);
@@ -188,7 +184,7 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
         if (child === null) {
             return null;
         }
-        aggregate.armIndex = armTag(program, child);
+        aggregate.armIndex = armTag(program, shapes.table.generics, row.type, child);
     } else if (!ownStruct(program, row.type)) {
         return null;
     }

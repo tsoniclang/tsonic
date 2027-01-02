@@ -1,7 +1,7 @@
 // The interfaces of the chosen functions and the policies that implement them.
-import { type Choice, type ItemPolicy, type HookPolicy } from "../../tree/choice.js";
+import { type Choice, type ItemPolicy, type HookPolicy, type MemberSignature } from "../../tree/choice.js";
 import { distinct } from "../../tree/item.js";
-import type { Routine } from "../../tree/routine.js";
+import type { Routine, Variable } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { typeName, type Symbols } from "../types.js";
@@ -17,23 +17,49 @@ function routineOf(tree: Tree, method: uint32): borrow<Routine, tree> {
 }
 
 // int Next(ref T value, int n). The inputs and the result are those of a function that answers.
-function answerHead(symbols: Symbols, row: Routine, choice: Choice, own: string): string {
+function answerHead(
+    symbols: Symbols,
+    row: Routine,
+    choice: Choice,
+    own: string,
+    signature: MemberSignature | null,
+): string {
     const receiver = row.receiver;
     if (receiver === null) {
         throw new Error("A function of an interface without a receiver");
     }
     const mine = typeName(row.variables[receiver].type);
     let inputs: string[] = [`${choice.receiver}${own} ${selfName(row)}`];
+    let at: uint32 = 0;
     for (const id of row.inputs) {
         if (id !== receiver) {
             const slot = row.variables[id];
+            const open: borrow<Variable | null> = signature === null ? null : signature.inputs[at];
+            at += 1;
+            if (open !== null) {
+                inputs.push(`${open.mode}${symbols.spelling(typeName(open.type))} ${slot.name}`);
+                continue;
+            }
             const type = typeName(slot.type);
             const written = type === mine ? own : symbols.spelling(type);
             inputs.push(`${slot.scoped ? "scoped " : ""}${slot.mode}${written} ${slot.name}`);
         }
     }
+    const open: borrow<Type | null> = signature === null ? null : signature.result;
+    if (open !== null) {
+        return `${symbols.spelling(typeName(open))} ${choice.name}(${inputs.join(", ")})`;
+    }
     const result = typeName(row.result);
     return `${result === mine ? own : symbols.spelling(result)} ${choice.name}(${inputs.join(", ")})`;
+}
+
+// , K, V, VItems
+function memberArguments(symbols: Symbols, signature: MemberSignature): string {
+    let text = "";
+    for (const name of signature.parameters) {
+        text += ", " + symbols.spelling(name);
+    }
+    return text;
 }
 
 function selfName(row: Routine): string {
@@ -44,7 +70,25 @@ function selfName(row: Routine): string {
     return distinct("self", taken);
 }
 
-function answerBody(symbols: Symbols, row: Routine, choice: Choice, method: uint32): string {
+// The function that a policy calls, and the parameters of the class if the policy has them.
+class Answerer {
+    readonly method: uint32;
+    readonly parameters: borrow<string[], parameters>;
+
+    constructor(method: uint32, parameters: string[]) {
+        this.method = method;
+        this.parameters = parameters;
+    }
+
+    // Union.Merge<Q, QItems>, or the closed types of the one application.
+    name(symbols: Symbols, body: uint32): string {
+        return this.parameters.len() === 0
+            ? symbols.applied(this.method)
+            : symbols.qualified(body) + symbols.arguments(body, this.parameters, []);
+    }
+}
+
+function answerBody(symbols: Symbols, row: Routine, choice: Choice, answer: Answerer): string {
     const receiver = row.receiver;
     let inputs: string[] = [];
     for (const id of row.inputs) {
@@ -58,17 +102,21 @@ function answerBody(symbols: Symbols, row: Routine, choice: Choice, method: uint
         return `${reference}${self}.${symbols.method(row.method)}(${inputs.join(", ")})`;
     }
     inputs.insert(0, choice.receiver + self);
-    return `${reference}${symbols.applied(method)}(${inputs.join(", ")})`;
+    return `${reference}${answer.name(symbols, row.method)}(${inputs.join(", ")})`;
 }
 
 export function choiceInterface(symbols: Symbols, row: Choice, tree: Tree): string[] {
     const sample = row.sample;
     if (sample !== null) {
         const answer: borrow<Routine> = routineOf(tree, symbols.body(sample));
+        const signature: borrow<MemberSignature | null> = row.signature;
+        const own = signature === null ? "T" : signature.own;
+        const parameters = signature === null ? "" : memberArguments(symbols, signature);
+        const constraints = signature === null ? "" : symbols.spelling(signature.constraints);
         return [
-            `    internal interface ${row.name}Items<T>`,
+            `    internal interface ${row.name}Items<${own}${parameters}>${constraints}`,
             "    {",
-            `        static abstract ${answerHead(symbols, answer, row, "T")};`,
+            `        static abstract ${answerHead(symbols, answer, row, own, signature)};`,
             "    }",
         ];
     }
@@ -94,10 +142,14 @@ export function itemPolicy(symbols: Symbols, row: ItemPolicy, tree: Tree): strin
         contracts += `, ${symbols.support("EqualItems")}<${type}>`;
     }
     for (const target of row.targets) {
-        contracts += `, ${choices[target.choice].name}Items<${type}>`;
+        const signature: borrow<MemberSignature | null> = target.signature;
+        const parameters = signature === null ? "" : memberArguments(symbols, signature);
+        contracts += `, ${choices[target.choice].name}Items<${type}${parameters}>`;
     }
+    const own = row.parameters.len() === 0 ? "" : `<${row.parameters.join(", ")}>`;
+    const constraints = symbols.spelling(row.constraints);
     let lines: string[] = [
-        `    internal ${row.called ? "" : "readonly "}struct Items${row.name} : ${contracts}`,
+        `    internal ${row.called ? "" : "readonly "}struct Items${row.name}${own} : ${contracts}${constraints}`,
         "    {",
         `        public static bool Releases => ${storage}.Releases;`,
         `        public static ${type} Copy(${type} value) => ${storage}.Copy(value);`,
@@ -122,8 +174,10 @@ export function itemPolicy(symbols: Symbols, row: ItemPolicy, tree: Tree): strin
             const text =
                 answers === null
                     ? 'throw new global::System.InvalidOperationException("No call for this type")'
-                    : answerBody(symbols, routine, choice, answers);
-            lines.push(`        public static ${answerHead(symbols, routine, choice, type)} => ${text};`);
+                    : answerBody(symbols, routine, choice, new Answerer(answers, row.parameters));
+            lines.push(
+                `        public static ${answerHead(symbols, routine, choice, type, target.signature)} => ${text};`,
+            );
             continue;
         }
         const result = symbols.spelling(typeName(choice.result));

@@ -31,7 +31,7 @@ import { writeUse } from "../expressions/expression.js";
 import { protectedValue, finishValue } from "../expressions/calls.js";
 import { suspend } from "../suspension/resume.js";
 import { Type } from "../../tree/type.js";
-import { Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
+import { Assign, Declare, Evaluate, For, Break, If, type Statement } from "../../tree/statement.js";
 import { Child, Negated, Syntax, loanPlace, runtimeCall, Reference } from "../../tree/expression.js";
 import { completeAt } from "../cleanup/entries.js";
 import { type List, rowCount, rowAt } from "@platform/list";
@@ -39,7 +39,8 @@ import { signalExhausted, type Storage, signalLeft } from "@program/targets/cont
 import { depart } from "./exits.js";
 import { armType } from "../../layout/typing.js";
 import { retainedLoan } from "../../layout/loan.js";
-import { indexCast, elementOf, extentOf, enumerate } from "../values/array.js";
+import { adapt } from "../values/optional.js";
+import { indexCast, elementOf, ElementUse, extentOf, enumerate } from "../values/array.js";
 import { Variable } from "../../tree/routine.js";
 import {
     Action,
@@ -156,16 +157,13 @@ export function traversalElement(
     const item = frame.routine.variables[home];
     // An iteration reads the same element as a subscript. A local union
     // view can use that place directly, without constructing a descriptor.
-    if (
-        item.type.keyword === "global::Tsonic.Runtime.UnionLoan" &&
-        !retainedLoan(source.layout.shapes.table.routines.groups, binding.storage)
-    ) {
+    if (item.type.unionLoan && !retainedLoan(source.layout.shapes.table.routines.groups, binding.storage)) {
         let local = new Variable(armType(source.layout.shapes, binding.type), "in ", item.scope);
         local.name = item.name;
         frame.routine.variables[home] = local;
     }
     const type = frame.routine.expressionTypes[collection];
-    const union = frame.routine.variables[home].type.keyword === "global::Tsonic.Runtime.UnionLoan";
+    const union = frame.routine.variables[home].type.unionLoan;
     if (
         !retainedLoan(source.layout.shapes.table.routines.groups, binding.storage) ||
         (!union && frame.routine.variables[home].mode.isEmpty()) ||
@@ -173,8 +171,11 @@ export function traversalElement(
         type.stackOnly ||
         type.listForm === "list"
     ) {
-        frame.type = frame.routine.variables[home].type;
-        return elementOf(frame, collection, index, is<MoveValue>(loop.deliver.access), binding.mode.mutable());
+        const use = new ElementUse(index, binding.type, is<MoveValue>(loop.deliver.access), binding.mode.mutable());
+        const wanted = frame.routine.variables[home].type;
+        frame.type = wanted;
+        const element = elementOf(frame, source, collection, use);
+        return adapt(frame, element, wanted);
     }
     frame.type = frame.routine.variables[home].type;
     // A retained union loan carries the location of its active arm.
@@ -325,7 +326,7 @@ export function cursorItem(
     if (
         retainedLoan(source.layout.shapes.table.routines.groups, item.storage) &&
         !frame.routine.variables[frame.homes.local(loop.item)].mode.isEmpty() &&
-        frame.routine.expressionTypes[result].keyword === "global::Tsonic.Runtime.UnionLoan"
+        frame.routine.expressionTypes[result].unionLoan
     ) {
         const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
         frame.type = type;
@@ -348,8 +349,9 @@ export function cursorItem(
     return value;
 }
 
-export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
-    const receiver = frame.add(new Reference(home));
+export function appendTail(frame: mut<Frame>, source: Source, base: uint32, home: BindingRef, first: uint32): void {
+    const receiver = frame.add(new Reference(frame.homes.local(home)));
+    const element = source.program.types.argument(source.body.binding(home).type, 0);
     const cursor = frame.temporary(new Type("uint"), indexRole.names(null));
     const outer = frame.type;
     frame.type = frame.routine.variables[cursor].type;
@@ -361,7 +363,7 @@ export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first:
     const step = frame.add(new Syntax(["", "++"], [index]));
     const block = frame.routine.child();
     frame.routine.enter(block);
-    const value = elementOf(frame, base, index, true, true);
+    const value = elementOf(frame, source, base, new ElementUse(index, element, true, true));
     const append = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
     frame.emit(new Evaluate(append));
     frame.routine.leave();
@@ -370,13 +372,14 @@ export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first:
     frame.emit(new For(begin, test, next, block));
 }
 
-export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+export function collectTail(frame: mut<Frame>, source: Source, base: uint32, rest: BindingRef, first: uint32): void {
+    const home = frame.homes.local(rest);
     const type = frame.routine.variables[home].type;
     const from = frame.routine.expressionTypes[base];
     if (!from.inlineStorage.isEmpty() && type.listForm.isEmpty()) {
         const empty = frame.add(new Syntax(["default"], []));
         frame.emit(new Declare(home, empty, false));
-        appendTail(frame, base, home, first);
+        appendTail(frame, source, base, rest, first);
         return;
     }
     if (type.listForm.isEmpty() && from.block && from.listForm.isEmpty()) {
@@ -409,6 +412,12 @@ export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop:
 }
 
 // The number that the loop declares and its step assigns can stand in the header.
+// A statement that C# admits between the semicolons of a for loop, without a comment of its own.
+export function headerPart(frame: Frame, position: uint32): boolean {
+    const row: borrow<Statement> = frame.routine.statements[position];
+    return is<Declare | Evaluate | Assign>(row) && !frame.routine.statementNotes.containsKey(position);
+}
+
 export function headerLocal(frame: Frame, source: Source, node: Loop<Use>): uint32 | null {
     const initial = node.initial;
     const step = node.step;

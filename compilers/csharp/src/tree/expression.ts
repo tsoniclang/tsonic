@@ -386,11 +386,14 @@ export class Widening {
     readonly source: Operand;
     readonly destination: Type | null;
     tags: uint32[];
+    // The numbers of the same alternatives in the destination.
+    targets: uint32[];
     constructor(source: owned<Operand>, destination: Type | null) {
         this.source = move(source);
         this.destination = destination;
         this.nullableSource = false;
         this.tags = [];
+        this.targets = [];
     }
 }
 

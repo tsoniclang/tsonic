@@ -27,6 +27,7 @@ import {
     sequenceType,
     taskType,
     workType,
+    WorkForm,
     plainBinding,
     itemType,
 } from "./typing.js";
@@ -253,7 +254,8 @@ export class Layout {
 
     worker(this: mut<Layout>, program: Program, payload: TypeId, pooled: boolean): Type | null {
         const start = this.structs.len();
-        const entry = workType(this.shapes, null, new Written(null, payload, 0), pooled ? "Entry" : "Dedicated");
+        const form = new WorkForm(pooled ? "Entry" : "Dedicated", "");
+        const entry = workType(this.shapes, null, new Written(null, payload, 0), form);
         if (!program.types.kind(payload).same(kindNever) && !this.element(program, entry, payload)) {
             return null;
         }

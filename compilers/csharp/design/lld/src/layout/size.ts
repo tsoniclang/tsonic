@@ -12,12 +12,17 @@ import { type Declarations } from "./platform.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 
+function openLists(program: Program, selected: Selection, routines: Routines): Set<uint32> {
+    design();
+}
+
 /** [lld] Choose one CLR layout per closed representation. Use binding.storage.requiresBacking. Never propagate list needs across loans. */
 export class ShapeTable {
     /** [lld] The selected field cells are known before member grouping. Use them for each call and declaration. */
     loanCells: Set<uint32>;
     /** [lld] One stem per closed type, shared by its whole end and pending action. */
     endNames: Map<uint32, string>;
+    formNames: Map<uint32, string>;
     generics: Generics;
     interiors: PairIndex;
     readonly routines: origins<Routines, program | selected>;

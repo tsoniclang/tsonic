@@ -22,7 +22,7 @@ import {
 import type { ResultBinding } from "@types/rows/origins";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { Type } from "../tree/type.js";
+import { Type, unionLoanType } from "../tree/type.js";
 import { kindString, kindSlice, kindCallable, kindInterface } from "@types/domains/domains";
 import { absence, nullablePayload, tagged } from "./union.js";
 
@@ -234,7 +234,8 @@ export function selectedResult(groups: Representatives, type: Type, result: Resu
 
 // A loan of a union with its own descriptor keeps what it is a loan of.
 export function unionLoan(type: Type): Type {
-    let result = new Type("global::Tsonic.Runtime.UnionLoan");
+    let result = unionLoanType();
+    result.product = type.union ? type.product : null;
     result.declared = type.declared;
     result.closed = type.closed;
     result.scope = type.scope;
@@ -243,8 +244,7 @@ export function unionLoan(type: Type): Type {
 
 // A binding is a loan itself, so it is a value, and so is an optional one.
 export function bindingLoan(type: Type): boolean {
-    const binding = "global::Tsonic.Runtime.Binding";
-    return !type.argument && (type.keyword === binding || (type.optional && type.viewItem === binding));
+    return !type.argument && (type.binding || type.optionalBinding);
 }
 
 export function lendsOptional(type: Type): boolean {
@@ -317,9 +317,10 @@ export function storedInput(shapes: Shapes, body: SelectedBody, id: BindingRef, 
         !(
             input.mode.read() &&
             ((type.scalar && !storage.addressRequired && !storage.escapes) ||
+                type.nullable() ||
                 type.borrowed ||
-                type.keyword === "global::Tsonic.Runtime.Binding" ||
-                type.keyword === "global::Tsonic.Runtime.UnionLoan")
+                type.binding ||
+                type.unionLoan)
         )
     );
 }

@@ -6,7 +6,7 @@ import type { ParameterRule, InputRules } from "@source/external";
 import type { TypeId, PassingMode } from "@types/rows/type-rows";
 import { kindCallable, kindList, kindString } from "@types/domains/domains";
 import type { Layout } from "../layout/layout.js";
-import { Type } from "../tree/type.js";
+import { bindingType } from "../tree/type.js";
 import { DelegateCall, Transport } from "../tree/binding.js";
 import { transport } from "./arguments.js";
 
@@ -57,7 +57,7 @@ function exported(program: Program, id: TypeId, mode: PassingMode, later: boolea
     if (native === null || (later && !mode.owned())) {
         return null;
     }
-    let type = new Type("global::Tsonic.Runtime.Binding");
+    let type = bindingType();
     type.borrowed = mode.read();
     let slot = new Transport(type, type, 0, native);
     slot.callback = id.position;
@@ -97,7 +97,7 @@ function singleMethod(program: Program, id: TypeId, consuming: boolean): Transpo
         }
         args.push(part.keyword);
     }
-    let type = new Type("global::Tsonic.Runtime.Binding");
+    let type = bindingType();
     type.borrowed = true;
     let slot = new Transport(type, type, 0, name(args, result.keyword));
     slot.callback = id.position;
@@ -118,7 +118,7 @@ export function hostInput(program: Program, id: TypeId, mode: PassingMode): Tran
     if (selected === null) {
         return null;
     }
-    const binding = new Type("global::Tsonic.Runtime.Binding");
+    const binding = bindingType();
     let slot = new Transport(binding, binding, 0, selected.native);
     slot.callback = id.position;
     slot.conversion = method ? "Delegate" : "LentDelegate";
@@ -189,7 +189,7 @@ export function callback(
     if (block === null) {
         return null;
     }
-    let slot = new Transport(block, new Type("global::Tsonic.Runtime.Binding"), 0, native);
+    let slot = new Transport(block, bindingType(), 0, native);
     slot.callback = item.position;
     slot.retained = rules.calls.later;
     slot.conversion = "Delegates";
@@ -259,7 +259,7 @@ export class Results {
         let call = new DelegateCall(id.position, native, output);
         call.inputs = move(inputs);
         this.calls.push(move(call));
-        const binding = new Type("global::Tsonic.Runtime.Binding");
+        const binding = bindingType();
         let value = new Transport(binding, binding, 0, native);
         value.conversion = "Delegate";
         return value;

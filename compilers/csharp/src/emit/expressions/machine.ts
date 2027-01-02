@@ -1,3 +1,4 @@
+import type { Generics } from "../../layout/generic/classes.js";
 import { expressionType, itemSlot } from "../types/declared.js";
 import { type Shapes } from "../../layout/size.js";
 import { elementEnd } from "../../layout/typing.js";
@@ -80,10 +81,11 @@ export function emitMachine(
         if (action.name === "Pop") {
             const home = listPlace(frame, source, call, values[0]);
             const element = source.program.types.argument(target.type, 0);
-            let item = new OptionalElement(home, null, frame.type, armTag(source.program, element));
+            const generics: borrow<Generics> = source.layout.shapes.table.generics;
+            let item = new OptionalElement(home, null, frame.type, armTag(source.program, generics, element, element));
             if (tagged(source.program, element)) {
                 for (let i: uint32 = 0; i < source.program.types.memberCount(element); i += 1) {
-                    item.tags.push(armTag(source.program, source.program.types.member(element, i)));
+                    item.tags.push(armTag(source.program, generics, element, source.program.types.member(element, i)));
                 }
             }
             return frame.add(move(item));

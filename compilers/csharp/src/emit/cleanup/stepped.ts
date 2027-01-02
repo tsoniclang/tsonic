@@ -51,7 +51,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, used:
         step.authored = layout.shapes.table.endNames[id];
         if (!step.result.emptyArray) {
             step.element = element.position;
-            step.elementBinding = armType(layout.shapes, element).keyword === "global::Tsonic.Runtime.Binding";
+            step.elementBinding = armType(layout.shapes, element).binding;
         }
         if (layout.shapes.selected.facts.needsExecutorRelease(type)) {
             step.executor = layout.executor;

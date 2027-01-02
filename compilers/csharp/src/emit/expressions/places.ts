@@ -1,3 +1,4 @@
+import { armType } from "../../layout/typing.js";
 import {
     type Frame,
     callOnly,
@@ -61,7 +62,7 @@ import { MachineTarget, projection as lentPart } from "@core/operations/machine"
 import { Variable } from "../../tree/routine.js";
 import { unionRead, deliverValue, tagSource } from "../values/union.js";
 import { Declare } from "../../tree/statement.js";
-import { carried, retainedLoan } from "../../layout/loan.js";
+import { carried, retainedLoan, unionLoan } from "../../layout/loan.js";
 
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
     let value = root;
@@ -97,13 +98,10 @@ export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: Ty
             use.save === null && tagged(source.program, source.body.expression(use.expression).type)
                 ? tagSource(frame, value)
                 : value;
-        return unionRead(frame, source, use, original);
+        return unionRead(frame, source, use, original, unionLoan(armType(source.layout.shapes, type)));
     }
     const native = frame.routine.expressionTypes[value];
-    if (
-        use.mode.read() &&
-        (native.union || optionalForm(native) || native.keyword === "global::Tsonic.Runtime.UnionLoan")
-    ) {
+    if (use.mode.read() && (native.union || optionalForm(native) || native.unionLoan)) {
         const outer = frame.type;
         const arm = armOf(frame, source, value, type);
         frame.type = outer;
@@ -130,7 +128,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     }
     const item = loaded(frame, value);
     const type = frame.routine.expressionTypes[item];
-    if (type.keyword === "global::Tsonic.Runtime.UnionLoan" && is<CopyValue>(use.access)) {
+    if (type.unionLoan && is<CopyValue>(use.access)) {
         const supplied = source.body.expression(use.expression).type;
         const owner = expressionType(source.layout.shapes, frame.scopes, source.body, use.expression);
         if (!owner.union) {
@@ -216,11 +214,11 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         input.view &&
         frame.routine.variables[index].type.view &&
         (!input.stackOnly || !retainedLoan(source.layout.shapes.table.routines.groups, destination.storage));
-    const keepUnion = input.keyword === "global::Tsonic.Runtime.UnionLoan" && frame.routine.variables[index].type.union;
+    const keepUnion = input.unionLoan && frame.routine.variables[index].type.union;
     if (
         (input.address || keepSlice || keepUnion) &&
         !destination.mode.owned() &&
-        frame.routine.variables[index].type.keyword !== "global::Tsonic.Runtime.UnionLoan"
+        !frame.routine.variables[index].type.unionLoan
     ) {
         const existing = frame.routine.variables[index];
         let descriptor = new Variable(input, "", existing.scope);
@@ -230,8 +228,8 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         frame.routine.variables[index] = descriptor;
     }
     const target = frame.routine.variables[index].type;
-    if (target.keyword === "global::Tsonic.Runtime.UnionLoan") {
-        initial = unionRead(frame, source, use, value);
+    if (target.unionLoan) {
+        initial = unionRead(frame, source, use, value, target);
     } else if (optionalForm(target) || (target.union && destination.mode.owned())) {
         const original = source.body.expression(use.expression).type;
         initial = deliverValue(frame, source, new Conversion(original, destination.type), value, target);

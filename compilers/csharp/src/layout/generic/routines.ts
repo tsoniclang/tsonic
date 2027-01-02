@@ -39,6 +39,11 @@ import type { Definitions, Representatives } from "@program/targets/definitions"
 import { Dependence, instanceTarget, Needs } from "@program/targets/parameters/dependence";
 import { routineSubject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
+import { independent } from "@program/targets/arrows";
+import { writtenArrows } from "./arrows.js";
+import type { AppliedPolicies } from "./applied.js";
+import { Asking } from "./asking.js";
+import type { OpenCall } from "./contracts.js";
 import { Required, Caller } from "./required.js";
 import { Written } from "../scopes.js";
 import { StoredForms } from "./stored.js";
@@ -54,7 +59,8 @@ class Forms {
         this.natives = move(operations);
         this.required = new Required(program, selected, definitions);
         this.stored = new StoredForms(program, selected, definitions);
-        this.limits = new Limits(program, definitions);
+        const policies = this.required.applied(program, selected, definitions);
+        this.limits = new Limits(program, definitions, new Asking(program, selected, definitions, move(policies)));
     }
 }
 
@@ -66,6 +72,8 @@ export class Routines {
     private readonly closed: Uint32Vector;
     // By the first instance of a body: whether all its applications need the executor of the caller, or some of them.
     private readonly callers: Uint32Vector;
+    // By arrow: the one that is written for it.
+    private readonly arrows: Uint32Vector;
     // By instance: the place of its physical form among those of its function, and zero for the plain one.
     private readonly physical: Uint32Vector;
 
@@ -98,6 +106,9 @@ export class Routines {
         }
         const dependence = new Dependence(program, selected, definitions, move(needs));
         let moved = true;
+        if (forms.limits.asking.choose(program, selected, definitions, dependence)) {
+            closeMore(program, selected, definitions, forms, closed);
+        }
         while (moved) {
             moved = false;
             for (let i: uint32 = 0; i < count; i += 1) {
@@ -112,15 +123,13 @@ export class Routines {
                     moved = true;
                 }
             }
+            if (!moved && forms.limits.asking.policies.refuse(closed)) {
+                moved = true;
+                closeMore(program, selected, definitions, forms, closed);
+            }
             if (!moved && closedHooks(program, selected, definitions, closed, forms)) {
                 moved = true;
-                for (let i: uint32 = 0; i < count; i += 1) {
-                    const id = new Id<InstanceKey>(i);
-                    const open = closed.at(i) === 0 && selected.facts.index.body(i);
-                    if (open && !shared(program, selected, definitions, forms, id)) {
-                        closed.replace(i, 1);
-                    }
-                }
+                closeMore(program, selected, definitions, forms, closed);
             }
             if (!moved) {
                 groups = grouped(program, definitions, forms.stored, closed, ranks);
@@ -129,6 +138,7 @@ export class Routines {
         }
         this.physical = physicalForms(program, selected, forms.stored, closed);
         this.callers = callers(selected, groups, count);
+        this.arrows = writtenArrows(program, selected, groups);
         this.forms = move(forms);
         this.groups = move(groups);
         this.dependence = move(dependence);
@@ -167,10 +177,26 @@ export class Routines {
         return this.closed.count() + 1 + number;
     }
 
+    // The call that names the parameters of such a member. Null if it has only the own type.
+    openCall(member: uint32): borrow<OpenCall | null, this> {
+        const count = this.closed.count();
+        return member <= count ? null : this.forms.required.open(member - count - 1);
+    }
+
     // The function that stands for such a member. Null for the member of a chosen function.
     sample(member: uint32): Id<InstanceKey> | null {
         const count = this.closed.count();
         return member <= count ? null : this.forms.required.samples[member - count - 1];
+    }
+
+    // The classes with one policy for all their applications.
+    policies(): borrow<AppliedPolicies, this> {
+        return this.forms.limits.asking.policies;
+    }
+
+    // The place of such a member among those of the interfaces.
+    answering(member: uint32): uint32 {
+        return member - this.closed.count() - 1;
     }
 
     // The function with which this type answers.
@@ -184,7 +210,11 @@ export class Routines {
 
     // The number of the body that is written for this one.
     first(number: uint32): uint32 {
-        return number < this.closed.count() ? this.groups.routine(new Id<InstanceKey>(number)).position : number;
+        const count = this.closed.count();
+        if (number < count) {
+            return this.groups.routine(new Id<InstanceKey>(number)).position;
+        }
+        return number - count < this.arrows.count() ? count + this.arrows.at(number - count) : number;
     }
 
     // One body serves all applications, so it takes the executor if one of them needs it.
@@ -229,7 +259,7 @@ export class Routines {
     body(selected: Selection, number: uint32): borrow<SelectedBody, this | selected> {
         return number < this.closed.count()
             ? this.groups.implementation(selected, this.groups.routine(new Id<InstanceKey>(number)))
-            : selected.body(number, new Host());
+            : selected.body(this.first(number), new Host());
     }
 }
 
@@ -394,6 +424,22 @@ function written(program: Program, selected: Selection, number: uint32, closed: 
     return routineSubject(program, selected, id).count === 0 ? null : program.instance(id).origin.node.position;
 }
 
+// A limit is new, so bodies that could be written with their parameters before may need closed types.
+function closeMore(
+    program: Program,
+    selected: Selection,
+    definitions: Definitions,
+    forms: Forms,
+    closed: mut<Uint32Vector>,
+): void {
+    for (let i: uint32 = 0; i < closed.count(); i += 1) {
+        const open = closed.at(i) === 0 && selected.facts.index.body(i);
+        if (open && !shared(program, selected, definitions, forms, new Id<InstanceKey>(i))) {
+            closed.replace(i, 1);
+        }
+    }
+}
+
 // The body with the most exits and ends comes first. It has every step that one of the others needs.
 function rank(program: Program, selected: Selection, id: Id<InstanceKey>): uint32 {
     const subject = routineSubject(program, selected, id);
@@ -444,12 +490,20 @@ function shared(
             !spellable(program, source, limits, new Written(source.expression(id, ref), row.type, 0)) ||
             !answered(program, source, forms.required, id, ref) ||
             computes(program, source, body, id, row.kind) ||
-            !callable(program, source, caller, ref, forms.natives)
+            !callable(program, source, caller, ref, forms.natives) ||
+            composes(program, source, limits, caller, ref)
         ) {
             return false;
         }
     }
     return true;
+}
+
+// Whether the body gives Wrap<K> to a parameter whose policy has more than copy and end.
+function composes(program: Program, source: Definitions, limits: Limits, caller: Caller, ref: ExpressionRef): boolean {
+    const target = instanceTarget(caller.body.expression(ref).kind);
+    const key = target === null ? null : source.call(caller.id, ref);
+    return target !== null && key !== null && limits.asking.call(program, target, key);
 }
 
 // A function of an interface is a member of the policies, or the body stays closed.
@@ -528,7 +582,8 @@ function callable(
     const id = caller.id;
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = caller.body.expression(ref).kind;
     if (is<FunctionValue<Use>>(kind)) {
-        return false;
+        const arrow = kind.functionId;
+        return is<Id<ClosureKey>>(arrow) && !dependent(program, source, id, ref) && independent(program, arrow);
     }
     if (!is<Call<Use, Invocation>>(kind)) {
         return true;

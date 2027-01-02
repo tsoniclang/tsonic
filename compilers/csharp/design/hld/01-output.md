@@ -115,10 +115,13 @@ Check the remaining files against this list in both directions.
         entry.test.mjs
         generics/
           absence.test.mjs
+          bounds.test.mjs
           ends.test.mjs
           forms.test.mjs
           products.test.mjs
+          shared-bodies.test.mjs
           tasks.test.mjs
+          unions.test.mjs
         one-definition.test.mjs
         nominal-members.test.mjs
         keywords.test.mjs

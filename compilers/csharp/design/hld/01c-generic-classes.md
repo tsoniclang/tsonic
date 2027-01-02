@@ -91,6 +91,15 @@ Assignment replaces a value whose end has nothing to do. A value of a parameter 
 
 A union with parameters is one struct as well: `Result<T, TItems>` for `type Result<T> = Ok<T> | Bad`. An alternative has the name of its class, `ok` and `UnionTag.Ok`, unless the written unions contain two applications of that class. The tag is the one of the first application, so all applications read and write the same number. `UnionLoan.From` and `UnionLoan.Snapshot` have the parameters of the union.
 
+**The number of an alternative.** It belongs to the class, not to the application: `One<uint>` and `One<string>` have the same `UnionTag.One`, since one struct and one function body stand for both. A union with two applications of one class, such as `One<int32> | One<string>`, gives each of the two its own number. A value is tested with the numbers of the struct or the loan that it is in, also where its type is narrower at that point. If a loan goes to a union that numbers an alternative in another way, `UnionLoan.Renumber` gives it the number of that union and keeps its place:
+
+    function both(x: One<int32> | One<string> | Bad): uint32 { … }
+    function lend(x: One<int32> | Bad): uint32 { return both(x); }
+
+    return Both(x.Renumber(12U, 13U));
+
+`layout/union.ts` decides the number (`armTag`, and `storedTag` for a value that exists already).
+
 ## Native requirement calls under rule 62
 
 A shared body calls a function of an interface through the policy of the parameter, as it does for a chosen function ([below](#what-a-policy-adds-for-its-type)):
@@ -112,7 +121,45 @@ A shared body calls a function of an interface through the policy of the paramet
 
 This is the only form. A struct constraint such as `where R : struct, IStep` cannot serve a number, a text or a class of another assembly, so it would need a second form beside it. .NET compiles the body for each struct policy and calls the function directly. There is no interface object, no allocation and no dynamic lookup. `value` goes by `ref` if the function changes it and by `in` otherwise.
 
-The member takes its inputs and its result from a function that answers. All types that answer have to agree on them. Only the own type can differ, where it stands alone: `merge(other: this)`. A body keeps its closed types if they do not agree, if the function has type parameters of its own, if it needs the executor, or if the type is a class with one shared object.
+The member takes its inputs and its result from a function that answers. All types that answer have to agree on them. The own type can differ, where it stands alone: `merge(other: this)`, and the parameters of the interface can. A body keeps its closed types if they do not agree, if the function has type parameters of its own, if it needs the executor, or if the type is a class with one shared object.
+
+**An interface with parameters.** The bound can name other parameters of the function, such as `R extends Rule<K, V>`. The interface of the member then has these parameters too, after the own type and with the policies that its signature needs:
+
+    interface Rule<K, V> { take(this: mut<this>, facts: mut<Facts<K, V>>, n: uint32): boolean; }
+    function run<K, V, R extends Rule<K, V>>(rule: mut<R>, facts: mut<Facts<K, V>>): boolean { return rule.take(facts, 1); }
+
+    internal interface TakeItems<R, K, V, VItems> where VItems : struct, Items<V>
+    {
+        static abstract bool Take(ref R self, ref Facts<K, V, VItems> facts, uint n);
+    }
+
+    internal static bool Run<K, V, R, VItems, RItems>(ref R rule, ref Facts<K, V, VItems> facts)
+        where VItems : struct, Items<V> where RItems : struct, Items<R>, TakeItems<R, K, V, VItems>
+    {
+        return RItems.Take(ref rule, ref facts, 1U);
+    }
+
+Shared supplies the open signature of every such call with its requirement. The names of the parameters are those of the first function that makes the call. Two calls share one member if their bounds are applications of the same interface and agree on each argument that is a closed type. Each other argument of the bound is one parameter of the calling function, and no parameter stands there twice.
+
+A value of such a parameter goes to the member as `in V` for reading, as `ref V` for changing and as `V` for keeping it. The policy of a closed type writes its closed types at the same places and passes the input on.
+
+A body keeps its closed types under the reason of a named limit in these cases: an argument of the bound is a composed type such as `K[]`, the signature contains `V | null` or a fixed array of a parameter, or the function returns a loan of a type with parameters.
+
+**A generic class that answers for an interface.** All applications of the class share one policy. It has the parameters of the class and passes them on:
+
+    class Wrap<K, R extends Rule<K, uint32>> implements Rule<K, uint32> { rule: R; take(key: K, value: uint32): uint32 { … } }
+    function both<K, R extends Rule<K, uint32>>(rule: Wrap<K, R>, key: K): uint32 { return run(rule, key, 3); }
+
+    internal readonly struct ItemsWrap<K, R, RItems> : Items<Wrap<K, R, RItems>>, TakeItems<Wrap<K, R, RItems>, K, uint>
+        where RItems : struct, Items<R>, TakeItems<R, K>
+
+So `both` has one body, which calls `Run<K, uint, Wrap<K, R, RItems>, ItemsWrap<K, R, RItems>>`. The parameters of the interface are read from the function of the class that answers. The class keeps one policy for each closed type if that function needs closed types itself, or if its signature gives a composed type for a parameter of the interface. Then a body that gives `Wrap<K, R>` to such a parameter also keeps its closed types. `layout/generic/applied.ts` collects these classes, and `layout/generic/asking.ts` the parameters whose policies have such a member. A function chosen for each closed type, such as `hash`, has no generic form: its callers keep closed types when they give it a composed type.
+
+**Arrows.** An arrow in which no type, call or requirement names a parameter is written once for all applications of the function around it. The environment, the dispatch and the calls then name the arrow of the body that is written (`layout/generic/arrows.ts`). An arrow that names a parameter keeps the function around it closed.
+
+**Native operations that only keep their inputs.** The constructor of `Allocation<H, T>` keeps its values and ends none of them, so its call has no executor. The target states this with `ExternalForms.settle`, and the need of an argument for the executor does not separate the callers.
+
+**Closed bodies.** A body with closed types asks for no policy of a parameter.
 
 A C# signature has no failure mode. A selected failure keeps its local cleanup and handler. Where the written body has a continuation for an end that is total in one application, the same handler stands there and never runs.
 

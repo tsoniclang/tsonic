@@ -81,17 +81,21 @@ import {
     handoff,
     invoke,
     argumentBody,
+    inputOf,
+    madeForPlace,
+    changingPlace,
+    settleEarlier,
     dispatchLocation,
     presentLeft,
     startBackground,
 } from "./calls.js";
-import { retainedLoan, storedInput, unionInput, optionalLoan, lendsOptional } from "../../layout/loan.js";
+import { retainedLoan, storedInput, unionInput, unionLoan, optionalLoan, lendsOptional } from "../../layout/loan.js";
 import { fieldAt } from "../../layout/class.js";
 import { fieldOf, sharedField, armOf } from "../values/place.js";
 import { tagged, absence, sameStruct, nullablePayload } from "../../layout/union.js";
 import { deliverValue, presence, test, widenValue, unionRead } from "../values/union.js";
 import { eventAt } from "../frame/events.js";
-import { elementOf, beginAggregate, array, sliceOf } from "../values/array.js";
+import { elementOf, ElementUse, beginAggregate, array, sliceOf } from "../values/array.js";
 import { conversion, binaryNumber, unaryNumber, comparison } from "../values/number.js";
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
@@ -245,7 +249,7 @@ export function writeTarget(
     const groups: borrow<Representatives> = source.layout.shapes.table.routines.groups;
     if (saved !== null && retainedLoan(groups, source.body.binding(saved).storage)) {
         const home = frame.routine.variables[frame.homes.local(saved)];
-        frame.storedResult = new StoredResult(home.type.keyword === "global::Tsonic.Runtime.UnionLoan");
+        frame.storedResult = new StoredResult(home.type.unionLoan);
     }
     const earlier = frame.received;
     const initializing = frame.initializing;
@@ -301,11 +305,12 @@ export function writeProjection(
         callOnly(frame, receiver);
         const index = writeUse(frame, source, part.selector);
         const event = eventAt(source.body, part.bounds);
-        const checked = checkedElement(frame, source, event, receiver, index);
-        return checked ?? elementOf(frame, receiver, index, false, writable);
+        const element = source.program.types.argument(source.body.expression(node.base.expression).type, 0);
+        const read = new ElementUse(index, element, false, writable);
+        return checkedElement(frame, source, event, receiver, read) ?? elementOf(frame, source, receiver, read);
     }
     if (is<SharedField>(part)) {
-        return sharedField(frame, source, receiver, part);
+        return sharedField(frame, source, receiver, part, source.body.expression(node.base.expression).type);
     }
     if (is<ArmValue>(part)) {
         return armOf(frame, source, receiver, part.type);
@@ -640,10 +645,7 @@ export function writeFunctionValue(
             value = writeStoredLoan(frame, source, use);
         } else {
             const observed = writeUse(frame, source, use);
-            value =
-                formal.type.keyword === "global::Tsonic.Runtime.UnionLoan"
-                    ? unionRead(frame, source, use, observed)
-                    : observed;
+            value = formal.type.unionLoan ? unionRead(frame, source, use, observed, formal.type) : observed;
         }
         const home = captureHome(frame, value, source.body.expression(use.expression).names);
         result.captures.push(home);
@@ -682,6 +684,9 @@ export function writeCall(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         }
     }
     for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
+        if (madeForPlace(frame, source, id, node, i)) {
+            settleEarlier(frame, values);
+        }
         const value = writeArgument(frame, source, id, node, i);
         if (!eventAt(source.body, rowAt(node.inputs, i).observe).reachable) {
             frame.places = pending;
@@ -726,7 +731,7 @@ function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | n
         target !== null
             ? writeInto(frame, source, use, target, frame.type)
             : storage !== null && storage.payload && frame.type.union && use.mode.read()
-              ? writeUnionLoan(frame, source, use)
+              ? writeUnionLoan(frame, source, use, unionLoan(frame.type))
               : writeStoredLoan(frame, source, use);
     const reference = target !== null && use.mode.mutable() && !frame.type.view ? "ref " : "";
     return finishValue(frame, source, point, value, reference);
@@ -761,7 +766,7 @@ export function writeArgument(
         if (destination === null) {
             return writeUse(frame, source, use);
         }
-        const element = elementSlot(source, frame.scopes, node.receiver, destination);
+        const element = index === 0 ? null : elementSlot(source, frame.scopes, rowAt(node.inputs, 0), destination);
         const wanted = element ?? storedSlot(source, frame.scopes, id, use, destination);
         return writeInto(frame, source, use, destination, wanted);
     }
@@ -775,11 +780,7 @@ export function writeArgument(
     let interior = false;
     if (number !== null) {
         const body = source.layout.shapes.body(number);
-        const receiver = body.signature.receiver;
-        const formalInput =
-            listed && index === 0 && receiver !== null
-                ? receiver
-                : rowAt(body.signature.parameters, listed ? index - 1 : index);
+        const formalInput = inputOf(body, listed, index);
         const input = body.binding(formalInput);
         const slot = is<Id<InstanceKey>>(target)
             ? formalSlot(source, frame.scopes, id, target, new Passed(type, formalInput, null))
@@ -820,10 +821,7 @@ export function writeArgument(
     }
     const value = writeUse(frame, source, use);
     const placed = inputPlace(frame, source, use, type, value);
-    if (interior) {
-        frame.routine.expressionTypes[placed].interior = true;
-    }
-    return placed;
+    return interior ? changingPlace(frame, source, use, placed) : placed;
 }
 
 export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
@@ -886,9 +884,9 @@ export function initialValue(frame: mut<Frame>, source: Source, item: Initialize
     if (storage.address) {
         return writeStoredLoan(frame, source, item.value);
     }
-    if (storage.keyword === "global::Tsonic.Runtime.UnionLoan") {
+    if (storage.unionLoan) {
         const value = writeUse(frame, source, item.value);
-        return unionRead(frame, source, item.value, value);
+        return unionRead(frame, source, item.value, value, storage);
     }
     return writeInto(frame, source, item.value, field.type, storage);
 }
@@ -924,7 +922,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
     let right = stopped
         ? writeUse(frame, source, fallback)
         : borrowed
-          ? writeUnionLoan(frame, source, fallback)
+          ? writeUnionLoan(frame, source, fallback, outputType)
           : writeInto(frame, source, fallback, result, outputType);
     if (stopped) {
         finishNever(frame, right);
@@ -956,7 +954,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
         return done;
     }
     const extracted = borrowed
-        ? unionRead(frame, source, left, held)
+        ? unionRead(frame, source, left, held, outputType)
         : tagged(source.program, result)
           ? deliverValue(frame, source, new Conversion(original, result), held, outputType)
           : armOf(frame, source, held, result);
@@ -964,8 +962,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
     frame.routine.leave();
     const liveType = frame.routine.expressionTypes[live];
     const descriptors =
-        liveType.keyword === "global::Tsonic.Runtime.UnionLoan" &&
-        (stopped || frame.routine.expressionTypes[right].keyword === liveType.keyword);
+        liveType.unionLoan && (stopped || frame.routine.expressionTypes[right].keyword === liveType.keyword);
     const target = descriptors || !liveType.listForm.isEmpty() ? liveType : outputType;
     frame.type = target;
     if (stopped) {
@@ -1041,7 +1038,7 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     return frame.add(move(choice));
 }
 
-export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
+export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use, wanted: Type): uint32 {
     const operand = writeReceiver(frame, source, use, use.mode.mutable(), new StoredResult(true));
-    return unionRead(frame, source, use, operand);
+    return unionRead(frame, source, use, operand, wanted);
 }

@@ -335,7 +335,7 @@ export class Symbols {
         for (let i: uint32 = 1; i < parts.len(); i += 1) {
             const part = parts[i];
             const id = runtimeHead(part);
-            result += (id.isEmpty() || id.contains(".") ? prefix : this.runtimePrefix(id)) + part;
+            result += (id.isEmpty() ? prefix : this.runtimePrefix(id)) + part;
         }
         return result;
     }

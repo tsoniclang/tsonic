@@ -2,7 +2,7 @@ import { blockKind, nativeBlock, wide } from "./backing.js";
 import { typed } from "./generic/spelling.js";
 import { type InstanceKey } from "@core/storage/key";
 import { type Facts } from "@program/targets/selection/facts";
-import { argumentsOf } from "./application.js";
+import { formKey, argumentsOf } from "./application.js";
 import { routineSubject } from "@program/targets/parameters/subject";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
@@ -38,7 +38,7 @@ import { shapeOf, Written } from "./scopes.js";
 import { nameStorage, separate, Shapes, ShapeTable } from "./size.js";
 import { aggregateType, armType, plainType, itemType } from "./typing.js";
 import { carrierName, nullablePayload, payloadNames, tagged } from "./union.js";
-import type { Generics } from "./generic/classes.js";
+import { type GenericForm, Generics } from "./generic/classes.js";
 
 export function scalarLiteral(value: Scalar): Literal | null {
     const type = plainType(value.kind);
@@ -194,6 +194,7 @@ export function prepareShapes(
     namePolicies(program, selected, table, used);
     table.payloads = payloadNames(
         program,
+        table.generics,
         selected.facts.names,
         products,
         formNames(program, table.generics, products),
@@ -365,6 +366,20 @@ function namePolicies(program: Program, selected: Selection, table: mut<ShapeTab
                 policy = distinct(stem, stemsForEnds);
             }
             table.endNames.set(i, policy);
+        }
+    }
+    for (let i: uint32 = 0; i < table.generics.count(); i += 1) {
+        const form: borrow<GenericForm> = table.generics.at(i);
+        const key = formKey(program, table.definitions, form.type);
+        if (table.generics.policies.shared(key).len() !== 0) {
+            const stem = identifierKey(
+                className(title(formStem(program, selected, table.definitions, form.type), true)),
+            );
+            let policy = distinct(stem, stemsForEnds);
+            while (used.contains("Items" + policy)) {
+                policy = distinct(stem, stemsForEnds);
+            }
+            table.formNames.set(i, policy);
         }
     }
 }

@@ -70,19 +70,6 @@ export class GenericForm {
         return move(result);
     }
 
-    constraints(): string {
-        let text = constraints(this.names);
-        for (const row of this.extras) {
-            if (!row.policy.isEmpty()) {
-                text += ` where ${row.policy} : struct, global::Tsonic.Runtime.Items<${row.name}>`;
-            }
-        }
-        if (!this.hook.isEmpty()) {
-            text += ` where ${this.hook} : struct, global::Tsonic.Runtime.EndHook<${this.definition()}>`;
-        }
-        return text;
-    }
-
     extra(field: uint32): ExtraParameter | null {
         for (const row of this.extras) {
             if (row.field === field) {
@@ -114,17 +101,6 @@ function parameterNames(names: NativeParameter[], extras: ExtraParameter[]): str
         }
     }
     return move(result);
-}
-
-// where KItems : struct, Items<K>
-export function constraints(names: NativeParameter[]): string {
-    let text = "";
-    for (const row of names) {
-        if (!row.policy.isEmpty()) {
-            text += ` where ${row.policy} : struct, global::Tsonic.Runtime.Items<${row.name}>${row.bounds}`;
-        }
-    }
-    return text;
 }
 
 // Every generic declaration of the program, selected before the closed layouts.
@@ -173,18 +149,6 @@ export class Generics {
             }
         }
         throw new Error("Missing a policy member");
-    }
-
-    // EqualItems<K>, CompilerServices.HashItems<K>
-    bounds(members: uint32[], name: string): string {
-        let text = "";
-        for (const member of members) {
-            text +=
-                member === 0
-                    ? `, global::Tsonic.Runtime.EqualItems<${name}>`
-                    : `, CompilerServices.${this.member(member)}Items<${name}>`;
-        }
-        return text;
     }
 
     form(type: TypeId): borrow<GenericForm | null, this> {
@@ -249,13 +213,12 @@ export class Generics {
             }
             const source = rowAt(formals, at).name;
             if (!typed(program, subject.actual(program, i))) {
-                names.push(new NativeParameter("", "", "", declaration.position, at));
+                names.push(new NativeParameter("", "", declaration.position, at));
                 continue;
             }
             const name = distinct(title(source ?? `T${at + 1}`, this.style), taken);
             const policy = this.policies.has(declaration.position, at) ? distinct(name + "Items", taken) : "";
-            const bounds = this.bounds(this.policies.bounds(declaration.position, at), name);
-            names.push(new NativeParameter(name, policy, bounds, declaration.position, at));
+            names.push(new NativeParameter(name, policy, declaration.position, at));
         }
         return move(names);
     }
@@ -289,14 +252,13 @@ export class Generics {
             const omitted = routines.omits(use[i].declaration, use[i].position);
             const native =
                 !omitted && typed(program, use[i].actual.type) ? distinct(title(sources[i], this.style), taken) : "";
-            names.push(new NativeParameter(native, "", "", use[i].declaration, use[i].position));
+            names.push(new NativeParameter(native, "", use[i].declaration, use[i].position));
         }
         for (let i: uint32 = 0; i < names.len(); i += 1) {
             const name = names[i].name;
             if (!name.isEmpty() && this.policies.has(use[i].declaration, use[i].position)) {
-                const bounds = this.bounds(this.policies.bounds(use[i].declaration, use[i].position), name);
                 const policy = distinct(name + "Items", taken);
-                names[i] = new NativeParameter(name, policy, bounds, use[i].declaration, use[i].position);
+                names[i] = new NativeParameter(name, policy, use[i].declaration, use[i].position);
             }
         }
         let extras: ExtraParameter[] = [];

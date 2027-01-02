@@ -44,18 +44,9 @@ export class GenericForm {
         design();
     }
 
-    /** [lld] where KItems : struct, Items<K>, HashWork<K> */
-    constraints(): string {
-        design();
-    }
-
     extra(field: uint32): ExtraParameter | null {
         design();
     }
-}
-
-export function constraints(names: NativeParameter[]): string {
-    design();
 }
 
 /** [lld]
@@ -72,10 +63,6 @@ export class Generics {
     }
 
     member(member: uint32): string {
-        design();
-    }
-
-    bounds(members: uint32[], name: string): string {
         design();
     }
 

@@ -139,7 +139,7 @@ export function clrField(program: Program, layout: mut<Layout>, id: TypeId, acce
         return null;
     }
     const optional = !part.same(id);
-    const armIndex: uint32 = optional ? armTag(program, part) : 0;
+    const armIndex: uint32 = optional ? armTag(program, layout.shapes.table.generics, id, part) : 0;
     let result = new Transport(type, managedType(), armIndex, name.signature);
     result.spelling = name.spelling;
     if (access.mutable()) {
