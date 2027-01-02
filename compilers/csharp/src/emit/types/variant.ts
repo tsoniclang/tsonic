@@ -1,22 +1,22 @@
-import { Head } from "../../layout/generic/heads.js";
-import { formEnd } from "../cleanup/form.js";
-import { kindInterface } from "@types/domains/domains";
-import type { Facts } from "@program/targets/selection/facts";
 import type { Program } from "@program/rows/program";
-import type { TypeId } from "@types/rows/type-rows";
-import type { Layout } from "../../layout/layout.js";
-import { aggregateType, slotType } from "../../layout/typing.js";
-import { armTag } from "../../layout/union.js";
 import type { Definitions } from "@program/targets/definitions";
+import type { Facts } from "@program/targets/selection/facts";
+import { kindInterface } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
 import { openArm } from "../../layout/application.js";
 import { constraints } from "../../layout/generic/bounds.js";
-import { type GenericForm } from "../../layout/generic/classes.js";
+import type { GenericForm } from "../../layout/generic/classes.js";
+import { Head } from "../../layout/generic/heads.js";
+import type { Layout } from "../../layout/layout.js";
 import { Root, Scopes, Written } from "../../layout/scopes.js";
+import { slotType, structType } from "../../layout/typing.js";
+import { armTag } from "../../layout/union.js";
 import { Struct } from "../../tree/item.js";
+import { formEnd } from "../cleanup/form.js";
 
 export function variant(program: Program, layout: Layout, type: TypeId, members: TypeId[]): Struct {
     const form: borrow<GenericForm | null> = layout.shapes.table.generics.form(type);
-    const native = aggregateType(layout.shapes, type);
+    const native = structType(layout.shapes, type);
     let own = form === null ? native : native.named(layout.shapes.table.generics.definition(form));
     if (form !== null) {
         own.moveOnly = form.flags.moveOnly;

@@ -90,7 +90,23 @@ export class TextAnswer {
     }
 }
 
-export type PolicyAnswer = CallAnswer | OperationAnswer | TextAnswer;
+// A result that nobody uses. A task runs in the background and reports its failure. Every other value ends.
+export class DisposalAnswer {
+    // The type of the result.
+    readonly type: Type;
+    // The function that reports a failure. Null for a value that is no task.
+    readonly report: uint32 | null;
+    // That function needs the executor.
+    readonly called: boolean;
+
+    constructor(type: Type, report: uint32 | null, called: boolean) {
+        this.type = type;
+        this.report = report;
+        this.called = called;
+    }
+}
+
+export type PolicyAnswer = CallAnswer | OperationAnswer | TextAnswer | DisposalAnswer;
 
 export class PolicyRow {
     readonly name: string;

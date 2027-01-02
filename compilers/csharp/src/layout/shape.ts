@@ -342,8 +342,9 @@ function interiorValue(shapes: Shapes, type: TypeId): boolean {
 }
 
 // Id<Row> can name a class Row of which the program has no value. It has no layout then, and no body supplies what the
-// class requires of its arguments.
-function onlyNamed(shapes: Shapes, type: TypeId): boolean {
+// class requires of its arguments. A closed field of a generic class has a layout, but every text writes it with the
+// parameters of the class. Neither has a closed C# name.
+export function onlyNamed(shapes: Shapes, type: TypeId): boolean {
     const program: borrow<Program> = shapes.program;
     if (openStruct(program, type) && program.classLayout(type) === null) {
         return true;
@@ -356,6 +357,14 @@ function onlyNamed(shapes: Shapes, type: TypeId): boolean {
         }
     }
     const union = program.types.kind(type).same(kindUnion);
+    if (program.types.kind(type).same(kindCallable)) {
+        for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
+            if (onlyNamed(shapes, program.types.parameterType(type, i))) {
+                return true;
+            }
+        }
+        return onlyNamed(shapes, program.types.resultType(type));
+    }
     const count = union
         ? program.types.memberCount(type)
         : applied(program, type)

@@ -1,10 +1,11 @@
+import { onlyNamed } from "./shape.js";
 import { Id } from "@base/identity/id";
 import { zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout, Field } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
 import { rolePointer } from "@source/facts";
-import { kindCallable, kindInterface, kindNever } from "@types/domains/domains";
+import { kindArray, kindCallable, kindInterface, kindNever, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { CallableFamily, type CallableForm, Callables } from "../tree/callable.js";
 import type { Routine } from "../tree/routine.js";
@@ -195,6 +196,9 @@ export class Layout {
     private arguments(this: mut<Layout>, program: Program, start: uint32): boolean {
         for (let next = start; next < this.structs.len(); next += 1) {
             const owner = this.structs[next];
+            if (onlyNamed(this.shapes, owner)) {
+                continue;
+            }
             const form = this.shapes.table.generics.form(owner);
             for (const use of argumentsOf(program, this.shapes.table.definitions, owner)) {
                 const arg = use.actual;
@@ -210,7 +214,48 @@ export class Layout {
         return true;
     }
 
+    // The structs inside a closed type that no C# text names, such as Row<string, int> in Map<K, V>.
+    private unnamed(this: mut<Layout>, program: Program, type: TypeId): boolean {
+        if (this.done.contains(type.position) || this.active.contains(type.position)) {
+            return true;
+        }
+        if (!this.container(program, type)) {
+            return false;
+        }
+        const own = program.types.withoutAbsence(type);
+        const union = program.types.kind(own).same(kindUnion);
+        this.active.insert(type.position);
+        for (let i: uint32 = 0; union && i < program.types.memberCount(own); i += 1) {
+            if (this.physical(program, program.types.member(own, i)) === null) {
+                return false;
+            }
+        }
+        for (let i: uint32 = 0; !union && i < program.types.argumentCount(own); i += 1) {
+            const inside = program.types.argument(own, i);
+            if (typed(program, inside) && this.physical(program, inside) === null) {
+                return false;
+            }
+        }
+        const extent = program.types.kind(own).same(kindArray) ? program.types.size(program.types.extent(own)) : null;
+        if (extent !== null) {
+            this.widths.insert(extent);
+        }
+        const struct = tagged(program, own) || ownStruct(program, own);
+        if (struct && !union && !this.fields(program, own)) {
+            return false;
+        }
+        this.active.remove(type.position);
+        this.done.insert(type.position);
+        if (struct && (own.position === type.position || this.done.insert(own.position))) {
+            this.structs.push(own);
+        }
+        return true;
+    }
+
     private physical(this: mut<Layout>, program: Program, type: TypeId): Type | null {
+        if (onlyNamed(this.shapes, type)) {
+            return this.unnamed(program, type) ? new Type("void") : null;
+        }
         if (this.done.contains(type.position)) {
             return aggregateType(this.shapes, type);
         }

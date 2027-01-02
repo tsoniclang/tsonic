@@ -2,6 +2,7 @@
 //     struct HashRow : HashItems<Row> { public uint Hash(in Row self) => self.Hash(); }
 //     struct AddInt : AddItems<int> { public int Add(in int left, in int right) => left + right; }
 // Shared lists the answers. A struct only calls the written function, or it has the operation or the answer of a test.
+import type { Selection } from "@program/targets/publication/select";
 import { Id } from "@base/identity/id";
 import { type InstanceKey, OverloadKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
@@ -17,8 +18,8 @@ import {
     relationEqual,
     relationNotEqual,
 } from "@types/domains/operators";
-import { Types } from "@types/formation/formation";
 import { Scalar } from "@types/domains/value";
+import { Types } from "@types/formation/formation";
 import { StaticCalculation, TypeId, Variable } from "@types/rows/type-rows";
 import { declaredArguments, entered, giveContract, subjectAt } from "../../layout/generic/arguments.js";
 import { constraints, memberInterface, numberOf } from "../../layout/generic/bounds.js";
@@ -37,14 +38,15 @@ import type { Layout } from "../../layout/layout.js";
 import { Root, Scopes, Written } from "../../layout/scopes.js";
 import { scalarLiteral } from "../../layout/shape.js";
 import { Shapes } from "../../layout/size.js";
-import { argumentNames, AskedOf, closedItem, itemType, memberTypes } from "../../layout/typing.js";
 import { slotName } from "../../layout/spelling.js";
+import { argumentNames, AskedOf, closedItem, itemType, memberTypes } from "../../layout/typing.js";
 import { storedTag, tagged } from "../../layout/union.js";
 import { Applied } from "../../tree/applied.js";
 import { type Expression, type Literal, Syntax } from "../../tree/expression.js";
 import { distinct } from "../../tree/item.js";
 import {
     CallAnswer,
+    DisposalAnswer,
     OperationAnswer,
     type PolicyAnswer,
     PolicyHead,
@@ -343,6 +345,20 @@ function excludedRow(layout: Layout, row: PolicyStruct, number: uint32): PolicyR
     return new PolicyRow(move(place), contract, move(head), new TextAnswer(noCall));
 }
 
+function disposalAnswer(layout: Layout, row: PolicyStruct, own: Type): DisposalAnswer {
+    const selected: borrow<Selection> = layout.shapes.selected;
+    const task = row.constant;
+    if (task === null || !task) {
+        return new DisposalAnswer(own, null, false);
+    }
+    const report = selected.facts.driver.report;
+    if (report === null) {
+        throw new Error("Missing report for a background statement");
+    }
+    const method = selected.facts.bodies.instance(report);
+    return new DisposalAnswer(own, method, selected.facts.needsExecutor(method));
+}
+
 function equality(fact: Operate): boolean {
     const form = fact.operation;
     return is<Relation>(form) && (form.same(relationEqual) || form.same(relationNotEqual));
@@ -352,7 +368,7 @@ function operationAnswer(layout: Layout, row: PolicyStruct, need: Need, types: O
     const own = types.own;
     const fact: borrow<Fact> = need.fact;
     if (is<Choice>(fact)) {
-        return new TextAnswer(testText(layout, row, own));
+        return fact.disposal ? disposalAnswer(layout, row, own) : new TextAnswer(testText(layout, row, own));
     }
     if (!is<Operate>(fact)) {
         throw new Error("A member without an operation");

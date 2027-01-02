@@ -257,6 +257,11 @@ export class OperationTypes {
 export function operationHead(layout: Layout, need: Need, types: OperationTypes, name: string): PolicyHead {
     const type = types.own;
     const fact: borrow<Fact> = need.fact;
+    if (is<Choice>(fact) && fact.disposal) {
+        let head = new PolicyHead(name, new Type("void"), [new PolicyInput("value", "", type)]);
+        head.executor = layout.executor;
+        return move(head);
+    }
     if (is<Choice>(fact)) {
         return new PolicyHead(name, truth(), [new PolicyInput("value", "in ", type)]);
     }

@@ -732,6 +732,16 @@ export function aggregateType(shapes: Shapes, type: TypeId): Type {
     return aggregateWritten(shapes, scopes, known(type));
 }
 
+// What the struct of a closed type is, without the C# name of this application.
+export function structType(shapes: Shapes, type: TypeId): Type {
+    const form: borrow<GenericForm | null> = shapes.table.generics.form(type);
+    const index = shapes.table.indices.at(type.position);
+    if (index === 0 && form === null) {
+        throw new Error("Expected a closed aggregate layout");
+    }
+    return index === 0 && form !== null ? form.flags : shapes.table.aggregates[index - 1];
+}
+
 function aggregateWritten(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
     const form: borrow<GenericForm | null> = shapes.table.generics.form(written.type);
     if (form === null) {

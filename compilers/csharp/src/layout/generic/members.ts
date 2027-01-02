@@ -138,7 +138,7 @@ function questionOf(program: Program, need: Need): string | null {
         return `bound ${member.position}`;
     }
     if (is<Choice>(fact)) {
-        return `test ${fact.test}`;
+        return fact.disposal ? "disposal" : `test ${fact.test}`;
     }
     if (is<Call>(fact)) {
         const open = fact.open;
@@ -153,7 +153,7 @@ function nameOf(program: Program, needs: Needs, fact: Fact): string {
         return program.name(member);
     }
     if (is<Choice>(fact)) {
-        return testName(program, needs, fact.test);
+        return fact.disposal ? "Discard" : testName(program, needs, fact.test);
     }
     if (is<Call>(fact)) {
         const target: borrow<Target> = fact.target;

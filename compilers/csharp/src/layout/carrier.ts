@@ -43,10 +43,11 @@ export function pointerWords(program: Program): boolean {
 export function wordPolicy(kind: Kind, spelling: string): string {
     const name = scalarName(kind);
     if (name === null) {
-        if (!spelling.startsWith("RawAddress<")) {
+        const at = spelling.startsWith("RawAddress<") ? spelling.find("<") : null;
+        if (at === null) {
             throw new Error("An atomic word of a type without an atomic operation");
         }
-        return "PointerWord" + spelling.slice(10);
+        return "PointerWord" + spelling.slice(at, spelling.end());
     }
     const domain = kind.same(kindChar) ? null : numeric(kind);
     const add = domain === null || floating(domain) ? `NoAdd<${name}>` : "Add" + title(name, true);

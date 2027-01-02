@@ -1,26 +1,26 @@
-import { Head } from "../../layout/generic/heads.js";
-import { kindNominal } from "@types/domains/domains";
-import { type Routine } from "../../tree/routine.js";
-import { formEnd } from "../cleanup/form.js";
-import { siteOf } from "@program/targets/refusal";
-import { comments } from "../comments.js";
-import { type TypeId } from "@types/rows/type-rows";
-import { constraints } from "../../layout/generic/bounds.js";
-import { type GenericForm } from "../../layout/generic/classes.js";
-import { Root, Scopes, Written } from "../../layout/scopes.js";
-import { declaredField } from "./declared.js";
-import type { Runtime } from "../../tree/catalog.js";
-import { fieldSpelling } from "../../layout/platform.js";
 import type { Field } from "@core/storage/layout";
-import { largePayload, type Shapes } from "../../layout/size.js";
-import { variant } from "./variant.js";
-import { tagged } from "../../layout/union.js";
 import type { Program } from "@program/rows/program";
-import { identity, fieldAt, fieldRun } from "../../layout/class.js";
+import { siteOf } from "@program/targets/refusal";
+import { kindNominal } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
+import { fieldAt, fieldRun, identity } from "../../layout/class.js";
+import { constraints } from "../../layout/generic/bounds.js";
+import type { GenericForm } from "../../layout/generic/classes.js";
+import { Head } from "../../layout/generic/heads.js";
 import type { Layout } from "../../layout/layout.js";
-import { aggregateType } from "../../layout/typing.js";
-import { Struct, distinct, reserveStorage } from "../../tree/item.js";
+import { fieldSpelling } from "../../layout/platform.js";
+import { Root, Scopes, Written } from "../../layout/scopes.js";
+import { largePayload, type Shapes } from "../../layout/size.js";
+import { structType } from "../../layout/typing.js";
+import { tagged } from "../../layout/union.js";
+import type { Runtime } from "../../tree/catalog.js";
+import { distinct, reserveStorage, Struct } from "../../tree/item.js";
+import type { Routine } from "../../tree/routine.js";
 import { Type } from "../../tree/type.js";
+import { formEnd } from "../cleanup/form.js";
+import { comments } from "../comments.js";
+import { declaredField } from "./declared.js";
+import { variant } from "./variant.js";
 
 export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>): Struct[] {
     let declarations: Struct[] = [];
@@ -40,7 +40,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             continue;
         }
         const form: borrow<GenericForm | null> = layout.shapes.table.generics.form(id);
-        const native = aggregateType(layout.shapes, id);
+        const native = structType(layout.shapes, id);
         const definition = form === null ? native.keyword : layout.shapes.table.generics.definition(form);
         let payload = identity(program, id) ? new Type(definition) : native.named(definition);
         payload.product = native.product;

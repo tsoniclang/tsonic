@@ -2,6 +2,7 @@
 import type { Applied } from "../../tree/applied.js";
 import {
     CallAnswer,
+    DisposalAnswer,
     OperationAnswer,
     PolicyAnswer,
     type PolicyHead,
@@ -55,8 +56,25 @@ function callText(symbols: Symbols, head: PolicyHead, answer: CallAnswer): strin
     return `${reference}${symbols.qualified(body)}${symbols.arguments(body, applied.owner, applied.own)}(${passed})`;
 }
 
+// The statements of a member that ends a result nobody uses.
+function disposalLines(symbols: Symbols, answer: DisposalAnswer): string[] {
+    const report = answer.report;
+    if (report === null) {
+        const end = answer.type.storage() ? answer.type.endOf("value", "caller") + ";" : "";
+        return end.isEmpty() ? [] : ["            " + symbols.spelling(end)];
+    }
+    const inputs = answer.called ? symbols.executor.given(report, "caller", "error, true") : "error, true";
+    return [
+        `            try { value.Background(${symbols.admission()}); }`,
+        `            catch (${symbols.support("Fault")} error) { ${symbols.qualified(report)}(${inputs}); }`,
+    ];
+}
+
 function answerText(symbols: Symbols, row: PolicyRow): string {
     const answer: borrow<PolicyAnswer> = row.answer;
+    if (is<DisposalAnswer>(answer)) {
+        throw new Error("The end of a result has statements");
+    }
     if (is<TextAnswer>(answer)) {
         return answer.text;
     }
@@ -73,13 +91,21 @@ function answerText(symbols: Symbols, row: PolicyRow): string {
 export function memberAnswer(symbols: Symbols, row: PolicyRow): string[] {
     const own = row.parameters.len() === 0 ? "" : `<${row.parameters.join(", ")}>`;
     const head: borrow<PolicyHead | null> = row.head;
-    const text = answerText(symbols, row);
+    const answer: borrow<PolicyAnswer> = row.answer;
+    const disposal = is<DisposalAnswer>(answer);
+    const text = disposal ? "" : answerText(symbols, row);
     let lines: string[] = [
         `    internal readonly struct ${row.name}${own} : ${symbols.spelling(row.contract)}${symbols.spelling(row.constraints)}`,
         "    {",
     ];
-    if (head === null) {
-        const answer: borrow<PolicyAnswer> = row.answer;
+    if (is<DisposalAnswer>(answer) && head !== null) {
+        lines.push(`        public ${headText(symbols, head)}`);
+        lines.push("        {");
+        for (const line of disposalLines(symbols, answer)) {
+            lines.push(line);
+        }
+        lines.push("        }");
+    } else if (head === null) {
         const type = is<OperationAnswer>(answer) ? answer.number : "";
         lines.push(`        public ${type} Value => ${text};`);
     } else {

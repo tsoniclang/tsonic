@@ -59,6 +59,10 @@ export function suppliesOf(program: Program, id: NeedId, need: Need, term: TypeI
     }
     // One policy copies and ends the values of T, so a copy requires no more than an end.
     if (is<Copy | End>(fact)) {
+        // What F<T> is, only the callers know.
+        if (program.types.kind(term).same(kindApplication)) {
+            return whole(id);
+        }
         return contained(program, term) ? inside(program, term) : new Supply(formRuntime, createList<Part>());
     }
     // `T | null` is compared through the comparison of T.

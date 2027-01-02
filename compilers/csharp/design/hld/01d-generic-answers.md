@@ -31,6 +31,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Shape` | an atomic word of numbers, `boolean` and `char` | native: `Word<T>` with the generic operations of `Interlocked` |
 | `Shape` | `T[N]`, `F<T>`, the operations of any other atomic word | parameter: [a field whose type C# cannot write](#a-field-whose-type-c-cannot-write) |
 | `Choice` | the test of `T \| null` for `null` | native: `Maybe<T>.HasValue` |
+| `Choice` | a result that nobody uses, of a type with and without tasks | parameter: [a result that nobody uses](#a-result-that-nobody-uses) |
 | `Choice` | any other test | parameter: [a choice at compile time](#a-choice-at-compile-time) |
 
 A call whose arguments are closed is no open need. It names the selected function directly.
@@ -214,6 +215,8 @@ The type of an atomic word has a name, `Word<T>`, and the word holds the value i
 
 The runtime has the policies: `PlainWord<int, AddInt>` for a number, `PlainWord<bool, NoAdd<bool>>` for a type without an addition. Atomicity and order come from the specified operations, as for the closed words: `Interlocked` for every change, and for a read or a write in an open body a plain access with `Volatile.ReadBarrier` after it or `Volatile.WriteBarrier` before it. `Word<T>` contains only widths for which .NET gives this guarantee.
 
+An atomic word of a pointer has the policy `PointerWord<T>`. It stands beside the pointer struct in the output, because that struct belongs to the output too, and it operates on the address in the word: `Interlocked.CompareExchange(ref word.Value.Address, …)`. The output has it only if the program has such a word.
+
 Evidence: `type-function`, `constant-length`, `atomic`.
 
 ## A returned loan
@@ -260,6 +263,22 @@ C# has a native test, `typeof(T).IsAssignableTo(…)`, but inside it `x` is stil
 - The same test at several places is one member.
 
 The native compiler knows the constant and drops the other side. 100 million calls with a number take 41 ms and 39 ms in a closed function, not inlined 156 and 198 ms, with a text 219 and 339 ms. The function needs `AggressiveInlining` if a closed function of this size is inlined: the other side still counts for the size, and the same loop takes 158 ms without it. Evidence: `generic-policy-evidence-choice`.
+
+## A result that nobody uses
+
+    function run<U>(f: () => U): void { f(); }
+
+If `U` is a task, it runs in the background and reports its failure itself. Every other value ends. This is one question about `U`, asked where the result is consumed, and the policy answers it with one member:
+
+    internal interface DiscardItems<T> { void Discard(Executor caller, T value); }
+    internal static void Run<U, UDiscard>(Executor executor, Function<U> f) where UDiscard : struct, DiscardItems<U>
+    {
+        default(UDiscard).Discard(executor, f.Invoke());
+    }
+
+- The member takes the value and consumes it once. The struct for a task starts it and reports a failure at the start. The struct for another type ends the value, and is empty if the type has no end.
+- The executor is always the first input, because a range with tasks needs it.
+- A type parameter whose range has no task ends its value as usual, and `Task<U>` always runs in the background. Neither needs the member.
 
 ## What a caller supplies
 

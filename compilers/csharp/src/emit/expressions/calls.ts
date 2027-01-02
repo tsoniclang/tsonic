@@ -1,3 +1,6 @@
+import type { Shapes } from "../../layout/size.js";
+import { Choice } from "@program/targets/needs/need";
+import { questionAt, memberText } from "../types/question.js";
 import { Id } from "@base/identity/id";
 import { Call, type Coalesce, Construct, type Start } from "@core/bodies/expressions";
 import { type ExpressionRef, Observe, type Point, samePoint } from "@core/bodies/structure";
@@ -869,8 +872,34 @@ export function presentLeft(
     return finishValue(frame, source, node.installs.yes, value, reference);
 }
 
+// The result of a type parameter can be a task or not: default(UDiscard).Discard(this, value).
+function discard(frame: mut<Frame>, source: Source, node: Start<Use>, task: uint32): uint32 | null {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const at = node.task.handoff;
+    const asked = at === null ? null : questionAt(shapes, source.body, at, fact => is<Choice>(fact));
+    if (asked === null) {
+        return null;
+    }
+    const member = memberText(shapes, frame.scopes, source.body, asked);
+    if (member === null) {
+        throw new Error("A result of a parameter without its requirement");
+    }
+    let call = new Invoke(0, !source.layout.executor.isEmpty());
+    call.policy = member;
+    call.arguments.push(new Child(task));
+    call.modes.push("");
+    const operation = frame.add(move(call));
+    frame.emit(new Evaluate(operation));
+    frame.performed = operation;
+    return operation;
+}
+
 // A task that the program does not wait for reports its failure itself.
 export function startBackground(frame: mut<Frame>, source: Source, node: Start<Use>, task: uint32): uint32 {
+    const answer = discard(frame, source, node, task);
+    if (answer !== null) {
+        return answer;
+    }
     const report = source.layout.shapes.selected.facts.driver.report;
     if (report === null) {
         throw new Error("Missing report for a background statement");
