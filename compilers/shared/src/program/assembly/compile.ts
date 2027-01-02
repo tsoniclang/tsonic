@@ -85,6 +85,7 @@ import {
     Implementation,
     DeclaredField,
     MemberProof,
+    OverloadProof,
 } from "../rows/program.js";
 import { publishClassForms } from "../types/declarations.js";
 import { Rounds } from "./rounds.js";
@@ -544,14 +545,24 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
     const calls = headers.scalarCalls();
     for (let i: uint32 = 0; i < calls.count(); i += 1) {
         const proof = calls.proof(i);
-        let winners = createList<MemberProof>();
+        let winners = createList<OverloadProof>();
         for (let j: uint32 = 0; j < proof.count(); j += 1) {
-            const method = proof.at(j).declaration;
+            const winner = proof.at(j);
+            const method = winner.declaration;
             const header = headers.at(method);
             if (!is<CallableHeader>(header)) {
                 throw new Error("Missing signature of a proved scalar overload");
             }
-            appendRow(winners, memberProof(headers, method, header));
+            appendRow(
+                winners,
+                new OverloadProof(
+                    memberProof(headers, method, header),
+                    winner.members,
+                    winner.owner,
+                    winner.actuals,
+                    winner.signature,
+                ),
+            );
             name(bindings, method, rows);
         }
         rows.overloadSites.insert(calls.site(i), calls.signature(i), rowCount(rows.overloads));

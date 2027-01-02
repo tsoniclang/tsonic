@@ -109,6 +109,21 @@ export class MemberProof implements ImplicitlyCopyable {
     }
 }
 
+export class OverloadProof implements ImplicitlyCopyable {
+    readonly proof: MemberProof;
+    readonly members: TypeRange;
+    readonly owner: TypeId | null;
+    readonly actuals: TypeRange;
+    readonly signature: TypeId;
+    constructor(proof: MemberProof, members: TypeRange, owner: TypeId | null, actuals: TypeRange, signature: TypeId) {
+        this.proof = proof;
+        this.members = members;
+        this.owner = owner;
+        this.actuals = actuals;
+        this.signature = signature;
+    }
+}
+
 export class BinaryMethod implements ImplicitlyCopyable {
     readonly operator: NumericOperator;
     readonly proof: MemberProof;
@@ -219,7 +234,7 @@ export class ProgramRows {
     /** All proved scalar winners by lexical site and open signature.
      * An unused winner contributes to effects without selecting its body. */
     overloadSites: PairIndex;
-    overloads: List<List<MemberProof>>;
+    overloads: List<List<OverloadProof>>;
     hooks: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;
@@ -293,7 +308,7 @@ export class ProgramRows {
         this.implementations = createList<Implementation>();
         this.operators = createList<BinaryMethod>();
         this.overloadSites = new PairIndex();
-        this.overloads = createList<List<MemberProof>>();
+        this.overloads = createList<List<OverloadProof>>();
         this.hooks = new PairIndex();
         this.enclosing = new PairIndex();
         this.receiverAliases = new PairIndex();

@@ -287,7 +287,7 @@ export class Questions {
             const id = new Id<Need>(i);
             const need = needs.at(id);
             const call = new CallRange(expands(program, needs, id, ranges));
-            const range = ranges.at(program, id, need, call);
+            const range = ranges.at(program, needs, id, need, call);
             const answer = language.answer(need, range);
             if (is<Parameter>(answer)) {
                 language.rules().at(answer.rule);
@@ -354,7 +354,7 @@ export class Questions {
         }
         const operation: Fact = is<End>(fact) ? new End() : new Copy(fact.explicit);
         const need = new Need(own, move(operation), term, move(sites));
-        const range = this.ranges.at(program, id, need, new CallRange(false));
+        const range = this.ranges.at(program, this.needs, id, need, new CallRange(false));
         const answer = language.answer(need, range);
         if (is<Parameter>(answer)) {
             language.rules().at(answer.rule);

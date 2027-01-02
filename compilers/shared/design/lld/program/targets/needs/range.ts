@@ -1,4 +1,11 @@
 /** [lld]
+ * Keep declared answers with this range. Every named type has an entry.
+ * A receiver can have several alternatives, distinguished by the rest of
+ * the substitution. Retain even an unused winner. Use the same traversal
+ * that combines the effects to collect operator and implementation proofs.
+ * A question about named alternatives includes them even for an unbounded
+ * subject. Decide a closed comparison only when all needed terms are known.
+ * Unknown tests, exclusions and negative tests remain distinct.
  * An explicit clone has one read input, an owned result and a synchronous
  * call convention. For a guaranteed implicit copy there is no effect.
  * Otherwise allow failure and executor use even if every selected call is
@@ -18,8 +25,10 @@ import type { IdList } from "../../../base/identity/list.js";
 
 import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { PassingMode, TypeRow } from "../../../types/rows/type-rows.js";
-import type { Program } from "../../rows/program.js";
+import type { PassingMode, TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import type { Needs } from "./sites.js";
+import type { PrimitiveWitness } from "../../../types/domains/operators.js";
+import type { Program, OverloadProof, MemberProof } from "../../rows/program.js";
 import type { Need, NeedId } from "./need.js";
 
 export const effectNever: uint32 = 0;
@@ -70,6 +79,19 @@ export class CallRange implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A declared method, a lexical winner, an intrinsic operation or the
+ * result of a type test. Null means no single proof on this type alone.
+ * Never use the absence of a selected body as a negative type test. */
+export type DeclaredResult = OverloadProof | MemberProof | PrimitiveWitness | boolean | null;
+
+export class DeclaredAnswer implements ImplicitlyCopyable {
+    readonly term: TypeId;
+    readonly result: DeclaredResult;
+    constructor(term: TypeId, result: DeclaredResult) {
+        design();
+    }
+}
+
 /** [lld]
  * `bounds` are the declared bounds in source order. `types` has the admitted declarations as open
  * types: `Above`, `Box<T>`, `int32`. For a binary operator include structural class
@@ -90,6 +112,7 @@ export class CallRange implements ImplicitlyCopyable {
  */
 export class Range {
     readonly bounds: IdList<TypeRow>;
+    readonly answers: List<DeclaredAnswer>;
     readonly types: IdList<TypeRow>;
     readonly every: boolean;
     readonly uniform: boolean;
@@ -98,6 +121,7 @@ export class Range {
     readonly expands: boolean;
     constructor(
         bounds: owned<IdList<TypeRow>>,
+        answers: owned<List<DeclaredAnswer>>,
         types: owned<IdList<TypeRow>>,
         every: boolean,
         uniform: boolean,
@@ -130,7 +154,14 @@ export class Ranges {
     get(id: NeedId): borrow<Range, this> {
         design();
     }
-    at(this: mut<Ranges>, program: Program, id: NeedId, need: Need, call: CallRange): borrow<Range, this> {
+    at(
+        this: mut<Ranges>,
+        program: Program,
+        needs: Needs,
+        id: NeedId,
+        need: Need,
+        call: CallRange,
+    ): borrow<Range, this> {
         design();
     }
 }

@@ -104,6 +104,19 @@ export class MemberProof implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] One checked winner for one complete substitution. Keep the signature
+ * even when no executable instance is demanded. */
+export class OverloadProof implements ImplicitlyCopyable {
+    readonly proof: MemberProof;
+    readonly members: TypeRange;
+    readonly owner: TypeId | null;
+    readonly actuals: TypeRange;
+    readonly signature: TypeId;
+    constructor(proof: MemberProof, members: TypeRange, owner: TypeId | null, actuals: TypeRange, signature: TypeId) {
+        design();
+    }
+}
+
 /** [lld] A binary operator declared on a class can satisfy a slot structurally
  * even if no instance ever uses it and there is no explicit implements clause. */
 export class BinaryMethod implements ImplicitlyCopyable {
@@ -211,7 +224,7 @@ export class ProgramRows {
     /** [lld] All proved scalar winners by lexical site and open signature.
      * An unused winner contributes to effects without selecting its body. */
     overloadSites: PairIndex;
-    overloads: List<List<MemberProof>>;
+    overloads: List<List<OverloadProof>>;
     hooks: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;

@@ -63,7 +63,7 @@ import { FieldPart, type TypeContents } from "../../../src/program/types/type-co
 import { kindList, kindUnion, kindUInt32, kindInt32, kindRecord } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import { Application, ClassType, InterfaceType, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
-import type { Assembly, Program, StaticContract } from "../../../src/program/rows/program.js";
+import { OverloadProof, type Assembly, type Program, type StaticContract } from "../../../src/program/rows/program.js";
 import {
     Calculation,
     type PublishedExpression,
@@ -1233,6 +1233,68 @@ export function boundProof(assembly: Assembly, selected: Selection, number: uint
         }
     }
     return move(result);
+}
+
+export function declaredChoices(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const own = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (own === null) {
+        throw new Error("Missing open owner");
+    }
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const rows = needs.of(own);
+    let winners: uint32 = 0;
+    let calls: uint32 = 0;
+    let positive: uint32 = 0;
+    let negative: uint32 = 0;
+    for (let i: uint32 = 0; i < rows.count(); i += 1) {
+        const key = rows.at(i);
+        const fact: borrow<Fact> = needs.at(key).fact;
+        const answers = requirements.answers(key);
+        if (is<CallNeed>(fact) && is<OverloadKey>(fact.open)) {
+            for (let j: uint32 = 0; j < rowCount(answers); j += 1) {
+                const row = rowAt(answers, j);
+                const result = row.result;
+                if (is<OverloadProof>(result)) {
+                    program.name(result.proof.method);
+                    if (
+                        result.members.count !== 1 ||
+                        !program.types.argument(result.members, 0).same(row.term) ||
+                        !program.types.parameterType(result.signature, 0).same(row.term)
+                    ) {
+                        throw new Error("Lexical proof lost its checked substitution");
+                    }
+                    winners += 1;
+                }
+            }
+            const uses = requirements.supplied();
+            for (let j: uint32 = 0; j < rowCount(uses); j += 1) {
+                const use = rowAt(uses, j);
+                if (use.need.same(key) && use.answer !== null) {
+                    calls += 1;
+                }
+            }
+        } else if (is<ChoiceNeed>(fact)) {
+            for (let j: uint32 = 0; j < rowCount(answers); j += 1) {
+                const result = rowAt(answers, j).result;
+                if (is<boolean>(result)) {
+                    if (result) {
+                        positive += 1;
+                    } else {
+                        negative += 1;
+                    }
+                }
+            }
+        }
+    }
+    let values = createList<uint32>();
+    appendRow(values, winners);
+    appendRow(values, calls);
+    appendRow(values, positive);
+    appendRow(values, negative);
+    return move(values);
 }
 
 export function callChoices(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {

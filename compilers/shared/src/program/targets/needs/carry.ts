@@ -68,7 +68,7 @@ import {
     type RequirementId,
     type Subject,
 } from "./need.js";
-import { type Range } from "./range.js";
+import type { Range, DeclaredAnswer } from "./range.js";
 import {
     type Supply,
     type Language,
@@ -1118,6 +1118,10 @@ export class Requirements {
 
     supplied(): borrow<List<Supplied>, this> {
         return this.solved.supplied.rows;
+    }
+
+    answers(need: NeedId): borrow<List<DeclaredAnswer>, this> {
+        return this.range(need).answers;
     }
 
     range(need: NeedId): borrow<Range, this> {

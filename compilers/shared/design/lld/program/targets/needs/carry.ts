@@ -59,7 +59,7 @@ import type { Selection } from "../publication/select.js";
 import type { Answer, Need, NeedId, Requirement, RequirementId } from "./need.js";
 import type { Site, Subject } from "./need.js";
 import type { Groups } from "./groups.js";
-import type { Range } from "./range.js";
+import type { Range, DeclaredAnswer } from "./range.js";
 import type { Needs } from "./sites.js";
 import type { Language, Terms, Supplied, Supplier, TestAnswer, Unreachable } from "./answers.js";
 
@@ -124,6 +124,11 @@ export class Requirements {
         design();
     }
     supplied(): borrow<List<Supplied>, this> {
+        design();
+    }
+    /** [lld] All declared proofs for a need, including unused alternatives.
+     * Only supplied() owns executable instance and exclusion evidence. */
+    answers(need: NeedId): borrow<List<DeclaredAnswer>, this> {
         design();
     }
     range(need: NeedId): borrow<Range, this> {

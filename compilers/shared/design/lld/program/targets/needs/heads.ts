@@ -1,4 +1,6 @@
 /** [lld] Internal declaration heads, substitution and propagation work.
+ * Give range construction access to the exact question of each choice.
+ * Calls with the same bounds can have different lexical alternatives.
  * Index explicit and implicit parts separately. A written method, a
  * primitive and a generated clone are mutually exclusive. Preserve the
  * checked answer across duplicate edges and exclude only absent cases.

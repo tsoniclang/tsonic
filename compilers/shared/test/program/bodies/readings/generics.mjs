@@ -1217,6 +1217,36 @@ function callChoices(api) {
         "hash",
     );
     assert.deepEqual(overload, [2, 2, 0, 0, 2]);
+    // Only the branches needed by the selected clients become executable.
+    // Every client must nevertheless see the same proof of both overloads.
+    for (const [use, calls] of [
+        ["hash<int32>(2);", 1],
+        ['hash<string>("x");', 1],
+        ['hash<string>("x"); hash<int32>(2);', 2],
+    ]) {
+        const { assembly, selected, rows } = subjectRows(
+            api,
+            `
+            import { base } from "lang:comptime";
+            type Key = base<string | int32>;
+            function scalar(x: int32): uint32 { return 1; }
+            function scalar(x: string): uint32 { return 2; }
+            function hash<K extends Key>(key: K): uint32 { return scalar(base(key)); }
+            export function run(): void { ${use} }
+        `,
+            "hash",
+        );
+        assert.deepEqual(api.declaredChoices(assembly, selected, rows[0].number), [2, calls, 0, 0]);
+    }
+    const question = subjectRows(
+        api,
+        `
+        function pick<T>(x: T): boolean { return is<string>(x); }
+        export function run(): boolean { return pick<int32>(1); }
+    `,
+        "pick",
+    );
+    assert.deepEqual(api.declaredChoices(question.assembly, question.selected, question.rows[0].number), [0, 0, 1, 0]);
     const machine = read(
         `
         function map<T, U>(items: T[], f: (item: T) => U): origins<U[], f> {

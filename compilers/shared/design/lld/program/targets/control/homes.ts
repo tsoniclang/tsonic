@@ -267,7 +267,9 @@ export class Homes {
     }
 }
 
-/** [lld] Identify an immediate read of the corresponding direct callee input. Require the taken slot, the selected use, the input mode and the absence of any retained loan to agree before allowing the direct use. */
+/** [lld] Identify an immediate read of a closed direct callee input. Joined proofs
+ * number calls in their own demand. Such an id cannot name a published input,
+ * even when its number also exists in the closed program. Require the taken slot, the selected use, the input mode and the absence of any retained loan to agree before allowing the direct use. */
 export function immediateInput(
     program: Program,
     selected: Facts,

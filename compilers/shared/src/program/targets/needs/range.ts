@@ -1,5 +1,6 @@
 import { scalarCount, scalarKind, ScalarSet } from "../../../types/builtins/open-numbers.js";
-import { NumericOperation } from "../../../types/domains/operators.js";
+import type { Needs, Question } from "./sites.js";
+import { NumericOperation, StringJoin, type PrimitiveWitness } from "../../../types/domains/operators.js";
 import type { TransferCapability } from "../../../names/declarations/standard.js";
 import { arithmeticFails } from "../../../types/builtins/faults.js";
 import { Id } from "../../../base/identity/id.js";
@@ -8,7 +9,7 @@ import { Arena } from "../../../base/identity/arena.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { RequirementKey, OverloadKey } from "../../../core/storage/key.js";
 import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
-import type { StaticContract, MemberProof } from "../../rows/program.js";
+import type { StaticContract, MemberProof, OverloadProof } from "../../rows/program.js";
 import type { Program } from "../../rows/program.js";
 import { type Fact, Call, Choice, Copy, type Need, type NeedId } from "./need.js";
 import { IdList } from "../../../base/identity/list.js";
@@ -90,8 +91,20 @@ export class CallRange implements ImplicitlyCopyable {
     }
 }
 
+export type DeclaredResult = OverloadProof | MemberProof | PrimitiveWitness | boolean | null;
+
+export class DeclaredAnswer implements ImplicitlyCopyable {
+    readonly term: TypeId;
+    readonly result: DeclaredResult;
+    constructor(term: TypeId, result: DeclaredResult) {
+        this.term = term;
+        this.result = result;
+    }
+}
+
 export class Range {
     readonly bounds: IdList<TypeRow>;
+    readonly answers: List<DeclaredAnswer>;
     readonly types: IdList<TypeRow>;
     readonly every: boolean;
     readonly uniform: boolean;
@@ -100,6 +113,7 @@ export class Range {
     readonly expands: boolean;
     constructor(
         bounds: owned<IdList<TypeRow>>,
+        answers: owned<List<DeclaredAnswer>>,
         types: owned<IdList<TypeRow>>,
         every: boolean,
         uniform: boolean,
@@ -108,6 +122,7 @@ export class Range {
         call: CallRange,
     ) {
         this.bounds = move(bounds);
+        this.answers = move(answers);
         this.types = move(types);
         this.every = every;
         this.uniform = uniform;
@@ -300,23 +315,75 @@ function memberPosition(program: Program, required: RequirementKey): uint32 {
     throw new Error("Member missing from its declared contract");
 }
 
+// Open alternatives can coincide after substitution. A failed comparison
+// with such a term proves nothing about a closed candidate.
+function testResult(program: Program, type: TypeId, question: Question): boolean | null {
+    const predicate = question.predicate;
+    if (predicate !== null) {
+        const shape = program.types.at(predicate).shape;
+        if (is<Capability>(shape) && !program.types.open(type)) {
+            const grant = shape.declaration.transferRequirement();
+            return grant === null ? null : permits(program, type, grant);
+        }
+        return null;
+    }
+    let unknown = program.types.open(type);
+    for (let i: uint32 = 0; i < question.alternatives.count(); i += 1) {
+        const other = question.alternatives.at(i);
+        if (type.same(other)) {
+            return true;
+        }
+        unknown = unknown || program.types.open(other);
+    }
+    return unknown || question.alternatives.count() === 0 ? null : false;
+}
+
 class Admitted {
     private seen: PairIndex;
+    private recorded: PairIndex;
+    branches: List<DeclaredAnswer>;
     private answers: PairIndex;
     private uniform: boolean;
     types: IdList<TypeRow>;
 
     constructor() {
         this.seen = new PairIndex();
+        this.recorded = new PairIndex();
+        this.branches = createList<DeclaredAnswer>();
         this.answers = new PairIndex();
         this.uniform = true;
         this.types = new IdList<TypeRow>();
     }
 
-    include(this: mut<Admitted>, type: TypeId, bound: uint32, exact: boolean): void {
+    name(this: mut<Admitted>, type: TypeId): void {
         if (this.seen.insert(type.position, 0, 0) === null) {
             this.types.append(type);
         }
+    }
+
+    record(this: mut<Admitted>, term: TypeId, result: DeclaredResult): void {
+        this.name(term);
+        this.recorded.insert(term.position, 0, 1);
+        appendRow(this.branches, new DeclaredAnswer(term, result));
+    }
+
+    finish(this: mut<Admitted>, program: Program, test: Question | null): void {
+        if (test !== null) {
+            for (let i: uint32 = 0; i < test.alternatives.count(); i += 1) {
+                this.name(test.alternatives.at(i));
+            }
+        }
+        for (let i: uint32 = 0; i < this.types.count(); i += 1) {
+            const type = this.types.at(i);
+            if (this.recorded.lookup(type.position, 0) === null) {
+                const answer = test === null ? null : testResult(program, type, test);
+                appendRow(this.branches, new DeclaredAnswer(type, answer));
+            }
+        }
+    }
+
+    include(this: mut<Admitted>, type: TypeId, bound: uint32, exact: boolean): void {
+        this.name(type);
         if (this.answers.insert(type.position, bound, 0) !== null || !exact) {
             this.uniform = false;
         }
@@ -420,7 +487,14 @@ function operators(
         admitted.include(type, bound, rank === 1);
         if (asked) {
             const domain = kind.domain();
-            effects.primitive(domain !== null && arithmeticFails(NumericOperation.select(op, domain), null));
+            if (domain === null) {
+                effects.primitive(false);
+                admitted.record(type, new StringJoin());
+            } else {
+                const operation = NumericOperation.select(op, domain);
+                effects.primitive(arithmeticFails(operation, null));
+                admitted.record(type, operation);
+            }
         }
     }
     for (let i: uint32 = 0; i < rowCount(program.rows.operators); i += 1) {
@@ -442,6 +516,7 @@ function operators(
             admitted.include(left, bound, rank === 1 && !program.types.open(signature));
             if (asked) {
                 effects.add(program, candidate.proof, false);
+                admitted.record(left, candidate.proof);
             }
         }
     }
@@ -454,6 +529,7 @@ function declaredRange(
     required: RequirementKey | null,
     overload: OverloadKey | null,
     disposal: boolean,
+    question: Question | null,
     copyEffect: uint32 | null,
     call: CallRange,
 ): Range {
@@ -494,7 +570,9 @@ function declaredRange(
             }
             admitted.include(item.receiver, i, exact);
             if (member !== null && asked) {
-                effects.add(program, rowAt(item.methods, member), true);
+                const witness = rowAt(item.methods, member);
+                effects.add(program, witness, true);
+                admitted.record(item.receiver, witness);
             }
         }
     }
@@ -531,7 +609,9 @@ function declaredRange(
         }
         const alternatives = rowAt(program.rows.overloads, proof);
         for (let i: uint32 = 0; i < rowCount(alternatives); i += 1) {
-            effects.add(program, rowAt(alternatives, i), false);
+            const winner = rowAt(alternatives, i);
+            effects.add(program, winner.proof, false);
+            admitted.record(program.types.argument(winner.members, 0), winner);
         }
         contract = effects.contract(
             program,
@@ -554,12 +634,25 @@ function declaredRange(
             }
         }
     }
+    admitted.finish(program, question);
     const uniform = admitted.complete(bounds.count());
     const every = bounds.count() === 0;
     const empty = new IdList<TypeRow>();
+    const blank = createList<DeclaredAnswer>();
+    const answers = move(admitted.branches);
+    admitted.branches = move(blank);
     const types = move(admitted.types);
     admitted.types = move(empty);
-    return new Range(move(bounds), move(types), every, uniform, effects.memberProved(), move(contract), call);
+    return new Range(
+        move(bounds),
+        move(answers),
+        move(types),
+        every,
+        uniform,
+        effects.memberProved(),
+        move(contract),
+        call,
+    );
 }
 
 export class Ranges {
@@ -604,7 +697,14 @@ export class Ranges {
         return this.rows.at(new Id<Range>(index));
     }
 
-    at(this: mut<Ranges>, program: Program, id: NeedId, need: Need, call: CallRange): borrow<Range, this> {
+    at(
+        this: mut<Ranges>,
+        program: Program,
+        needs: Needs,
+        id: NeedId,
+        need: Need,
+        call: CallRange,
+    ): borrow<Range, this> {
         const fact: borrow<Fact> = need.fact;
         const key = is<Call>(fact) ? fact.open : null;
         const required = is<RequirementKey>(key) ? key : null;
@@ -626,11 +726,40 @@ export class Ranges {
         }
         const number = this.rows.count();
         // The bounds alone do not describe the winners of a lexical overload.
-        const prior = overload === null ? this.ends.insert(path, member, number) : this.byNeed.lookup(id.position, 0);
+        const prior =
+            overload === null && !is<Choice>(fact)
+                ? this.ends.insert(path, member, number)
+                : this.byNeed.lookup(id.position, 0);
         if (prior === null) {
-            this.rows.add(
-                declaredRange(program, this.index, move(bounds), required, overload, disposal, copyEffect, call),
-            );
+            if (is<Choice>(fact) && !fact.disposal) {
+                this.rows.add(
+                    declaredRange(
+                        program,
+                        this.index,
+                        move(bounds),
+                        null,
+                        null,
+                        false,
+                        needs.test(fact.test),
+                        null,
+                        call,
+                    ),
+                );
+            } else {
+                this.rows.add(
+                    declaredRange(
+                        program,
+                        this.index,
+                        move(bounds),
+                        required,
+                        overload,
+                        disposal,
+                        null,
+                        copyEffect,
+                        call,
+                    ),
+                );
+            }
         }
         const chosen = prior ?? number;
         const first = this.byNeed.insert(id.position, 0, chosen);

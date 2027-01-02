@@ -420,6 +420,11 @@ export function immediateInput(
     call: Call,
     use: Use,
 ): Id<Input> | null {
+    // Only a closed call can lend an input id to the storage analysis.
+    // Joined call numbers belong to the separate symbolic demand.
+    if (code.body.rows.joined !== null) {
+        return null;
+    }
     const target = call.target;
     const subject = use.subject;
     if (

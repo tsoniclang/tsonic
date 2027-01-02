@@ -1,4 +1,7 @@
 /** [lld]
+ * For each checked lexical winner retain the entire scalar substitution,
+ * the applied owner, type arguments, signature and declaration proof.
+ * This publication never schedules the body of an unused winner.
  * Intern the declared interface application of each checked implementation before sealing
  * the type table. This records the claim in the receiver's binders without demanding an instance.
  * Keep the declaration name of every proved overload winner, including
