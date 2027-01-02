@@ -20,7 +20,7 @@ import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { type Body, type BodyRows, Branch } from "../core/bodies/body.js";
+import { type Body, type BodyRows, Branch, type TemplatePositions } from "../core/bodies/body.js";
 import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
 import { Call, CopyTarget, EvaluationTarget, openTarget, RequirementTarget } from "../core/operations/call.js";
 import { OpenCompute, Test } from "../core/operations/compute.js";
@@ -65,7 +65,7 @@ import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { active } from "./active.js";
 import type { Kept } from "./retention/kept.js";
 import type { Question } from "./question.js";
-import { PredicateLiterals, tidy } from "./tidy.js";
+import { positions, PredicateLiterals, tidy } from "./tidy.js";
 import { Uses } from "./retention/uses.js";
 
 export class CallSite implements ImplicitlyCopyable {
@@ -360,11 +360,18 @@ export interface Codes {
 }
 
 export class Code {
+    readonly positions: TemplatePositions | null;
     readonly choices: List<Branch>;
     readonly body: Body;
     readonly ways: Ways;
 
-    constructor(body: owned<Body>, ways: owned<Ways>, choices: owned<List<Branch>>) {
+    constructor(
+        body: owned<Body>,
+        ways: owned<Ways>,
+        choices: owned<List<Branch>>,
+        positions: owned<TemplatePositions | null>,
+    ) {
+        this.positions = move(positions);
         this.choices = move(choices);
         this.body = move(body);
         this.ways = move(ways);
@@ -411,10 +418,12 @@ class Trimmed {
 // What is left of each body, or null for an arrow that nothing builds any more.
 export class Selection {
     private bodies: List<Trimmed | null>;
+    private readonly closed: boolean;
     // Whether something is gone.
     changed: boolean;
 
-    constructor(bodies: owned<List<Trimmed | null>>, changed: boolean) {
+    constructor(bodies: owned<List<Trimmed | null>>, changed: boolean, closed: boolean) {
+        this.closed = closed;
         this.bodies = move(bodies);
         this.changed = changed;
     }
@@ -448,7 +457,9 @@ export class Selection {
             if (i !== 0) {
                 arrows.append(closures.at(i - 1));
             }
-            appendRow(left, new Code(move(body), move(ways), choices(codes.body(i), row.kept)));
+            // The first trim defines the numbering. Only an application projects that numbering.
+            const source = this.closed ? positions(codes.body(i), row.uses, null) : null;
+            appendRow(left, new Code(move(body), move(ways), choices(codes.body(i), row.kept), move(source)));
         }
         references.named(constants, range, marks);
         return new Part(move(left), move(arrows), move(references));
@@ -509,5 +520,5 @@ export function select<Q extends Question, C extends Codes>(
         }
         exchangeRow<Trimmed | null>(bodies, position, new Trimmed(move(kept), move(uses)));
     }
-    return new Selection(move(bodies), changed || reached.count() !== codes.count());
+    return new Selection(move(bodies), changed || reached.count() !== codes.count(), question.closed());
 }

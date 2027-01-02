@@ -1,3 +1,4 @@
+import { omittedQuotes, omittedSelection, omittedView } from "../core/bodies/body.js";
 import { IdList } from "../base/identity/list.js";
 import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
 import {
@@ -113,6 +114,20 @@ export class Relocation {
         this.captures = new PairIndex();
         this.arrow = null;
         this.quotes = new IdList<Quotation>();
+    }
+
+    omissions(): uint32 {
+        let reasons: uint32 = 0;
+        if (this.quotes.count() !== 0) {
+            reasons = reasons | omittedQuotes;
+        }
+        if (this.views.count() !== 0) {
+            reasons = reasons | omittedView;
+        }
+        if (this.sites.count() !== 0) {
+            reasons = reasons | omittedSelection;
+        }
+        return reasons;
     }
 
     select(this: mut<Relocation>, body: uint32, position: uint32, call: ProjectedCall): void {

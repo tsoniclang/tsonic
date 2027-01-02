@@ -7,6 +7,7 @@
  */
 
 import { design } from "../../design.js";
+import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { PairIndex } from "../../base/identity/pair-index.js";
 import type { BodyStamp, Point, StatementRef } from "./structure.js";
 import type { ExpressionRow, Link, Local, ScopeRow, StatementRow, Structure } from "./links.js";
@@ -39,6 +40,12 @@ export class Branch implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Independent reasons that an application lacks a direct correspondence on one or more paths.
+ * They record the limits of the proof and never authorize additional bodies. */
+export const omittedQuotes: uint32 = 1;
+export const omittedView: uint32 = 2;
+export const omittedSelection: uint32 = 4;
+
 /** [lld] Open subject of a typeid literal at its current expression position.
  * Store only parameter-dependent sites, in increasing expression order. */
 export class TypeIdentity implements ImplicitlyCopyable {
@@ -50,7 +57,32 @@ export class TypeIdentity implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] The original numbers of the declared slots and expressions that survived. A null column
+ * means that no number in the surviving prefix changed. A present column covers every survivor.
+ * An application owns its columns even after the selected part of a template goes out of scope.
+ */
+export class TemplatePositions {
+    readonly slots: Uint32Vector | null;
+    readonly expressions: Uint32Vector | null;
+    constructor(slots: owned<Uint32Vector | null>, expressions: owned<Uint32Vector | null>) {
+        design();
+    }
+    copy(): TemplatePositions {
+        design();
+    }
+}
+
 export class TemplateTypes {
+    /** [lld] Null when neither numbering changed. */
+    positions: TemplatePositions | null;
+    /** [lld] Position in the body at `path` in the whole template. Reject a generated or missing slot. */
+    sourceSlot(position: uint32): uint32 {
+        design();
+    }
+    /** [lld] Position in that same body. Reject an expression without an original. */
+    sourceExpression(position: uint32): uint32 {
+        design();
+    }
     /** [lld] The position of the body in Template.whole. Zero is the function. Arrows keep their positions across selections. */
     readonly path: uint32;
     readonly choices: List<Branch>;
@@ -82,8 +114,9 @@ export class TemplateTypes {
  * Only the producer can seal them. No partially filled Structure escapes.
  */
 export class BodyRows {
-    /** [lld] Only for ordinary verification of a written form. Key by declared type, including
-     * the parameter identity. One denotes a required end, two an end that can fail.
+    /** [lld] Only for ordinary verification of a written form. The group combines original positions
+     * in the whole template. This body reads the marks at its own slot or operation number.
+     * One denotes a required end, two an end that can fail.
      * The closed application never receives the requirements of another application. */
     joined: PairIndex | null;
     template: TemplateTypes | null;

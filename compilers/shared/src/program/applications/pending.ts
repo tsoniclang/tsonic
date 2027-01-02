@@ -45,8 +45,10 @@ export class Projected {
     relocation: PairIndex | null;
     bodies: List<Body>;
     readonly ways: List<Ways> | null;
+    readonly omissions: uint32;
 
-    constructor(bodies: owned<List<Body>>, ways: owned<List<Ways> | null>) {
+    constructor(bodies: owned<List<Body>>, ways: owned<List<Ways> | null>, omissions: uint32) {
+        this.omissions = omissions;
         this.relocation = null;
         this.bodies = move(bodies);
         this.ways = move(ways);
@@ -54,7 +56,7 @@ export class Projected {
 }
 
 export function direct(bodies: owned<List<Body> | null>): Projected | null {
-    return bodies === null ? null : new Projected(move(bodies), null);
+    return bodies === null ? null : new Projected(move(bodies), null, 0);
 }
 
 // A function and its arrows.

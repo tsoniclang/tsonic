@@ -1,6 +1,6 @@
 import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import type { Body } from "../../core/bodies/body.js";
+import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import type { BodyForm } from "../../core/bodies/function.js";
 import type { BodyId, ClosureId, ClosureKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { isResult, type Slot, type SlotId } from "../../core/storage/slot.js";
@@ -34,6 +34,28 @@ export class BodyList {
             return program.rows.instances.at(new Id<InstanceKey>(body)).code;
         }
         return program.rows.closures.at(new Id<ClosureKey>(body - this.instances)).code;
+    }
+
+    written(program: Program, body: uint32): borrow<Verified, program> {
+        if (program.rows.writtenAt.count() === 0) {
+            return this.code(program, body);
+        }
+        let owner = body;
+        let path: uint32 = 0;
+        if (body >= this.instances) {
+            const arrow = program.closure(new Id<ClosureKey>(body - this.instances));
+            const open: borrow<TemplateTypes | null> = arrow.code.body.rows.template;
+            if (open === null) {
+                return this.code(program, body);
+            }
+            owner = arrow.owner.position;
+            path = open.path;
+        }
+        const position = program.rows.writtenAt.lookup(owner, path);
+        if (position === null) {
+            return this.code(program, body);
+        }
+        return program.rows.written.at(new Id<Verified>(position));
     }
 
     form(program: Program, body: uint32): BodyForm {

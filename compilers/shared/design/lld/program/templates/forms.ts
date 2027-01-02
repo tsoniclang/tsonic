@@ -8,6 +8,10 @@
  * Decisions.term and Selection.part dropped sides there. Those closed bodies remain the evidence for
  * demand, execution, effects and findings: a call in a side that no application reaches demands nothing.
  *
+ * A quotation, prepared view or retargeted call without direct correspondence stays outside this proof.
+ * For matching bodies, use the form, the path and the slot or expression in the whole template.
+ * Distinct slots of the same type can have different duties. Translate the marks to local numbers
+ * only when applying them to the body that verification reads.
  * For each open slot take the strongest duty of the members: no work, a total end, an end that can fail.
  * For each call through a requirement take whether a member can fail or wait there. For each run-time
  * check take the strictest of proven, only in tests and always, for every profile of the build. Do this by the place in the source and the step there,

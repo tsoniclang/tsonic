@@ -8,10 +8,10 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Constant } from "../../core/storage/constant.js";
-import { InstanceKey, RequirementKey } from "../../core/storage/key.js";
+import { type BodyId, ClosureKey, InstanceKey, RequirementKey } from "../../core/storage/key.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { chosenForm } from "../../instances/tidy.js";
-import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../platform/list.js";
 import { ConstructorType, StaticValue, type TypeId } from "../../types/rows/type-rows.js";
 import type { Effects } from "../../verify/effects/effects.js";
@@ -125,7 +125,28 @@ class Duties {
     }
 }
 
+// A path belongs to an application or to the representative of its form.
+// Both spaces use the same numbers and separate tables of facts.
+function pathId(paths: mut<PairIndex>, owner: uint32, path: uint32): uint32 {
+    const next = paths.count();
+    return paths.insert(owner, path, next) ?? next;
+}
+
+function required(body: Body, open: TemplateTypes, position: uint32): uint32 | null {
+    const id = new Id<OperationRow>(position);
+    const node = body.structure().link(id).point.node;
+    if (
+        !is<ExpressionRef>(node) ||
+        node.position >= rowCount(open.calls) ||
+        !is<RequirementKey>(rowAt(open.calls, node.position))
+    ) {
+        return null;
+    }
+    return open.sourceExpression(node.position);
+}
+
 export class Forms {
+    private readonly paths: PairIndex;
     private readonly groups: Uint32Vector;
     private readonly initial: PairIndex;
     private readonly maximum: Duties;
@@ -141,6 +162,7 @@ export class Forms {
                 shared.replace(name - 1, 1);
             }
         }
+        let paths = new PairIndex();
         let initial = new PairIndex();
         let maximum = new Duties();
         let failures = new PairIndex();
@@ -154,43 +176,42 @@ export class Forms {
             if (projected === null) {
                 continue;
             }
-            const body = rowAt(projected.bodies, 0);
-            const open: borrow<TemplateTypes | null> = body.rows.template;
-            if (open === null) {
-                continue;
-            }
-            const tree = body.structure();
-            for (let j: uint32 = 0; j < body.operationCount(); j += 1) {
-                const id = new Id<OperationRow>(j);
-                const op = body.row(id).operation;
-                if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) {
-                    continue;
+            for (let b: uint32 = 0; b < rowCount(projected.bodies); b += 1) {
+                const body = rowAt(projected.bodies, b);
+                const open: borrow<TemplateTypes | null> = body.rows.template;
+                if (open === null) {
+                    throw new Error("Missing template path in a shared form");
                 }
-                const node = tree.link(id).point.node;
-                if (
-                    is<ExpressionRef>(node) &&
-                    node.position < rowCount(open.calls) &&
-                    is<RequirementKey>(rowAt(open.calls, node.position)) &&
-                    effects.fails(op.target)
-                ) {
-                    failures.insert(name, node.position, 1);
-                    own.insert(i, node.position, 1);
+                const member = pathId(paths, i, open.path);
+                const family = pathId(paths, name - 1, open.path);
+                for (let j: uint32 = 0; j < body.operationCount(); j += 1) {
+                    const op = body.row(new Id<OperationRow>(j)).operation;
+                    if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target) || !effects.fails(op.target)) {
+                        continue;
+                    }
+                    const expression = required(body, open, j);
+                    if (expression !== null) {
+                        failures.insert(family, expression, 1);
+                        own.insert(member, expression, 1);
+                    }
                 }
-            }
-            const evidence = new BodyEvidence(constants, facts.demand, facts.headers, new Id<InstanceKey>(i));
-            for (let j: uint32 = 0; j < open.slots.count(); j += 1) {
-                const declared = open.slots.at(j);
-                const slot = body.slot(new Id<Slot>(j));
-                if (!slot.content.owned() || !facts.headers.types().open(declared)) {
-                    continue;
-                }
-                const value = level(evidence, effects, slot.type);
-                if (value !== 0) {
-                    initial.insert(i, declared.position, value);
-                    maximum.include(name, declared.position, value);
+                const id: BodyId = b === 0 ? new Id<InstanceKey>(i) : new Id<ClosureKey>(pending.firsts.at(i) + b - 1);
+                const evidence = new BodyEvidence(constants, facts.demand, facts.headers, id);
+                for (let j: uint32 = 0; j < open.slots.count(); j += 1) {
+                    const slot = body.slot(new Id<Slot>(j));
+                    if (!slot.content.owned() || !facts.headers.types().open(open.slots.at(j))) {
+                        continue;
+                    }
+                    const value = level(evidence, effects, slot.type);
+                    if (value !== 0) {
+                        const site = open.sourceSlot(j);
+                        initial.insert(member, site, value);
+                        maximum.include(family, site, value);
+                    }
                 }
             }
         }
+        this.paths = move(paths);
         this.groups = move(groups);
         this.initial = move(initial);
         this.maximum = move(maximum);
@@ -198,39 +219,35 @@ export class Forms {
         this.own = move(own);
     }
 
-    additional(group: Group, stamps: mut<BodyStamps>): Group | null {
-        const at = group.instance.position;
-        const name = this.groups.at(at);
-        if (name === 0) {
-            return null;
-        }
-        const source = rowAt(group.projected.bodies, 0);
+    private marks(at: uint32, name: uint32, source: Body): PairIndex | null {
         const open: borrow<TemplateTypes | null> = source.rows.template;
         if (open === null) {
+            throw new Error("Missing template in a shared form");
+        }
+        const member = this.paths.lookup(at, open.path);
+        const family = this.paths.lookup(name - 1, open.path);
+        if (member === null || family === null) {
             return null;
         }
         let joined = new PairIndex();
         for (let i: uint32 = 0; i < open.slots.count(); i += 1) {
-            const key = open.slots.at(i).position;
-            const need = this.maximum.at(name, key);
-            if (need > (this.initial.lookup(at, key) ?? 0)) {
-                joined.insert(key, 0, need);
+            const site = open.sourceSlot(i);
+            const need = this.maximum.at(family, site);
+            if (need > (this.initial.lookup(member, site) ?? 0)) {
+                joined.insert(i, 0, need);
             }
         }
         if (this.failures.count() !== 0) {
-            const tree = source.structure();
             for (let i: uint32 = 0; i < source.operationCount(); i += 1) {
-                const id = new Id<OperationRow>(i);
-                const op = source.row(id).operation;
+                const op = source.row(new Id<OperationRow>(i)).operation;
                 if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) {
                     continue;
                 }
-                const node = tree.link(id).point.node;
+                const expression = required(source, open, i);
                 if (
-                    is<ExpressionRef>(node) &&
-                    node.position < rowCount(open.calls) &&
-                    this.failures.lookup(name, node.position) !== null &&
-                    this.own.lookup(at, node.position) === null
+                    expression !== null &&
+                    this.failures.lookup(family, expression) !== null &&
+                    this.own.lookup(member, expression) === null
                 ) {
                     joined.insert(i, 1, 1);
                 }
@@ -239,10 +256,35 @@ export class Forms {
         if (joined.count() === 0) {
             return null;
         }
-        let body = chosenForm(source, stamps);
-        body.rows.joined = move(joined);
+        return move(joined);
+    }
+
+    additional(group: Group, stamps: mut<BodyStamps>): Group | null {
+        const at = group.instance.position;
+        const name = this.groups.at(at);
+        if (name === 0 || this.paths.lookup(at, 0) === null) {
+            return null;
+        }
         let bodies = createList<Body>();
-        appendRow(bodies, move(body));
-        return new Group(group.instance, group.first, new Projected(move(bodies), null));
+        for (let b: uint32 = 0; b < rowCount(group.projected.bodies); b += 1) {
+            const source = rowAt(group.projected.bodies, b);
+            const marks = this.marks(at, name, source);
+            if (marks === null && rowCount(bodies) === 0) {
+                continue;
+            }
+            // Verification numbers the arrows by their position in the group.
+            // Keep the entire group in order, copying nothing until the first change.
+            while (rowCount(bodies) < b) {
+                const previous = rowAt(group.projected.bodies, rowCount(bodies));
+                appendRow(bodies, chosenForm(previous, stamps));
+            }
+            let body = chosenForm(source, stamps);
+            body.rows.joined = move(marks);
+            appendRow(bodies, move(body));
+        }
+        if (rowCount(bodies) === 0) {
+            return null;
+        }
+        return new Group(group.instance, group.first, new Projected(move(bodies), null, 0));
     }
 }

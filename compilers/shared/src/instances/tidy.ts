@@ -10,8 +10,8 @@ import { IdList } from "../base/identity/list.js";
 import type { TypeRow } from "../types/rows/type-rows.js";
 import type { InstanceKey, RequirementKey } from "../core/storage/key.js";
 import { Id } from "../base/identity/id.js";
-import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { Body, BodyRows, Branch, TemplateTypes, TypeIdentity } from "../core/bodies/body.js";
+import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
+import { Body, BodyRows, Branch, TemplatePositions, TemplateTypes, TypeIdentity } from "../core/bodies/body.js";
 import { type Capture, Widen } from "../core/operations/build.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
 import { type Operation, type OperationId, OperationRow } from "../core/operations/operation.js";
@@ -135,6 +135,63 @@ function declaredPrefix(types: IdList<TypeRow>, marks: Uint32Vector): IdList<Typ
     return move(selected);
 }
 
+// Store nothing for a surviving prefix whose numbering did not change. The first gap
+// materializes that prefix once, then every surviving row has an explicit source.
+class Column {
+    private kept: uint32;
+    private values: Uint32Vector | null;
+
+    constructor() {
+        this.kept = 0;
+        this.values = null;
+    }
+
+    keep(this: mut<Column>, source: uint32): void {
+        if (this.values === null && source !== this.kept) {
+            let prefix = new Uint32Vector(0xffff_ffff);
+            for (let i: uint32 = 0; i < this.kept; i += 1) {
+                prefix.append(i);
+            }
+            this.values = move(prefix);
+        }
+        let values: mut<Uint32Vector | null> = this.values;
+        if (values !== null) {
+            values.append(source);
+        }
+        this.kept += 1;
+    }
+
+    take(this: owned<Column>): Uint32Vector | null {
+        const result = move(this.values);
+        this.values = null;
+        return move(result);
+    }
+}
+
+export function positions(body: Body, uses: Uses, prior: TemplateTypes | null): TemplatePositions | null {
+    const declared = prior === null ? body.rows.slots.count() : prior.slots.count();
+    let slots = new Column();
+    for (let i: uint32 = 0; i < declared; i += 1) {
+        if (uses.slots.at(i) !== 0) {
+            slots.keep(prior === null ? i : prior.sourceSlot(i));
+        }
+    }
+    const owner = body.rows.owner;
+    const count = prior === null ? rowCount(body.structure().expressions) : prior.expressions.count();
+    let expressions = new Column();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (uses.retained().expression(new ExpressionRef(owner, i))) {
+            expressions.keep(prior === null ? i : prior.sourceExpression(i));
+        }
+    }
+    const keptSlots = move(slots).take();
+    const keptExpressions = move(expressions).take();
+    if (keptSlots === null && keptExpressions === null) {
+        return null;
+    }
+    return new TemplatePositions(move(keptSlots), move(keptExpressions));
+}
+
 function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept): void {
     const open: borrow<TemplateTypes | null> = body.rows.template;
     if (open === null) {
@@ -177,6 +234,7 @@ function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept
         declaredPrefix(open.slots, uses.slots),
         move(expressions),
     );
+    result.positions = positions(body, uses, open);
     result.identities = move(identities);
     result.calls = move(calls);
     rows.template = move(result);

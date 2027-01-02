@@ -5,7 +5,7 @@ import type { IdList } from "../../base/identity/list.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Activations } from "./activations.js";
 import { Applied, type AppliedOperand, type Origin } from "../templates/requests.js";
-import type { Body } from "../../core/bodies/body.js";
+import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { BodyOutput, generated, generic, type Source, symbolic } from "../applications/translation.js";
 import { type Roots, type Progress, type Waiting, waitingIn } from "./waiting.js";
@@ -17,7 +17,7 @@ import { ClosureKey, InstanceKey } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { GroupCode } from "../../instances/template.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { is, move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Keys } from "../../instances/keys.js";
@@ -538,6 +538,7 @@ export class Bodies {
             }
             let open: Group = move(taken);
             const published = i < this.pending.published;
+            const omissions = open.projected.omissions;
             const relocation = move(open.projected.relocation);
             open.projected.relocation = null;
             if (published && !demand.early) {
@@ -549,8 +550,21 @@ export class Bodies {
                     if (verified === null || !obligations.solve(reports) || !workers.solve(reports)) {
                         return false;
                     }
-                    const index = rows.written.add(verified.take());
-                    rows.writtenAt.insert(i, 0, index.position);
+                    while (verified.count() !== 0) {
+                        const checked = verified.take();
+                        if (checked.body.rows.joined === null) {
+                            continue;
+                        }
+                        const template: borrow<TemplateTypes | null> = checked.body.rows.template;
+                        if (template === null) {
+                            throw new Error("Missing template for a written body");
+                        }
+                        const path = template.path;
+                        const index = rows.written.add(move(checked));
+                        if (rows.writtenAt.insert(i, path, index.position) !== null) {
+                            throw new Error("Duplicate proof for a written body");
+                        }
+                    }
                 }
             }
             const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, threads, reports);
@@ -570,6 +584,9 @@ export class Bodies {
                 this.templates.sources.applications.add(move(observed));
             }
             deliver(bindings, facts, i, move(code), rows);
+            if (omissions !== 0 && rows.omissions.insert(i, 0, omissions) !== null) {
+                throw new Error("Duplicate template omission record");
+            }
         }
         groups.convert(rows.constants, demands);
         // Whether a cleanup method lets an error out can depend on a value of the evaluation, so only the program says it.

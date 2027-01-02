@@ -1,5 +1,12 @@
 import { Id } from "../../../src/base/identity/id.js";
-import type { Body, TemplateTypes } from "../../../src/core/bodies/body.js";
+import type { PairIndex } from "../../../src/base/identity/pair-index.js";
+import {
+    type Body,
+    type TemplateTypes,
+    omittedQuotes,
+    omittedSelection,
+    omittedView,
+} from "../../../src/core/bodies/body.js";
 import { Start } from "../../../src/core/bodies/expressions.js";
 import type { Child } from "../../../src/core/bodies/links.js";
 import { BlockWalk } from "../../../src/core/bodies/walk.js";
@@ -10,6 +17,9 @@ import { type Constant, ScalarConstant } from "../../../src/core/storage/constan
 import { Error, is, move, type borrow, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowCount, rowAt } from "../../../src/platform/list.js";
 import { type ClosureKey, InstanceKey } from "../../../src/core/storage/key.js";
+import type { Slot } from "../../../src/core/storage/slot.js";
+import type { Verified } from "../../../src/core/bodies/verified.js";
+import { BodyList } from "../../../src/program/rows/body-list.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { listAppend, listAppendOwned, ListAction, MachineTarget } from "../../../src/core/operations/machine.js";
 import { typeName } from "../../../src/types/rows/type-names.js";
@@ -57,6 +67,84 @@ export function templatePaths(program: Program, index: uint32): List<uint32> {
         }
     }
     return move(paths);
+}
+
+export function templateOmissions(program: Program): List<uint32> {
+    let result = createList<uint32>();
+    let quotes: uint32 = 0;
+    let views: uint32 = 0;
+    let selected: uint32 = 0;
+    const rows: borrow<PairIndex> = program.rows.omissions;
+    for (let i: uint32 = 0; i < rows.count(); i += 1) {
+        const mask = rows.valueAt(i);
+        if ((mask & omittedQuotes) !== 0) {
+            quotes += 1;
+        }
+        if ((mask & omittedView) !== 0) {
+            views += 1;
+        }
+        if ((mask & omittedSelection) !== 0) {
+            selected += 1;
+        }
+    }
+    appendRow(result, rows.count());
+    appendRow(result, quotes);
+    appendRow(result, views);
+    appendRow(result, selected);
+    return move(result);
+}
+
+export function templateSites(program: Program, index: uint32): List<uint32> {
+    let result = createList<uint32>();
+    const instance = program.instance(new Id<InstanceKey>(index));
+    if (instance.name !== "visit") {
+        return move(result);
+    }
+    const body: borrow<Body> = instance.code.body;
+    const open: borrow<TemplateTypes | null> = body.rows.template;
+    if (open === null) {
+        throw new Error("Missing template of visit");
+    }
+    for (let i: uint32 = 0; i < open.slots.count(); i += 1) {
+        const name = body.slot(new Id<Slot>(i)).name;
+        const text = name === null ? null : name.text;
+        if (text !== null && (text === "first" || text === "second")) {
+            appendRow(result, i);
+            appendRow(result, open.sourceSlot(i));
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(open.calls); i += 1) {
+        if (rowAt(open.calls, i) !== null) {
+            appendRow(result, i);
+            appendRow(result, open.sourceExpression(i));
+        }
+    }
+    return move(result);
+}
+
+export function joinedArrows(program: Program): List<uint32> {
+    let result = createList<uint32>();
+    const bodies = new BodyList(program);
+    for (let i = bodies.instances; i < bodies.count; i += 1) {
+        const original: borrow<Verified> = bodies.code(program, i);
+        if (original.body.rows.joined !== null) {
+            throw new Error("A closed arrow acquired extra obligations");
+        }
+        const extra: borrow<Verified> = bodies.written(program, i);
+        if (extra.body.rows.joined === null) {
+            continue;
+        }
+        const body: borrow<Body> = extra.body;
+        const open: borrow<TemplateTypes | null> = body.rows.template;
+        if (open === null) {
+            throw new Error("Missing template of a joined arrow");
+        }
+        appendRow(result, open.path);
+        appendRow(result, body.rows.joinedEnd(body.rows.pool.at<Slot>(body.inputs, 0)));
+        const fails: uint32 = body.rows.joinedFailures() ? 1 : 0;
+        appendRow(result, fails);
+    }
+    return move(result);
 }
 
 export function declaredCalls(program: Program, index: uint32): List<uint32> {

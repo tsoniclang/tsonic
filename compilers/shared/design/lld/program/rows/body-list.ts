@@ -34,6 +34,13 @@ export class BodyList {
         design();
     }
 
+    /** [lld] Proof for a written function or arrow. Use the enclosing instance and the
+     * declared path of the body. Return the original proof when no extra obligations apply.
+     */
+    written(program: Program, body: uint32): borrow<Verified, program> {
+        design();
+    }
+
     form(program: Program, body: uint32): BodyForm {
         design();
     }

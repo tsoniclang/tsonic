@@ -1,4 +1,7 @@
 /** [lld]
+ * After filling every path, the completed relocation gives all reasons for missing correspondence.
+ * A missing reason or a reason without an affected body is an internal error.
+ * Keep the original slot and expression positions of the selected code with the corresponding open types.
  * Give the function path zero. Match the surviving closure keys in order against Template.whole.closures
  * in one forward walk. An arrow has path one plus its position there. A missing key is an internal error.
  * Selection can leave gaps in the original ids even before an application is made.

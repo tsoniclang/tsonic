@@ -101,6 +101,10 @@ export class Branch implements ImplicitlyCopyable {
     }
 }
 
+export const omittedQuotes: uint32 = 1;
+export const omittedView: uint32 = 2;
+export const omittedSelection: uint32 = 4;
+
 export class TypeIdentity implements ImplicitlyCopyable {
     readonly expression: uint32;
     readonly subject: TypeId;
@@ -111,7 +115,41 @@ export class TypeIdentity implements ImplicitlyCopyable {
     }
 }
 
+function copyPositions(values: Uint32Vector | null): Uint32Vector | null {
+    if (values === null) {
+        return null;
+    }
+    let result = new Uint32Vector(values.count());
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        result.append(values.at(i));
+    }
+    return move(result);
+}
+
+// Each nonempty column maps the whole retained prefix to the original numbers in Template.whole.
+export class TemplatePositions {
+    readonly slots: Uint32Vector | null;
+    readonly expressions: Uint32Vector | null;
+
+    constructor(slots: owned<Uint32Vector | null>, expressions: owned<Uint32Vector | null>) {
+        this.slots = move(slots);
+        this.expressions = move(expressions);
+    }
+
+    copy(): TemplatePositions {
+        return new TemplatePositions(copyPositions(this.slots), copyPositions(this.expressions));
+    }
+}
+
+function original(position: uint32, count: uint32, column: Uint32Vector | null): uint32 {
+    if (position >= count || (column !== null && column.count() !== count)) {
+        throw new Error("Missing original position in template");
+    }
+    return column === null ? position : column.at(position);
+}
+
 export class TemplateTypes {
+    positions: TemplatePositions | null;
     // Position in Template.whole, before selection renumbers the surviving arrows.
     readonly path: uint32;
     readonly choices: List<Branch>;
@@ -136,6 +174,7 @@ export class TemplateTypes {
         const open: borrow<TemplateTypes | null> = source.rows.template;
         const result = source.result;
         this.path = path;
+        this.positions = null;
         this.owner = open === null ? source.rows.owner : open.owner;
         this.result = open === null ? (result === null ? null : result.type) : open.result;
         this.signature = open === null ? null : open.signature;
@@ -145,6 +184,22 @@ export class TemplateTypes {
         this.expressions = move(expressions);
         this.identities = createList<TypeIdentity>();
         this.calls = createList<InstanceKey | RequirementKey | null>();
+    }
+
+    sourceSlot(position: uint32): uint32 {
+        const map: borrow<TemplatePositions | null> = this.positions;
+        if (map === null) {
+            return original(position, this.slots.count(), null);
+        }
+        return original(position, this.slots.count(), map.slots);
+    }
+
+    sourceExpression(position: uint32): uint32 {
+        const map: borrow<TemplatePositions | null> = this.positions;
+        if (map === null) {
+            return original(position, this.expressions.count(), null);
+        }
+        return original(position, this.expressions.count(), map.expressions);
     }
 }
 
@@ -298,7 +353,7 @@ export class BodyRows {
         if (ends === null || open === null || slot.position >= open.slots.count()) {
             return 0;
         }
-        return ends.lookup(open.slots.at(slot.position).position, 0) ?? 0;
+        return ends.lookup(slot.position, 0) ?? 0;
     }
 
     structure(): borrow<Structure, this> {

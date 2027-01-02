@@ -33,8 +33,9 @@ export class Projected {
     relocation: PairIndex | null;
     bodies: List<Body>;
     readonly ways: List<Ways> | null;
+    readonly omissions: uint32;
 
-    constructor(bodies: owned<List<Body>>, ways: owned<List<Ways> | null>) {
+    constructor(bodies: owned<List<Body>>, ways: owned<List<Ways> | null>, omissions: uint32) {
         design();
     }
 }

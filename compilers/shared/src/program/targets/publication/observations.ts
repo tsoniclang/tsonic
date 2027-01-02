@@ -220,9 +220,9 @@ export class Observations {
             : host === null
               ? selectedNumber
               : rowAt(program.kernels.hosts, host).body;
-        const extra = is<WrittenStamp>(stamp) ? program.rows.writtenAt.lookup(number, 0) : null;
-        const code: borrow<Verified> =
-            extra === null ? selected.bodies.code(program, number) : program.rows.written.at(new Id<Verified>(extra));
+        const code: borrow<Verified> = is<WrittenStamp>(stamp)
+            ? selected.bodies.written(program, number)
+            : selected.bodies.code(program, number);
         this.program = program;
         this.selected = selected;
         this.number = number;

@@ -13,10 +13,18 @@ import type { Arena } from "../base/identity/arena.js";
 import type { Uint32Vector } from "../base/identity/uint32-vector.js";
 import type { DirectRows, Run } from "../core/storage/run.js";
 import type { Constant, ConstantId } from "../core/storage/constant.js";
-import { Body } from "../core/bodies/body.js";
+import { Body, type TemplatePositions, type TemplateTypes } from "../core/bodies/body.js";
 import { type mut, type owned } from "../platform/core.js";
 import { type Kept } from "./retention/kept.js";
 import { Uses } from "./retention/uses.js";
+
+/** [lld] Number the selected slots and expressions by their positions in the whole template.
+ * Compose with a previous mapping during subsequent trims. Use only the declared prefix, so that
+ * homes added by substitution receive no false correspondence. Allocate only for changed positions.
+ */
+export function positions(body: Body, uses: Uses, prior: TemplateTypes | null): TemplatePositions | null {
+    design();
+}
 
 /** [lld] Cache the two possible predicate literals across the bodies of one group. */
 export class PredicateLiterals {

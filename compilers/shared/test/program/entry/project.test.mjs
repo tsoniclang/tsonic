@@ -1,3 +1,4 @@
+import { addSchema, graphImports } from "../../project/graph-schema.mjs";
 import { checkConstants } from "../constants.mjs";
 import { checkConstructorOrigins } from "../ownership/constructor-origins.mjs";
 import { checkPrerequisites } from "../prerequisites.mjs";
@@ -19,6 +20,7 @@ function check(
     files,
     {
         application = false,
+        schema = false,
         roots = ["entry.ts"],
         instances = 100,
         diagnostics = 100,
@@ -27,13 +29,16 @@ function check(
     } = {},
 ) {
     const project = api.createProject(application);
+    if (schema) {
+        addSchema(api, project);
+    }
     api.limitSource(project, 10, 1000000, 100000, diagnostics);
     api.limitAnalysis(project, 128, work, instances);
     api.limitEvaluation(project, steps, 128, 100000);
     api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
     api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     for (const [path, text] of Object.entries(files)) {
-        api.addModule(project, "app", path, Buffer.from(text));
+        api.addModule(project, "app", path, Buffer.from(schema ? text + graphImports : text));
     }
     for (const path of roots) {
         api.addRoot(project, "app", path);

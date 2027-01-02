@@ -125,9 +125,12 @@ export class ProgramRows {
     modules: Table<ModuleKey, Module>;
     comments: Comments;
     /** [lld] Extra verification only for a chosen generic form whose joined obligations
-     * are absent from the representative. Index by application in this program. */
+     * are absent from the representative. Index by application and path in Template.whole. Zero is the host. */
     written: Arena<Verified>;
     writtenAt: PairIndex;
+    /** [lld] One entry per published application missing direct template correspondence.
+     * Key by instance and zero. Count distinct entries and count each reason bit separately. */
+    omissions: PairIndex;
     instances: Table<InstanceKey, Instance>;
     closures: Table<ClosureKey, Closure>;
     deliveries: Table<DeliveryKey, Delivery>;

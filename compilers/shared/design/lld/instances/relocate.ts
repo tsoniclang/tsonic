@@ -52,6 +52,12 @@ export class Relocation {
         design();
     }
 
+    /** [lld] Collect all three reasons from the completed application. One view and the
+     * selection that prepared it count independently even when they concern one call. */
+    omissions(): uint32 {
+        design();
+    }
+
     select(this: mut<Relocation>, body: uint32, position: uint32, call: ProjectedCall): void {
         design();
     }

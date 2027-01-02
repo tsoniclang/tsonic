@@ -40,7 +40,6 @@ import {
 import { MachineTarget, projection as machineProjection } from "../../core/operations/machine.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import type { Demand } from "../rows/demand.js";
-import type { Verified } from "../../core/bodies/verified.js";
 import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import type { BodyList } from "../rows/body-list.js";
 import type { Program, StaticContract } from "../rows/program.js";
@@ -231,8 +230,7 @@ function witness(scope: DefinitionScope | null, member: uint32): uint32 {
     if (scope === null) {
         return 0;
     }
-    const index = scope.program.rows.writtenAt.lookup(member, 0);
-    if (index !== null && scope.program.rows.written.at(new Id<Verified>(index)).body.rows.joinedFailures()) {
+    if (scope.selected.facts.bodies.written(scope.program, member).body.rows.joinedFailures()) {
         return 2;
     }
     return scope.selected.body(member, new Host()).signature.fails ? 0 : 1;

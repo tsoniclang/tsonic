@@ -19,7 +19,7 @@ import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import { IdList } from "../base/identity/list.js";
 import { Uint32Vector } from "../base/identity/uint32-vector.js";
-import type { Body, Branch } from "../core/bodies/body.js";
+import type { Body, Branch, TemplatePositions } from "../core/bodies/body.js";
 import { EvaluationTarget, RequirementTarget } from "../core/operations/call.js";
 import { type Constant } from "../core/storage/constant.js";
 import { type ClosureKey, type DeliveryKey, type ExternalId, type InstanceId } from "../core/storage/key.js";
@@ -112,11 +112,18 @@ export interface Codes {
 }
 
 export class Code {
+    /** [lld] Only the closed selection maps back to Template.whole. The initial trim defines that numbering. */
+    readonly positions: TemplatePositions | null;
     readonly choices: List<Branch>;
     readonly body: Body;
     readonly ways: Ways;
 
-    constructor(body: owned<Body>, ways: owned<Ways>, choices: owned<List<Branch>>) {
+    constructor(
+        body: owned<Body>,
+        ways: owned<Ways>,
+        choices: owned<List<Branch>>,
+        positions: owned<TemplatePositions | null>,
+    ) {
         design();
     }
 }
@@ -156,7 +163,7 @@ class Trimmed {
 export class Selection {
     changed: boolean;
 
-    constructor(bodies: owned<List<Trimmed | null>>, changed: boolean) {
+    constructor(bodies: owned<List<Trimmed | null>>, changed: boolean, closed: boolean) {
         design();
     }
 

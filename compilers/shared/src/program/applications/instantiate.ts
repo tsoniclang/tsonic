@@ -14,7 +14,7 @@ import { Table } from "../../base/identity/table.js";
 import { Call as InvocationNode, Literal, type ExpressionKind } from "../../core/bodies/expressions.js";
 import type { Child, ExpressionRow, Pause, OpenScalar, OpenQuotation } from "../../core/bodies/links.js";
 import { Call, CopyTarget, type Target, type EvaluationTarget, RequirementTarget } from "../../core/operations/call.js";
-import { type Body, type Branch, TemplateTypes, TypeIdentity } from "../../core/bodies/body.js";
+import { type Body, type Branch, type TemplatePositions, TemplateTypes, TypeIdentity } from "../../core/bodies/body.js";
 import {
     AbsentConstant,
     CallableConstant,
@@ -630,6 +630,10 @@ class Filling {
             );
         }
         let template = new TemplateTypes(body, path, move(choices), move(steps), move(slots), move(declared));
+        const positions: borrow<TemplatePositions | null> = code.positions;
+        if (positions !== null) {
+            template.positions = positions.copy();
+        }
         template.identities = move(identities);
         template.calls = move(calls);
         return move(template);
@@ -650,6 +654,7 @@ class Filling {
         let ways = createList<Ways>();
         let valid = true;
         let path: uint32 = 0;
+        let missing = false;
         for (let i: uint32 = 0; i < this.part.count(); i += 1) {
             const body = this.part.body(i);
             if (!reports.admitWork(chargeSpecialization, body.rows.operations.count(), this.site)) {
@@ -678,7 +683,11 @@ class Filling {
                 if (i === 0) {
                     template.signature = this.signature(headers);
                 }
-                appendRow(bodies, substitute(change, code, move(template), selected, stamps));
+                const closed = substitute(change, code, move(template), selected, stamps);
+                if (closed.rows.template === null) {
+                    missing = true;
+                }
+                appendRow(bodies, move(closed));
                 appendRow(ways, move(selected));
             } else {
                 valid = false;
@@ -687,7 +696,14 @@ class Filling {
                 return null;
             }
         }
-        return valid ? new Projected(move(bodies), move(ways)) : null;
+        if (!valid) {
+            return null;
+        }
+        const omissions = map.omissions();
+        if (missing !== (omissions !== 0)) {
+            throw new Error("Inconsistent template correspondence after substitution");
+        }
+        return new Projected(move(bodies), move(ways), omissions);
     }
 }
 

@@ -59,6 +59,125 @@ function templateExportTests(client, check, accepted) {
         assert.equal(new Set(calls).size, 2);
     });
 
+    test("selection keeps each surviving local and call at its own position in the template", () => {
+        for (const calls of ["visit<4>() + visit<8>()", "visit<8>() + visit<4>()"]) {
+            const program = accepted(
+                check({
+                    "entry.ts": `
+                    function use(x: int32): int32 { return x; }
+                    function visit<N extends comptime<uint32>>(): int32 {
+                        let total: int32 = 0;
+                        if (N > 4) { const first: int32 = 1; total = use(first); }
+                        const second: int32 = 2;
+                        return total + use(second);
+                    }
+                    export function run(): int32 { return ${calls}; }
+                `,
+                }),
+            );
+            const sites = Array.from({ length: client().instanceCount(program) }, (_, i) =>
+                client().templateSites(program, i),
+            )
+                .filter(row => row.length > 0)
+                .sort((a, b) => a.length - b.length);
+            assert.deepEqual(
+                sites.map(row => row.length),
+                [4, 8],
+            );
+            const [short, full] = sites;
+            // Even the longer application can lose the condition that selected its branch.
+            // The two locals and calls must remain distinct in the original template.
+            assert.ok(full[1] < full[3]);
+            assert.ok(full[5] < full[7]);
+            assert.ok(short[0] < full[2]);
+            assert.equal(short[1], full[3]);
+            assert.ok(short[2] < full[6]);
+            assert.equal(short[3], full[7]);
+        }
+    });
+
+    test("each application with a distinct quotation is counted once", () => {
+        const quoted = accepted(
+            check(
+                {
+                    "entry.ts": `
+                function answer(test: ast<(x: int32) => boolean>): uint32 { return comptime(test.inputs.len()); }
+                export function run(): uint32 { return answer(x => x > 0) + answer(x => x < 0) + answer(x => x > 0); }
+            `,
+                },
+                { schema: true },
+            ),
+        );
+        assert.deepEqual(client().templateOmissions(quoted), [2, 2, 0, 0]);
+    });
+
+    test("two projected calls and their views give two reasons for a single omitted application", () => {
+        const projected = accepted(
+            check({
+                "entry.ts": `
+                import { Clone } from "lang:capabilities";
+                import { has } from "lang:comptime";
+                class Token {}
+                function twice<U extends Clone>(x: U): U { return x.clone(); }
+                function display<T>(x: T): int32 {
+                    if (has<Clone>(x)) {
+                        const a: T = twice(x);
+                        const b: T = twice(x);
+                        return 1;
+                    }
+                    return 2;
+                }
+                export function run(): int32 {
+                    return display<int32 | Token>(1) + display<int32 | Token>(new Token());
+                }
+            `,
+            }),
+        );
+        assert.deepEqual(client().templateOmissions(projected), [1, 0, 1, 1]);
+    });
+
+    test("a joined end belongs to the arrow that owns the input", () => {
+        const program = accepted(
+            check({
+                "entry.ts": `
+                class File { @drop close(this: mut<File>): void {} }
+                function visit<T>(x: owned<T>): void {
+                    const finish = (arg: owned<T>): void => {};
+                    finish(move(x));
+                }
+                export function run(): void { visit<int32>(3); visit<File>(new File()); }
+            `,
+            }),
+        );
+        assert.deepEqual(client().templateOmissions(program), [0, 0, 0, 0]);
+        assert.deepEqual(client().joinedArrows(program), [1, 1, 0]);
+    });
+
+    test("a failing bound call stays on its own arrow when the other arrow has the same signature", () => {
+        const program = accepted(
+            check({
+                "entry.ts": `
+                interface Rule { score(n: int32): int32; echo(n: int32): int32; }
+                class First implements Rule {
+                    score(n: int32): int32 { return n; }
+                    echo(n: int32): int32 { return n; }
+                }
+                class Second implements Rule {
+                    score(n: int32): int32 { if (n < 0) throw new Error("negative"); return n; }
+                    echo(n: int32): int32 { return n; }
+                }
+                function visit<R extends Rule>(rule: R): int32 {
+                    const echo = (r: R): int32 => r.echo(1);
+                    const score = (r: R): int32 => r.score(2);
+                    return echo(rule) + score(rule);
+                }
+                export function run(): int32 { return visit(new First()) + visit(new Second()); }
+            `,
+            }),
+        );
+        assert.deepEqual(client().joinedArrows(program), [2, 0, 1]);
+    });
+
     function pathsAt(calls, tail) {
         const program = accepted(
             check({
