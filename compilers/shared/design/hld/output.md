@@ -176,9 +176,22 @@ that has no work for its argument. A branch or departure in a split reason names
 written body. A nonzero layout key is valid only for records and unions.
 
 Use the selected library declaration and its open signature to identify a native operation.
-The writer must establish that the same native link covers the arguments before sharing it.
-Keep the selected applications separate when their modes, effects, failure, suspension or
+The writer must establish that the same native link covers the arguments before sharing it. What an argument alone decides, such as whether the work or the end of a returned `T` can fail, does not separate two applications of one declaration.
+Keep the selected applications separate when their modes, stated effects, failure, suspension or
 execution domain differ. Preserve every closed signature for checking and diagnostics.
+A target can state that an operation only keeps its inputs, such as the constructor of `Allocation<H, T>`.
+Its native call is then the same whether or not the argument needs the executor, so the executor does not
+separate the callers. An operation that runs or ends an input must not be stated this way.
+
+An arrow belongs to the body around it. Compare it by its place in the source and by the group of the body
+that contains it. Two applications of `least<T>` that both pass `(left, right) => keys[left] < keys[right]`
+pass the same function. Two arrows at different places stay different, as do arrows whose owners are in
+different groups.
+
+A call of a function value is the same call in two applications if the function value has the same closed
+type and the same suppliers. A call through an interface value is the same if it uses the same slot with the
+same suppliers. If the type of the function value contains a parameter, as in `map<T, U>(items, f)`, the
+applications stay separate here.
 
 There are five reasons for an additional method body.
 

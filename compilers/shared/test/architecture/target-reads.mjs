@@ -283,7 +283,9 @@ allow("program/types/outside", "Outside");
 allow("program/types/public-names", "TypeNames");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/releasing", "Releasing");
-allow("program/targets/definitions", "Definitions Representatives Formal ExternalForms");
+allow("program/targets/arrows", "independent");
+allow("program/targets/definitions", "Definitions Representatives Formal");
+allow("program/targets/external-forms", "ExternalForms");
 allow("program/targets/families", "SharedShape ShapeParameter");
 allow("program/targets/parameters/subject", "Subject routineSubject classSubject");
 allow("program/targets/parameters/dependence", "Dependence Needs instanceTarget");
@@ -348,6 +350,7 @@ const fields = new Map([
     ["SharedShape", words("name origin parameters pattern argument")],
     ["ShapeParameter", words("type name")],
     ["Subject", words("routine owner offset count actual position alias plain names mark")],
+    ["ExternalForms", words("settle")],
     ["Dependence", words("first at refused none chosen asked")],
     ["Needs", words("mark close hide marked refuses hides")],
     ["ValueUses", words("given formed collect")],

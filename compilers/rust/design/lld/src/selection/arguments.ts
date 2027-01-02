@@ -1,4 +1,4 @@
-import type { ExternalForms } from "@program/targets/definitions";
+import type { ExternalForms } from "@program/targets/external-forms";
 /** [lld]
  * Owns: Native class arguments, release plans and bounds at the use.
  * Offer the open native class operation after checking declared parameter positions, all conversions, and the absence of additional native bounds.

@@ -1,4 +1,4 @@
-import { ExternalForms } from "@program/targets/definitions";
+import { ExternalForms } from "@program/targets/external-forms";
 import { nativeOwner } from "../layout/class.js";
 import { Variable } from "@types/rows/type-rows";
 import { PairIndex } from "@base/identity/pair-index";

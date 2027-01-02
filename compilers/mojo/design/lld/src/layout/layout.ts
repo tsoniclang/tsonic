@@ -1,4 +1,5 @@
-import { Definitions, type ExternalForms } from "@program/targets/definitions";
+import { Definitions } from "@program/targets/definitions";
+import type { ExternalForms } from "@program/targets/external-forms";
 import type { Invocation } from "@program/targets/control/bodies";
 /** [lld]
  * Owns: Mojo storage and ABI choices using selection.facts.index, contents and outside.

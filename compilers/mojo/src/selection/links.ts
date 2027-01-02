@@ -1,6 +1,6 @@
 import type { IdList } from "@base/identity/list";
 import { nativeCount } from "../layout/shape.js";
-import { ExternalForms } from "@program/targets/definitions";
+import { ExternalForms } from "@program/targets/external-forms";
 import { Variable } from "@types/rows/type-rows";
 import {
     type RuntimeRole,

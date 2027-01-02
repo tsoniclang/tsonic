@@ -1,4 +1,5 @@
-import { Definitions, type ExternalForms } from "@program/targets/definitions";
+import { Definitions } from "@program/targets/definitions";
+import type { ExternalForms } from "@program/targets/external-forms";
 import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
 import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
