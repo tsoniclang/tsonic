@@ -1,46 +1,20 @@
+import type { NeedId, Site } from "@program/targets/needs/need";
+import type { Requirements } from "@program/targets/needs/carry";
 /** [lld]
- * Represent both sides of a predicate as trees of closed types, varying positions and applications. Substitute recursively through selected calls. Compare structurally before adding a clause to the work list.
- * Build each selected witness and its input convention. The shared representatives own member and invocation failure.
- * Map a forwarded argument by its open slot, taking a fixed value from the selected call target. The representative of the called family need not have that value.
- * Owns: The connections from selected static requirements to Rust trait witnesses and routine bounds.
- * Group methods of one interface only when the same closed receiver and type argument combinations
- * implement them. A routine keeps the bounds used by its own body and by the generic routines it calls,
- * under the original open call substitution. Follow recursive calls to a fixed point.
- * Infer release demand from owned ends at selected operations. Transport each required position
- * through its call's open substitution on the same forwarding edges as static requirements.
- * Stop at a fixed point, including recursive groups. A borrow or a mention alone needs no bound.
- * Finish at fixed variables and all other leaves. Only applications have arguments and only unions have members.
- * An explicit storage end consumes the element of its block. Include that open operand even without a local end.
- * A method parameter named directly in the written receiver is already bound by the class argument at that position. Use this equality in substitution and forwarding.
- * Excludes: Interface selection, method lookup on source types, and selecting a different concrete body.
- * After the propagation of end requirements, instantiate each varying required position at all
- * selected calls. A local type lacking the requested operation can use ordinary drop only for
- * native destruction. A total explicit operation forwards to that operation for a joined result.
- * A family with only native destruction can share the implementation over the whole layout.
- * Distinguish a native use site from a type with only Drop. A selected consuming end
- * already supplies its trait. Never substitute native destruction for a missing explicit end.
- * A forwarding call of a parameter carries its callee's actual selected end, even when
- * the caller's own witness needs no end. Keep separate operations at the same position.
- * End demand traverses only owned record fields. Neither a read nor a mutable loan owns the parameter.
- * Resolve the positions and receiver aliases of the selected routine through shared Subject. Take a closed argument from that same subject.
- * For each varying slot supply the direct and forwarded operations for all applications, including
- * the representative. Option delegates to its present argument. Request the implementation there.
- * When a read record escapes directly or under absence, a scalar copy cannot be substituted by an
- * address. Fix that operand in the producing method. Leave other record fields and the struct open.
- * Choose each demanded end once, including an ordered native element or a mixed end at the
- * representative. Carry the actual operation through calls and use the same table for bounds and implementations.
- * A native end already provides Release. Native Drop writes it alongside Drop.
- * Ask for an adapter only when the selected operation is stronger.
- * Use one Dependence for refinement and bounds. A shared chosen function requested by an open caller uses a static predicate on its actual argument. Intern implementations by declaration and native convention. Forward the subject through the same clause queue as an interface bound.
- * Delegate through each runtime Option, Vec or array to the innermost element.
- * An adapter for an entirely native family covers the layout including Drop implementations.
- * If shared separates two bodies at a callback supplier, the Rust call must name a
- * method available on that receiver. Compare the applications at this split and mark
- * their differing parameters before closing dependencies through the caller graph.
- * Record each exact foreign leaf and operation once. Callers of a delegating container need the witness of its leaf.
- * Propagate each independent operation witness through the selected group and hooks until no bound changes.
- * Consult every selected application of a demanded slot. If an actual is foreign or its layout carries a witness,
- * bind the corresponding operation on the routine group even when its representative is an ordinary local owner.
+ * Owns Rust predicates for requirements and the concrete implementations supplied on closed edges.
+ * For a member, project the receiver and each argument of its declared bound structurally. Include closed, repeated,
+ * composed and method-local arguments. Preserve the scope of the method and of the owner. Check candidate implementations
+ * for overlap before accepting a bound. Equal names from different traits can use qualified syntax.
+ * For a value call retain the selected callable convention and captures. For an external call use the admitted link.
+ * Compare operands and result with the exact native trait, including conversions, NaN, overflow and the selected checks.
+ * A source number can be a const argument. A computed array extent must be legal in a Rust type. TypeId is no numeric supplier.
+ * Map a checked copy to the required Copy or Clone operation. A mention, loan or move alone never requests a clone.
+ * Use ordinary destruction only where it implements the selected step. Check a direct local trait on a foreign type
+ * before an additional witness. Keep distinct steps on the same type. An explicit step on a container keeps the outer
+ * walk and consumes only the elements it owns. Preserve failure, hook receiver, executor and queue at each step.
+ * Build clauses from the final ordered requirements. Intern equal native predicates on the same subject, preserving
+ * the supply for every occurrence. Only shared transports them through calls. Never infer a missing bound from a use.
+ * Excludes source member lookup, computing another partition or selecting an alternative body.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
@@ -49,27 +23,10 @@ import type { ImplicitlyCopyable, mut, uint32, borrow } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { EndPlan } from "./ends.js";
-import type { Dependence } from "@program/targets/parameters/dependence";
 import type { IdList } from "@base/identity/list";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import type { Definitions, Representatives } from "@program/targets/definitions";
+import type { Definitions } from "@program/targets/definitions";
 import type { PairIndex } from "@base/identity/pair-index";
-
-/** [lld] Refine one access convention only by the marked positions and selected actuals. */
-export function nativeConvention(
-    program: Program,
-    selected: Selection,
-    needs: Dependence,
-    keys: mut<PairIndex>,
-    id: InstanceId,
-): uint32 {
-    design();
-}
-
-/** [lld] Identify requirements expressible as a static bound before finalizing the group. */
-export function staticCall(program: Program, requirement: RequirementKey): boolean {
-    design();
-}
 
 export class Term implements ImplicitlyCopyable {
     readonly slot: uint32 | null;
@@ -92,11 +49,10 @@ export class Witness implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Mark only the exact arguments needed by selected native operations. Forward marks through declared substitutions. */
+/** [lld] Native types and source positions needed by the Rust answer. Shared owns the edge substitutions. */
 export class NativeRequirements {
     readonly types: borrow<IdList<TypeRow>, types>;
     readonly source: borrow<Definitions, source>;
-    readonly needs: Dependence;
     constructor(program: Program, selected: Selection, source: Definitions, types: IdList<TypeRow>) {
         design();
     }
@@ -155,13 +111,13 @@ export class Bounds {
         program: Program,
         ends: EndPlan,
         rules: NativeRequirements,
-        groups: Representatives,
+        requirements: Requirements,
         positions: Variation,
     ) {
         design();
     }
-    /** [lld] The selected operation on an open parameter, if any. */
-    choice(target: InstanceId): SelectedFunction | null {
+    /** [lld] The supplied operation for this site of the published definition, if any. */
+    choice(need: NeedId, site: Site): SelectedFunction | null {
         design();
     }
 
@@ -175,7 +131,7 @@ export class Bounds {
         design();
     }
 
-    /** [lld] Whether one of the applications of this operation needs a local witness. */
+    /** [lld] Whether this requirement has an approved supplied witness at this position. */
     witnessed(id: InstanceId, position: uint32, operation: uint32): boolean {
         design();
     }

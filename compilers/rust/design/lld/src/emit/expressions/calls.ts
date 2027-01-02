@@ -1,4 +1,13 @@
 /** [lld]
+ * Read WrittenDefinition.form for the NeedId and Site and supply for this call occurrence. A fixed body names its published
+ * definition. A native bound uses the declared subject. A parameter uses its supplied position, including a selector.
+ * Bind every requirement against this edge, even for two occurrences of the same call with equal actual arguments.
+ * Retain the verified order of receiver, arguments, staging, transfers, suspension and cleanup. A static supply performs
+ * no new evaluation of a source operand. A call in a retained but unreached branch has complete symbolic supplies.
+ * A FromCaller names a parameter, a FromTerm supplies the concrete argument, and Built composes its ordered parts.
+ * Never choose a callee by comparing actual types or counting uses.
+ */
+/** [lld]
  * A direct read of a literal by a string formal uses the static str. Consult the selected native input for an external call. Preserve exact native owner references, otherwise pass a literal to a read of a string slice directly.
  * A known reference formal reborrows its input even for a lent result. Preserve the activation and staging decisions and explicit reborrows at unconstrained destinations.
  * Do not defer evaluation past a selected move or an earlier handoff of a value without native Copy. A failing later operand may need that owner on its cleanup edge.

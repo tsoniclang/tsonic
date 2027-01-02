@@ -1,3 +1,4 @@
+import type { Groups } from "@program/targets/needs/groups";
 /** [lld]
  * Owns: Classification of physical Rust destruction before selecting generic representatives.
  * Compute boxing and copy facts from actual storage edges. Add native release work to shared's
@@ -17,7 +18,7 @@ import type { Selection } from "@program/targets/publication/select";
 import type { Releasing } from "@program/targets/releasing";
 import type { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
-import type { Definitions, Representatives } from "@program/targets/definitions";
+import type { Definitions } from "@program/targets/definitions";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
 
@@ -87,7 +88,7 @@ export function endSubject(program: Program, argumentType: TypeId): TypeId {
 export function endLinks(
     program: Program,
     source: Definitions,
-    groups: Representatives,
+    groups: Groups,
     types: IdList<TypeRow>,
     foreign: PairIndex,
 ): PairIndex {

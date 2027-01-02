@@ -12,7 +12,7 @@ Use [the statement signatures](../lld/src/emit/statements/statement.ts) and [exp
 
 ## 3. Instances
 
-Read the form, signature, definition, owner and actuals from SelectedBody. Emit one item for each selected identity. A generated function may have no definition name. Use its selected site, signature and private identity. A closure takes the indicated captures in order. A constructor uses its selected receiver. All routines enter the root sequence through writeBody.
+Read the form, signature, definition, owner and actuals for every admitted use. Emit one item per [shared definition](01-output.md#generic-definitions-in-rust). Its body, including each nested arrow, carries the joined proof. A closed use retains its actual arguments, effects and call supplies. A generated function may have no definition name. Use its selected site, signature and private identity. A closure takes the indicated captures in order. A constructor uses its selected receiver. All routines enter the root sequence through writeBody.
 
 ## 4. Order of reading
 

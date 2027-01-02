@@ -1,4 +1,10 @@
 /** [lld]
+ * Admit every closed provider before grouping. Give shared ExternalForms the full set of resolved links. Equivalence uses
+ * declaration and overload with equality on native path, substitutions, passing modes, conversions, safety, result and effects.
+ * Shared checks equality within each bucket. For links X, Y, Y the two Y uses share one link even when X appeared first.
+ * Give the resolved link to the Call answer. Preserve entry and exported ABI identities independently of body sharing.
+ */
+/** [lld]
  * Finalize the physical end plan together with the selected layout groups before placing modules.
  * Resolve callable demand after foreign adapters and before selecting environment storage or emitting source modules.
  * Request joined loan facts for the selected Rust families and the implementations of their static requirements.

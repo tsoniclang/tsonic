@@ -27,11 +27,11 @@ Every numbered item starts at the same root regardless of the kind of callable t
 
 ## 2. Body and binding access
 
-Each visitor that needs shared rows takes a read-only Source next to the mutable Frame. Source borrows the program, layout and selected body and owns the one cleanup projection. Frame borrows only the native tree, holds the stamped local mapping and owns the open blocks. A visitor can keep a reference into an event, argument or cleanup entry while building children without copying a row or borrowing the whole module for mutation. Evaluate native operands before appending the enclosing node.
+For a routine or an arrow use the body of its published definition throughout one visit. A closed selection serves admission and calls. It cannot replace the body of the group. Each visitor that needs shared rows takes a read-only Source next to the mutable Frame. Source borrows the program, layout and selected body and owns the one cleanup projection. Frame borrows only the native tree, holds the stamped local mapping and owns the open blocks. A visitor can keep a reference into an event, argument or cleanup entry while building children without copying a row or borrowing the whole module for mutation. Evaluate native operands before appending the enclosing node.
 
 | Read                           | Entry in src/emit                      | Consumer                                                               |
 | ------------------------------ | -------------------------------------- | ---------------------------------------------------------------------- |
-| selection.body(number, domain) | frame/source.selectedBody              | Bind the definition, form, signature, number and root.                 |
+| Published definition body for the domain | frame/source.selectedBody              | Bind the definition, form, signature, number and root.                 |
 | body.binding(id)               | frame/bindings.binding                 | Resolve a stamped reference into the same declarations used by homes.  |
 | body.statement(id)             | statements/statement.writeStatement    | Dispatch a single named statement.                                     |
 | body.expression(id)            | expressions/expression.writeExpression | Dispatch a single named expression at writeUse.                        |

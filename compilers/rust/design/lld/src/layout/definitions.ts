@@ -1,59 +1,83 @@
+import type { Language, Supply, Terms, Requirements } from "@program/targets/needs/carry";
+import type { Need, Answer, Separate, Subject, Rules } from "@program/targets/needs/need";
+import type { Range } from "@program/targets/needs/range";
+import type { WrittenDefinitions } from "@program/targets/needs/supply";
+import type { Groups } from "@program/targets/needs/groups";
 import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { EndPlan } from "./ends.js";
 /** [lld]
- * Use the common family argument projection for layout, member variation, release classification and bound substitution.
- * A synthetic read of the same open result has its result convention. Declared locals, receiver and inputs are independent positions.
- * Use the common address convention for a borrowed formal, including an optional or tagged value proven to come from whole storage. Keep constructed views separate.
- * A nominal type parameter carries its internal loans in R. Keep the address convention of &R or &mut R, including when the parameter address occurs in a returned field. Preserve all address relations from the selected signature.
- * Use separate domains for layout and routine keys. Keep queued recursive work on its selected payload. Use only Rust storage, ABI, physical end and proof differences to refine the shared correspondence.
- * Use one physical end plan. Refine until every generic native hook can be called on the full declaration. Each pass which changes a decision marks at least one more owner for explicit release. Propagate these duties to containing types before recomputing the affected representation. Ordinary drop needs no bound. Use a release trait where an operation is uniform and separate incompatible failure and executor conventions.
- * Collect the end demanded at each varying position from every member of its final family. A native end may implement an infallible release alongside an explicit end. Preserve native destruction when the family never requires the explicit operation. Decide each owned field by its position in the shared layout, independently of which application supplied the layout or hook.
- * Supply a rank for each type and routine. Prefer the non-bitwise witness when the same body must handle either form. Keep shared splits. Unnamed, saved direct reads use the uniform parameter convention.
- * A record family uses the selected pattern by field position. Its open parameters occur in real fields. Follow block elements under the same correspondence.
- * Keep synchronous static requirements on selected variable receivers. Separate unrepresentable calls before propagating splits. Collect bounds from the final groups only.
- * Use a shared union binding for each tagged layout. Require proven open and closed substitutions. Only a union or structural record may take a layout key.
- * Recurse through one optional payload independently on both sides. Admit loans in fixed fields. A bare parameter behind a reference retains its own inner loans. A reference to an applied nominal type without inner loans uses the same outer lifetime and mutability and substitutes the corresponding arguments of the inner declaration. Refine for a borrowed view, unsupported open shape, opaque call ABI or a result using a different representation. Direct read formals use &K across applications that can supply this address. Split a string read input from a family that demands an exact address. A str slice may designate part of an owner. Intern that access convention at the input and keep independent parameters open.
- * Owns: Rust groups for selected definitions and the storage facts used to distinguish them.
- * Refine each open read result by representation. Directly transferred owned parameters need no special loan convention.
- * Compare actual Rust access conventions. Use the shared class representative without any Rust layout key, even for a single application. Identify open parameters absent from the chosen storage.
- * Excludes: Deciding equivalence of shared program operations or deriving a parameter from its closed value.
- * A return home with no declaration and a temporary with a hidden declaration are internal uses of an open parameter.
- * Only written positions correspond between bodies. Retain the parameters of a supported structural pattern used within a generic declaration even with one closed use. A destructor on one exact receiver requires explicit release if it cannot apply to the entire declaration.
- * Separate the receiver of a release from the representative of its layout. One layout can need
- * different traits, executor arguments or retained hooks. A native destructor covers the full layout.
- * A containing class can carry an opaque native-dependent field. A method independent of that field stays open.
- * A record with corresponding fields keeps one declaration across end effects and queues. Prefer the ordinary end of the same effect to cover a recursive record. A queue step uses the closed record arguments.
- * Omit a separate method binder when the receiver already binds that parameter by declaration.
- * Distinguish a retained body's executor input before solving dependent method choices.
- * A record end calling a parameter's cleanup stays generic in that parameter even if
- * only one selected application demands this operation. Keep recursive steps tied to their queue.
- * Record storage requires a consuming operation only for parameters appearing in owned fields. Direct addresses contribute no obligation.
- * Group every all-read record by its shared declaration even when the selected read operations, address counts or exposure differ.
- * Ask the shared Subject for parameter positions, receiver aliases and the names occurring inside nominal type arguments.
- * Index ordinary ends first. A step can reuse an ordinary end on the same layout, hook and effect. It never makes another step generic over a queue with concrete jobs. Use concrete arguments in an implementation tied to a queue.
- * Combine the selected access convention with the sequence of native arguments required by the body and its callees. A plain use of a number as storage does not select an arithmetic operation.
- * A varying record position with no explicit end over all applications of the layout is free
- * even if only one application selected this end. No body or predicate reads its type.
- * Reuse the native requirements for every end refinement and for the final predicate table. A type-selected operation leaves its reader generic.
- * Compare only members of the same retained layout under its representative template. A closed singleton has no argument image requirement.
+ * Owns the native answer and supply operations for shared rule 62. Shared alone carries requirements and groups bodies.
+ * Answer each checked need against its declared range. Include library and native declarations. Bind by source declaration,
+ * parameter position and enclosing arrow. Do not consult the number of applications or rank a witness to find the contract.
+ * Use one ordered occurrence per checked site. An answer covers only the properties that its supplier preserves.
+ * For a closed subject provide its exact operation. For an open subject give shared the required native obligations
+ * on the substituted argument, retaining the enclosing operation for a composite and the call's actual substitution.
+ * Use native support first. A supplied argument cites one agreed rule. A separate body cites two, in order.
+ * Neither physical storage classification nor the location of a method may add a routine group.
+ * Publish the type and field shapes before choosing names. Read the requirements and site supplies of the final definitions
+ * once for signatures, uses and nested arrows. Keep the original domain, ABI, effects and cleanup on each closed call.
+ * Use shared Subject for receiver aliases, open positions and nested arguments. A callee bound belongs to the actual
+ * subject of this call. Do not move a method bound to a class unless the field or implementation requires it.
+ * A nominal type carries its own inner loans. Preserve the outer lifetimes of &R and &mut R, including returned fields.
+ * A synthetic read of a borrowed formal may use its whole-result convention only on proof of the same complete address.
+ * A string view, a reference into a payload and a newly assembled arm require their own Lend evidence.
+ * Check optional payload correspondence by membership and real field position. One class has one declaration.
+ * Only a structural record or union may have different layout keys. Keep identity, recursive boxes and packed fields.
+ * An all-read record has independent storage parameters for its fields and owns none of the pointed-to values.
+ * Read Shape at each use of an opaque field. Use the owner binder once when a method parameter names it.
+ * Compute physical destruction with EndPlan. Require the whole declaration for Drop. A hook that cannot cover it
+ * requires an explicit operation. Propagate physical duties along owning fields, excluding loans and markers.
+ * Keep the real hook receiver, executor, failure and queue. A queue step may reuse an ordinary operation with
+ * the same layout, hook and effect. An ordered storage end consumes its element even without a local end.
+ * Use the same physical facts for bounds and implementations. A bitwise application cannot erase an owned transfer.
  */
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";
 import type { InstanceId } from "@core/storage/key";
 import type { borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Definitions, Representatives } from "@program/targets/definitions";
+import type { Definitions } from "@program/targets/definitions";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { FieldNames } from "./class.js";
 
 import type { Bounds } from "./bounds.js";
 
+/** [lld] Resolve native obligations before forming groups. No output names or representative-dependent input. */
+export class NativeForms implements Language {
+    constructor(program: Program, source: Definitions, ends: EndPlan, types: IdList<TypeRow>) {
+        design();
+    }
+    /** [lld] Return the named rule table of this target. Each entry has its own reviewed evidence and level. */
+    rules(): borrow<Rules, this> {
+        design();
+    }
+    /** [lld] Check the whole declared range, including every admissible member signature. */
+    answer(need: Need, range: Range): Answer {
+        design();
+    }
+    /** [lld] Keep the outer operation and every component. A growing edge can only return a finite supply. */
+    supply(need: Need, subject: Subject, terms: Terms, grows: boolean): Supply | Separate {
+        design();
+    }
+    /** [lld] Read the identity of the admitted representation for a permitted Shape division. Equal numbers require equal full shapes. */
+    form(need: Need, actual: TypeId): uint32 {
+        design();
+    }
+}
+
 export class Families {
+    /** [lld] All obligations for declarations and all suppliers by original call site. */
+    readonly requirements: Requirements;
+    /** [lld] The joined body for each definition and each arrow built on a retained side. */
+    readonly written: WrittenDefinitions;
     readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
     readonly source: borrow<Definitions, source>;
-    readonly groups: Representatives;
+    /** [lld] Borrow the partition owned by requirements. */
+    groups(): borrow<Groups, this> {
+        design();
+    }
     /** [lld] Seal the representation once the physical end requirements of generic hooks hold. An infallible hook without an executor has the same storage whether invoked by Drop or by a consuming end. Group it by the selected hook. If any member requires consumption, require it for every receiver of that layout and propagate to owners before refining again. Preserve public paths and use actual arguments for exposed applications. Request propagation of target splits from shared. */
     constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
         design();

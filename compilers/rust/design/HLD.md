@@ -6,7 +6,7 @@
 
 Rust output uses the shared program and selection. Parts 1–10 specify the proposed writer, boundary, build and tests.
 
-Cargo builds the generated Rust modules. The writer uses closed types and [selected typed bodies](../../shared/design/hld/bodies.md) directly, including generated code, waiting functions and producers. The proof instructions remain private to shared. No source tree, checker pass or later grant of access is needed.
+Cargo builds the generated Rust modules. The writer uses the types of the published definition, the actuals of each closed call and [verified typed bodies](../../shared/design/hld/bodies.md) directly, including generated code, waiting functions and producers. The proof instructions remain private to shared. No source tree, checker pass or later grant of access is needed.
 
 Rust checks ordinary moves, patterns, references and `Result`. [Part 1](hld/01-output.md#selection-rules) selects ordinary Rust forms. Emit `#![forbid(unsafe_code)]` for safe generated code and runtime roots. A user `unsafe(...)` can authorize only the exact operation in its checked contract. Keep any necessary native instruction in a separately approved boundary as specified in [part 8](hld/08-tests.md#safety-boundary). A foreign binding or platform feature we cannot support gets a diagnostic at its use.
 
@@ -75,7 +75,7 @@ Emit the supplied control routes, including failed ends. Local labels may share 
 
 | Subject | Form | Reason | Part |
 | --- | --- | --- | --- |
-| instances | one struct or function for each closed instance | Rust makes one copy for each instance as well | [2](hld/02-values.md#2-the-form-of-each-type) |
+| instances | one struct per class and one body per verified definition | each closed use supplies its actuals and preserves its effects | [generic definitions](../../shared/design/hld/definitions.md) |
 | classes, records, arrays | inline unless the Rust size graph or a stable address needs indirection | Keep ordinary moves visible to rustc. | [2](hld/02-values.md) |
 | unions | `enum` | native. Rust stores the tag in unused bits where it can. | [2](hld/02-values.md#4-absence-and-unions) |
 | absence | `Option` | native | [2](hld/02-values.md#4-absence-and-unions) |
@@ -188,7 +188,7 @@ The [selection rules](hld/01-output.md#selection-rules) apply in generated code.
 
 | Rust idiom | Access | Example |
 |---|---|---|
-| Static generic call | Compiler for a closed instance | `sum::<i32>(xs)` or its specialized body |
+| Static generic call | Compiler for a closed instance | `sum::<i32>(xs)` with its published supplies |
 | Const generic | Compiler for a resolved extent, user in a native binding | `Buffer::<4>` |
 | Slice | Compiler for an interval with the matching right | `&mut xs[i..j]` |
 | Iterator | Compiler for a traversal with matching exits and ends | `for item in xs.iter()` |

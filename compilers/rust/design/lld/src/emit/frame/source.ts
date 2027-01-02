@@ -1,11 +1,10 @@
 import type { BindingRef } from "@core/bodies/structure";
 /** [lld]
- * Whole loans for a closed local union depend on the supplied places even inside a shared routine.
- * Owns: The body read for one admitted host body.
- * Read the storage witness of the published group for a host implementation. Leave all other domains and all nonrepresentative checks on the original selection.
- * Excludes: Program body tables, substitution and verification pools.
+ * Owns one immutable definition body and its projected cleanup. Use the same stamp for the entire visit.
+ * Select the published host or nested arrow from the definition, keeping closed storage evidence at the corresponding site.
+ * Admission checks every actual separately. There is no fallback to a closed member when a joined body is required.
+ * Excludes program body tables, substitution and verification pools.
  */
-
 import type { Projection } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import type { Program } from "@program/rows/program";
@@ -16,7 +15,7 @@ import { design } from "../../../design.js";
 import type { borrow, uint32 } from "@platform/core";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
 
-/** [lld] Return selection.body(number, domain). Rust admission has already rejected any device demand. Borrow only within this selection. */
+/** [lld] Resolve the published body for this definition, including an arrow, in its admitted domain. Borrow from this layout only. */
 export function selectedBody(layout: Layout, number: uint32, domain: Domain): borrow<SelectedBody, layout> {
     design();
 }
@@ -46,8 +45,7 @@ export class Source {
         design();
     }
 
-    /** [lld] Read the declared types from the final written representative. Physical
-     * conventions and checks of nonrepresentative members use their own closed selection. */
+    /** [lld] Read declared types from the same published definition body used at entry. Admission checks use closed storage separately. */
     written(): borrow<SelectedBody, this> {
         design();
     }
