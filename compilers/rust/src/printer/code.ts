@@ -389,7 +389,7 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
             return;
         }
         out.text(row.mutable ? "&mut " : "&");
-        expression(out, tree, row.place);
+        operand(out, tree, row.place, rustTightest);
     } else if (is<Load>(row)) {
         out.text("*");
         operand(out, tree, row.pointer, rustTightest);

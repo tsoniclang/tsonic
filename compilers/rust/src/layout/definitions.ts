@@ -6,7 +6,7 @@ import { type FieldNames, fieldTaken } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
 import type { Requirements } from "@program/targets/needs/carry";
 import type { Groups } from "@program/targets/needs/groups";
-import { EndEffects, type WrittenDefinitions } from "@program/targets/needs/supply";
+import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Range } from "@program/targets/needs/range";
 import { type Language, Part, Supply } from "@program/targets/needs/answers";
 import {
@@ -29,10 +29,10 @@ import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { Cleanup } from "@core/storage/layout";
 import { BindingRef } from "@core/bodies/structure";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount, appendRow, createList } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { ConstructorBody, Host, type SelectedBody } from "@program/targets/control/bodies";
+import { Host, type SelectedBody } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/publication/select";
 import type { Definitions } from "@program/targets/definitions";
 import {
@@ -48,7 +48,6 @@ import {
     kindUnion,
 } from "@types/domains/domains";
 import { StaticCalculation, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import type { Boxes } from "./box.js";
 
 // Every admitted answer uses the original binders.
 export class NativeForms implements Language {
@@ -127,19 +126,6 @@ function corresponding(program: Program, source: Definitions, type: TypeId, imag
     }
     for (let i: uint32 = 0; i < rowCount(binding.parameters); i += 1) {
         if (binding.argument(image, i) === null) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function supportedChoice(program: Program, source: Definitions, type: TypeId, boxes: Boxes): boolean {
-    if (!corresponding(program, source, type, type)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-        const child = program.types.member(type, i);
-        if (boxes.has(child)) {
             return false;
         }
     }
@@ -253,18 +239,6 @@ function carriesNative(program: Program, open: TypeId, closed: TypeId): boolean 
     for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
         const declared = program.field(program.at(layout.fields, i)).declared;
         if (declared !== null && nativeArgument(program, declared)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-function needsField(body: SelectedBody, field: TypeId): boolean {
-    if (is<ConstructorBody>(body.form)) {
-        return true;
-    }
-    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
-        if (body.expression(body.expressionRef(i)).type.same(field)) {
             return true;
         }
     }
@@ -524,6 +498,19 @@ function recordPositions(
     return move(result);
 }
 
+export class BindingEnd implements ImplicitlyCopyable {
+    readonly needed: boolean;
+    readonly native: boolean;
+    readonly fails: boolean;
+    readonly executor: boolean;
+    constructor(needed: boolean, native: boolean, fails: boolean, executor: boolean) {
+        this.needed = needed;
+        this.native = native;
+        this.fails = fails;
+        this.executor = executor;
+    }
+}
+
 export class Families {
     readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
@@ -607,22 +594,48 @@ export class Families {
         );
     }
 
-    bindingEnd(body: SelectedBody, ref: BindingRef): EndEffects {
+    bindingEnd(body: SelectedBody, ref: BindingRef): BindingEnd {
         const type = this.bindingStorage(body, ref);
         const physical = this.ends.ends(type);
+        const mixed = this.mixedBinding(body, ref);
+        const native = !mixed && this.ends.nativeEnd(type);
         if (!this.program.types.at(body.binding(ref).type).open) {
-            return new EndEffects(physical, this.ends.releasing.throws(type), this.ends.caller(type));
+            return new BindingEnd(physical, native, this.ends.releasing.throws(type), this.ends.caller(type));
         }
         const effects = this.written.at(body.id).end(ref);
-        return new EndEffects(
-            physical || (effects.needed && this.mixedBinding(body, ref)),
+        return new BindingEnd(
+            physical || (effects.needed && mixed),
+            native,
             effects.fails,
             effects.executor && this.ends.selection.facts.driver.executor !== null,
         );
     }
 
-    nativeBinding(body: SelectedBody, ref: BindingRef): boolean {
-        return this.ends.nativeEnd(this.bindingStorage(body, ref)) && !this.mixedBinding(body, ref);
+    elementOperation(body: SelectedBody, type: TypeId): uint32 {
+        if (!this.program.types.open(type)) {
+            if (!this.ends.ends(type) || this.ends.drops(this.program, type)) {
+                return 0;
+            }
+            const policy: uint32 = this.ends.releasing.throws(type) ? 2 : 1;
+            return this.ends.caller(type) ? policy + 2 : policy;
+        }
+        const id = body.id;
+        const parent = is<Id<InstanceKey>>(id) ? id : this.program.closure(id).owner;
+        const group = this.groups().instance(parent);
+        const position = this.binder(this.program, parent, type);
+        if (position === null) {
+            return 0;
+        }
+        if (this.bounds.requiredEnd(group, position, 4) !== null) {
+            return 4;
+        }
+        if (this.bounds.requiredEnd(group, position, 2) !== null) {
+            return 2;
+        }
+        if (this.bounds.requiredEnd(group, position, 3) !== null) {
+            return 3;
+        }
+        return this.bounds.requiredEnd(group, position, 1) !== null ? 1 : 0;
     }
 
     releaseOwner(owner: TypeId): TypeId {

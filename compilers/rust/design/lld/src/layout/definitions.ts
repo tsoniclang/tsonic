@@ -2,7 +2,7 @@ import type { Language, Supply } from "@program/targets/needs/answers";
 import type { Requirements } from "@program/targets/needs/carry";
 import type { Need, NeedId, Answer, Rules } from "@program/targets/needs/need";
 import type { Range } from "@program/targets/needs/range";
-import type { EndEffects, WrittenDefinitions } from "@program/targets/needs/supply";
+import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Groups } from "@program/targets/needs/groups";
 import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -52,7 +52,7 @@ import type { EndPlan } from "./ends.js";
  */
 import { design } from "../../design.js";
 import type { InstanceId } from "@core/storage/key";
-import type { borrow, mut, uint32 } from "@platform/core";
+import type { borrow, ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
 import type { TypeId } from "@types/rows/type-rows";
@@ -88,6 +88,17 @@ export class NativeForms implements Language {
     }
 }
 
+/** [lld] Plan one physical binding end. Permit native Drop only where all physical members of that slot admit it. Preserve failures and executor work from the written end. */
+export class BindingEnd implements ImplicitlyCopyable {
+    readonly needed: boolean;
+    readonly native: boolean;
+    readonly fails: boolean;
+    readonly executor: boolean;
+    constructor(needed: boolean, native: boolean, fails: boolean, executor: boolean) {
+        design();
+    }
+}
+
 export class Families {
     /** [lld] All obligations for declarations and all suppliers by original call site. */
     readonly requirements: borrow<Requirements, requirements>;
@@ -109,19 +120,22 @@ export class Families {
         design();
     }
     /** [lld] The written end joins failure and executor needs across applications. Use the mapped physical binding and variation of the slot to decide if Rust must perform work. A closed binding uses its own release plan. */
-    bindingEnd(body: SelectedBody, ref: BindingRef): EndEffects {
+    bindingEnd(body: SelectedBody, ref: BindingRef): BindingEnd {
         design();
     }
-    /** [lld] A selected owned binding may end on the native stack only when every corresponding binding of its routine family permits that end. Use the same decision for an explicit end of the binding. */
-    nativeBinding(body: SelectedBody, ref: BindingRef): boolean {
+    /** [lld] Obtain the native operation of a written element from the end
+     * requirements on its parameter. The same bound supplies both the
+     * instruction and its signature. A failure-capable operation covers a
+     * total one. Prefer the available executor form within either kind. */
+    elementOperation(body: SelectedBody, type: TypeId): uint32 {
         design();
     }
-    /** [lld] Use native destruction for this field only if the selected field drops natively in every member of the layout. */
     /** [lld] The type that supplies the end body for this operation and retained receiver. */
     releaseOwner(owner: TypeId): TypeId {
         design();
     }
 
+    /** [lld] Use native destruction for this field only if all members permit it. */
     nativeField(owner: TypeId, position: uint32, field: TypeId): boolean {
         design();
     }

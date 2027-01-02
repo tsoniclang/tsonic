@@ -179,6 +179,8 @@ export function selectPlace(
                 }
                 result = frame.expression(new Load(result, true));
             }
+            // A loan changes access to a place, never the storage of the referent.
+            continue;
         } else {
             if (write && is<ArmPath>(part) && absence(page.program, part.type)) {
                 return result;

@@ -86,8 +86,8 @@ export function machineCall(
                 ? program.types.argument(target.type, 0)
                 : target.type
             : carrier.element;
-    const policy: uint32 =
-        layout.ends(type) && !layout.drops(program, type) ? (layout.releasing.throws(type) ? 2 : 1) : 0;
+    const operation = layout.families.elementOperation(page.body, type);
+    const policy: uint32 = operation > 2 ? operation - 2 : operation;
     // AppendOwned distinguishes the supplying array from a supplying list.
     // Other typed operations select their representation by element.
     let kind = program.types.kind(type);
@@ -95,7 +95,7 @@ export function machineCall(
         const source = rowAt(call.inputs, 2);
         kind = program.types.kind(page.body.expression(source.expression).type);
     }
-    const executor = policy !== 0 && layout.releaseExecutor(type) !== null;
+    const executor = operation > 2;
     const element = new MachineElement(carrier, kind, pointerClass(program, type), policy, executor);
     const inputs =
         is<ErrorAction>(op) && errorNativeError.same(op.action)

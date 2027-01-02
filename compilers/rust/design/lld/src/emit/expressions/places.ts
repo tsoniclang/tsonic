@@ -1,4 +1,5 @@
 /** [lld]
+ * Dereferencing a loan preserves the physical owner. A field advances to the stored member of that owner, including after a dereference.
  * Resolve the physical owner and its fields through the binding correspondence.
  * Keep the written binding for order, address, modes and generic obligations.
  * A saved index can be a local, a checked constant or a symbolic operand.

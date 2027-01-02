@@ -38,19 +38,20 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 
 // The end of a value with a known expression, such as the old value that an exchange has given.
 export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: EndFailure, value: ExpressionId): void {
-    const native = nativePlace(page, end);
     const item = consumed(frame, value);
     const root = end.value.root;
     if (is<BindingRef>(root) && rowCount(end.value.path) === 0) {
-        const action = page.layout.families.bindingEnd(page.body, root);
-        if (failed !== null || action.fails) {
-            frame.statement(new EndCall(item, failed, action.executor));
-        } else {
-            frame.statement(new Destroy(item, native, action.executor));
-        }
+        frame.statement(bindingStatement(page, root, item, failed));
         return;
     }
-    frame.statement(endStatement(page, end.type, item, native, failed));
+    frame.statement(endStatement(page, end.type, item, nativePlace(page, end), failed));
+}
+
+function bindingStatement(page: Source, root: BindingRef, item: ExpressionId, failed: EndFailure): Destroy | EndCall {
+    const action = page.layout.families.bindingEnd(page.body, root);
+    return failed !== null || action.fails
+        ? new EndCall(item, failed, action.executor)
+        : new Destroy(item, action.native, action.executor);
 }
 
 function nativePlace(page: Source, end: EndValue): boolean {
@@ -60,9 +61,6 @@ function nativePlace(page: Source, end: EndValue): boolean {
     }
     const path: borrow<List<Component>> = end.value.path;
     const count = rowCount(path);
-    if (count === 0) {
-        return page.layout.families.nativeBinding(page.body, root);
-    }
     const last: borrow<Component> = rowAt(path, count - 1);
     if (is<FieldPath>(last)) {
         const owner = count === 1 ? page.bindingStorage(root) : componentType(rowAt(path, count - 2));
@@ -130,10 +128,8 @@ function endFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: En
     frame.begin();
     const holder = frame.name(root);
     const whole = ownerValue(frame, holder, true, false);
-    const type = page.bindingStorage(root);
-    const native = page.layout.families.nativeBinding(page.body, root);
     const item = consumed(frame, whole);
-    frame.statement(endStatement(page, type, item, native, failed));
+    frame.statement(bindingStatement(page, root, item, failed));
     const intact = frame.end();
     frame.begin();
     endSeparated(frame, page, root, failed);
@@ -293,7 +289,7 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
         }
         // A structure of any depth ends by the loop of its own release, not by one nested drop for each level.
         const action = page.layout.families.bindingEnd(page.body, end.binding);
-        const native = page.layout.families.nativeBinding(page.body, end.binding);
+        const native = action.native;
         const own = !native && action.needed && !action.fails;
         const executor = own && action.executor;
         if (native || own) {

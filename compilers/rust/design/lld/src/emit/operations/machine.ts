@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the selected element operation for end and executor delivery. A written variable is not a physical type with a trivial end.
  * Owns: Admitted Rust machine operations.
  * Excludes: Visiting operands or recovering a shared decision.
  */

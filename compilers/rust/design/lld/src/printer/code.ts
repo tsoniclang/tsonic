@@ -1,4 +1,5 @@
 /** [lld]
+ * Parenthesize the operand of a borrow at unary precedence, just as for dereferencing.
  * A full text slice borrows the entire subject for a match. Parenthesize it before selecting the range.
  * Use the width of the argument list as well as the available columns to decide whether a call fits.
  * Initialize an identity marker only for the storage layout which declares it.
