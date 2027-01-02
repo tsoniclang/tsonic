@@ -22,7 +22,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Constant` | `typeid<T>()` | native: one function for all types |
 | `Shape` | `T \| null`, `T[N]`, a class with arguments | native |
 | `Shape` | `F<T>` | native: [a trait with a generic member type](#a-type-function) |
-| `Choice` | | open: one body for each answer. That is level 3 of the [shared order](../../../shared/design/hld/definitions.md) without an approval, so it is an open defect and no rule |
+| `Choice` | | native: [one function for the test and one for the value behind it](#a-test-of-a-type-parameter) |
 
 The range decides and not the program. An interface that a number of any library answers takes the second row also if no call passes a number.
 
@@ -119,6 +119,37 @@ A struct can have a loan whose access is open: one application changes through i
         mark(rebind[Pointer[Count, HookOrigin[Self.a].value]](self.to)[], self.by[])
 
 A struct whose loan only reads cannot be built with a call of this member, and all its other members stay usable. The assertion stands in the member itself, before the place. Without it Mojo accepts a loan that only reads: `rebind` does not compare the access (`pair_rebind_wrong`), and `HookOrigin[Self.a]().value` inside a type does not run the check of its constructor (`wrong`). What counts is the access of the place that the member writes. Another loan of the same struct that is only read changes nothing, and two loans that both change each have their own origin. Evidence: `pair_member`, `ok_assert` and the refused builds `pair_member_wrong` and `wrong_assert`.
+
+## A test of a type parameter
+
+    function size<T extends string | int32 | TextOrRow>(value: T): uint32 { return is<string>(value) ? value.byteCount() : 0; }
+
+The body is one. It asks a function for the test, and another one for the value behind a test that holds. Both choose by the type while Mojo compiles:
+
+    def is_text[T: AnyType, //](value: T) -> Bool:
+        comptime if T == String:
+            return True
+        elif T == TextOrRow:
+            return rebind[TextOrRow](value).tag == 1
+        elif T == Int32:
+            return False
+        else:
+            comptime assert False, "no test for this type"
+
+    def as_text[T: AnyType, //](ref value: T) -> ref [value] String:
+        comptime if T == String:
+            return rebind[String](value)
+        elif T == TextOrRow:
+            return unionarm[String](rebind[TextOrRow](value).words)
+        else:
+            abort()
+
+- A union of the program that can hold the tested type reads its tag. Every other type answers with a constant, and the native compiler drops a side.
+- Every type that the program gives for `T` has one branch. A type without one stops the build (`choice_gap`).
+- `as_text` is called only behind the test. Its last branch belongs to types for which the test is always `False`.
+- A test for an ability of the type, such as `T implements Copy`, needs no function: `comptime if conforms_to(T, Copyable)`, and inside it `rebind[downcast[T, Copyable]](x)`.
+
+Evidence: `choice_union`, `choice_gap`, and `choice` in the evidence of the shared design.
 
 ## What a caller supplies
 

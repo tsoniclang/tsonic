@@ -20,7 +20,7 @@ import {
 import { Types } from "@types/formation/formation";
 import { Scalar } from "@types/domains/value";
 import { StaticCalculation, TypeId, Variable } from "@types/rows/type-rows";
-import { entered, subjectAt, typeArguments } from "../../layout/generic/arguments.js";
+import { entered, subjectAt, contractArguments } from "../../layout/generic/arguments.js";
 import { constraints, memberInterface, numberOf } from "../../layout/generic/bounds.js";
 import type { GenericForm, Generics } from "../../layout/generic/classes.js";
 import { type Head, type HeadParameter, headType } from "../../layout/generic/heads.js";
@@ -261,7 +261,7 @@ function primitiveAnswer(primitive: PrimitiveWitness, head: PolicyHead, own: Typ
 
 // K and V of the interface in the source stand for the types with which this type answers it.
 function contractScope(layout: Layout, scopes: mut<Scopes>, bound: BoundMember, asked: Subject, self: Written): uint32 {
-    const types = typeArguments(layout.shapes, subjectAt(layout.shapes, scopes, asked, 0));
+    const types = contractArguments(layout.shapes, subjectAt(layout.shapes, scopes, asked, 0));
     const use = memberUse(layout, move(types), bound.declared.declaration);
     return scopes.answer(bound.contract, move(use), self);
 }

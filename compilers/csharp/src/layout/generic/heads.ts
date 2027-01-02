@@ -463,7 +463,7 @@ class Writing {
             for (let i: uint32 = 0; i < rowCount(need.sites); i += 1) {
                 const at = rowAt(need.sites, i).at;
                 if (is<FieldSite>(at)) {
-                    return "T" + title(rowAt(this.source.fields(row.own), at.position).name, true);
+                    return "T" + title(rowAt(this.source.fields(need.own), at.position).name, true);
                 }
             }
             return "T" + termName(this.program, term);

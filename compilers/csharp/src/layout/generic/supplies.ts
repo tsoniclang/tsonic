@@ -2,6 +2,7 @@
 // design/hld/01d-generic-answers.md. Shared adds what the selected implementation and the declaration of a class require.
 import { appendRow, createList } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import { declared } from "@program/targets/families";
 import { Part, Supply } from "@program/targets/needs/answers";
 import {
     Call,
@@ -16,7 +17,16 @@ import {
     Shape,
 } from "@program/targets/needs/need";
 import { optionalPayload } from "@program/types/type-contents";
-import { insideAt, kindApplication, kindArray, kindNominal, produces } from "@types/domains/domains";
+import {
+    insideAt,
+    kindApplication,
+    kindArray,
+    kindNominal,
+    kindRecord,
+    kindUnion,
+    produces,
+} from "@types/domains/domains";
+import type { Types } from "@types/formation/formation";
 import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { StaticCalculation, type TypeId, Variable } from "@types/rows/type-rows";
 
@@ -45,13 +55,11 @@ export function suppliesOf(program: Program, id: NeedId, need: Need, term: TypeI
         if (kind.same(kindArray) || kind.same(kindApplication) || atomicWord(program, term)) {
             return whole(id);
         }
-        return runtime(new Part(new End(), 0, true));
+        return inside(program, term);
     }
     // One policy copies and ends the values of T, so a copy requires no more than an end.
     if (is<Copy | End>(fact)) {
-        return contained(program, term)
-            ? runtime(new Part(new End(), 0, true))
-            : new Supply(formRuntime, createList<Part>());
+        return contained(program, term) ? inside(program, term) : new Supply(formRuntime, createList<Part>());
     }
     // `T | null` is compared through the comparison of T.
     if (is<Operate>(fact) && optionalPayload(program, term) !== null) {
@@ -80,8 +88,33 @@ function single(form: uint32, part: Part): Supply {
     return new Supply(form, move(parts));
 }
 
-function runtime(part: Part): Supply {
-    return single(formRuntime, part);
+// The policies of the values inside. A list and a task have one value, and a record of a function one for each field.
+function inside(program: Program, term: TypeId): Supply {
+    let parts = createList<Part>();
+    const types: borrow<Types> = program.types;
+    const count = nameless(program, term)
+        ? types.kind(term).same(kindUnion)
+            ? types.memberCount(term)
+            : types.argumentCount(term)
+        : 1;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (
+            count === 1 ||
+            types.open(types.kind(term).same(kindUnion) ? types.member(term, i) : types.argument(term, i))
+        ) {
+            appendRow<Part>(parts, new Part(new End(), i, true));
+        }
+    }
+    return new Supply(formRuntime, move(parts));
+}
+
+// A record or union that only a function writes, { key: K, value: V }. Its struct has the policy of every parameter in it.
+function nameless(program: Program, term: TypeId): boolean {
+    const kind = program.types.kind(term);
+    return (
+        (kind.same(kindRecord) || (kind.same(kindUnion) && optionalPayload(program, term) === null)) &&
+        declared(program.types, term) === null
+    );
 }
 
 // N - 1 is computed from the struct of N, and N + M from both.
@@ -110,5 +143,7 @@ function variables(program: Program, term: TypeId, seen: mut<Set<uint32>>): void
 // The policy of the value inside stands in the name of the type: ListBlock<T, TItems>, Job<T, TItems>.
 export function contained(program: Program, term: TypeId): boolean {
     const kind = program.types.kind(term);
-    return optionalPayload(program, term) !== null || insideAt(kind) !== null || produces(kind);
+    return (
+        optionalPayload(program, term) !== null || insideAt(kind) !== null || produces(kind) || nameless(program, term)
+    );
 }

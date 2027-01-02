@@ -4,12 +4,14 @@
 //     find<K, KItems, KHash>(…)                     a call that hands on what its own caller gave
 //     find<Box<K, KItems>, StoredItems<Box<K, KItems>>, HashBox<K, KItems, KHash>>(…)
 import { origins } from "@program/applications/instantiate";
+import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
 import { Built, FromCaller, FromTerm, type Supplier, Unreachable } from "@program/targets/needs/answers";
 import type { Requirements } from "@program/targets/needs/carry";
 import type { Subject } from "@program/targets/needs/need";
 import { variables } from "@program/targets/needs/substitution";
+import type { Types } from "@types/formation/formation";
 import type { TypeId } from "@types/rows/type-rows";
 import { argumentsOf, typeOwner } from "../application.js";
 import { Arguments, Place, type Scopes, TypeOrigin, Use, Written } from "../scopes.js";
@@ -58,6 +60,17 @@ export function typeArguments(shapes: Shapes, written: Written): Arguments {
     let result = new Arguments();
     for (const use of argumentsOf(shapes.program, shapes.table.definitions, written.type)) {
         result.add(use.formal, written.part(use.actual));
+    }
+    return move(result);
+}
+
+// What an interface gets for its parameters: uint32 for the K of Rule<uint32>. It has no struct, so it has no form either.
+export function contractArguments(shapes: Shapes, written: Written): Arguments {
+    const types: borrow<Types> = shapes.program.types;
+    const formals = shapes.table.definitions.formals(types.nominalOwner(written.type));
+    let result = new Arguments();
+    for (let i: uint32 = 0; i < rowCount(formals); i += 1) {
+        result.add(rowAt(formals, i).type, written.part(types.argument(written.type, i)));
     }
     return move(result);
 }

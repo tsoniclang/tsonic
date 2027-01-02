@@ -19,7 +19,7 @@ import { optionalPayload } from "@program/types/type-contents";
 import { Types } from "@types/formation/formation";
 import { PassingMode, type TypeId, TypeRange } from "@types/rows/type-rows";
 import { typeOwner } from "../../layout/application.js";
-import { entered, typeArguments } from "../../layout/generic/arguments.js";
+import { entered, contractArguments, typeArguments } from "../../layout/generic/arguments.js";
 import { constraints } from "../../layout/generic/bounds.js";
 import type { GenericForm, Generics } from "../../layout/generic/classes.js";
 import { storedInput } from "../../layout/loan.js";
@@ -208,14 +208,6 @@ function addActuals(shapes: Shapes, types: mut<Arguments>, own: DeclarationId, a
     }
 }
 
-function argumentsIn(program: Program, type: TypeId): TypeId[] {
-    let result: TypeId[] = [];
-    for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-        result.push(program.types.argument(type, i));
-    }
-    return move(result);
-}
-
 function actualsOf(program: Program, actuals: TypeRange): TypeId[] {
     let result: TypeId[] = [];
     for (let i: uint32 = 0; i < actuals.count; i += 1) {
@@ -350,8 +342,7 @@ export function policyOf(
     let scope = old ?? 0;
     if (old === null) {
         const contract = program.types.nominalOwner(key.contract);
-        let types = new Arguments();
-        addActuals(shapes, types, contract, argumentsIn(program, key.contract));
+        let types = contractArguments(shapes, new Written(key.contract, 0));
         addActuals(shapes, types, key.member, actualsOf(program, key.actuals));
         let use = new Use(move(types), 0);
         use.give(ordered(shapes, key.owner, key.member), new CallOrigin(source.body.id, question.need, question.site));

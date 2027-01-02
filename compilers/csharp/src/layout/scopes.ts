@@ -345,6 +345,10 @@ export class Scopes {
         }
         if (written.scope === 0) {
             const root: borrow<Root | null> = this.root;
+            // `this` in a method is the class with its own parameters, and in an interface it is the type that answers.
+            if (is<SelfType>(shape)) {
+                return root !== null && !root.self.isEmpty() ? null : new Written(shape.subject, 0);
+            }
             return root === null ? null : root.aliases.of(written.type);
         }
         const row: borrow<Entered> = this.rows[written.scope - 1];
