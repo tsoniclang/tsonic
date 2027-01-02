@@ -6,7 +6,8 @@
  *   runtime: StoredItems or MaybeItems over the parts;
  *   applied: the one policy struct of a generic class or form, with the policies of its parts;
  *   number: the generic struct that computes a term from the structs of its parameters;
- *   kept, direct: the way of a returned loan, by whether the written body of the caller keeps it;
+ *   way: the way of a returned loan. Heads.arguments says for each call which one;
+ *   body: the struct that names one body of a function with several;
  *   calls: the list of a function type.
  * With `grows` a number becomes an ordinary input and has no part.
  */
@@ -21,8 +22,8 @@ export const formPolicy: uint32 = 1;
 export const formRuntime: uint32 = 2;
 export const formApplied: uint32 = 3;
 export const formNumber: uint32 = 4;
-export const formKept: uint32 = 5;
-export const formDirect: uint32 = 6;
+export const formWay: uint32 = 5;
+export const formBody: uint32 = 6;
 export const formCalls: uint32 = 7;
 export const formInput: uint32 = 8;
 

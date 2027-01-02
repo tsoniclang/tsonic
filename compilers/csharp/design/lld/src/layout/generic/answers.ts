@@ -32,7 +32,11 @@ export class CSharpLanguage implements Language {
     }
 }
 
-/** [lld] Whether the range has only own classes that are structs: no shared object, no number, text, function, union or type of another assembly, and no class that answers the same interface twice. */
+/** [lld]
+ * Whether every type in the range is a class of the program that C# stores as a struct and answers the
+ * interface without a condition beside the bounds of its own declaration, and only once. No shared object,
+ * number, text, function value, union or type of another assembly.
+ */
 export function ownStructs(program: Program, range: Range): boolean {
     design();
 }

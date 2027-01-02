@@ -11,6 +11,7 @@ import type { BodyId } from "@core/storage/key";
 import type { ImplicitlyCopyable, borrow, owned, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Requirements } from "@program/targets/needs/carry";
+import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { RequirementId, Site } from "@program/targets/needs/need";
 import type { Type } from "../../tree/type.js";
 
@@ -31,13 +32,17 @@ export class HeadParameter {
 }
 
 export class Heads {
-    constructor(program: Program, requirements: Requirements) {
+    constructor(program: Program, requirements: Requirements, written: WrittenDefinitions) {
         design();
     }
     of(own: BodyId): borrow<HeadParameter[], this> {
         design();
     }
-    /** [lld] One type argument for each parameter of the called head. */
+    /** [lld]
+     * One type argument for each parameter of the called head. For the way of a returned loan read what the
+     * written body does with the result of this call: storedLoan or interfaceLoan gives Kept, a result that
+     * the body returns gives the way of its own head, everything else gives Direct. Nobody else asks this.
+     */
     arguments(own: BodyId, call: Site): Type[] {
         design();
     }

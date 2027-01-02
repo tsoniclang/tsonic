@@ -6,17 +6,19 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 
 | Need | Range | Answer |
 |---|---|---|
-| `Call` of a bound member | only own classes that C# stores as structs | native: a static member of the bound |
+| `Call` of a bound member | only own structs (below) | native: a static member of the bound |
 | `Call` of a bound member | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
-| `Call` of a declared function | | native: the arguments and the requirements go on |
+| `Call` of a declared function | one body | native: the arguments and the requirements go on |
+| `Call` of a declared function | several bodies, because of a `Choice` in it | parameter: [a function with several bodies](#a-function-with-several-bodies) |
 | `Call` of a native operation | one C# declaration for all arguments | native |
 | `Call` of a native operation | several C# declarations | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Call` of a function value | | parameter: [a function value with a parameter in its type](#a-function-value-with-a-parameter-in-its-type) |
-| `Operate`: `===`, order | numbers, `char` and own structs | native: `IEqualityOperators`, `IComparisonOperators` |
-| `Operate`: arithmetic | numbers | native: `IAdditionOperators` and the others of .NET, in `checked` or `unchecked` as selected |
-| `Operate`: conversion | between whole numbers, or to a floating-point number | native: `CreateTruncating`, `CreateChecked` |
-| `Operate` | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
-| `Copy`, `End` | only own classes that C# stores as structs | native: a static member of the struct |
+| `Operate`: `===`, order | only numbers, `char` and own structs | native: `IEqualityOperators`, `IComparisonOperators` |
+| `Operate`: arithmetic | only numbers | native: `IAdditionOperators` and the others of .NET, in `checked` or `unchecked` as selected |
+| `Operate`: conversion | from whole numbers, or between floating-point numbers | native: `CreateTruncating`, `CreateChecked` |
+| `Operate`: conversion | from a range with a floating-point number to one with a whole number | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
+| `Operate`: `===`, order | a range that admits `string`, `boolean`, a `Rune`, a union or a shared object | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
+| `Copy`, `End` | only own structs | native: a static member of the struct |
 | `Copy`, `End` | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Lend` | the loan is an input and no place keeps it | native: `in T`, `ref T` |
 | `Lend` | a place keeps the loan | native: `Loan<T>` |
@@ -25,6 +27,10 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Shape` | `T \| null`, a list, a class with arguments | native: `Maybe<T>`, `ListBlock<T, TItems>`, `Box<T>` |
 | `Shape` | `T[N]`, `F<T>`, an atomic word | parameter: [a field whose type C# cannot write](#a-field-whose-type-c-cannot-write) |
 | `Choice` | | open: [a choice at compile time](#a-choice-at-compile-time) |
+
+A call whose arguments are closed is no open need. It names the selected function directly.
+
+**Own structs.** The range has only own structs if every type in it is a class of the program that C# stores as a struct, and if each of them answers the interface under no condition beside the bounds of its own declaration. A class that answers only for some arguments, such as `class Box<T> implements When<Clone, Clone<T>>`, is not such a struct, and neither is one that answers the interface twice. `ownStructs` in `layout/generic/answers.ts` tests this.
 
 The range decides and not the program. `R extends Rule<int32>` gets a policy if a library has a number that answers `Rule`, also if no call passes one.
 
@@ -75,7 +81,21 @@ The caller passes a struct with the operations, the policy of the parameter. [Wh
 
 Evidence: `member-int`, `member-string`, `member-function`, `member-conditional`, `two-bounds-unify`, `equal-string`, `equal-bool`, `copy-int`, and the rows `IEquatable` and `300.7 to byte` of the programs that run. Speed: equal to a closed function in the native build.
 
+## A function with several bodies
+
+    function twin<T>(x: borrow<T>): T | null { if (has<Clone>(x)) { return x.clone(); } return null; }
+    function pair<T>(a: borrow<T>, b: borrow<T>): Pair<T> { return new Pair(twin(a), twin(b)); }
+
+`twin` has one body for each answer of `has`. C# cannot choose between two methods by a type parameter. Two overloads that differ only in a `where` are one signature (CS0111). The caller `pair` stays one body and gets the selected function in a struct:
+
+    internal interface TwinOf<T> { static abstract Maybe<T> Run(in T x); }
+    internal static Pair<T, TItems> Pair<T, TItems, TTwin>(in T a, in T b) where TTwin : struct, TwinOf<T>
+
+A call of `pair` with a closed type passes `TwinOfRow`, and a generic caller passes its own `TTwin` on.
+
 ## A function value with a parameter in its type
+
+This is about an input whose type is a function type, `f: (item: T) => U`. An input with a parameter of its own, `f: F` with `F extends (item: T) => U`, is a call of a bound member. Its range has function values, so the policy of `F` answers.
 
 A function value is a `Binding`. Which functions it can be, and how each is called, follows from its type: a `Binding` of `(x: int32) => int32` and one of `(x: string) => uint32` have different lists. A body that knows only `(x: T) => U` cannot name the list. The caller passes it:
 
@@ -125,6 +145,8 @@ A returned loan is a `ref`, which costs nothing. .NET allows no `ref` in an obje
 
 The body does its checks once and gives the last step to `TWay.Go(self, step)`. `step` is a struct with the positions that are found already. `Direct` runs it and returns the `ref`. `Kept` stores it. So a lookup runs once, and the kept loan names the place that the call found, also after other changes of the owner.
 
+The way is no property of a parameter, so a caller with two calls can use one result at once and keep the other. Each call names its way by what happens to its own result. The published storage of the written body says it (`storedLoan`, `interfaceLoan`). A result that the caller itself returns takes the way of the caller. `Heads.arguments` is the only reader of this.
+
 A function needs this form if it returns a loan with a parameter in its type. A caller that passes the result on has the same parameters. Returning `Loan<T>` always would allocate an object at each use. Repeating the call at each use of a kept loan would repeat the lookup, and it could find another place than the first time.
 
 Evidence: `loan/Program.cs`, with equal speed in the native build.
@@ -142,6 +164,6 @@ Evidence: `loan/Program.cs`, with equal speed in the native build.
 | a list, a class or a record with parameters | `StoredItems<ListBlock<T, TItems>>`, `StoredItems<Box<T, TItems>>`. A member of a bound: the policy struct of the class with its parameters, `ItemsWrap<K, R, RItems>` |
 | a function of the program for each type, such as `hash`, on a composed term | the policy struct of that form, `ItemsBox<T, TItems>`, which calls the function with the policies of its parts |
 | a number term | the generic struct that computes it |
-| the same term and a body that keeps its loan | `Kept`, otherwise the way that the caller has |
+| a returned loan | the way of this call: `Direct`, `Kept` or that of the caller |
 
 No caller gets a closed body because its argument is composed.
