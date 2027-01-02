@@ -36,6 +36,13 @@ import {
     StepRef,
 } from "../../../src/program/targets/control/cleanup.js";
 import {
+    SiteCheck,
+    AlwaysCheck,
+    BoundCheck,
+    Impossible,
+    Path,
+    Proven,
+    TestOnly,
     type Arrival,
     type Component,
     Location,
@@ -62,6 +69,7 @@ import {
     type Reason,
 } from "../../../src/program/targets/control/events.js";
 import { CleanupPlan } from "../../../src/program/targets/control/projection.js";
+import { faultShiftRange, faultZeroDivisor } from "../../../src/types/domains/operators.js";
 import { ownedPassing, readPassing } from "../../../src/types/rows/type-rows.js";
 
 function acquisitions(): List<Enter | Point | null> {
@@ -535,4 +543,66 @@ export function selectContext(second: uint32, wanted: uint32, single: boolean, e
     const index = explicit ? wanted : event.index(active(wanted));
     const selected = event.at(index);
     return explicit ? rowCount(selected.context.waiting) : index;
+}
+
+function failureRow(variant: uint32, possible: boolean): Outcomes {
+    const key = new EntryKey(new BodyStamp(1), 0);
+    const completion = new Completion(
+        null,
+        possible ? new Path(failed(key, false), site(3)) : new Impossible(),
+        null,
+        false,
+        false,
+    );
+    return new Outcomes(move(completion), new Alternatives(null, null, null, null), active(variant), null, null);
+}
+
+export function siteFailure(single: boolean, first: boolean, second: boolean): boolean {
+    const at = new Point(new ExpressionRef(new BodyStamp(1), 0), 0);
+    const source = new EventSite(at, new Enter(), new EventProof(true, false, false, null), 0);
+    let rows = createList<Outcomes>();
+    appendRow(rows, failureRow(0, first));
+    appendRow(rows, failureRow(1, second));
+    const event = new Event(
+        source,
+        faultZeroDivisor,
+        single ? failureRow(0, first) : move(rows),
+        createList<Location>(),
+        null,
+    );
+    const check = SiteCheck.fromEvent(event);
+    return (
+        check.same(new SiteCheck(null, faultZeroDivisor, first || (!single && second))) &&
+        !check.same(new SiteCheck(null, faultShiftRange, check.fails)) &&
+        !check.same(new SiteCheck(null, null, check.fails)) &&
+        !check.same(new SiteCheck(null, faultZeroDivisor, !check.fails))
+    );
+}
+
+export function sitePolicy(invalid: boolean): boolean {
+    const stamp = new BodyStamp(1);
+    const at = new Point(new ExpressionRef(stamp, 0), 0);
+    const source = new EventSite(at, new Enter(), new EventProof(true, false, false, null), 0);
+    const index = new Location(new BindingRef(stamp, 0), createList<Component>());
+    const length = new Location(new BindingRef(stamp, 1), createList<Component>());
+    const bound = new BoundCheck(move(index), move(length), false, new Proven());
+    const event = new Event(source, move(bound), failureRow(0, false), createList<Location>(), null);
+    const empty = new Event(source, null, answer(0), createList<Location>(), null);
+    const check = SiteCheck.fromEvent(event);
+    const none = SiteCheck.fromEvent(empty);
+    const test = new SiteCheck(new TestOnly(), invalid ? faultShiftRange : null, false);
+    const always = new SiteCheck(new AlwaysCheck(), null, false);
+    return (
+        check.same(new SiteCheck(new Proven(), null, false)) &&
+        !check.same(none) &&
+        !none.same(check) &&
+        none.same(new SiteCheck(null, null, false)) &&
+        !none.same(new SiteCheck(null, faultShiftRange, false)) &&
+        test.same(new SiteCheck(new TestOnly(), null, false)) &&
+        always.same(new SiteCheck(new AlwaysCheck(), null, false)) &&
+        !test.same(always) &&
+        !always.same(test) &&
+        !check.same(test) &&
+        !check.same(always)
+    );
 }

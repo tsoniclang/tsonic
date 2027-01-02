@@ -1,19 +1,20 @@
 import { Arena } from "../../../base/identity/arena.js";
 import { Id } from "../../../base/identity/id.js";
-import type { BindingRef, Point } from "../../../core/bodies/structure.js";
-import type { Arithmetic, Compare, Convert, Unary } from "../../../core/operations/compute.js";
+import { BindingRef, Point, samePoint } from "../../../core/bodies/structure.js";
 import type { InstanceKey, RequirementKey } from "../../../core/storage/key.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import {
     Error,
     type ImplicitlyCopyable,
     type borrow,
+    is,
     move,
     type mut,
     type owned,
     type uint32,
 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
+import { type OpenForm, openSecond, sameOpenForm } from "../../../types/builtins/open-numbers.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Target } from "../control/bodies.js";
 
@@ -50,6 +51,34 @@ export class Site implements ImplicitlyCopyable {
         this.path = path;
         this.at = at;
     }
+
+    same(other: Site): boolean {
+        if (this.path !== other.path) {
+            return false;
+        }
+        const left = this.at;
+        const right = other.at;
+        if (is<Point>(left)) {
+            return is<Point>(right) && samePoint(left, right);
+        }
+        if (is<BindingRef>(left)) {
+            return (
+                is<BindingRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position
+            );
+        }
+        if (is<ExitSite>(left)) {
+            return is<ExitSite>(right) && left.entry === right.entry && left.step === right.step;
+        }
+        if (is<HeadSite>(left)) {
+            if (!is<HeadSite>(right)) {
+                return false;
+            }
+            const a = left.input;
+            const b = right.input;
+            return a === null ? b === null : b !== null && a === b;
+        }
+        return is<FieldSite>(right) && left.position === right.position;
+    }
 }
 
 export class Call {
@@ -62,11 +91,17 @@ export class Call {
 }
 
 export class Operate implements ImplicitlyCopyable {
-    readonly operation: Arithmetic | Unary | Compare | Convert;
+    readonly operation: OpenForm;
     readonly second: TypeId | null;
-    constructor(operation: Arithmetic | Unary | Compare | Convert, second: TypeId | null) {
+    constructor(operation: OpenForm, right: TypeId | null) {
         this.operation = operation;
-        this.second = second;
+        this.second = openSecond(operation, right);
+    }
+
+    same(other: Operate): boolean {
+        const a = this.second;
+        const b = other.second;
+        return (a === null ? b === null : b !== null && a.same(b)) && sameOpenForm(this.operation, other.operation);
     }
 }
 

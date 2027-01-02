@@ -29,9 +29,10 @@ import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
-import type { BodyId } from "../../../core/storage/key.js";
+import type { BodyId, InstanceId } from "../../../core/storage/key.js";
 import type { Program } from "../../rows/program.js";
 import type { ExternalForms } from "../external-forms.js";
+import type { SiteCheck } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
 import type { Answer, Copy, End, Need, NeedId, Remapped, Requirement, RequirementId } from "./need.js";
 import type { Rules, Separate, Site, Subject } from "./need.js";
@@ -149,6 +150,14 @@ export class Requirements {
      * An empty list means the use exists and the declaration has no requirements.
      */
     supply(written: BodyId | TypeId, need: NeedId, site: Site): borrow<List<Supplier>, this> {
+        design();
+    }
+    /** [lld] Read the coverage row for this need at this site. Application is the enclosing
+     * instance, also for an arrow. Null as input asks for the strictest check of the declared
+     * domain, even without a caller. Null as output requires a recorded omission by a number
+     * or choice of this application. Reject a foreign member, absent need or missing coverage.
+     */
+    check(written: BodyId, need: NeedId, site: Site, application: InstanceId | null): SiteCheck | null {
         design();
     }
 }

@@ -34,3 +34,23 @@ test("each rule has one heading and each transition refers to its own rule", () 
 test("a supplied form keeps its outer operation, open argument and closed argument", () => {
     assert.equal(api.composedSupply(), true);
 });
+
+test("the need preserves >>> across two domains with different checked operations", () => {
+    assert.equal(api.openShift(), true);
+});
+
+test("wrapping has its own form for binary and unary operations", () => {
+    assert.equal(api.openWrap(), true);
+});
+
+test("the conversion supplies its destination and a division keeps its operator across domains", () => {
+    assert.equal(api.openKinds(0), true);
+    assert.throws(() => api.openKinds(1), /Conversion has no right operand/);
+    for (const invalid of [2, 3, 4]) {
+        assert.throws(() => api.openKinds(invalid), /Wrong operand count/);
+    }
+});
+
+test("site identity retains paths, phases, node kinds, stamps, cleanup steps, inputs and fields", () => {
+    assert.equal(api.distinctSites(), true);
+});

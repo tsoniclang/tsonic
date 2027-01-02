@@ -54,6 +54,8 @@ A need is a fact about the source. It says what a definition does with its type 
 
 A need has one identity: the definition, the fact and the subject. The subject is the type, number or target as the source writes it, with the parameters of this definition. Each need holds its sites in the order of the source. A site is an expression, a statement, a slot, a field or the head, and the arrow in which it stands. A site refers to what the checked body already records there: target, suppliers, origins, executor, waiting, failure and run-time checks. Nothing is inferred a second time.
 
+For `Operate` the fact names the operator as checked in the source. An unsigned right shift can become an ordinary right shift for an unsigned type. That does not change the need. Wrapping addition and ordinary addition are different needs even where they use the same instruction.
+
 The needs are read from the whole checked template. Calls do not change them. The order of extra parameters follows from the order of the needs, so the order of the input files has no influence.
 
 Three more rules:
@@ -200,6 +202,10 @@ The body with these marks is then verified as a whole by the ordinary checker, a
 If the closed body of one application has every site, and its checks, effects and mapping agree with the joined ones, it is the proof and nothing is verified twice. That holds for most functions without a number and without an end.
 
 **One body for the writer.** A writer reads this body for a function and for each of its arrows. It cannot reach the closed body of one application through the definition. A caller outside the group keeps the effects of the application that it calls: a call that cannot fail stays one that cannot fail, also if the shared body has a handler for another application.
+
+For one need at one site the writer can ask for the bound policy, the selected fault and whether a failure is possible. Shared reads this from the coverage table. A site dropped by this application has no answer. A present site with no check has an answer. A missing row, an application outside the group or a need absent at this site is an internal error.
+
+The application is the enclosing function instance, even for an arrow. Without an application the answer is the strictest one required by the checked declaration, including domains for which there is no caller. A writer can use one check where the answers agree. The continuation always comes from the written event. These facts never take part in the target's answer to a need.
 
 ## What a writer reads
 

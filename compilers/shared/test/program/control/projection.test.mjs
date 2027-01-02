@@ -77,3 +77,18 @@ test("only a checked index can select equal waits and only within that event", (
     assert.throws(() => client.selectContext(1, 2, false, true), /index out of range/);
     assert.throws(() => client.selectContext(1, 1, true, true), /index out of range/);
 });
+
+test("only a possible failure path counts, across all contexts of the checked site", () => {
+    for (const single of [true, false]) {
+        for (const first of [true, false]) {
+            for (const second of [true, false]) {
+                assert.equal(client.siteFailure(single, first, second), true);
+            }
+        }
+    }
+});
+
+test("a proven bound differs from no check, testing, always checking and arithmetic faults", () => {
+    assert.equal(client.sitePolicy(false), true);
+    assert.throws(() => client.sitePolicy(true), /bound check cannot also be another fault/);
+});

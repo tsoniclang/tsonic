@@ -781,6 +781,68 @@ export class Event {
     }
 }
 
+function possibleFailure(event: Event): boolean {
+    const rows: borrow<Outcomes | List<Outcomes>> = event.outcomes;
+    if (is<Outcomes>(rows)) {
+        return is<Path>(rows.failed);
+    }
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        if (is<Path>(rowAt(rows, i).failed)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export class SiteCheck implements ImplicitlyCopyable {
+    readonly policy: BoundPolicy | null;
+    readonly fault: Fault | null;
+    readonly fails: boolean;
+    constructor(policy: BoundPolicy | null, fault: Fault | null, fails: boolean) {
+        if (policy !== null && fault !== null) {
+            throw new Error("A bound check cannot also be another fault");
+        }
+        this.policy = policy;
+        this.fault = fault;
+        this.fails = fails;
+    }
+
+    static fromEvent(event: Event): SiteCheck {
+        const check: borrow<BoundCheck | Fault | null> = event.check;
+        const fails = possibleFailure(event);
+        if (is<BoundCheck>(check)) {
+            return new SiteCheck(check.policy, null, fails);
+        }
+        return new SiteCheck(null, check, fails);
+    }
+
+    same(other: SiteCheck): boolean {
+        if (this.fails !== other.fails) {
+            return false;
+        }
+        const left = this.fault;
+        const right = other.fault;
+        if (left !== null) {
+            return right !== null && left.label === right.label && left.text === right.text;
+        }
+        if (right !== null) {
+            return false;
+        }
+        const a = this.policy;
+        const b = other.policy;
+        if (a === null) {
+            return b === null;
+        }
+        if (is<Proven>(a)) {
+            return is<Proven>(b);
+        }
+        if (is<TestOnly>(a)) {
+            return is<TestOnly>(b);
+        }
+        return is<AlwaysCheck>(b);
+    }
+}
+
 export class ValueDelivery implements ImplicitlyCopyable {}
 export class ErrorDelivery implements ImplicitlyCopyable {}
 export class RequestDelivery implements ImplicitlyCopyable {}

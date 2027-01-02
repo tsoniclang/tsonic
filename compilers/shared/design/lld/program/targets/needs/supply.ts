@@ -11,6 +11,7 @@ import type { List } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Result, SelectedBody, Storage } from "../control/bodies.js";
+import type { SiteCheck } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
 import type { Requirements, Supplier } from "./carry.js";
 import type { NeedId, Requirement, RequirementId, Site } from "./need.js";
@@ -54,6 +55,11 @@ export class WrittenDefinition {
      * Reject a need that is absent there.
      */
     supply(need: NeedId, site: Site, requirements: Requirements): borrow<List<Supplier>, requirements> {
+        design();
+    }
+    /** [lld] Read Requirements.check for this written body. Pass null for the declared domain.
+     * A null result denotes a dropped site. Use the continuation of the written event. */
+    check(need: NeedId, site: Site, application: InstanceId | null, requirements: Requirements): SiteCheck | null {
         design();
     }
     /** [lld] Whether a member of this group stores the loan of this place, or hands it to an interface. */

@@ -900,6 +900,27 @@ export class Event {
     }
 }
 
+/** [lld] The check of a present site. The bound policy and another fault are mutually exclusive.
+ * Neither operands nor departures of a closed application can be obtained from this value.
+ */
+export class SiteCheck implements ImplicitlyCopyable {
+    readonly policy: BoundPolicy | null;
+    readonly fault: Fault | null;
+    readonly fails: boolean;
+    constructor(policy: BoundPolicy | null, fault: Fault | null, fails: boolean) {
+        design();
+    }
+    /** [lld] Failure is possible if a checked context has a failure path. An excluded outcome
+     * is Impossible. A check alone says nothing about reachability or failure. */
+    static fromEvent(event: Event): SiteCheck {
+        design();
+    }
+    /** [lld] Same policy, fault and possibility of failure, independent of context numbers. */
+    same(other: SiteCheck): boolean {
+        design();
+    }
+}
+
 /** [lld] Resume a wait or traversal with the delivered value on completed. */
 export class ValueDelivery implements ImplicitlyCopyable {}
 /** [lld]

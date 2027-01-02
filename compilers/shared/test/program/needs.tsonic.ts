@@ -1,7 +1,10 @@
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
+import { BindingRef, BodyStamp, ExpressionRef, Point, StatementRef } from "../../src/core/bodies/structure.js";
 import type { BodyId, ExternalId, InstanceKey } from "../../src/core/storage/key.js";
+import { WrappingOperator } from "../../src/names/declarations/core.js";
 import type { Declaration } from "../../src/names/declarations/declaration.js";
+import { domainFloat64, domainInt32, domainUInt32 } from "../../src/names/declarations/standard.js";
 import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../src/platform/list.js";
 import { DispatchSlot, Result, type Target } from "../../src/program/targets/control/bodies.js";
@@ -19,7 +22,10 @@ import {
     End,
     ExitSite,
     type Fact,
+    FieldSite,
+    HeadSite,
     Need,
+    Operate,
     Parameter,
     Remapped,
     Requirement,
@@ -39,6 +45,22 @@ import {
     effectNever,
 } from "../../src/program/targets/needs/range.js";
 import { ByParameter, Select } from "../../src/program/targets/needs/supply.js";
+import {
+    NumericOperator,
+    opAdd,
+    opDivide,
+    opNegate,
+    opShiftRight,
+    opShiftRightUnsigned,
+} from "../../src/syntax/tokens/operators.js";
+import { OpenOperation } from "../../src/types/builtins/open-numbers.js";
+import {
+    arithmeticFault,
+    modeWrapping,
+    NumericOperation,
+    relationEqual,
+    relationNotEqual,
+} from "../../src/types/domains/operators.js";
 import type { ResultBinding } from "../../src/types/rows/origins.js";
 import {
     type PassingMode,
@@ -185,5 +207,110 @@ export function composedSupply(): boolean {
         is<FromTerm>(second) &&
         second.term.same(type) &&
         is<End>(rowAt(supply.parts, 0).fact)
+    );
+}
+
+export function openShift(): boolean {
+    const type = new Id<TypeRow>(0);
+    const count = new Id<TypeRow>(1);
+    const shift = new OpenOperation(opShiftRightUnsigned, type);
+    const need = new Operate(shift.form, count);
+    const unsigned = shift.close(domainUInt32, null);
+    const signed = shift.close(domainInt32, null);
+    const source = need.operation;
+    const second = need.second;
+    return (
+        is<NumericOperator>(source) &&
+        source.same(opShiftRightUnsigned) &&
+        second !== null &&
+        second.same(count) &&
+        need.same(new Operate(opShiftRightUnsigned, new Id<TypeRow>(1))) &&
+        !need.same(new Operate(opShiftRightUnsigned, type)) &&
+        !need.same(new Operate(opShiftRight, count)) &&
+        is<NumericOperation>(unsigned) &&
+        unsigned.operator.same(opShiftRight) &&
+        is<NumericOperation>(signed) &&
+        signed.operator.same(opShiftRightUnsigned)
+    );
+}
+
+export function openWrap(): boolean {
+    const type = new Id<TypeRow>(0);
+    const add = new OpenOperation(opAdd, type);
+    const wrap = new OpenOperation(new WrappingOperator("wrappingAdd", opAdd), type);
+    const plain = add.close(domainUInt32, null);
+    const wrapped = wrap.close(domainUInt32, null);
+    const need = new Operate(wrap.form, type);
+    const other = new Operate(add.form, type);
+    const negative = new Operate(new WrappingOperator("wrappingNegate", opNegate), null);
+    return (
+        !need.same(other) &&
+        !other.same(need) &&
+        need.same(new Operate(new WrappingOperator("wrappingAdd", opAdd), type)) &&
+        negative.second === null &&
+        !negative.same(new Operate(opNegate, null)) &&
+        is<NumericOperation>(plain) &&
+        is<NumericOperation>(wrapped) &&
+        plain.operator.same(wrapped.operator) &&
+        !plain.policy.same(modeWrapping) &&
+        wrapped.policy.same(modeWrapping)
+    );
+}
+
+export function openKinds(invalid: uint32): boolean {
+    const type = new Id<TypeRow>(1);
+    const destination = new Id<TypeRow>(2);
+    const conversion = new Operate(destination, invalid === 1 ? type : null);
+    const second = conversion.second;
+    const compare = new Operate(relationEqual, invalid === 2 ? null : type);
+    const negative = new Operate(opNegate, invalid === 3 ? type : null);
+    const division = new Operate(opDivide, invalid === 4 ? null : type);
+    const divide = division.operation;
+    return (
+        second !== null &&
+        second.same(destination) &&
+        conversion.same(new Operate(destination, null)) &&
+        !conversion.same(new Operate(type, null)) &&
+        !compare.same(conversion) &&
+        !conversion.same(compare) &&
+        compare.same(new Operate(relationEqual, type)) &&
+        !compare.same(new Operate(relationNotEqual, type)) &&
+        negative.same(new Operate(opNegate, null)) &&
+        !negative.same(division) &&
+        !division.same(negative) &&
+        is<NumericOperator>(divide) &&
+        arithmeticFault(divide, domainInt32) !== null &&
+        arithmeticFault(divide, domainFloat64) === null
+    );
+}
+
+export function distinctSites(): boolean {
+    const stamp = new BodyStamp(4);
+    const other = new BodyStamp(5);
+    const expression = new ExpressionRef(stamp, 3);
+    const operation = new Site(1, new Point(expression, 7));
+    const binding = new Site(1, new BindingRef(stamp, 3));
+    const step = new Site(1, new ExitSite(3, 7));
+    const result = new Site(0, new HeadSite(null));
+    const field = new Site(0, new FieldSite(0));
+    return (
+        operation.same(new Site(1, new Point(new ExpressionRef(new BodyStamp(4), 3), 7))) &&
+        !operation.same(new Site(0, new Point(expression, 7))) &&
+        !operation.same(new Site(1, new Point(expression, 8))) &&
+        !operation.same(new Site(1, new Point(new StatementRef(stamp, 3), 7))) &&
+        !operation.same(new Site(1, new Point(new ExpressionRef(other, 3), 7))) &&
+        !operation.same(binding) &&
+        !binding.same(operation) &&
+        binding.same(new Site(1, new BindingRef(stamp, 3))) &&
+        !binding.same(new Site(1, new BindingRef(other, 3))) &&
+        !binding.same(new Site(1, new BindingRef(stamp, 4))) &&
+        step.same(new Site(1, new ExitSite(3, 7))) &&
+        !step.same(new Site(1, new ExitSite(3, 8))) &&
+        !step.same(new Site(1, new ExitSite(4, 7))) &&
+        result.same(new Site(0, new HeadSite(null))) &&
+        !result.same(new Site(0, new HeadSite(0))) &&
+        field.same(new Site(0, new FieldSite(0))) &&
+        !field.same(new Site(0, new FieldSite(1))) &&
+        !field.same(new Site(0, new HeadSite(0)))
     );
 }

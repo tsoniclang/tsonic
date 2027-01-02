@@ -111,7 +111,21 @@ export class OpenNumber implements ImplicitlyCopyable {
     }
 }
 
-type OpenForm = NumericOperator | WrappingOperator | Relation | TypeId;
+/** [lld] The operator in a checked generic expression, before a numeric domain is chosen.
+ * A conversion names its destination. */
+export type OpenForm = NumericOperator | WrappingOperator | Relation | TypeId;
+
+/** [lld] Destination for a conversion, right operand type for a binary form, null for a unary
+ * form. A right operand is supplied exactly for a binary form. */
+export function openSecond(form: OpenForm, right: TypeId | null): TypeId | null {
+    design();
+}
+
+/** [lld] Compare the operators before any type substitution. A wrapping operator and the
+ * ordinary operator are different. For conversions compare the destination types. */
+export function sameOpenForm(left: OpenForm, right: OpenForm): boolean {
+    design();
+}
 
 export class ClosedRelation implements ImplicitlyCopyable {
     readonly relation: Relation;

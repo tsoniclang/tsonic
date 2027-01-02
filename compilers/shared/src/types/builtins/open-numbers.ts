@@ -13,7 +13,7 @@ import {
 import { hashPair } from "../../platform/words.js";
 import { NumericBits } from "../../platform/bits.js";
 import { Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
-import { NumericOperator, shift } from "../../syntax/tokens/operators.js";
+import { NumericOperator, opComplement, opNegate, opPositive, shift } from "../../syntax/tokens/operators.js";
 import { floating, Kind, kindBoolean, kindString, kindChar } from "../domains/domains.js";
 import { arithmeticFails } from "./faults.js";
 import type { Literal } from "../domains/literals.js";
@@ -195,9 +195,46 @@ export class OpenNumber implements ImplicitlyCopyable {
 }
 
 // An operator, a comparison, or the target of a conversion.
-type OpenForm = NumericOperator | WrappingOperator | Relation | TypeId;
+export type OpenForm = NumericOperator | WrappingOperator | Relation | TypeId;
 
 // A comparison after its type is known.
+export function openSecond(form: OpenForm, right: TypeId | null): TypeId | null {
+    const operator = is<WrappingOperator>(form) ? form.operator : form;
+    if (is<NumericOperator>(operator)) {
+        const unary = operator.same(opPositive) || operator.same(opNegate) || operator.same(opComplement);
+        if (unary !== (right === null)) {
+            throw new Error("Wrong operand count for a generic operation");
+        }
+        return right;
+    }
+    if (is<Relation>(operator)) {
+        if (right === null) {
+            throw new Error("Wrong operand count for a generic operation");
+        }
+        return right;
+    }
+    if (right !== null) {
+        throw new Error("Conversion has no right operand");
+    }
+    return operator;
+}
+
+export function sameOpenForm(left: OpenForm, right: OpenForm): boolean {
+    if (is<NumericOperator>(left)) {
+        return is<NumericOperator>(right) && left.same(right);
+    }
+    if (is<WrappingOperator>(left)) {
+        return is<WrappingOperator>(right) && left.operator.same(right.operator);
+    }
+    if (is<Relation>(left)) {
+        return is<Relation>(right) && left.same(right);
+    }
+    if (is<NumericOperator>(right) || is<WrappingOperator>(right) || is<Relation>(right)) {
+        return false;
+    }
+    return left.same(right);
+}
+
 export class ClosedRelation implements ImplicitlyCopyable {
     readonly relation: Relation;
     readonly domain: NumericDomain;

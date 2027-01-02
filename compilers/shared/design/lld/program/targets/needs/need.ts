@@ -7,7 +7,7 @@
 import { design } from "../../../design.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { BindingRef, Point } from "../../../core/bodies/structure.js";
-import type { Arithmetic, Compare, Convert, Unary } from "../../../core/operations/compute.js";
+import type { OpenForm } from "../../../types/builtins/open-numbers.js";
 import type { InstanceKey, RequirementKey } from "../../../core/storage/key.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
@@ -55,6 +55,11 @@ export class Site implements ImplicitlyCopyable {
     constructor(path: uint32, at: Point | BindingRef | ExitSite | FieldSite | HeadSite) {
         design();
     }
+    /** [lld] In a single written definition compare the path and kind, including the owner of a local,
+     * the phase of a point and both the entry and step of a cleanup. */
+    same(other: Site): boolean {
+        design();
+    }
 }
 
 /** [lld]
@@ -71,13 +76,19 @@ export class Call {
     }
 }
 
-/** [lld] The checked operation with its rounding and its check. The subject of a conversion is its source and
- * `second` is the destination. For a binary operation `second` is the right operand type. Only a unary
- * operation has no second type. */
+/** [lld] The form of the checked source operation. Keep an unsigned shift even when it becomes
+ * an ordinary shift for a particular domain. Keep wrapping and ordinary operators distinct.
+ * The subject of a conversion is its source. The form supplies its destination as `second`.
+ * Pass a right operand type only for a binary operation. Only a unary operation has no second type.
+ * Closed domains, faults and failure paths belong to coverage at the site. */
 export class Operate implements ImplicitlyCopyable {
-    readonly operation: Arithmetic | Unary | Compare | Convert;
+    readonly operation: OpenForm;
     readonly second: TypeId | null;
-    constructor(operation: Arithmetic | Unary | Compare | Convert, second: TypeId | null) {
+    constructor(operation: OpenForm, right: TypeId | null) {
+        design();
+    }
+    /** [lld] Compare the open forms and the second types. The subject is compared by the need. */
+    same(other: Operate): boolean {
         design();
     }
 }
