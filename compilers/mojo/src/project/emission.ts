@@ -10,13 +10,18 @@ import { scalar } from "../layout/union.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
+import { Definitions } from "@program/targets/definitions";
+import { Requirements } from "@program/targets/needs/carry";
+import { Needs } from "@program/targets/needs/sites";
+import { WrittenDefinitions } from "@program/targets/needs/supply";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
 import { placeText } from "../emit/frame/link.js";
 import { Descriptors, emitModule, emitTypes } from "../emit/module.js";
-import { Layout, LayoutOrder } from "../layout/layout.js";
+import { MojoLanguage } from "../layout/generic/answers.js";
+import { Layout, LayoutOrder, Templates } from "../layout/layout.js";
 import { printModule } from "../printer/module.js";
 import { checkAttributes } from "../selection/attributes.js";
 import { checkArguments } from "../selection/arguments.js";
@@ -183,14 +188,14 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     if (is<Refusal>(functions)) {
         return refused(functions);
     }
+    const needs = new Needs(program, selection);
+    const source = new Definitions(program, selection);
+    const forms = functions.uniform(program, order.externals);
+    const requirements = new Requirements(program, selection, needs, forms, new MojoLanguage());
+    const written = new WrittenDefinitions(program, selection, requirements);
+    const templates = new Templates(source, requirements, written);
     const positions = new LayoutOrder(order.bodies, order.types);
-    const layout = new Layout(
-        program,
-        selection,
-        functions.calls(),
-        positions,
-        functions.uniform(program, order.externals),
-    );
+    const layout = new Layout(program, selection, functions.calls(), positions, templates);
     const conflict = checkPublic(program, order);
     if (conflict !== null) {
         return refused(conflict);
@@ -215,7 +220,7 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
         identity = identity || tree.usesIdentity;
         appendRow(files, new MojoFile(filePath(names.modules.at(file).path), printModule(tree)));
     }
-    if (names.structs.common() || layout.steps.any() || names.frames.stepped(program, layout)) {
+    if (names.structs.common() || layout.shared() || names.frames.stepped(program, layout)) {
         const types = emitTypes(program, layout, names, descriptors, names.visible);
         if (types.items.count() !== 0) {
             identity = identity || types.usesIdentity;

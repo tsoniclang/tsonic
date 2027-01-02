@@ -255,6 +255,11 @@ export class Layout {
             : null;
     }
 
+    // Whether the module of the shared types has traits, functions for all types or aliases.
+    shared(): boolean {
+        return this.contracts.count() + this.members.count() + this.terms.count() !== 0;
+    }
+
     // The body that is written under this number: with the parameters of its declaration, except for a device.
     body(number: uint32): borrow<SelectedBody, this> {
         return number < this.bodies.count ? this.routines.body(number) : this.selected.body(number, new Host());

@@ -1,5 +1,5 @@
 import { initializeFlags, projectCleanup } from "./cleanup/entries.js";
-import { Task, type Domain } from "@program/targets/control/bodies";
+import { Host, Task, type Domain } from "@program/targets/control/bodies";
 import { is, type uint32, move, type mut } from "@platform/core";
 import { eagerAnswer } from "./cleanup/route.js";
 import { Handler, Protect, Return } from "../tree/statement.js";
@@ -11,7 +11,7 @@ import type { Program } from "@program/rows/program";
 import { needsFrame } from "../selection/frames.js";
 import { guardFlagged, guardJumps, guardLent, homes, nameFields, retained, guardFinalizers } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
-import { Reading, selectedBody } from "./frame/source.js";
+import { Reading } from "./frame/source.js";
 import { bindInputs, sourceRoutine } from "./routine.js";
 import { Loose, splitsOf } from "../selection/flow/splits.js";
 import { joinParts, openParts } from "./slots/split.js";
@@ -28,7 +28,8 @@ export function writeBody(
     number: uint32,
     domain: Domain,
 ): Routine {
-    const body = selectedBody(selection, number, domain);
+    // A body for the host is written once, with the parameters of its declaration.
+    const body = is<Host>(domain) ? link.layout.body(number) : selection.body(number, domain);
     const suspended = needsFrame(body);
     let storage = homes(link, body);
     const kept = retained(body, storage);
